@@ -3,6 +3,7 @@
 tarski-finite-basis-semigroups 2048   # Abel Czupor, 28 Nov 2026: smallest verified form is 998 KiB
 grid-prime-labeling 1024   # requested to the owner, 1 Dec 2026: verified direct proof is 632 KiB with comments stripped
 oeis-a003313 1024   # Knuth-Stolarsky: the dependency-selected Lean declarations occupy over 700 KiB
+oeis-a068869 4019   # wzwzwz9394 (#385667), standalone proof, 4115230 bytes (Lean 4.33.1, 759.8 s)
 Erdos424.erdos_424.variants.exact_density.R3.H1 1300   # chenran818, 14 Dec 2026: verified step proof is 1289 KiB (Dominik-O22/erdos424-density, Apache-2.0)
 opg-goldbergs-conjecture.R2.H1 1024   # Goldberg-Seymour noBad_all port (jtraverso, Apache-2.0): smallest verified form 965 KiB
 wp-goldberg-seymour-conjecture.R2.H1 1024   # same proof, same 965 KiB file
