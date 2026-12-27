@@ -1,12 +1,23 @@
 import OMAStatements.S_oeis_a300589
+import Mathlib.Tactic.FieldSimp
 import Mathlib.RingTheory.PowerSeries.Exp
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
 
 -- Credit: @HBreitkreutz
+-- Credit: @matteson (shorter proof #140415)
+-- Credit: @StarrySky123123 (Euler derivative and coefficient simplification)
+-- Source: https://oeis.org/A300617 (Paul D. Hanna)
+-- Source: https://oeis.org/A300589 (Paul D. Hanna)
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/38473 (truncation)
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/377156 (A300617)
 namespace OMA.A300589Proof
 
+open OMA.S_oeis_a300589 (truncation expCoeff)
 open PowerSeries
+
+noncomputable def expMultiple (g : PowerSeries ℚ) (n : ℕ) : PowerSeries ℚ :=
+  subst (C (n : ℚ) * g) (PowerSeries.exp ℚ)
 
 variable {R : Type*} [CommRing R]
 
@@ -16,11 +27,7 @@ noncomputable def euler (f : PowerSeries R) : PowerSeries R :=
 
 lemma euler_coeff (f : PowerSeries R) (n : ℕ) :
     coeff n (euler f) = (n : R) * coeff n f := by
-  cases n with
-  | zero => simp [euler, coeff_zero_X_mul]
-  | succ n =>
-    rw [euler, coeff_succ_X_mul, coeff_derivative, Nat.cast_succ]
-    ring
+  cases n <;> simp [euler, coeff_succ_X_mul, coeff_derivative, mul_comm]
 
 lemma euler_X : euler (X : PowerSeries R) = X := by simp [euler]
 
@@ -47,84 +54,67 @@ lemma normalization (g v a : PowerSeries R)
   have hcancel : X * (euler a + a) = X * (g * g + v + v) := by
     linear_combination hd + 2 * X * hsum - 2 * hprod
   have hinner : euler a + a = g * g + v + v := by
-    ext n
-    simpa only [coeff_succ_X_mul] using congrArg (coeff (n + 1)) hcancel
+    exact X_mul_cancel hcancel
   rw [hinner, euler_add, euler_add, euler_mul]
   linear_combination 2 * hsum
 
-noncomputable def exponential (g : PowerSeries ℚ) (n : ℕ) : PowerSeries ℚ :=
-  subst (C (n : ℚ) * g) (PowerSeries.exp ℚ)
-
 lemma exponential_zero (g : PowerSeries ℚ) (hg : constantCoeff g = 0) (n : ℕ) :
-    coeff 0 (exponential g n) = 1 := by
-  let t := C (n : ℚ) * g
-  have ht : constantCoeff t = 0 := by simp [t, hg]
-  have hs : HasSubst t := HasSubst.of_constantCoeff_zero ht
-  have h1 : subst t (1 : PowerSeries ℚ) = 1 := by
-    rw [← coe_substAlgHom hs, map_one]
-  have he : constantCoeff (PowerSeries.exp ℚ - 1) = 0 := by simp [constantCoeff_exp]
-  have h := constantCoeff_subst_eq_zero (a := t) ht _ he
-  change constantCoeff (subst t (PowerSeries.exp ℚ - 1)) = 0 at h
-  rw [subst_sub hs, h1, map_sub, map_one, sub_eq_zero] at h
-  change coeff 0 (subst t (PowerSeries.exp ℚ)) = 1
-  simpa only [coeff_zero_eq_constantCoeff] using h
+    coeff 0 (expMultiple g n) = 1 := by
+  have ht : constantCoeff (C (n : ℚ) * g) = 0 := by simp [hg]
+  unfold expMultiple
+  rw [coeff_subst' (HasSubst.of_constantCoeff_zero ht), finsum_eq_single _ 0]
+  · simp
+  · intro d hd
+    simp [coeff_zero_eq_constantCoeff_apply, map_pow, hg, hd]
 
 lemma euler_exponential (g : PowerSeries ℚ) (hg : constantCoeff g = 0) (n : ℕ) :
-    euler (exponential g n) = C (n : ℚ) * (euler g * exponential g n) := by
+    euler (expMultiple g n) = C (n : ℚ) * (euler g * expMultiple g n) := by
   have ht : constantCoeff (C (n : ℚ) * g) = 0 := by simp [hg]
   have hs : HasSubst (C (n : ℚ) * g) := HasSubst.of_constantCoeff_zero ht
-  unfold euler exponential
+  unfold euler expMultiple
   rw [derivative_subst hs, derivative_exp, Derivation.leibniz, derivative_C]
   simp only [smul_eq_mul, mul_zero, add_zero]
   ring
 
 /-- Formal integration by parts at a fixed positive degree. -/
-lemma coefficient_parts (f e q : PowerSeries ℚ) (n : ℕ)
-    (he : euler e = C (n : ℚ) * (q * e)) :
-    coeff n (euler f * e) = (n : ℚ) * coeff n (f * (1 - q) * e) := by
+lemma coefficient_parts (f e q : PowerSeries R) (n : ℕ)
+    (he : euler e = C (n : R) * (q * e)) :
+    coeff n (euler f * e) = (n : R) * coeff n (f * (1 - q) * e) := by
   have h := euler_coeff (f * e) n
   rw [euler_mul, map_add, he,
-    show f * (C (n : ℚ) * (q * e)) = C (n : ℚ) * (f * q * e) by ring,
+    show f * (C (n : R) * (q * e)) = C (n : R) * (f * q * e) by ring,
     coeff_C_mul] at h
   rw [show f * (1 - q) * e = f * e - f * q * e by ring, map_sub]
   linear_combination h
 
-lemma first_product_coeff {n : ℕ} (f e : PowerSeries ℚ)
-    (hf : ∀ i < n, coeff i f = 0) (he : coeff 0 e = 1) :
-    coeff n (f * e) = coeff n f := by
-  rw [coeff_mul, Finset.sum_eq_single (n, 0)]
-  · simp [he]
-  · rintro ⟨i, j⟩ hij hp
-    have heq : i + j = n := by simpa using hij
-    have hi : i < n := by
-      by_contra! hh
-      exact hp (Prod.ext (by dsimp; omega) (by dsimp; omega))
-    simp [hf i hi]
-  · simp
-
-/-- A unit series in each degree gives a triangular test for a series to vanish. -/
-lemma diagonal_vanish (f : PowerSeries ℚ) (e : ℕ → PowerSeries ℚ)
-    (he : ∀ n, coeff 0 (e n) = 1) (hf : ∀ n, coeff n (f * e n) = 0) :
+/-- Over any domain, arbitrary weights with nonzero constant terms suffice.
+The lowest nonzero coefficient cannot disappear in the corresponding product. -/
+lemma diagonal_vanish [IsDomain R] (f : PowerSeries R) (e : ℕ → PowerSeries R)
+    (he : ∀ n, coeff 0 (e n) ≠ 0) (hf : ∀ n, coeff n (f * e n) = 0) :
     f = 0 := by
-  ext n
-  rw [map_zero]
-  induction n using Nat.strong_induction_on with
-  | h n ih => exact (first_product_coeff f (e n) ih (he n)).symm.trans (hf n)
+  by_contra h
+  let n := f.order.toNat
+  have hz : (e n).order = ↑(0 : ℕ) :=
+    order_eq_nat.mpr ⟨he n, fun _ h => (Nat.not_lt_zero _ h).elim⟩
+  have ht : (f * e n).order = ↑n := by
+    rw [order_mul, hz, Nat.cast_zero, add_zero]
+    exact (ENat.natCast_toNat_eq_self.mpr (order_eq_top.not.mpr h)).symm
+  exact (order_eq_nat.mp ht).1 (hf n)
 
-/-- The defining exponential identities force the second differential equation,
+/-- The defining expMultiple identities force the second differential equation,
 given the first one. -/
 lemma flow_of_coefficients (g v : PowerSeries ℚ) (hg : constantCoeff g = 0)
     (hx : (1 - euler g) * v = X)
-    (hsource : ∀ n : ℕ, 0 < n → coeff n (exponential g n) =
-      (n : ℚ) ^ 2 * coeff (n - 1) (exponential g n)) :
+    (hsource : ∀ n : ℕ, 0 < n → coeff n (expMultiple g n) =
+      (n : ℚ) ^ 2 * coeff (n - 1) (expMultiple g n)) :
     euler v = (1 - euler g) * g := by
   apply sub_eq_zero.mp
-  apply diagonal_vanish _ (exponential g) (exponential_zero g hg)
+  apply diagonal_vanish _ (expMultiple g) (fun n => by rw [exponential_zero g hg]; exact one_ne_zero)
   intro n
   cases n with
   | zero => simp [euler, coeff_zero_eq_constantCoeff, hg]
   | succ k =>
-    let e := exponential g (k + 1)
+    let e := expMultiple g (k + 1)
     let q := euler g
     have he : euler e = C ((k + 1 : ℕ) : ℚ) * (q * e) := euler_exponential g hg _
     have hg' := coefficient_parts g e q (k + 1) he
@@ -136,18 +126,11 @@ lemma flow_of_coefficients (g v : PowerSeries ℚ) (hg : constantCoeff g = 0)
       mul_left_cancel₀ hn hdegree
     have hx' : v * (1 - q) = X := (mul_comm _ _).trans hx
     rw [hx', coeff_succ_X_mul] at hv'
-    have hdef : coeff (k + 1) e = ((k + 1 : ℕ) : ℚ) ^ 2 * coeff k e := by
-      simpa only [Nat.add_sub_cancel] using hsource (k + 1) (Nat.succ_pos k)
-    have rel : ((k + 1 : ℕ) : ℚ) * coeff (k + 1) (g * (1 - q) * e) =
-        ((k + 1 : ℕ) : ℚ) * coeff (k + 1) (euler v * e) := by
-      calc
-        _ = coeff (k + 1) (q * e) := hg'.symm
-        _ = coeff (k + 1) e := hco
-        _ = _ := by rw [hdef, hv']; ring
+    have hdef := hsource (k+1) (Nat.succ_pos k)
     change coeff (k + 1) ((euler v - (1 - q) * g) * e) = 0
     rw [sub_mul, map_sub, sub_eq_zero, mul_comm (1 - q) g]
-    exact (mul_left_cancel₀ hn rel).symm
-
+    apply mul_left_cancel₀ hn
+    rw [← hg', hco, hdef, hv', Nat.add_sub_cancel, pow_two, mul_assoc]
 
 abbrev integers : Subring ℚ := (Int.castRingHom ℚ).range
 
@@ -157,24 +140,25 @@ lemma integer_product (f h : PowerSeries ℚ)
   rw [coeff_mul]
   exact integers.sum_mem fun ⟨i, j⟩ _ => integers.mul_mem (hf i) (hh j)
 
-lemma integer_product_lower (f h : PowerSeries ℚ) (n : ℕ)
+lemma integer_product_lower (S : Subring R) (f h : PowerSeries R) (n : ℕ)
     (f0 : coeff 0 f = 0) (h0 : coeff 0 h = 0)
-    (hf : ∀ i < n, coeff i f ∈ integers) (hh : ∀ j < n, coeff j h ∈ integers) :
-    coeff n (f * h) ∈ integers := by
+    (hf : ∀ i < n, coeff i f ∈ S) (hh : ∀ j < n, coeff j h ∈ S) :
+    coeff n (f * h) ∈ S := by
   rw [coeff_mul]
-  apply integers.sum_mem
+  apply S.sum_mem
   rintro ⟨i, j⟩ hij
   have hsum : i + j = n := by simpa using hij
-  change coeff i f * coeff j h ∈ integers
+  change coeff i f * coeff j h ∈ S
   by_cases hi : i = 0
   · simp [hi, f0]
   by_cases hj : j = 0
   · simp [hj, h0]
-  exact integers.mul_mem (hf _ (by omega)) (hh _ (by omega))
+  exact S.mul_mem (hf _ (by omega)) (hh _ (by omega))
 
-lemma integer_flow (g v : PowerSeries ℚ) (hg : constantCoeff g = 0)
+/-- The coupled flow descends to every subring of its coefficient ring. -/
+lemma integer_flow (S : Subring R) (g v : PowerSeries R) (hg : constantCoeff g = 0)
     (hx : (1 - euler g) * v = X) (hv : euler v = (1 - euler g) * g) :
-    ∀ n, coeff n v ∈ integers ∧ coeff n g ∈ integers := by
+    ∀ n, coeff n v ∈ S ∧ coeff n g ∈ S := by
   have hg0 : coeff 0 g = 0 := by simpa only [coeff_zero_eq_constantCoeff] using hg
   have h0 := congrArg constantCoeff hx
   have hv0 : coeff 0 v = 0 := by simpa [euler, coeff_zero_eq_constantCoeff] using h0
@@ -184,49 +168,42 @@ lemma integer_flow (g v : PowerSeries ℚ) (hg : constantCoeff g = 0)
   intro n
   induction n using Nat.strong_induction_on with
   | h n ih =>
-    have dq : ∀ j < n, coeff j (euler g) ∈ integers := by
+    have dq : ∀ j < n, coeff j (euler g) ∈ S := by
       intro j hj
       rw [euler_coeff]
-      exact integers.mul_mem (natCast_mem integers j) (ih j hj).2
-    have cx : coeff n (X : PowerSeries ℚ) ∈ integers := by
+      exact S.mul_mem (natCast_mem S j) (ih j hj).2
+    have cx : coeff n (X : PowerSeries R) ∈ S := by
       by_cases hn : n = 1 <;> simp [coeff_X, hn]
-    have vi : coeff n v ∈ integers := by
+    have vi : coeff n v ∈ S := by
       rw [congrArg (coeff n) vr, map_add]
-      exact integers.add_mem cx (integer_product_lower _ _ n hq0 hv0 dq fun j hj => (ih j hj).1)
+      exact S.add_mem cx (integer_product_lower S _ _ n hq0 hv0 dq fun j hj => (ih j hj).1)
     refine ⟨vi, ?_⟩
     rw [congrArg (coeff n) gr, map_add, euler_coeff]
-    exact integers.add_mem (integers.mul_mem (natCast_mem integers n) vi)
-      (integer_product_lower _ _ n hq0 hg0 dq fun j hj => (ih j hj).2)
+    exact S.add_mem (S.mul_mem (natCast_mem S n) vi)
+      (integer_product_lower S _ _ n hq0 hg0 dq fun j hj => (ih j hj).2)
 
-/-- For every rational series satisfying the OEIS exponential identity,
+/-- For every rational series satisfying the OEIS expMultiple identity,
 each positive-degree coefficient is an integral multiple of its triangular number. -/
 theorem source_integrality (g : PowerSeries ℚ) (hg : constantCoeff g = 0)
-    (hs : ∀ n : ℕ, 0 < n → coeff n (exponential g n) =
-      (n : ℚ) ^ 2 * coeff (n - 1) (exponential g n)) :
-    ∀ n : ℕ, 0 < n → ∃ b : ℤ, coeff n g = (b : ℚ) ∧
-      ((n * (n + 1) / 2 : ℕ) : ℤ) ∣ b := by
+    (hs : ∀ n : ℕ, 0 < n → coeff n (expMultiple g n) =
+      (n : ℚ) ^ 2 * coeff (n - 1) (expMultiple g n)) :
+    ∀ n : ℕ, 0 < n → ∃ b : ℤ, coeff n g / ((n : ℚ) * (n+1) / 2) = (b : ℚ) := by
   let h := 1 - euler g
   let v : PowerSeries ℚ := X * h⁻¹
   have h0 : constantCoeff h = 1 := by simp [h, euler]
   have hx : (1 - euler g) * v = X := by
     change h * (X * h⁻¹) = X
-    calc
-      _ = X * (h * h⁻¹) := by ring
-      _ = X := by rw [PowerSeries.mul_inv_cancel h (by rw [h0]; norm_num), mul_one]
+    rw [mul_left_comm, PowerSeries.mul_inv_cancel h (by rw [h0]; norm_num), mul_one]
   have hv := flow_of_coefficients g v hg hx hs
-  have whole := integer_flow g v hg hx hv
-  let c : PowerSeries ℚ := mk fun k => coeff (k + 1) v
-  have hxc : X * c = v := by
-    ext k
-    cases k with
-    | zero => simp [v, coeff_zero_X_mul]
-    | succ k => simp only [coeff_succ_X_mul, c, coeff_mk]
+  have whole := integer_flow integers g v hg hx hv
+  let c := h⁻¹
+  have hxc : X * c = v := rfl
   let a := g * g + v + v - v * c
   have ha : X * a = X * (g * g + v + v) - v * v := by
     dsimp [a]
     linear_combination -v * hxc
   have flow := normalization g v a ha hx hv
-  intro n _
+  intro n hn
   have ca : coeff n a ∈ integers := by
     change coeff n (g * g + v + v - v * c) ∈ integers
     rw [map_sub, map_add, map_add]
@@ -235,23 +212,14 @@ theorem source_integrality (g : PowerSeries ℚ) (hg : constantCoeff g = 0)
         (fun j => (whole j).2) (fun j => (whole j).2) n) (whole n).1) (whole n).1
     · apply integer_product v c (fun j => (whole j).1) _ n
       intro j
-      simpa only [c, coeff_mk] using (whole (j + 1)).1
+      exact (coeff_succ_X_mul j c) ▸ (show coeff (j+1) (X*c) ∈ integers from (whole (j+1)).1)
   obtain ⟨z, hz⟩ := ca
   change (z : ℚ) = coeff n a at hz
   have hcoef := congrArg (coeff n) flow
   simp only [euler_coeff, map_add] at hcoef
-  have hq : (n : ℚ) * ((n : ℚ) + 1) * coeff n a = 2 * coeff n g := by
-    linear_combination hcoef
-  have ht : (2 : ℚ) * (↑(n * (n + 1) / 2) : ℚ) = (n : ℚ) * ((n : ℚ) + 1) := by
-    exact_mod_cast Nat.mul_div_cancel' (n.two_dvd_mul_add_one)
-  rw [← ht] at hq
-  refine ⟨((n * (n + 1) / 2 : ℕ) : ℤ) * z, ?_, ⟨z, rfl⟩⟩
-  rw [Int.cast_mul, Int.cast_natCast, hz]
-  linear_combination -hq / 2
-
-namespace Bridge
-
-open PowerSeries OMA.S_oeis_a300589
+  refine ⟨z, (div_eq_iff (by positivity : (n : ℚ) * (n+1) / 2 ≠ 0)).mpr ?_⟩
+  rw [hz]
+  linear_combination -hcoef / 2
 
 noncomputable def series : PowerSeries ℚ :=
   mk fun k => (truncation k).coeff k
@@ -267,76 +235,64 @@ lemma above_degree (n j : ℕ) (hj : n < j) : (truncation n).coeff j = 0 := by
     rw [unchanged _ _ (by omega)]
     exact ih (by omega)
 
-lemma stable (k n : ℕ) (hk : k ≤ n) :
-    (truncation n).coeff k = (truncation k).coeff k := by
-  induction n with
-  | zero =>
-    have h : k = 0 := by omega
-    subst k
-    rfl
-  | succ n ih =>
-    by_cases h : k = n + 1
-    · subst k
-      rfl
-    · rw [unchanged _ _ h]
-      exact ih (by omega)
+lemma agrees (j n : ℕ) (hj : j ≤ n) :
+    coeff j series = coeff j (truncation n : PowerSeries ℚ) := by
+  induction n, hj using Nat.le_induction with
+  | base => simp [series]
+  | succ n hj ih => rw [ih, Polynomial.coeff_coe, Polynomial.coeff_coe, unchanged _ _ (by omega)]
 
 lemma series_zero : constantCoeff series = 0 := by
   rw [← coeff_zero_eq_constantCoeff]
   simp [series, truncation]
 
-lemma agrees (n j : ℕ) (hj : j ≤ n) :
-    coeff j series = coeff j (truncation n : PowerSeries ℚ) := by
-  simpa [series] using (stable j n hj).symm
+variable {f g : PowerSeries ℚ}
 
-lemma trunc_zero (n : ℕ) : coeff 0 (truncation n : PowerSeries ℚ) = 0 := by
-  rw [← agrees n 0 (Nat.zero_le _), coeff_zero_eq_constantCoeff, series_zero]
+/-- Comparing a single exponential coefficient takes no explicit factorial expansion.
+The terms in the sum depend only on lower degrees of f. -/
+lemma exp_row (hf : constantCoeff f = 0) (j k : ℕ) :
+    (k : ℚ) * coeff k (expMultiple f j) =
+      (j : ℚ) *
+        ((∑ i ∈ Finset.range k,
+          (i : ℚ) * coeff i f * coeff (k-i) (expMultiple f j)) +
+          (k : ℚ) * coeff k f) := by
+  rw [← euler_coeff, euler_exponential f hf, coeff_C_mul, coeff_mul,
+    Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+      (fun i m => coeff i (euler f) * coeff m (expMultiple f j)),
+    Finset.sum_range_succ]
+  simp only [euler_coeff, Nat.sub_self, exponential_zero f hf, mul_one]
 
-/-- Only the first k+1 coefficients can contribute to a product in degree k. -/
-lemma product_congr {a b c d : PowerSeries ℚ} {k : ℕ}
-    (h1 : ∀ j ≤ k, coeff j a = coeff j b)
-    (h2 : ∀ j ≤ k, coeff j c = coeff j d) :
-    coeff k (a * c) = coeff k (b * d) := by
-  rw [coeff_mul, coeff_mul]
-  apply Finset.sum_congr rfl
-  rintro ⟨i, j⟩ hij
-  have eq : i + j = k := by simpa using hij
-  change coeff i a * coeff j c = coeff i b * coeff j d
-  rw [h1 _ (by omega), h2 _ (by omega)]
-
-lemma powers_congr {a b : PowerSeries ℚ} {k : ℕ}
-    (h : ∀ j ≤ k, coeff j a = coeff j b) (i : ℕ) :
-    ∀ j ≤ k, coeff j (a ^ i) = coeff j (b ^ i) := by
-  induction i with
-  | zero => simp
-  | succ i ih =>
-    intro j hj
-    rw [pow_succ, pow_succ]
-    exact product_congr (fun t ht => ih t (ht.trans hj)) (fun t ht => h t (ht.trans hj))
-
-lemma nonlinear_congr {a b : PowerSeries ℚ} {k i : ℕ}
-    (a0 : coeff 0 a = 0) (b0 : coeff 0 b = 0)
-    (h : ∀ j < k, coeff j a = coeff j b) (hi : 2 ≤ i) :
-    coeff k (a ^ i) = coeff k (b ^ i) := by
-  obtain ⟨m, rfl⟩ : ∃ m, i = m + 2 := ⟨i - 2, by omega⟩
-  rw [pow_succ a (m + 1), pow_succ b (m + 1), coeff_mul, coeff_mul]
-  apply Finset.sum_congr rfl
-  rintro ⟨u, w⟩ huw
-  have hs : u + w = k := by simpa using huw
-  change coeff u (a ^ (m + 1)) * coeff w a = coeff u (b ^ (m + 1)) * coeff w b
-  by_cases hw : w = 0
-  · simp [hw, a0, b0]
-  by_cases hu : u = 0
-  · have az : constantCoeff a = 0 := by simpa only [coeff_zero_eq_constantCoeff] using a0
-    have bz : constantCoeff b = 0 := by simpa only [coeff_zero_eq_constantCoeff] using b0
-    simp [hu, coeff_zero_eq_constantCoeff, az, bz]
-  have lu : u < k := by omega
-  have lw : w < k := by omega
-  rw [powers_congr (fun j hj => h j (lt_of_le_of_lt hj lu)) (m + 1) u (le_refl u), h w lw]
+lemma exp_difference (hf : constantCoeff f = 0) (hg : constantCoeff g = 0)
+    (j k : ℕ) (h : ∀ i < k, coeff i f = coeff i g) :
+    coeff k (expMultiple f j) - coeff k (expMultiple g j) =
+      (j : ℚ) * (coeff k f - coeff k g) := by
+  induction k using Nat.strong_induction_on with
+  | h k ih =>
+    by_cases hk : k = 0
+    · subst k
+      rw [exponential_zero f hf, exponential_zero g hg, coeff_zero_eq_constantCoeff, hf, hg]
+      ring
+    have he (i : ℕ) (hi : i < k) :
+        coeff i (expMultiple f j) = coeff i (expMultiple g j) := by
+      apply sub_eq_zero.mp
+      rw [ih i hi (fun a ha => h a (by omega)), h i hi, sub_self, mul_zero]
+    have sums :
+        (∑ i ∈ Finset.range k,
+          (i : ℚ) * coeff i f * coeff (k-i) (expMultiple f j)) =
+        ∑ i ∈ Finset.range k,
+          (i : ℚ) * coeff i g * coeff (k-i) (expMultiple g j) := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      by_cases hi0 : i = 0
+      · simp [hi0]
+      rw [h i (Finset.mem_range.mp hi), he (k-i) (by omega)]
+    have h₁ := exp_row hf j k
+    rw [sums] at h₁
+    apply mul_left_cancel₀ (show (k : ℚ) ≠ 0 by exact_mod_cast hk)
+    linear_combination h₁ - exp_row hg j k
 
 /-- The formal exponential is a finite coefficient sum in each degree. -/
 lemma exponential_coeff (a : PowerSeries ℚ) (ha : constantCoeff a = 0) (n k : ℕ) :
-    coeff k (exponential a n) =
+    coeff k (expMultiple a n) =
       ∑ i ∈ Finset.range (k + 1), (n : ℚ) ^ i / (i.factorial : ℚ) * coeff k (a ^ i) := by
   let t := C (n : ℚ) * a
   have ht : constantCoeff t = 0 := by simp [t, ha]
@@ -357,73 +313,38 @@ lemma exponential_coeff (a : PowerSeries ℚ) (ha : constantCoeff a = 0) (n k : 
       coeff_of_lt_order k (lt.trans_le (le_order_pow_of_constantCoeff_eq_zero i ht))
     exact hi (by simp [hz])
 
-lemma lower_exponential (n : ℕ) :
-    coeff n (exponential series (n + 1)) = expCoeff (truncation n) (n + 1) n := by
-  rw [exponential_coeff _ series_zero]
-  unfold expCoeff
-  apply Finset.sum_congr rfl
-  intro i _
-  have hp := powers_congr (agrees n) i n (le_refl n)
-  rw [hp, ← Polynomial.coe_pow, Polynomial.coeff_coe]
+lemma exp_poly (p : Polynomial ℚ) (h : constantCoeff (p : PowerSeries ℚ) = 0)
+    (n j : ℕ) : coeff j (expMultiple (p : PowerSeries ℚ) n) = expCoeff p n j := by
+  rw [exponential_coeff _ h]
+  simp only [expCoeff, ← Polynomial.coe_pow, Polynomial.coeff_coe]
 
-/-- At degree k the only extra exponential term is k times the new coefficient. -/
-lemma top_exponential (n : ℕ) :
-    coeff (n + 1) (exponential series (n + 1)) =
-      expCoeff (truncation n) (n + 1) (n + 1) +
-      ((n + 1 : ℕ) : ℚ) * coeff (n + 1) series := by
-  let k := n + 1
-  let p := truncation n
-  have az : coeff 0 series = 0 := by simpa only [coeff_zero_eq_constantCoeff] using series_zero
-  have bz : coeff 0 (p : PowerSeries ℚ) = 0 := trunc_zero n
-  have low : ∀ j < k, coeff j series = coeff j (p : PowerSeries ℚ) :=
-    fun j hj => agrees n j (by dsimp [k] at hj; omega)
-  have top : p.coeff k = 0 := above_degree n k (by simp [k])
-  change coeff k (exponential series k) = expCoeff p k k + (k : ℚ) * coeff k series
-  rw [exponential_coeff _ series_zero]
-  unfold expCoeff
-  have term : ∀ i ∈ Finset.range (k + 1),
-      (k : ℚ) ^ i / (i.factorial : ℚ) * coeff k (series ^ i) =
-      (k : ℚ) ^ i / (i.factorial : ℚ) * (p ^ i).coeff k +
-        (if i = 1 then (k : ℚ) * coeff k series else 0) := by
-    intro i _
-    by_cases e0 : i = 0
-    · subst i
-      simp [k, PowerSeries.coeff_one, Polynomial.coeff_one]
-    by_cases e1 : i = 1
-    · subst i
-      simp [top]
-    have hp := nonlinear_congr az bz low (show 2 ≤ i by omega)
-    rw [hp, ← Polynomial.coe_pow, Polynomial.coeff_coe]
-    simp [e1]
-  rw [Finset.sum_congr rfl term, Finset.sum_add_distrib]
-  simp [Finset.sum_ite_eq', k]
-
+/-- The first coefficient at which a truncation can differ contributes linearly.
+Lower coefficients of the two exponentials coincide, regardless of later terms. -/
 lemma defining (n : ℕ) (hn : 0 < n) :
-    coeff n (exponential series n) = (n : ℚ) ^ 2 * coeff (n - 1) (exponential series n) := by
+    coeff n (expMultiple series n) = (n : ℚ)^2 * coeff (n-1) (expMultiple series n) := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
-  rw [Nat.succ_eq_add_one, Nat.add_sub_cancel, top_exponential, lower_exponential]
-  have c : coeff (k + 1) series = (((k + 1 : ℕ) : ℚ) ^ 2 * expCoeff (truncation k) (k + 1) k -
-      expCoeff (truncation k) (k + 1) (k + 1)) / ((k + 1 : ℕ) : ℚ) := by
-    simp [series, truncation, above_degree k (k+1) (Nat.lt_succ_self k)]
-  rw [c]
-  field_simp
-  ring
-
-theorem quotient (n : ℕ) (hn : 0 < n) : ∃ z : ℤ,
-    (truncation n).coeff n / ((n : ℚ) * ((n : ℚ) + 1) / 2) = (z : ℚ) := by
-  obtain ⟨b, hcoef, z, hb⟩ := source_integrality series series_zero defining n hn
-  have ht : (2 : ℚ) * (↑(n * (n + 1) / 2) : ℚ) = (n : ℚ) * ((n : ℚ) + 1) := by
-    exact_mod_cast Nat.mul_div_cancel' (n.two_dvd_mul_add_one)
-  refine ⟨z, ?_⟩
-  have hd : 0 < (n : ℚ) * ((n : ℚ) + 1) / 2 := by positivity
-  apply (div_eq_iff hd.ne').2
-  rw [show (truncation n).coeff n = coeff n series by simp [series], hcoef, hb,
-      Int.cast_mul, Int.cast_natCast, ← ht]
-  ring
-
-end Bridge
+  let p := truncation k
+  have hp : constantCoeff (p : PowerSeries ℚ) = 0 := by
+    rw [← coeff_zero_eq_constantCoeff, ← agrees 0 k (Nat.zero_le k),
+      coeff_zero_eq_constantCoeff, series_zero]
+  have low := exp_difference series_zero hp (k+1) k (fun i hi => agrees i k hi.le)
+  have top := exp_difference series_zero hp (k+1) (k+1)
+    (fun i hi => agrees i k (by omega))
+  rw [agrees k k le_rfl, sub_self, mul_zero, sub_eq_zero, exp_poly p hp] at low
+  rw [exp_poly p hp, Polynomial.coeff_coe,
+    show p.coeff (k+1) = 0 from above_degree k _ (by omega), sub_zero] at top
+  have hc : coeff (k+1) series =
+      (((k+1 : ℕ) : ℚ)^2 * expCoeff p (k+1) k - expCoeff p (k+1) (k+1)) /
+        ((k+1 : ℕ) : ℚ) := by
+    simp [p, series, truncation, above_degree k (k+1) (Nat.lt_succ_self k)]
+  rw [eq_div_iff (by positivity : ((k+1 : ℕ) : ℚ) ≠ 0)] at hc
+  rw [Nat.succ_eq_add_one, Nat.add_sub_cancel, low]
+  linear_combination top + hc
 
 end OMA.A300589Proof
 
+open OMA.A300589Proof in
 theorem OMA.solution : type_of% @OMA.S_oeis_a300589.main := by
-  exact OMA.A300589Proof.Bridge.quotient
+  intro n hn
+  simpa only [series, PowerSeries.coeff_mk] using
+    source_integrality series series_zero defining n hn

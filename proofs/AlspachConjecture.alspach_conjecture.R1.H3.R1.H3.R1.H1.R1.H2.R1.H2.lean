@@ -1570,357 +1570,111 @@ private theorem from_certificate {n N w t q h a b : ℕ} [NeZero n] (odd : Odd n
   obtain ⟨P,ok⟩ := cert
   exact P.complete odd pairs order ok qa hb total room
 
-private theorem c6_1_1_2_0 : ∃ P : MixedPlan, P.Valid 0 6 1 1 2 := by
-  refine ⟨⟨[⟨6,8,14⟩],
-      [⟨9,12,10,11⟩],
-      [⟨13,15⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private def sq6 : ℕ → MixedPlan
+  | 1 => ⟨[⟨6,8,14⟩], [⟨9,12,10,11⟩], [⟨13,15⟩]⟩
+  | 2 => ⟨[⟨6,12,18⟩, ⟨8,9,17⟩], [⟨10,16,11,15⟩], [⟨13,14⟩]⟩
+  | 3 => ⟨[⟨6,15,21⟩, ⟨8,12,20⟩, ⟨9,10,19⟩], [⟨11,16,13,14⟩], [⟨17,18⟩]⟩
+  | 4 => ⟨[⟨6,18,24⟩, ⟨8,15,23⟩, ⟨9,13,22⟩, ⟨10,11,21⟩], [⟨16,20,17,19⟩], [⟨12,14⟩]⟩
+  | 5 => ⟨[⟨6,21,27⟩, ⟨8,18,26⟩, ⟨9,16,25⟩, ⟨10,14,24⟩, ⟨11,12,23⟩], [⟨13,22,15,20⟩], [⟨17,19⟩]⟩
+  | 6 => ⟨[⟨6,24,30⟩, ⟨8,21,29⟩, ⟨9,19,28⟩, ⟨10,17,27⟩, ⟨11,15,26⟩, ⟨12,13,25⟩], [⟨14,20,16,18⟩], [⟨22,23⟩]⟩
+  | 7 => ⟨[⟨6,27,33⟩, ⟨8,24,32⟩, ⟨9,22,31⟩, ⟨10,20,30⟩, ⟨11,18,29⟩, ⟨12,14,26⟩, ⟨13,15,28⟩], [⟨19,25,21,23⟩], [⟨16,17⟩]⟩
+  | 8 => ⟨[⟨6,30,36⟩, ⟨8,27,35⟩, ⟨9,25,34⟩, ⟨10,23,33⟩, ⟨11,21,32⟩, ⟨12,16,28⟩, ⟨13,18,31⟩, ⟨14,15,29⟩], [⟨17,22,19,20⟩], [⟨24,26⟩]⟩
+  | _ => ⟨[],[],[]⟩
 
-private theorem c6_1_0_6_0 : ∃ P : MixedPlan, P.Valid 0 6 1 0 6 := by
-  refine ⟨⟨[⟨6,8,14⟩],
-      [],
-      [⟨9,10⟩, ⟨11,12⟩, ⟨13,15⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private def h6_6 : ℕ → MixedPlan
+  | 1 => ⟨[⟨6,8,14⟩], [], [⟨9,10⟩, ⟨11,12⟩, ⟨13,15⟩]⟩
+  | 2 => ⟨[⟨6,12,18⟩, ⟨8,9,17⟩], [], [⟨10,11⟩, ⟨13,15⟩, ⟨14,16⟩]⟩
+  | 3 => ⟨[⟨6,15,21⟩, ⟨8,12,20⟩, ⟨9,10,19⟩], [], [⟨11,13⟩, ⟨14,16⟩, ⟨17,18⟩]⟩
+  | 4 => ⟨[⟨6,18,24⟩, ⟨8,15,23⟩, ⟨9,13,22⟩, ⟨10,11,21⟩], [], [⟨12,14⟩, ⟨16,17⟩, ⟨19,20⟩]⟩
+  | _ => ⟨[],[],[]⟩
 
-private theorem c6_1_0_2_23 : ∃ P : MixedPlan, P.Valid 23 6 1 0 2 := by
-  refine ⟨⟨[⟨6,8,9⟩],
-      [],
-      [⟨10,11⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private def h5_6 : ℕ → MixedPlan
+  | 1 => ⟨[⟨6,8,14⟩], [], [⟨9,10⟩, ⟨11,12⟩, ⟨13,0⟩]⟩
+  | 2 => ⟨[⟨6,8,14⟩, ⟨9,10,16⟩], [], [⟨11,12⟩, ⟨13,15⟩, ⟨17,0⟩]⟩
+  | 3 => ⟨[⟨6,8,14⟩, ⟨9,10,19⟩, ⟨11,12,18⟩], [], [⟨13,15⟩, ⟨16,17⟩, ⟨20,0⟩]⟩
+  | 4 => ⟨[⟨6,8,14⟩, ⟨9,10,19⟩, ⟨11,12,23⟩, ⟨13,16,18⟩], [], [⟨15,17⟩, ⟨20,21⟩, ⟨22,0⟩]⟩
+  | _ => ⟨[],[],[]⟩
 
-private theorem c6_1_0_3_25 : ∃ P : MixedPlan, P.Valid 25 6 1 0 3 := by
-  refine ⟨⟨[⟨6,8,11⟩],
-      [],
-      [⟨9,10⟩, ⟨12,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private def h4s_6 : ℕ → MixedPlan
+  | 1 => ⟨[⟨6,8,13⟩], [], [⟨9,10⟩, ⟨11,12⟩]⟩
+  | 2 => ⟨[⟨6,8,14⟩, ⟨9,11,13⟩], [], [⟨10,12⟩, ⟨15,16⟩]⟩
+  | 3 => ⟨[⟨6,8,14⟩, ⟨9,10,19⟩, ⟨11,12,16⟩], [], [⟨13,15⟩, ⟨17,18⟩]⟩
+  | 4 => ⟨[⟨6,8,14⟩, ⟨9,10,19⟩, ⟨11,12,22⟩, ⟨13,15,17⟩], [], [⟨16,18⟩, ⟨20,21⟩]⟩
+  | _ => ⟨[],[],[]⟩
 
-private theorem c6_1_0_4_27 : ∃ P : MixedPlan, P.Valid 27 6 1 0 4 := by
-  refine ⟨⟨[⟨6,8,13⟩],
-      [],
-      [⟨9,10⟩, ⟨11,12⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private def h4b_6 : ℕ → MixedPlan
+  | 5 => ⟨[⟨6,15,21⟩, ⟨8,17,25⟩, ⟨9,13,22⟩, ⟨10,14,24⟩, ⟨11,12,23⟩], [], [⟨16,18⟩, ⟨19,20⟩]⟩
+  | 6 => ⟨[⟨6,22,28⟩, ⟨8,16,24⟩, ⟨9,14,23⟩, ⟨10,17,27⟩, ⟨11,15,26⟩, ⟨12,13,25⟩], [], [⟨18,19⟩, ⟨20,21⟩]⟩
+  | 7 => ⟨[⟨6,25,31⟩, ⟨8,16,24⟩, ⟨9,21,30⟩, ⟨10,17,27⟩, ⟨11,18,29⟩, ⟨12,14,26⟩, ⟨13,15,28⟩], [], [⟨19,20⟩, ⟨22,23⟩]⟩
+  | 8 => ⟨[⟨6,17,23⟩, ⟨8,26,34⟩, ⟨9,24,33⟩, ⟨10,22,32⟩, ⟨11,18,29⟩, ⟨12,19,31⟩, ⟨13,15,28⟩, ⟨14,16,30⟩], [], [⟨20,21⟩, ⟨25,27⟩]⟩
+  | _ => ⟨[],[],[]⟩
 
-private theorem c6_1_0_5_29 : ∃ P : MixedPlan, P.Valid 29 6 1 0 5 := by
-  refine ⟨⟨[⟨6,8,14⟩],
-      [],
-      [⟨9,10⟩, ⟨11,12⟩, ⟨13,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private def h3_6 : ℕ → MixedPlan
+  | 1 => ⟨[⟨6,8,11⟩], [], [⟨9,10⟩, ⟨12,0⟩]⟩
+  | 2 => ⟨[⟨6,8,14⟩, ⟨9,10,12⟩], [], [⟨11,13⟩, ⟨15,0⟩]⟩
+  | 3 => ⟨[⟨6,12,18⟩, ⟨8,9,17⟩, ⟨10,11,16⟩], [], [⟨13,15⟩, ⟨14,0⟩]⟩
+  | 4 => ⟨[⟨6,15,21⟩, ⟨8,12,20⟩, ⟨9,10,19⟩, ⟨11,14,18⟩], [], [⟨13,17⟩, ⟨16,0⟩]⟩
+  | 5 => ⟨[⟨6,18,24⟩, ⟨8,15,23⟩, ⟨9,13,22⟩, ⟨10,11,21⟩, ⟨12,17,20⟩], [], [⟨14,16⟩, ⟨19,0⟩]⟩
+  | 6 => ⟨[⟨6,21,27⟩, ⟨8,18,26⟩, ⟨9,16,25⟩, ⟨10,14,24⟩, ⟨11,12,23⟩, ⟨13,20,22⟩], [], [⟨15,17⟩, ⟨19,0⟩]⟩
+  | 7 => ⟨[⟨6,24,30⟩, ⟨8,21,29⟩, ⟨9,19,28⟩, ⟨10,17,27⟩, ⟨11,15,26⟩, ⟨12,13,25⟩, ⟨16,22,23⟩], [], [⟨14,20⟩, ⟨18,0⟩]⟩
+  | 8 => ⟨[⟨6,27,33⟩, ⟨8,24,32⟩, ⟨9,22,31⟩, ⟨10,20,30⟩, ⟨11,18,29⟩, ⟨12,14,26⟩, ⟨13,15,28⟩, ⟨19,23,25⟩], [], [⟨17,21⟩, ⟨16,0⟩]⟩
+  | _ => ⟨[],[],[]⟩
 
-private theorem c6_2_1_2_0 : ∃ P : MixedPlan, P.Valid 0 6 2 1 2 := by
-  refine ⟨⟨[⟨6,12,18⟩, ⟨8,9,17⟩],
-      [⟨10,16,11,15⟩],
-      [⟨13,14⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private def h2_6 : ℕ → MixedPlan
+  | 1 => ⟨[⟨6,8,9⟩], [], [⟨10,11⟩]⟩
+  | 2 => ⟨[⟨6,9,14⟩, ⟨8,10,11⟩], [], [⟨12,13⟩]⟩
+  | 3 => ⟨[⟨6,11,17⟩, ⟨8,12,15⟩, ⟨9,10,16⟩], [], [⟨13,14⟩]⟩
+  | 4 => ⟨[⟨6,14,20⟩, ⟨8,11,19⟩, ⟨9,15,17⟩, ⟨10,13,18⟩], [], [⟨12,16⟩]⟩
+  | 5 => ⟨[⟨6,17,23⟩, ⟨8,14,22⟩, ⟨9,12,21⟩, ⟨10,18,19⟩, ⟨11,16,20⟩], [], [⟨13,15⟩]⟩
+  | 6 => ⟨[⟨6,20,26⟩, ⟨8,17,25⟩, ⟨9,15,24⟩, ⟨10,13,23⟩, ⟨12,19,22⟩, ⟨14,18,21⟩], [], [⟨11,16⟩]⟩
+  | 7 => ⟨[⟨6,23,29⟩, ⟨8,20,28⟩, ⟨9,18,27⟩, ⟨10,14,24⟩, ⟨11,15,26⟩, ⟨12,13,25⟩, ⟨16,21,22⟩], [], [⟨17,19⟩]⟩
+  | 8 => ⟨[⟨6,26,32⟩, ⟨8,23,31⟩, ⟨9,21,30⟩, ⟨10,19,29⟩, ⟨11,13,24⟩, ⟨12,15,27⟩, ⟨17,20,28⟩, ⟨18,22,25⟩], [], [⟨14,16⟩]⟩
+  | _ => ⟨[],[],[]⟩
 
-private theorem c6_2_0_6_0 : ∃ P : MixedPlan, P.Valid 0 6 2 0 6 := by
-  refine ⟨⟨[⟨6,12,18⟩, ⟨8,9,17⟩],
-      [],
-      [⟨10,11⟩, ⟨13,15⟩, ⟨14,16⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private theorem c6sq (t : ℕ) (ht : 1 ≤ t) (h8 : t ≤ 8) :
+    ∃ P : MixedPlan, P.Valid 0 6 t 1 2 :=
+  ⟨sq6 t, MixedPlan.valid_of_check (by interval_cases t <;> decide +kernel)⟩
 
-private theorem c6_2_0_2_29 : ∃ P : MixedPlan, P.Valid 29 6 2 0 2 := by
-  refine ⟨⟨[⟨6,9,14⟩, ⟨8,10,11⟩],
-      [],
-      [⟨12,13⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private theorem c6h6 (t : ℕ) (ht : 1 ≤ t) (h4 : t ≤ 4) :
+    ∃ P : MixedPlan, P.Valid 0 6 t 0 6 :=
+  ⟨h6_6 t, MixedPlan.valid_of_check (by interval_cases t <;> decide +kernel)⟩
 
-private theorem c6_2_0_3_31 : ∃ P : MixedPlan, P.Valid 31 6 2 0 3 := by
-  refine ⟨⟨[⟨6,8,14⟩, ⟨9,10,12⟩],
-      [],
-      [⟨11,13⟩, ⟨15,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private theorem c6h5 (t : ℕ) (ht : 1 ≤ t) (h4 : t ≤ 4) :
+    ∃ P : MixedPlan, P.Valid (23+6*t) 6 t 0 5 :=
+  ⟨h5_6 t, MixedPlan.valid_of_check (by interval_cases t <;> decide +kernel)⟩
 
-private theorem c6_2_0_4_33 : ∃ P : MixedPlan, P.Valid 33 6 2 0 4 := by
-  refine ⟨⟨[⟨6,8,14⟩, ⟨9,11,13⟩],
-      [],
-      [⟨10,12⟩, ⟨15,16⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private theorem c6h4s (t : ℕ) (ht : 1 ≤ t) (h4 : t ≤ 4) :
+    ∃ P : MixedPlan, P.Valid (21+6*t) 6 t 0 4 :=
+  ⟨h4s_6 t, MixedPlan.valid_of_check (by interval_cases t <;> decide +kernel)⟩
 
-private theorem c6_2_0_5_35 : ∃ P : MixedPlan, P.Valid 35 6 2 0 5 := by
-  refine ⟨⟨[⟨6,8,14⟩, ⟨9,10,16⟩],
-      [],
-      [⟨11,12⟩, ⟨13,15⟩, ⟨17,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private theorem c6h4b (t : ℕ) (h5 : 5 ≤ t) (h8 : t ≤ 8) :
+    ∃ P : MixedPlan, P.Valid 0 6 t 0 4 :=
+  ⟨h4b_6 t, MixedPlan.valid_of_check (by interval_cases t <;> decide +kernel)⟩
 
-private theorem c6_3_1_2_0 : ∃ P : MixedPlan, P.Valid 0 6 3 1 2 := by
-  refine ⟨⟨[⟨6,15,21⟩, ⟨8,12,20⟩, ⟨9,10,19⟩],
-      [⟨11,16,13,14⟩],
-      [⟨17,18⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private theorem c6h3 (t : ℕ) (ht : 1 ≤ t) (h8 : t ≤ 8) :
+    ∃ P : MixedPlan, P.Valid (19+6*t) 6 t 0 3 :=
+  ⟨h3_6 t, MixedPlan.valid_of_check (by interval_cases t <;> decide +kernel)⟩
 
-private theorem c6_3_0_6_0 : ∃ P : MixedPlan, P.Valid 0 6 3 0 6 := by
-  refine ⟨⟨[⟨6,15,21⟩, ⟨8,12,20⟩, ⟨9,10,19⟩],
-      [],
-      [⟨11,13⟩, ⟨14,16⟩, ⟨17,18⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
+private theorem c6h2 (t : ℕ) (ht : 1 ≤ t) (h8 : t ≤ 8) :
+    ∃ P : MixedPlan, P.Valid (17+6*t) 6 t 0 2 :=
+  ⟨h2_6 t, MixedPlan.valid_of_check (by interval_cases t <;> decide +kernel)⟩
 
-private theorem c6_3_0_2_35 : ∃ P : MixedPlan, P.Valid 35 6 3 0 2 := by
-  refine ⟨⟨[⟨6,11,17⟩, ⟨8,12,15⟩, ⟨9,10,16⟩],
-      [],
-      [⟨13,14⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_3_0_3_37 : ∃ P : MixedPlan, P.Valid 37 6 3 0 3 := by
-  refine ⟨⟨[⟨6,12,18⟩, ⟨8,9,17⟩, ⟨10,11,16⟩],
-      [],
-      [⟨13,15⟩, ⟨14,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_3_0_4_39 : ∃ P : MixedPlan, P.Valid 39 6 3 0 4 := by
-  refine ⟨⟨[⟨6,8,14⟩, ⟨9,10,19⟩, ⟨11,12,16⟩],
-      [],
-      [⟨13,15⟩, ⟨17,18⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_3_0_5_41 : ∃ P : MixedPlan, P.Valid 41 6 3 0 5 := by
-  refine ⟨⟨[⟨6,8,14⟩, ⟨9,10,19⟩, ⟨11,12,18⟩],
-      [],
-      [⟨13,15⟩, ⟨16,17⟩, ⟨20,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_4_1_2_0 : ∃ P : MixedPlan, P.Valid 0 6 4 1 2 := by
-  refine ⟨⟨[⟨6,18,24⟩, ⟨8,15,23⟩, ⟨9,13,22⟩, ⟨10,11,21⟩],
-      [⟨16,20,17,19⟩],
-      [⟨12,14⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_4_0_6_0 : ∃ P : MixedPlan, P.Valid 0 6 4 0 6 := by
-  refine ⟨⟨[⟨6,18,24⟩, ⟨8,15,23⟩, ⟨9,13,22⟩, ⟨10,11,21⟩],
-      [],
-      [⟨12,14⟩, ⟨16,17⟩, ⟨19,20⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_4_0_2_41 : ∃ P : MixedPlan, P.Valid 41 6 4 0 2 := by
-  refine ⟨⟨[⟨6,14,20⟩, ⟨8,11,19⟩, ⟨9,15,17⟩, ⟨10,13,18⟩],
-      [],
-      [⟨12,16⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_4_0_3_43 : ∃ P : MixedPlan, P.Valid 43 6 4 0 3 := by
-  refine ⟨⟨[⟨6,15,21⟩, ⟨8,12,20⟩, ⟨9,10,19⟩, ⟨11,14,18⟩],
-      [],
-      [⟨13,17⟩, ⟨16,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_4_0_4_45 : ∃ P : MixedPlan, P.Valid 45 6 4 0 4 := by
-  refine ⟨⟨[⟨6,8,14⟩, ⟨9,10,19⟩, ⟨11,12,22⟩, ⟨13,15,17⟩],
-      [],
-      [⟨16,18⟩, ⟨20,21⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_4_0_5_47 : ∃ P : MixedPlan, P.Valid 47 6 4 0 5 := by
-  refine ⟨⟨[⟨6,8,14⟩, ⟨9,10,19⟩, ⟨11,12,23⟩, ⟨13,16,18⟩],
-      [],
-      [⟨15,17⟩, ⟨20,21⟩, ⟨22,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_5_1_2_0 : ∃ P : MixedPlan, P.Valid 0 6 5 1 2 := by
-  refine ⟨⟨[⟨6,21,27⟩, ⟨8,18,26⟩, ⟨9,16,25⟩, ⟨10,14,24⟩, ⟨11,12,23⟩],
-      [⟨13,22,15,20⟩],
-      [⟨17,19⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_5_0_4_0 : ∃ P : MixedPlan, P.Valid 0 6 5 0 4 := by
-  refine ⟨⟨[⟨6,15,21⟩, ⟨8,17,25⟩, ⟨9,13,22⟩, ⟨10,14,24⟩, ⟨11,12,23⟩],
-      [],
-      [⟨16,18⟩, ⟨19,20⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_5_0_2_47 : ∃ P : MixedPlan, P.Valid 47 6 5 0 2 := by
-  refine ⟨⟨[⟨6,17,23⟩, ⟨8,14,22⟩, ⟨9,12,21⟩, ⟨10,18,19⟩, ⟨11,16,20⟩],
-      [],
-      [⟨13,15⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_5_0_3_49 : ∃ P : MixedPlan, P.Valid 49 6 5 0 3 := by
-  refine ⟨⟨[⟨6,18,24⟩, ⟨8,15,23⟩, ⟨9,13,22⟩, ⟨10,11,21⟩, ⟨12,17,20⟩],
-      [],
-      [⟨14,16⟩, ⟨19,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_6_1_2_0 : ∃ P : MixedPlan, P.Valid 0 6 6 1 2 := by
-  refine ⟨⟨[⟨6,24,30⟩, ⟨8,21,29⟩, ⟨9,19,28⟩, ⟨10,17,27⟩, ⟨11,15,26⟩, ⟨12,13,25⟩],
-      [⟨14,20,16,18⟩],
-      [⟨22,23⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_6_0_4_0 : ∃ P : MixedPlan, P.Valid 0 6 6 0 4 := by
-  refine ⟨⟨[⟨6,22,28⟩, ⟨8,16,24⟩, ⟨9,14,23⟩, ⟨10,17,27⟩, ⟨11,15,26⟩, ⟨12,13,25⟩],
-      [],
-      [⟨18,19⟩, ⟨20,21⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_6_0_2_53 : ∃ P : MixedPlan, P.Valid 53 6 6 0 2 := by
-  refine ⟨⟨[⟨6,20,26⟩, ⟨8,17,25⟩, ⟨9,15,24⟩, ⟨10,13,23⟩, ⟨12,19,22⟩, ⟨14,18,21⟩],
-      [],
-      [⟨11,16⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_6_0_3_55 : ∃ P : MixedPlan, P.Valid 55 6 6 0 3 := by
-  refine ⟨⟨[⟨6,21,27⟩, ⟨8,18,26⟩, ⟨9,16,25⟩, ⟨10,14,24⟩, ⟨11,12,23⟩, ⟨13,20,22⟩],
-      [],
-      [⟨15,17⟩, ⟨19,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_7_1_2_0 : ∃ P : MixedPlan, P.Valid 0 6 7 1 2 := by
-  refine ⟨⟨[⟨6,27,33⟩, ⟨8,24,32⟩, ⟨9,22,31⟩, ⟨10,20,30⟩, ⟨11,18,29⟩, ⟨12,14,26⟩, ⟨13,15,28⟩],
-      [⟨19,25,21,23⟩],
-      [⟨16,17⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_7_0_4_0 : ∃ P : MixedPlan, P.Valid 0 6 7 0 4 := by
-  refine ⟨⟨[⟨6,25,31⟩, ⟨8,16,24⟩, ⟨9,21,30⟩, ⟨10,17,27⟩, ⟨11,18,29⟩, ⟨12,14,26⟩, ⟨13,15,28⟩],
-      [],
-      [⟨19,20⟩, ⟨22,23⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_7_0_2_59 : ∃ P : MixedPlan, P.Valid 59 6 7 0 2 := by
-  refine ⟨⟨[⟨6,23,29⟩, ⟨8,20,28⟩, ⟨9,18,27⟩, ⟨10,14,24⟩, ⟨11,15,26⟩, ⟨12,13,25⟩, ⟨16,21,22⟩],
-      [],
-      [⟨17,19⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_7_0_3_61 : ∃ P : MixedPlan, P.Valid 61 6 7 0 3 := by
-  refine ⟨⟨[⟨6,24,30⟩, ⟨8,21,29⟩, ⟨9,19,28⟩, ⟨10,17,27⟩, ⟨11,15,26⟩, ⟨12,13,25⟩, ⟨16,22,23⟩],
-      [],
-      [⟨14,20⟩, ⟨18,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_8_1_2_0 : ∃ P : MixedPlan, P.Valid 0 6 8 1 2 := by
-  refine ⟨⟨[⟨6,30,36⟩, ⟨8,27,35⟩, ⟨9,25,34⟩, ⟨10,23,33⟩, ⟨11,21,32⟩, ⟨12,16,28⟩, ⟨13,18,31⟩, ⟨14,15,29⟩],
-      [⟨17,22,19,20⟩],
-      [⟨24,26⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_8_0_4_0 : ∃ P : MixedPlan, P.Valid 0 6 8 0 4 := by
-  refine ⟨⟨[⟨6,17,23⟩, ⟨8,26,34⟩, ⟨9,24,33⟩, ⟨10,22,32⟩, ⟨11,18,29⟩, ⟨12,19,31⟩, ⟨13,15,28⟩, ⟨14,16,30⟩],
-      [],
-      [⟨20,21⟩, ⟨25,27⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_8_0_2_65 : ∃ P : MixedPlan, P.Valid 65 6 8 0 2 := by
-  refine ⟨⟨[⟨6,26,32⟩, ⟨8,23,31⟩, ⟨9,21,30⟩, ⟨10,19,29⟩, ⟨11,13,24⟩, ⟨12,15,27⟩, ⟨17,20,28⟩, ⟨18,22,25⟩],
-      [],
-      [⟨14,16⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem c6_8_0_3_67 : ∃ P : MixedPlan, P.Valid 67 6 8 0 3 := by
-  refine ⟨⟨[⟨6,27,33⟩, ⟨8,24,32⟩, ⟨9,22,31⟩, ⟨10,20,30⟩, ⟨11,18,29⟩, ⟨12,14,26⟩, ⟨13,15,28⟩, ⟨19,23,25⟩],
-      [],
-      [⟨17,21⟩, ⟨16,0⟩]⟩,MixedPlan.valid_of_check ?_⟩
-  decide +kernel
-
-private theorem short6_1 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
-    (q h : ℕ) (hh : 2 ≤ h) (total : 6+3*1+4*q+h=n/2)
-    (exc : ¬ Exceptional n 6 1 h) (extra : 6=8 → q=0 ∧ h=2 ∧ 1≠1 ∧ 1≠2) :
-    Realizes (Circulant n (jumps 6))ᶜ (bulk n 1 q 0 h) := by
+private theorem short6 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
+    (t q h : ℕ) (ht : 1 ≤ t) (h8 : t ≤ 8) (hh : 2 ≤ h)
+    (total : 6+3*t+4*q+h=n/2) (exc : ¬ Exceptional n 6 t h) :
+    Realizes (Circulant n (jumps 6))ᶜ (bulk n t q 0 h) := by
   by_cases squares : 1 ≤ q
-  · exact from_certificate odd pairs c6_1_1_2_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show q=0 by omega) with rfl
-  by_cases tails : 6 ≤ h
-  · exact from_certificate odd pairs c6_1_0_6_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show h=2 ∨ h=3 ∨ h=4 ∨ h=5 by omega) with rfl|rfl|rfl|rfl
-  · exact from_certificate odd pairs c6_1_0_2_23 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_1_0_3_25 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_1_0_4_27 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_1_0_5_29 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-
-private theorem short6_2 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
-    (q h : ℕ) (hh : 2 ≤ h) (total : 6+3*2+4*q+h=n/2)
-    (exc : ¬ Exceptional n 6 2 h) (extra : 6=8 → q=0 ∧ h=2 ∧ 2≠1 ∧ 2≠2) :
-    Realizes (Circulant n (jumps 6))ᶜ (bulk n 2 q 0 h) := by
-  by_cases squares : 1 ≤ q
-  · exact from_certificate odd pairs c6_2_1_2_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show q=0 by omega) with rfl
-  by_cases tails : 6 ≤ h
-  · exact from_certificate odd pairs c6_2_0_6_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show h=2 ∨ h=3 ∨ h=4 ∨ h=5 by omega) with rfl|rfl|rfl|rfl
-  · exact from_certificate odd pairs c6_2_0_2_29 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_2_0_3_31 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_2_0_4_33 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_2_0_5_35 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-
-private theorem short6_3 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
-    (q h : ℕ) (hh : 2 ≤ h) (total : 6+3*3+4*q+h=n/2)
-    (exc : ¬ Exceptional n 6 3 h) (extra : 6=8 → q=0 ∧ h=2 ∧ 3≠1 ∧ 3≠2) :
-    Realizes (Circulant n (jumps 6))ᶜ (bulk n 3 q 0 h) := by
-  by_cases squares : 1 ≤ q
-  · exact from_certificate odd pairs c6_3_1_2_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show q=0 by omega) with rfl
-  by_cases tails : 6 ≤ h
-  · exact from_certificate odd pairs c6_3_0_6_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show h=2 ∨ h=3 ∨ h=4 ∨ h=5 by omega) with rfl|rfl|rfl|rfl
-  · exact from_certificate odd pairs c6_3_0_2_35 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_3_0_3_37 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_3_0_4_39 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_3_0_5_41 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-
-private theorem short6_4 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
-    (q h : ℕ) (hh : 2 ≤ h) (total : 6+3*4+4*q+h=n/2)
-    (exc : ¬ Exceptional n 6 4 h) (extra : 6=8 → q=0 ∧ h=2 ∧ 4≠1 ∧ 4≠2) :
-    Realizes (Circulant n (jumps 6))ᶜ (bulk n 4 q 0 h) := by
-  by_cases squares : 1 ≤ q
-  · exact from_certificate odd pairs c6_4_1_2_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show q=0 by omega) with rfl
-  by_cases tails : 6 ≤ h
-  · exact from_certificate odd pairs c6_4_0_6_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show h=2 ∨ h=3 ∨ h=4 ∨ h=5 by omega) with rfl|rfl|rfl|rfl
-  · exact from_certificate odd pairs c6_4_0_2_41 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_4_0_3_43 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_4_0_4_45 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_4_0_5_47 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-
-private theorem short6_5 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
-    (q h : ℕ) (hh : 2 ≤ h) (total : 6+3*5+4*q+h=n/2)
-    (exc : ¬ Exceptional n 6 5 h) (extra : 6=8 → q=0 ∧ h=2 ∧ 5≠1 ∧ 5≠2) :
-    Realizes (Circulant n (jumps 6))ᶜ (bulk n 5 q 0 h) := by
-  by_cases squares : 1 ≤ q
-  · exact from_certificate odd pairs c6_5_1_2_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show q=0 by omega) with rfl
-  by_cases tails : 4 ≤ h
-  · exact from_certificate odd pairs c6_5_0_4_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show h=2 ∨ h=3 by omega) with rfl|rfl
-  · exact from_certificate odd pairs c6_5_0_2_47 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_5_0_3_49 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-
-private theorem short6_6 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
-    (q h : ℕ) (hh : 2 ≤ h) (total : 6+3*6+4*q+h=n/2)
-    (exc : ¬ Exceptional n 6 6 h) (extra : 6=8 → q=0 ∧ h=2 ∧ 6≠1 ∧ 6≠2) :
-    Realizes (Circulant n (jumps 6))ᶜ (bulk n 6 q 0 h) := by
-  by_cases squares : 1 ≤ q
-  · exact from_certificate odd pairs c6_6_1_2_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show q=0 by omega) with rfl
-  by_cases tails : 4 ≤ h
-  · exact from_certificate odd pairs c6_6_0_4_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show h=2 ∨ h=3 by omega) with rfl|rfl
-  · exact from_certificate odd pairs c6_6_0_2_53 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_6_0_3_55 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-
-private theorem short6_7 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
-    (q h : ℕ) (hh : 2 ≤ h) (total : 6+3*7+4*q+h=n/2)
-    (exc : ¬ Exceptional n 6 7 h) (extra : 6=8 → q=0 ∧ h=2 ∧ 7≠1 ∧ 7≠2) :
-    Realizes (Circulant n (jumps 6))ᶜ (bulk n 7 q 0 h) := by
-  by_cases squares : 1 ≤ q
-  · exact from_certificate odd pairs c6_7_1_2_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show q=0 by omega) with rfl
-  by_cases tails : 4 ≤ h
-  · exact from_certificate odd pairs c6_7_0_4_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show h=2 ∨ h=3 by omega) with rfl|rfl
-  · exact from_certificate odd pairs c6_7_0_2_59 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_7_0_3_61 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-
-private theorem short6_8 {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
-    (q h : ℕ) (hh : 2 ≤ h) (total : 6+3*8+4*q+h=n/2)
-    (exc : ¬ Exceptional n 6 8 h) (extra : 6=8 → q=0 ∧ h=2 ∧ 8≠1 ∧ 8≠2) :
-    Realizes (Circulant n (jumps 6))ᶜ (bulk n 8 q 0 h) := by
-  by_cases squares : 1 ≤ q
-  · exact from_certificate odd pairs c6_8_1_2_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show q=0 by omega) with rfl
-  by_cases tails : 4 ≤ h
-  · exact from_certificate odd pairs c6_8_0_4_0 (Or.inl rfl) (by omega) (by omega) total (by decide)
-  rcases (show h=2 ∨ h=3 by omega) with rfl|rfl
-  · exact from_certificate odd pairs c6_8_0_2_65 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
-  · exact from_certificate odd pairs c6_8_0_3_67 (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by decide)
+  · exact from_certificate odd pairs (c6sq t ht h8) (Or.inl rfl) (by omega) (by omega) total (by omega)
+  rcases (show q = 0 by omega) with rfl
+  rcases (show h = 2 ∨ h = 3 ∨ 4 ≤ h by omega) with rfl|rfl|h4
+  · exact from_certificate odd pairs (c6h2 t ht h8) (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by omega)
+  · exact from_certificate odd pairs (c6h3 t ht h8) (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by omega)
+  by_cases small : t ≤ 4
+  · rcases (show h = 4 ∨ h = 5 ∨ 6 ≤ h by omega) with rfl|rfl|h6
+    · exact from_certificate odd pairs (c6h4s t ht small) (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by omega)
+    · exact from_certificate odd pairs (c6h5 t ht small) (Or.inr (by obtain ⟨z,hz⟩ := odd; omega)) (by omega) (by omega) total (by omega)
+    · exact from_certificate odd pairs (c6h6 t ht small) (Or.inl rfl) (by omega) (by omega) total (by omega)
+  · exact from_certificate odd pairs (c6h4b t (by omega) h8) (Or.inl rfl) (by omega) (by omega) total (by omega)
 
 theorem realizes {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
     (w t q h : ℕ) (hw : 6 ≤ w) (up : w ≤ 6) (ht : 0 < t) (short : t ≤ 2*w-4) (hh : 2 ≤ h)
@@ -1928,15 +1682,15 @@ theorem realizes {n : ℕ} [NeZero n] (odd : Odd n) (pairs : ConsecutivePairs n)
     (extra : w=8 → q=0 ∧ h=2 ∧ t≠1 ∧ t≠2) :
     Realizes (Circulant n (jumps w))ᶜ (bulk n t q 0 h) := by
   interval_cases w
-  · rcases (show t=1 ∨ t=2 ∨ t=3 ∨ t=4 ∨ t=5 ∨ t=6 ∨ t=7 ∨ t=8 by omega) with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
-    · exact short6_1 odd pairs q h hh total exc extra
-    · exact short6_2 odd pairs q h hh total exc extra
-    · exact short6_3 odd pairs q h hh total exc extra
-    · exact short6_4 odd pairs q h hh total exc extra
-    · exact short6_5 odd pairs q h hh total exc extra
-    · exact short6_6 odd pairs q h hh total exc extra
-    · exact short6_7 odd pairs q h hh total exc extra
-    · exact short6_8 odd pairs q h hh total exc extra
+  rcases (show t=1 ∨ t=2 ∨ t=3 ∨ t=4 ∨ t=5 ∨ t=6 ∨ t=7 ∨ t=8 by omega) with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+  · exact short6 odd pairs 1 q h (by omega) (by omega) hh total exc
+  · exact short6 odd pairs 2 q h (by omega) (by omega) hh total exc
+  · exact short6 odd pairs 3 q h (by omega) (by omega) hh total exc
+  · exact short6 odd pairs 4 q h (by omega) (by omega) hh total exc
+  · exact short6 odd pairs 5 q h (by omega) (by omega) hh total exc
+  · exact short6 odd pairs 6 q h (by omega) (by omega) hh total exc
+  · exact short6 odd pairs 7 q h (by omega) (by omega) hh total exc
+  · exact short6 odd pairs 8 q h (by omega) (by omega) hh total exc
 
 end TwoHams.MixedSmall
 end

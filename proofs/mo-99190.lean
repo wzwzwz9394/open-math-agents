@@ -3,32 +3,25 @@ import Mathlib
 open OMA.S_mo_99190 OMA.S_mo_99190.Tree
 
 private theorem posLeaves (t : Tree) : 0 < leaves t := by
-  induction t with
-  | leaf => decide
-  | node l r hl hr => simp only [leaves]; omega
+  induction t <;> simp [leaves]
+  omega
 
 private theorem boundedShape (t : Tree) (d : ℕ) (hd : leaves t ≤ d) : t ∈ shapes d := by
   induction t generalizing d with
   | leaf => cases d <;> simp [shapes]
   | node l r il ir =>
-    have pl := posLeaves l
-    have pr := posLeaves r
+    have := posLeaves l
+    have := posLeaves r
     simp only [leaves] at hd
     cases d with
     | zero => omega
-    | succ d =>
-      apply List.mem_cons_of_mem
-      exact List.mem_flatMap.mpr ⟨l, il d (by omega), List.mem_map.mpr ⟨r, ir d (by omega), rfl⟩⟩
+    | succ d => exact List.mem_cons_of_mem _ (List.mem_flatMap.2 ⟨l, il d (by omega), List.mem_map.2 ⟨r, ir d (by omega), rfl⟩⟩)
 
 private theorem bestSpec (xs : List Cost) (n : ℕ) : cheapest xs ≤ (n : Cost) ↔ ∃ x ∈ xs, x ≤ (n : Cost) := by
-  induction xs with
-  | nil => simp [cheapest]
-  | cons x xs ih => simp [cheapest, ih]
+  induction xs <;> simp [cheapest, *]
 
 private theorem worstSpec (xs : List Cost) (n : ℕ) : worst xs ≤ (n : Cost) ↔ ∀ x ∈ xs, x ≤ (n : Cost) := by
-  induction xs with
-  | nil => simp [worst]
-  | cons x xs ih => simp [worst, ih]
+  induction xs <;> simp [worst, *]
 
 private theorem afford (c n : ℕ) (v : Cost) : (c : Cost) + v ≤ (n : Cost) ↔ c ≤ n ∧ v ≤ ((n-c : ℕ) : Cost) := by
   induction v using WithTop.recTopCoe with

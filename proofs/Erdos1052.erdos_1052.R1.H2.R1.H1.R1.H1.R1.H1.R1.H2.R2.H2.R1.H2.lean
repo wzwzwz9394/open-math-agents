@@ -1,4 +1,6 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H1_R1_H2_R2_H2_R1
+set_option maxHeartbeats 0 in
+section
 
 /-! The absence of 11 forces two explicit dyadic searches. Window generation
 and its original soundness proof are adapted from aroth01, PR 46524.
@@ -13,7 +15,6 @@ namespace X1WindowSeed
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (facts path_bound tail_bound exists_child two_mul_le B_step B_anti
   B_nonneg one_add_le_B kernel_balance_one two_pow_of_no_odd_prime five_dvd_two_pow_add_one
   three_dvd_two_pow_add_one prime_dvd_prime_pow)
-
 
 -- Section 1. The checks, as functions that the kernel evaluates. They are written with the kernel's own
 -- arithmetic on numerals (`Nat.mul`, `Nat.beq`, ...) and avoid `Nat.log2`.
@@ -178,7 +179,6 @@ theorem gen_nil (N w pw : ℕ) (acc : List ℕ) : gen N [] w pw acc =
 theorem gen_cons (N : ℕ) (e : ℕ × ℕ) (t : List (ℕ × ℕ)) (w pw : ℕ) (acc : List ℕ) : gen N (e :: t) w pw acc =
     cond (Nat.ble (e.1 * w) N) (gen N t (e.1 * w) (stepP N (e.1 * w) e.2 pw) (gen N t w pw acc))
       (gen N t w pw acc) := rfl
-theorem genZ_zero (N : ℕ) (OQ : List (ℕ × ℕ)) (S w pw : ℕ) (acc : List ℕ) : genZ N OQ S 0 w pw acc = acc := rfl
 theorem genZ_succ (N : ℕ) (OQ : List (ℕ × ℕ)) (S k w pw : ℕ) (acc : List ℕ) : genZ N OQ S (k + 1) w pw acc =
     cond (Nat.ble w N && !(Nat.beq (w * S % 3 ^ 8) 0))
       (genZ N OQ S k (3 * w) (stepP N (3 * w) 2 pw) (gen N OQ w pw acc)) acc := rfl
@@ -1420,52 +1420,17 @@ theorem inv_root {m : ℕ} {P : Finset ℕ} (C : Ctx P m) {X : List ℕ} {N fu :
     rw [pow_succ] at h1
     omega
 
-
 end X1WindowSeed
 
 namespace X1WindowReduced
+open X1WindowSeed (PRIM powMod comp memB stepP gen isBad dead firstLive keepO keepGe upOkA advN advP advFu eqL eqP isHole powMod_zero powMod_succ comp_eq memB_cons stepP_eq gen_nil gen_cons dead_eq firstLive_cons keepO_cons keepGe_cons upOkA_eq advN_eq advP_eq advFu_eq beq_false_iff ble_false blt_false succProd powMod_eq prim_coprime not_comp memB_iff firstLive_none firstLive_some mem_keepO mem_keepGe eqL_eq eqP_eq isHole_mem dvd_of_primes succProd_cons succProd_eq prod_eq prod_mul_dvd pow_unique stepP_inv acc_sub_gen gen_bounds mem_gen weight_list)
 
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (facts path_bound tail_bound exists_child two_mul_le B_step B_anti
   B_nonneg one_add_le_B kernel_balance_one two_pow_of_no_odd_prime five_dvd_two_pow_add_one
   three_dvd_two_pow_add_one prime_dvd_prime_pow)
 
-
 -- Section 1. The checks, as functions that the kernel evaluates. They are written with the kernel's own
 -- arithmetic on numerals (`Nat.mul`, `Nat.beq`, ...) and avoid `Nat.log2`.
-
-/-- The product of the odd primes up to 47. -/
-def PRIM : ℕ := 307444891294245705
-
-/-- `powMod v f b e` is `b ^ e % v` when `e < 256 ^ f` (eight bits of the exponent at a time). -/
-def powMod (v : ℕ) : ℕ → ℕ → ℕ → ℕ
-  | 0, _, _ => Nat.mod 1 v
-  | Nat.succ f, b, e => Nat.mod (Nat.mul (Nat.pow (powMod v f b (Nat.div e 256)) 256) (Nat.pow b (Nat.mod e 256))) v
-
-/-- A certificate that `v` is not prime: a prime factor up to 47 (for `v > 47`), or the failure of Fermat's test
-to the base 3. -/
-def comp (fu v : ℕ) : Bool :=
-  or (and (Nat.blt 47 v) (not (Nat.beq (Nat.gcd v PRIM) 1)))
-    (and (Nat.blt 3 v) (not (Nat.beq (powMod v fu 3 (Nat.sub v 1)) 1)))
-
-/-- Membership in a list of numbers. -/
-def memB (v : ℕ) : List ℕ → Bool
-  | [] => false
-  | x :: t => or (Nat.beq v x) (memB v t)
-
-/-- From the power of two `pw` that brings `w` into `(N, 2 * N]`, the one for `cw = c * w`, where `pc` is the power
-of two with `pc ≤ c < 2 * pc`. -/
-def stepP (N cw pc pw : ℕ) : ℕ :=
-  cond (Nat.ble (Nat.mul (Nat.div pw pc) cw) (Nat.mul 2 N)) (Nat.div pw pc) (Nat.div (Nat.div pw pc) 2)
-
-/-- The candidates `2 ^ i * (w * d) - 1` of the window `(N, 2 * N)`, for the products `d` of the first components
-of a sublist; `pw` is the power of two for `w`. -/
-def gen (N : ℕ) : List (ℕ × ℕ) → ℕ → ℕ → List ℕ → List ℕ
-  | [], w, pw, acc =>
-    cond (and (Nat.blt N (Nat.mul pw w)) (Nat.blt (Nat.mul pw w) (Nat.mul 2 N))) (Nat.sub (Nat.mul pw w) 1 :: acc) acc
-  | e :: t, w, pw, acc =>
-    cond (Nat.ble (Nat.mul e.1 w) N)
-      (gen N t (Nat.mul e.1 w) (stepP N (Nat.mul e.1 w) e.2 pw) (gen N t w pw acc))
-      (gen N t w pw acc)
 
 /-- The same for `w`, `3 * w`, `3 ^ 2 * w`, ... as long as the ledger allows the power of `3`. -/
 def genZ (N : ℕ) (OQ : List (ℕ × ℕ)) (S : ℕ) : ℕ → ℕ → ℕ → List ℕ → List ℕ
@@ -1474,23 +1439,6 @@ def genZ (N : ℕ) (OQ : List (ℕ × ℕ)) (S : ℕ) : ℕ → ℕ → ℕ → 
     cond (and (Nat.ble w N) (not (Nat.beq (Nat.mod (Nat.mul w S) (Nat.pow 3 7)) 0)))
       (genZ N OQ S k (Nat.mul 3 w) (stepP N (Nat.mul 3 w) 2 pw) (gen N OQ w pw acc))
       acc
-
-/-- The numbers known not to be simple primes of `n`. -/
-def isBad (v : ℕ) : Bool := Nat.beq v 3
-
-/-- A candidate that needs no attention: certainly not prime, known not to be a simple prime, or one of the listed
-members. -/
-def dead (fu : ℕ) (F : List ℕ) (v : ℕ) : Bool := or (comp fu v) (or (isBad v) (memB v F))
-
-/-- The first member of the list that is not dead, with the members after it. -/
-def firstLive (fu : ℕ) (F : List ℕ) : List ℕ → Option (ℕ × List ℕ)
-  | [] => none
-  | v :: r => cond (dead fu F v) (firstLive fu F r) (some (v, r))
-
-/-- The open members that do not divide `y1`. -/
-def keepO (y1 : ℕ) : List (ℕ × ℕ) → List (ℕ × ℕ)
-  | [] => []
-  | e :: t => cond (Nat.beq (Nat.mod y1 e.1) 0) (keepO y1 t) (e :: keepO y1 t)
 
 /-- The primes known to divide no `p + 1`. -/
 def isClosed (y : ℕ) : Bool := or (Nat.beq y 547) (Nat.beq y 547)
@@ -1508,14 +1456,6 @@ def keepR (y D S2 : ℕ) : List ℕ → List ℕ
         (not (Nat.beq (Nat.mod (Nat.mul (Nat.succ v) S2) (Nat.pow 3 7)) 0))))
       (v :: keepR y D S2 t) (keepR y D S2 t)
 
-/-- The members that are at least `N`. -/
-def keepGe (N : ℕ) : List ℕ → List ℕ
-  | [] => []
-  | x :: t => cond (Nat.ble N x) (x :: keepGe N t) (keepGe N t)
-
-/-- The weight of the known members alone is already too large. -/
-def upOkA (Pi S : ℕ) : Bool := Nat.ble (Nat.mul (Nat.mul 2 2187) Pi) (Nat.mul 2188 S)
-
 /-- `ledgerGo S k r`: the first `t ≥ r` with `3 ^ (8)` dividing `3 ^ (t + 1) * S`, at most `r + k`. -/
 def ledgerGo (S : ℕ) : ℕ → ℕ → ℕ
   | 0, r => r
@@ -1532,33 +1472,6 @@ def lowOkA (OQ : List (ℕ × ℕ)) (S Pi N : ℕ) : Bool :=
         (Nat.pow (Nat.succ N) (Nat.succ (Nat.add (List.length OQ) (ledgerLeftA S)))))
       (Nat.mul (Nat.mul (Nat.mul (Nat.mul (Nat.mul 2 (Nat.pow 2 33)) 2187) Pi)
         (Nat.pow (Nat.sub N 1) (Nat.add (List.length OQ) (ledgerLeftA S)))) (Nat.sub N 3)))
-
-/-- The next window starts at `2 * N - 1`. -/
-def advN (N : ℕ) : ℕ := Nat.sub (Nat.mul 2 N) 1
-/-- The power of two of the next window. -/
-def advP (PN N' : ℕ) : ℕ := cond (Nat.ble (Nat.mul 2 PN) N') (Nat.mul 2 PN) PN
-/-- The number of steps of the Fermat test in the next window. -/
-def advFu (fu N' : ℕ) : ℕ := cond (Nat.ble (Nat.mul 2 N') (Nat.pow 256 fu)) fu (Nat.succ fu)
-
-/-- Equality of lists of numbers. -/
-def eqL : List ℕ → List ℕ → Bool
-  | [], [] => true
-  | a :: s, b :: t => and (Nat.beq a b) (eqL s t)
-  | _, _ => false
-
-/-- Equality of lists of pairs of numbers. -/
-def eqP : List (ℕ × ℕ) → List (ℕ × ℕ) → Bool
-  | [], [] => true
-  | a :: s, b :: t => and (Nat.beq a.1 b.1) (and (Nat.beq a.2 b.2) (eqP s t))
-  | _, _ => false
-
-/-- Is the state at the start of a window one of the listed states (proved by another evaluation)? -/
-def isHole : List (ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ × List (ℕ × ℕ)) → ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → List (ℕ × ℕ) → Bool
-  | [], _, _, _, _, _, _, _ => false
-  | h :: t, Pi, N, S, PN, fu, F, OQ =>
-    or (and (Nat.beq h.1 Pi) (and (Nat.beq h.2.1 N) (and (Nat.beq h.2.2.1 S) (and (Nat.beq h.2.2.2.1 PN)
-        (and (Nat.beq h.2.2.2.2.1 fu) (and (eqL h.2.2.2.2.2.1 F) (eqP h.2.2.2.2.2.2 OQ)))))))
-      (isHole t Pi N S PN fu F OQ)
 
 /-- The search with fuel. A step is a contradiction of one of the two kinds; or a split on the first live candidate
 `y` of the window (with `y` as a member, or without it); or, when no candidate is left, the next window, which is
@@ -1580,85 +1493,20 @@ def search (holes : List (ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ × List (�
 
 -- Section 2. The same functions in the usual notation (all by unfolding).
 
-theorem powMod_zero (v b e : ℕ) : powMod v 0 b e = 1 % v := rfl
-theorem powMod_succ (v f b e : ℕ) :
-    powMod v (f + 1) b e = (powMod v f b (e / 256)) ^ 256 * b ^ (e % 256) % v := rfl
-theorem comp_eq (fu v : ℕ) : comp fu v =
-    ((Nat.blt 47 v && !(Nat.beq (Nat.gcd v PRIM) 1)) || (Nat.blt 3 v && !(Nat.beq (powMod v fu 3 (v - 1)) 1))) := rfl
-theorem memB_cons (v x : ℕ) (t : List ℕ) : memB v (x :: t) = (Nat.beq v x || memB v t) := rfl
-theorem stepP_eq (N cw pc pw : ℕ) :
-    stepP N cw pc pw = cond (Nat.ble (pw / pc * cw) (2 * N)) (pw / pc) (pw / pc / 2) := rfl
-theorem gen_nil (N w pw : ℕ) (acc : List ℕ) : gen N [] w pw acc =
-    cond (Nat.blt N (pw * w) && Nat.blt (pw * w) (2 * N)) ((pw * w - 1) :: acc) acc := rfl
-theorem gen_cons (N : ℕ) (e : ℕ × ℕ) (t : List (ℕ × ℕ)) (w pw : ℕ) (acc : List ℕ) : gen N (e :: t) w pw acc =
-    cond (Nat.ble (e.1 * w) N) (gen N t (e.1 * w) (stepP N (e.1 * w) e.2 pw) (gen N t w pw acc))
-      (gen N t w pw acc) := rfl
-theorem genZ_zero (N : ℕ) (OQ : List (ℕ × ℕ)) (S w pw : ℕ) (acc : List ℕ) : genZ N OQ S 0 w pw acc = acc := rfl
 theorem genZ_succ (N : ℕ) (OQ : List (ℕ × ℕ)) (S k w pw : ℕ) (acc : List ℕ) : genZ N OQ S (k + 1) w pw acc =
     cond (Nat.ble w N && !(Nat.beq (w * S % 3 ^ 7) 0))
       (genZ N OQ S k (3 * w) (stepP N (3 * w) 2 pw) (gen N OQ w pw acc)) acc := rfl
-theorem dead_eq (fu : ℕ) (F : List ℕ) (v : ℕ) : dead fu F v = (comp fu v || (isBad v || memB v F)) := rfl
-theorem firstLive_cons (fu : ℕ) (F : List ℕ) (v : ℕ) (r : List ℕ) :
-    firstLive fu F (v :: r) = cond (dead fu F v) (firstLive fu F r) (some (v, r)) := rfl
-theorem keepO_cons (y1 : ℕ) (e : ℕ × ℕ) (t : List (ℕ × ℕ)) :
-    keepO y1 (e :: t) = cond (Nat.beq (y1 % e.1) 0) (keepO y1 t) (e :: keepO y1 t) := rfl
 theorem consO_eq (y PN : ℕ) (OQ : List (ℕ × ℕ)) :
     consO y PN OQ = cond (isClosed y) OQ ((y, cond (Nat.ble (2 * PN) y) (2 * PN) PN) :: OQ) := rfl
 theorem keepR_cons (y D S2 v : ℕ) (t : List ℕ) : keepR y D S2 (v :: t) =
     cond (!(Nat.beq v y) && (Nat.beq (Nat.gcd (v + 1) D) 1 && !(Nat.beq ((v + 1) * S2 % 3 ^ 7) 0)))
       (v :: keepR y D S2 t) (keepR y D S2 t) := rfl
-theorem keepGe_cons (N x : ℕ) (t : List ℕ) :
-    keepGe N (x :: t) = cond (Nat.ble N x) (x :: keepGe N t) (keepGe N t) := rfl
-theorem upOkA_eq (Pi S : ℕ) : upOkA Pi S = Nat.ble (2 * 2187 * Pi) (2188 * S) := rfl
 theorem ledgerGo_succ (S k r : ℕ) : ledgerGo S (k + 1) r =
     cond (Nat.beq (3 ^ (r + 1) * S % 3 ^ 7) 0) r (ledgerGo S k (r + 1)) := rfl
 theorem lowOkA_eq (OQ : List (ℕ × ℕ)) (S Pi N : ℕ) : lowOkA OQ S Pi N =
     (Nat.ble 5 N && Nat.blt ((2 ^ 33 + 1) * 2188 * S * (N + 1) ^ (OQ.length + ledgerLeftA S + 1))
       (2 * 2 ^ 33 * 2187 * Pi * (N - 1) ^ (OQ.length + ledgerLeftA S) * (N - 3))) := rfl
-theorem advN_eq (N : ℕ) : advN N = 2 * N - 1 := rfl
-theorem advP_eq (PN N' : ℕ) : advP PN N' = cond (Nat.ble (2 * PN) N') (2 * PN) PN := rfl
-theorem advFu_eq (fu N' : ℕ) : advFu fu N' = cond (Nat.ble (2 * N') (256 ^ fu)) fu (fu + 1) := rfl
-
-theorem beq_false_iff {a b : ℕ} : Nat.beq a b = false ↔ a ≠ b := by
-  constructor
-  · intro h he
-    rw [he, Nat.beq_refl] at h
-    exact absurd h (by simp)
-  · intro h
-    cases hb : Nat.beq a b
-    · rfl
-    · exact absurd (Nat.eq_of_beq_eq_true hb) h
-
-theorem ble_false {a b : ℕ} : Nat.ble a b = false ↔ b < a := by
-  constructor
-  · intro h
-    by_contra hlt
-    rw [Nat.ble_eq_true_of_le (not_lt.mp hlt)] at h
-    exact absurd h (by simp)
-  · intro h
-    cases hb : Nat.ble a b
-    · rfl
-    · exact absurd (Nat.le_of_ble_eq_true hb) (not_le.mpr h)
-
-theorem blt_false {a b : ℕ} : Nat.blt a b = false ↔ b ≤ a := by
-  constructor
-  · intro h
-    by_contra hlt
-    have h2 : Nat.blt a b = true := by
-      rw [Nat.blt_eq]
-      exact not_le.mp hlt
-    rw [h2] at h
-    exact absurd h (by simp)
-  · intro h
-    cases hb : Nat.blt a b
-    · rfl
-    · rw [Nat.blt_eq] at hb
-      exact absurd hb (not_lt.mpr h)
-
 -- Section 3. The setting.
-
-/-- The product of the `x + 1`. -/
-def succProd (X : List ℕ) : ℕ := (X.map (fun x => x + 1)).prod
 
 /-- The open members of `X`: not closed, and dividing no `x + 1` with `x` in `X`. -/
 def opens (X : List ℕ) : List ℕ :=
@@ -1711,126 +1559,6 @@ structure Win (P : Finset ℕ) (X : List ℕ) (N PN fu : ℕ) (F : List ℕ) (OQ
 
 -- Section 4. Elementary lemmas.
 
-theorem powMod_eq (v : ℕ) : ∀ (f b e : ℕ), e < 256 ^ f → powMod v f b e = b ^ e % v
-  | 0, b, e, h => by
-    have he : e = 0 := by
-      rw [pow_zero] at h
-      omega
-    rw [he, pow_zero, powMod_zero]
-  | f + 1, b, e, h => by
-    have hlt : e / 256 < 256 ^ f := by
-      rw [pow_succ] at h
-      omega
-    rw [powMod_succ, powMod_eq v f b (e / 256) hlt]
-    conv_rhs => rw [← Nat.div_add_mod e 256, pow_add, pow_mul']
-    rw [Nat.mul_mod, ← Nat.pow_mod, ← Nat.mul_mod]
-
-theorem prim_coprime {p : ℕ} (hp : p.Prime) (h47 : 47 < p) : Nat.gcd p PRIM = 1 := by
-  have hP : PRIM = ([3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47] : List ℕ).prod := by decide
-  have hsm : ∀ a ∈ ([3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47] : List ℕ), 0 < a ∧ a ≤ 47 := by decide
-  refine (Nat.Prime.coprime_iff_not_dvd hp).mpr fun hd => ?_
-  rw [hP] at hd
-  obtain ⟨a, ha, hpa⟩ := (Prime.dvd_prod_iff (Nat.Prime.prime hp)).mp hd
-  have h1 := Nat.le_of_dvd (hsm a ha).1 hpa
-  have h2 := (hsm a ha).2
-  omega
-
-theorem not_comp {p fu : ℕ} (hp : p.Prime) (hfu : p - 1 < 256 ^ fu) : comp fu p = false := by
-  rw [comp_eq, Bool.or_eq_false_iff, Bool.and_eq_false_iff, Bool.and_eq_false_iff]
-  refine ⟨?_, ?_⟩
-  · by_cases h47 : 47 < p
-    · right
-      rw [prim_coprime hp h47]
-      rfl
-    · left
-      rw [blt_false]
-      omega
-  · by_cases h3 : 3 < p
-    · right
-      have hcop : Nat.Coprime 3 p := (Nat.coprime_primes Nat.prime_three hp).mpr (by omega)
-      have h := Nat.ModEq.pow_totient hcop
-      rw [Nat.totient_prime hp] at h
-      have h1 : 3 ^ (p - 1) % p = 1 := by
-        have h2 : 3 ^ (p - 1) % p = 1 % p := h
-        rw [Nat.mod_eq_of_lt (by omega : 1 < p)] at h2
-        exact h2
-      rw [powMod_eq p fu 3 (p - 1) hfu, h1]
-      rfl
-    · left
-      rw [blt_false]
-      omega
-
-theorem memB_iff (v : ℕ) : ∀ l : List ℕ, memB v l = true ↔ v ∈ l
-  | [] => by simp [memB]
-  | x :: t => by
-    rw [memB_cons, Bool.or_eq_true, memB_iff v t, List.mem_cons]
-    constructor
-    · rintro (h | h)
-      · exact Or.inl (Nat.eq_of_beq_eq_true h)
-      · exact Or.inr h
-    · rintro (h | h)
-      · exact Or.inl (h ▸ Nat.beq_refl v)
-      · exact Or.inr h
-
-theorem firstLive_none (fu : ℕ) (F : List ℕ) :
-    ∀ l : List ℕ, firstLive fu F l = none → ∀ v ∈ l, dead fu F v = true
-  | [], _, v, hv => absurd hv List.not_mem_nil
-  | u :: r, h, v, hv => by
-    rw [firstLive_cons] at h
-    cases hd : dead fu F u
-    · rw [hd, cond_false] at h
-      exact absurd h (by simp)
-    · rw [hd, cond_true] at h
-      rcases List.mem_cons.mp hv with rfl | hv
-      · exact hd
-      · exact firstLive_none fu F r h v hv
-
-theorem firstLive_some (fu : ℕ) (F : List ℕ) : ∀ (l : List ℕ) (y : ℕ) (r : List ℕ),
-    firstLive fu F l = some (y, r) →
-    ∃ pre : List ℕ, l = pre ++ y :: r ∧ (∀ v ∈ pre, dead fu F v = true) ∧ dead fu F y = false
-  | [], y, r, h => by
-    have h0 : firstLive fu F [] = none := rfl
-    rw [h0] at h
-    exact absurd h (by simp)
-  | u :: t, y, r, h => by
-    rw [firstLive_cons] at h
-    cases hd : dead fu F u
-    · rw [hd, cond_false, Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨[], rfl, fun v hv => absurd hv List.not_mem_nil, hd⟩
-    · rw [hd, cond_true] at h
-      obtain ⟨pre, hl, hpre, hy⟩ := firstLive_some fu F t y r h
-      refine ⟨u :: pre, by rw [hl]; rfl, fun v hv => ?_, hy⟩
-      rcases List.mem_cons.mp hv with rfl | hv
-      · exact hd
-      · exact hpre v hv
-
-theorem mem_keepO (y1 : ℕ) : ∀ (t : List (ℕ × ℕ)) (e : ℕ × ℕ), e ∈ keepO y1 t ↔ e ∈ t ∧ ¬ e.1 ∣ y1
-  | [], e => by
-    have h0 : keepO y1 [] = [] := rfl
-    rw [h0]
-    simp
-  | a :: t, e => by
-    rw [keepO_cons]
-    cases hd : Nat.beq (y1 % a.1) 0
-    · have hna : ¬ a.1 ∣ y1 := fun hdv => beq_false_iff.mp hd (Nat.mod_eq_zero_of_dvd hdv)
-      rw [cond_false, List.mem_cons, List.mem_cons, mem_keepO y1 t e]
-      constructor
-      · rintro (rfl | h)
-        · exact ⟨Or.inl rfl, hna⟩
-        · exact ⟨Or.inr h.1, h.2⟩
-      · rintro ⟨rfl | h, h2⟩
-        · exact Or.inl rfl
-        · exact Or.inr ⟨h, h2⟩
-    · have ha : a.1 ∣ y1 := Nat.dvd_of_mod_eq_zero (Nat.eq_of_beq_eq_true hd)
-      rw [cond_true, List.mem_cons, mem_keepO y1 t e]
-      constructor
-      · rintro ⟨h, h2⟩
-        exact ⟨Or.inr h, h2⟩
-      · rintro ⟨rfl | h, h2⟩
-        · exact absurd ha h2
-        · exact ⟨h, h2⟩
-
 theorem mem_keepR (y D S2 : ℕ) : ∀ (t : List ℕ) (v : ℕ), v ∈ keepR y D S2 t ↔
     v ∈ t ∧ v ≠ y ∧ Nat.gcd (v + 1) D = 1 ∧ ¬ 3 ^ 7 ∣ (v + 1) * S2
   | [], v => by
@@ -1867,91 +1595,6 @@ theorem mem_keepR (y D S2 : ℕ) : ∀ (t : List ℕ) (v : ℕ), v ∈ keepR y D
         · exact Or.inl rfl
         · exact Or.inr ⟨h, h2⟩
 
-theorem mem_keepGe (N : ℕ) : ∀ (t : List ℕ) (x : ℕ), x ∈ keepGe N t ↔ x ∈ t ∧ N ≤ x
-  | [], x => by
-    have h0 : keepGe N [] = [] := rfl
-    rw [h0]
-    simp
-  | a :: t, x => by
-    rw [keepGe_cons]
-    cases hd : Nat.ble N a
-    · have hna : ¬ N ≤ a := not_le.mpr (ble_false.mp hd)
-      rw [cond_false, List.mem_cons, mem_keepGe N t x]
-      constructor
-      · rintro ⟨h, h2⟩
-        exact ⟨Or.inr h, h2⟩
-      · rintro ⟨rfl | h, h2⟩
-        · exact absurd h2 hna
-        · exact ⟨h, h2⟩
-    · have ha : N ≤ a := Nat.le_of_ble_eq_true hd
-      rw [cond_true, List.mem_cons, List.mem_cons, mem_keepGe N t x]
-      constructor
-      · rintro (rfl | h)
-        · exact ⟨Or.inl rfl, ha⟩
-        · exact ⟨Or.inr h.1, h.2⟩
-      · rintro ⟨rfl | h, h2⟩
-        · exact Or.inl rfl
-        · exact Or.inr ⟨h, h2⟩
-
-theorem eqL_eq : ∀ (s t : List ℕ), eqL s t = true → s = t
-  | [], [], _ => rfl
-  | [], b :: t, h => by
-    have h0 : eqL [] (b :: t) = false := rfl
-    rw [h0] at h
-    exact absurd h (by simp)
-  | a :: s, [], h => by
-    have h0 : eqL (a :: s) [] = false := rfl
-    rw [h0] at h
-    exact absurd h (by simp)
-  | a :: s, b :: t, h => by
-    have h0 : eqL (a :: s) (b :: t) = (Nat.beq a b && eqL s t) := rfl
-    rw [h0, Bool.and_eq_true] at h
-    rw [Nat.eq_of_beq_eq_true h.1, eqL_eq s t h.2]
-
-theorem eqP_eq : ∀ (s t : List (ℕ × ℕ)), eqP s t = true → s = t
-  | [], [], _ => rfl
-  | [], b :: t, h => by
-    have h0 : eqP [] (b :: t) = false := rfl
-    rw [h0] at h
-    exact absurd h (by simp)
-  | a :: s, [], h => by
-    have h0 : eqP (a :: s) [] = false := rfl
-    rw [h0] at h
-    exact absurd h (by simp)
-  | (a1, a2) :: s, (b1, b2) :: t, h => by
-    have h0 : eqP ((a1, a2) :: s) ((b1, b2) :: t) = (Nat.beq a1 b1 && (Nat.beq a2 b2 && eqP s t)) := rfl
-    rw [h0, Bool.and_eq_true, Bool.and_eq_true] at h
-    rw [Nat.eq_of_beq_eq_true h.1, Nat.eq_of_beq_eq_true h.2.1, eqP_eq s t h.2.2]
-
-theorem isHole_mem : ∀ (hs : List (ℕ × ℕ × ℕ × ℕ × ℕ × List ℕ × List (ℕ × ℕ))) (Pi N S PN fu : ℕ) (F : List ℕ)
-    (OQ : List (ℕ × ℕ)), isHole hs Pi N S PN fu F OQ = true → (Pi, N, S, PN, fu, F, OQ) ∈ hs
-  | [], Pi, N, S, PN, fu, F, OQ, h => by
-    have h0 : isHole [] Pi N S PN fu F OQ = false := rfl
-    rw [h0] at h
-    exact absurd h (by simp)
-  | (a1, a2, a3, a4, a5, a6, a7) :: t, Pi, N, S, PN, fu, F, OQ, h => by
-    have h0 : isHole ((a1, a2, a3, a4, a5, a6, a7) :: t) Pi N S PN fu F OQ =
-        ((Nat.beq a1 Pi && (Nat.beq a2 N && (Nat.beq a3 S && (Nat.beq a4 PN && (Nat.beq a5 fu &&
-          (eqL a6 F && eqP a7 OQ)))))) || isHole t Pi N S PN fu F OQ) := rfl
-    rw [h0, Bool.or_eq_true] at h
-    rcases h with h | h
-    · simp only [Bool.and_eq_true] at h
-      obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
-      rw [Nat.eq_of_beq_eq_true h1, Nat.eq_of_beq_eq_true h2, Nat.eq_of_beq_eq_true h3,
-        Nat.eq_of_beq_eq_true h4, Nat.eq_of_beq_eq_true h5, eqL_eq _ _ h6, eqP_eq _ _ h7]
-      exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (isHole_mem t _ _ _ _ _ _ _ h)
-
-theorem dvd_of_primes {d D : ℕ} (hsq : ∀ c : ℕ, c.Prime → ¬ c * c ∣ d)
-    (h : ∀ c : ℕ, c.Prime → c ∣ d → c ∣ D) : d ∣ D := by
-  refine (Nat.dvd_iff_prime_pow_dvd_dvd D d).mpr fun c k hc hck => ?_
-  rcases k with _ | _ | k
-  · rw [pow_zero]
-    exact one_dvd _
-  · rw [zero_add, pow_one] at hck ⊢
-    exact h c hc hck
-  · exact absurd ((Dvd.intro (c ^ k) (by ring) : c * c ∣ c ^ (k + 1 + 1)).trans hck) (hsq c hc)
-
 theorem isClosed_false {c : ℕ} : isClosed c = false ↔ c ≠ 547 ∧ c ≠ 547 := by
   unfold isClosed
   simp only [Bool.or_eq_false_iff, beq_false_iff]
@@ -1970,26 +1613,6 @@ theorem mem_opens_iff {X : List ℕ} {c : ℕ} :
     refine ⟨h1, h2, fun x hx => ?_⟩
     rw [bne_iff_ne]
     exact fun h0 => h3 x hx (Nat.dvd_of_mod_eq_zero h0)
-
-theorem succProd_cons (y : ℕ) (X : List ℕ) : succProd (y :: X) = (y + 1) * succProd X := by
-  unfold succProd
-  rw [List.map_cons, List.prod_cons]
-
-theorem succProd_eq {X : List ℕ} (hn : X.Nodup) : ∏ x ∈ X.toFinset, (x + 1) = succProd X :=
-  List.prod_toFinset _ hn
-
-theorem prod_eq {X : List ℕ} (hn : X.Nodup) : ∏ x ∈ X.toFinset, x = X.prod := by
-  rw [List.prod_toFinset _ hn, List.map_id']
-
-/-- The ledger: a set `T` of simple primes outside `X` contributes its `q + 1` next to those of `X`. -/
-theorem prod_mul_dvd {P : Finset ℕ} {X : List ℕ} (hXP : ∀ x ∈ X, x ∈ P) (hn : X.Nodup)
-    {T : Finset ℕ} (hT : T ⊆ P) (hTX : ∀ q ∈ T, q ∉ X) :
-    (∏ q ∈ T, (q + 1)) * succProd X ∣ ∏ p ∈ P, (p + 1) := by
-  have hdisj : Disjoint T X.toFinset :=
-    Finset.disjoint_left.mpr fun q hq hqX => hTX q hq (List.mem_toFinset.mp hqX)
-  rw [← succProd_eq hn, ← Finset.prod_union hdisj]
-  exact Finset.prod_dvd_prod_of_subset _ _ _
-    (Finset.union_subset hT fun x hx => hXP x (List.mem_toFinset.mp hx))
 
 theorem pow_mul_dvd {a b s : ℕ} (hab : a ≤ b) (h : 3 ^ 7 ∣ 3 ^ a * s) :
     3 ^ 7 ∣ 3 ^ b * s :=
@@ -2015,151 +1638,6 @@ theorem ledger_spec {S c : ℕ} (h : ¬ 3 ^ 7 ∣ 3 ^ c * S) : c ≤ ledgerLeftA
   exact h (Dvd.dvd.mul_right (pow_dvd_pow 3 (by omega)) S)
 
 -- Section 5. The candidates.
-
-theorem pow_unique {N w a i : ℕ} (h1 : N < 2 ^ a * w) (h2 : 2 ^ a * w ≤ 2 * N)
-    (h3 : N < 2 ^ i * w) (h4 : 2 ^ i * w < 2 * N) : 2 ^ a * w = 2 ^ i * w := by
-  rcases Nat.lt_trichotomy a i with h | h | h
-  · have h5 := Nat.mul_le_mul_right w (Nat.pow_le_pow_right (by norm_num : 0 < 2) (Nat.succ_le_of_lt h))
-    have e : 2 ^ (a + 1) * w = 2 * (2 ^ a * w) := by rw [pow_succ]; ring
-    rw [Nat.succ_eq_add_one, e] at h5
-    omega
-  · rw [h]
-  · have h5 := Nat.mul_le_mul_right w (Nat.pow_le_pow_right (by norm_num : 0 < 2) (Nat.succ_le_of_lt h))
-    have e : 2 ^ (i + 1) * w = 2 * (2 ^ i * w) := by rw [pow_succ]; ring
-    rw [Nat.succ_eq_add_one, e] at h5
-    omega
-
-theorem stepP_inv {N c pc w pw k : ℕ} (hpw : ∃ a, pw = 2 ^ a) (h1 : N < pw * w) (h2 : pw * w ≤ 2 * N)
-    (hk : pc = 2 ^ k) (hk1 : pc ≤ c) (hk2 : c < 2 * pc) (hcw : c * w ≤ N) :
-    (∃ a', stepP N (c * w) pc pw = 2 ^ a') ∧ N < stepP N (c * w) pc pw * (c * w) ∧
-      stepP N (c * w) pc pw * (c * w) ≤ 2 * N := by
-  obtain ⟨a, rfl⟩ := hpw
-  subst hk
-  have hka : k < a := by
-    by_contra hge
-    have h3 : 2 ^ a ≤ 2 ^ k := Nat.pow_le_pow_right (by norm_num) (not_lt.mp hge)
-    have h4 : 2 ^ a * w ≤ c * w := Nat.mul_le_mul_right w (h3.trans hk1)
-    omega
-  obtain ⟨b, rfl⟩ : ∃ b, a = k + (b + 1) := ⟨a - k - 1, by omega⟩
-  have hdiv : 2 ^ (k + (b + 1)) / 2 ^ k = 2 ^ (b + 1) := by
-    rw [pow_add]
-    exact Nat.mul_div_cancel_left _ (by positivity)
-  have hlow : 2 ^ (k + (b + 1)) * w ≤ 2 ^ (b + 1) * (c * w) := by
-    have e : 2 ^ (k + (b + 1)) * w = 2 ^ (b + 1) * (2 ^ k * w) := by rw [pow_add]; ring
-    rw [e]
-    exact Nat.mul_le_mul_left _ (Nat.mul_le_mul_right w hk1)
-  rw [stepP_eq, hdiv]
-  cases hg : Nat.ble (2 ^ (b + 1) * (c * w)) (2 * N)
-  · have hgt : 2 * N < 2 ^ (b + 1) * (c * w) := ble_false.mp hg
-    have hhalf : 2 ^ (b + 1) / 2 = 2 ^ b := by
-      rw [pow_succ]
-      exact Nat.mul_div_cancel _ (by norm_num)
-    rw [cond_false, hhalf]
-    refine ⟨⟨b, rfl⟩, ?_, ?_⟩
-    · have e : 2 ^ (b + 1) * (c * w) = 2 * (2 ^ b * (c * w)) := by rw [pow_succ]; ring
-      rw [e] at hgt
-      omega
-    · have h5 : 2 ^ b * (c * w) ≤ 2 ^ b * (2 * 2 ^ k * w) :=
-        Nat.mul_le_mul_left _ (Nat.mul_le_mul_right w (Nat.le_of_lt hk2))
-      have e : 2 ^ b * (2 * 2 ^ k * w) = 2 ^ (k + (b + 1)) * w := by rw [pow_add, pow_succ]; ring
-      rw [e] at h5
-      exact h5.trans h2
-  · rw [cond_true]
-    exact ⟨⟨b + 1, rfl⟩, lt_of_lt_of_le h1 hlow, Nat.le_of_ble_eq_true hg⟩
-
-theorem acc_sub_gen (N : ℕ) : ∀ (t : List (ℕ × ℕ)) (w pw : ℕ) (acc : List ℕ) (v : ℕ),
-    v ∈ acc → v ∈ gen N t w pw acc
-  | [], w, pw, acc, v, h => by
-    rw [gen_nil]
-    cases (Nat.blt N (pw * w) && Nat.blt (pw * w) (2 * N))
-    · rw [cond_false]
-      exact h
-    · rw [cond_true]
-      exact List.mem_cons_of_mem _ h
-  | e :: t, w, pw, acc, v, h => by
-    rw [gen_cons]
-    cases Nat.ble (e.1 * w) N
-    · rw [cond_false]
-      exact acc_sub_gen N t w pw acc v h
-    · rw [cond_true]
-      exact acc_sub_gen N t _ _ _ v (acc_sub_gen N t w pw acc v h)
-
-theorem gen_bounds (N : ℕ) : ∀ (t : List (ℕ × ℕ)) (w pw : ℕ) (acc : List ℕ) (v : ℕ),
-    v ∈ gen N t w pw acc → v ∈ acc ∨ (N ≤ v ∧ v + 1 < 2 * N)
-  | [], w, pw, acc, v, h => by
-    rw [gen_nil] at h
-    cases hb : (Nat.blt N (pw * w) && Nat.blt (pw * w) (2 * N))
-    · rw [hb, cond_false] at h
-      exact Or.inl h
-    · rw [hb, cond_true] at h
-      rw [Bool.and_eq_true, Nat.blt_eq, Nat.blt_eq] at hb
-      rcases List.mem_cons.mp h with rfl | h
-      · right
-        omega
-      · exact Or.inl h
-  | e :: t, w, pw, acc, v, h => by
-    rw [gen_cons] at h
-    cases hb : Nat.ble (e.1 * w) N
-    · rw [hb, cond_false] at h
-      exact gen_bounds N t w pw acc v h
-    · rw [hb, cond_true] at h
-      rcases gen_bounds N t _ _ _ v h with h | h
-      · exact gen_bounds N t w pw acc v h
-      · exact Or.inr h
-
-theorem mem_gen (N : ℕ) : ∀ (t : List (ℕ × ℕ)),
-    (∀ e ∈ t, e.1.Prime ∧ ∃ k, e.2 = 2 ^ k ∧ e.2 ≤ e.1 ∧ e.1 < 2 * e.2) →
-    ∀ (w pw : ℕ) (acc : List ℕ), (∃ a, pw = 2 ^ a) → N < pw * w → pw * w ≤ 2 * N →
-    ∀ d : ℕ, d ∣ (t.map Prod.fst).prod → d * w ≤ N →
-    ∀ (T i : ℕ), T = 2 ^ i * (d * w) → N < T → T < 2 * N → T - 1 ∈ gen N t w pw acc
-  | [], _, w, pw, acc, ⟨a, ha⟩, h1, h2, d, hd, _, T, i, hT, hNT, hT2 => by
-    rw [List.map_nil, List.prod_nil, Nat.dvd_one] at hd
-    subst hd
-    rw [one_mul] at hT
-    have hEq : pw * w = T := by
-      rw [ha, hT]
-      rw [ha] at h1 h2
-      rw [hT] at hNT hT2
-      exact pow_unique h1 h2 hNT hT2
-    have hg : (Nat.blt N T && Nat.blt T (2 * N)) = true := by
-      rw [Bool.and_eq_true, Nat.blt_eq, Nat.blt_eq]
-      exact ⟨hNT, hT2⟩
-    rw [gen_nil, hEq, hg, cond_true]
-    exact List.mem_cons_self
-  | e :: t, hl, w, pw, acc, hpw, h1, h2, d, hd, hle, T, i, hT, hNT, hT2 => by
-    have he := hl e List.mem_cons_self
-    have ht : ∀ x ∈ t, x.1.Prime ∧ ∃ k, x.2 = 2 ^ k ∧ x.2 ≤ x.1 ∧ x.1 < 2 * x.2 :=
-      fun x hx => hl x (List.mem_cons_of_mem _ hx)
-    rw [List.map_cons, List.prod_cons] at hd
-    rw [gen_cons]
-    by_cases hcd : e.1 ∣ d
-    · obtain ⟨d', rfl⟩ := hcd
-      have hd' : d' ∣ (t.map Prod.fst).prod := Nat.dvd_of_mul_dvd_mul_left he.1.pos hd
-      have hd'0 : 0 < d' := by
-        rcases Nat.eq_zero_or_pos d' with h0 | h0
-        · rw [h0, mul_zero, zero_mul, mul_zero] at hT
-          omega
-        · exact h0
-      have hcw : e.1 * w ≤ N := (Nat.mul_le_mul_right w (Nat.le_mul_of_pos_right e.1 hd'0)).trans hle
-      have hg : Nat.ble (e.1 * w) N = true := Nat.ble_eq_true_of_le hcw
-      obtain ⟨k, hk, hk1, hk2⟩ := he.2
-      obtain ⟨hpw', h1', h2'⟩ := stepP_inv hpw h1 h2 hk hk1 hk2 hcw
-      rw [hg, cond_true]
-      refine mem_gen N t ht (e.1 * w) (stepP N (e.1 * w) e.2 pw) _ hpw' h1' h2' d' hd' ?_ T i ?_ hNT hT2
-      · have e2 : d' * (e.1 * w) = e.1 * d' * w := by ring
-        rw [e2]
-        exact hle
-      · rw [hT]
-        ring
-    · have hcop : Nat.Coprime d e.1 := ((Nat.Prime.coprime_iff_not_dvd he.1).mpr hcd).symm
-      rw [mul_comm] at hd
-      have hd' : d ∣ (t.map Prod.fst).prod := Nat.Coprime.dvd_of_dvd_mul_right hcop hd
-      have ih := mem_gen N t ht w pw acc hpw h1 h2 d hd' hle T i hT hNT hT2
-      cases hg : Nat.ble (e.1 * w) N
-      · rw [cond_false]
-        exact ih
-      · rw [cond_true]
-        exact acc_sub_gen N t _ _ _ _ ih
 
 theorem acc_sub_genZ (N : ℕ) (OQ : List (ℕ × ℕ)) (S : ℕ) : ∀ (k w pw : ℕ) (acc : List ℕ) (v : ℕ),
     v ∈ acc → v ∈ genZ N OQ S k w pw acc
@@ -2336,19 +1814,6 @@ theorem up_kill {m : ℕ} {P : Finset ℕ} (C : Ctx P m) {X : List ℕ} {N PN fu
   rw [← h1,← h2] at bound
   have le := Nat.mul_le_mul hQ hchk
   exact bound.not_ge (by simpa only [mul_comm,mul_left_comm,mul_assoc] using le)
-
-theorem weight_list : ∀ X : List ℕ, (∀ x ∈ X, 0 < x) →
-    (X.map (fun x : ℕ => 1 + 1 / (x : ℚ))).prod = (succProd X : ℚ) / (X.prod : ℚ)
-  | [], _ => by simp [succProd]
-  | x :: t, h => by
-    have hx : (0 : ℚ) < x := by exact_mod_cast h x List.mem_cons_self
-    have ht : (0 : ℚ) < (t.prod : ℚ) := by
-      exact_mod_cast List.prod_pos (fun a ha => h a (List.mem_cons_of_mem _ ha))
-    have ih := weight_list t (fun a ha => h a (List.mem_cons_of_mem _ ha))
-    unfold succProd at ih ⊢
-    rw [List.map_cons, List.prod_cons, ih, List.map_cons, List.prod_cons, List.prod_cons]
-    push_cast
-    field_simp
 
 theorem final_ineq {S Pi N E : ℕ} (hN : 5 ≤ N) (hPi : 0 < Pi)
     (h : (2 ^ 33 + 1) * 2188 * S * (N + 1) ^ (E + 1) < 2 * 2 ^ 33 * 2187 * Pi * (N - 1) ^ E * (N - 3)) :
@@ -2803,14 +2268,12 @@ theorem inv_root {m : ℕ} {P : Finset ℕ} (C : Ctx P m) {X : List ℕ} {N fu :
     rw [pow_succ] at h1
     omega
 
-
 end X1WindowReduced
 
 namespace X1WindowSeed
 def b1 : ℕ := 7852561426255
 def s1 : ℕ := 14050527805440
 def q1 : List (ℕ × ℕ) := [(13,8),(19,16),(31,16)]
-set_option maxHeartbeats 0 in
 theorem c1 : search [] 100000 33 32 1 [137,547] q1 s1 b1 (genZ 33 q1 s1 8 1 64 []) = true := by
   decide +kernel
 
@@ -2823,10 +2286,10 @@ theorem d1 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) :
 end X1WindowSeed
 
 namespace X1WindowReduced
+open X1WindowSeed (PRIM powMod comp memB stepP gen isBad dead firstLive keepO keepGe upOkA advN advP advFu eqL eqP isHole powMod_zero powMod_succ comp_eq memB_cons stepP_eq gen_nil gen_cons dead_eq firstLive_cons keepO_cons keepGe_cons upOkA_eq advN_eq advP_eq advFu_eq beq_false_iff ble_false blt_false succProd powMod_eq prim_coprime not_comp memB_iff firstLive_none firstLive_some mem_keepO mem_keepGe eqL_eq eqP_eq isHole_mem dvd_of_primes succProd_cons succProd_eq prod_eq prod_mul_dvd pow_unique stepP_inv acc_sub_gen gen_bounds mem_gen weight_list b1 s1)
 def b485 : ℕ := 26818470441683915236908739188615696190771857993185
 def s485 : ℕ := 53611389409143110987403401047451770842524229304320
 def q485 : List (ℕ × ℕ) := [(9343,8192),(13183,8192),(15607,8192),(16381,8192),(127,64),(67,64),(47,32)]
-set_option maxHeartbeats 0 in
 theorem c485 : search [] 100000 65537 65536 3 [] q485 s485 b485 (genZ 65537 q485 s485 8 1 131072 []) = true := by
   decide +kernel
 
@@ -2839,7 +2302,6 @@ theorem d485 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) :
 def b3117 : ℕ := 95517342908574735742246699277353867339264568126076809254385
 def s3117 : ℕ := 190945711901632531391060581267096009225423209141170476154880
 def q3117 : List (ℕ × ℕ) := [(34303,32768),(52321,32768),(9343,8192),(15607,8192),(16381,8192),(47,32)]
-set_option maxHeartbeats 0 in
 theorem c3117 : search [] 100000 262145 262144 3 [] q3117 s3117 b3117 (genZ 262145 q3117 s3117 8 1 524288 []) = true := by
   decide +kernel
 
@@ -2852,7 +2314,6 @@ theorem d3117 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) :
 def b2573 : ℕ := 53219904818697785520197946287899205647180655158895
 def s2573 : ℕ := 106385100858768360865628623953537107765634017525760
 def q2573 : List (ℕ × ℕ) := [(26161,16384),(9343,8192),(15607,8192),(16381,8192),(67,64),(47,32)]
-set_option maxHeartbeats 0 in
 theorem c2573 : search [(b3117,262145,s3117,262144,3,[],q3117)] 100000 32769 32768 3 [] q2573 s2573 b2573 (genZ 32769 q2573 s2573 8 1 65536 []) = true := by
   decide +kernel
 
@@ -2867,7 +2328,6 @@ theorem d2573 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) :
 def b26 : ℕ := 851674341019187776798596495292595
 def s26 : ℕ := 1702012951664164975362118590136320
 def q26 : List (ℕ × ℕ) := [(8191,4096),(1951,1024),(127,64),(67,64),(103,64),(73,64),(47,32)]
-set_option maxHeartbeats 0 in
 theorem c26 : search [(b485,65537,s485,65536,3,[],q485),(b2573,32769,s2573,32768,3,[],q2573)] 100000 8193 8192 2 [] q26 s26 b26 (genZ 8193 q26 s26 8 1 16384 []) = true := by
   decide +kernel
 
@@ -2883,7 +2343,6 @@ theorem d26 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) :
 def b8186 : ℕ := 114209318187181565850793612685
 def s8186 : ℕ := 228201179402333850996697989120
 def q8186 : List (ℕ × ℕ) := [(2143,2048),(127,64),(103,64),(73,64),(61,32),(47,32)]
-set_option maxHeartbeats 0 in
 theorem c8186 : search [] 100000 4097 4096 2 [] q8186 s8186 b8186 (genZ 4097 q8186 s8186 8 1 8192 []) = true := by
   decide +kernel
 
@@ -2896,7 +2355,6 @@ theorem d8186 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) :
 def b5 : ℕ := 832991863535704145
 def s5 : ℕ := 1588946088461598720
 def q5 : List (ℕ × ℕ) := [(61,32),(37,32),(47,32),(13,8),(17,16)]
-set_option maxHeartbeats 0 in
 theorem c5 : search [(b26,8193,s26,8192,2,[],q26),(b8186,4097,s8186,4096,2,[],q8186)] 100000 65 64 1 [137,547] q5 s5 b5 (genZ 65 q5 s5 8 1 128 []) = true := by
   decide +kernel
 
@@ -2909,10 +2367,7 @@ theorem d5 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) :
   · exact d26 C
   · exact d8186 C
 
-def b1 : ℕ := 7852561426255
-def s1 : ℕ := 14050527805440
 def q1 : List (ℕ × ℕ) := [(13,8),(17,16),(19,16),(31,16)]
-set_option maxHeartbeats 0 in
 theorem c1 : search [(b5,65,s5,64,1,[137,547],q5)] 100000 33 32 1 [137,547] q1 s1 b1 (genZ 33 q1 s1 8 1 64 []) = true := by
   decide +kernel
 
@@ -2927,7 +2382,6 @@ theorem d1 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) :
 end X1WindowReduced
 
 namespace X1Endpoint
-
 
 def squares (q x : ℕ) : ℕ → ℕ
   | 0 => x % q
@@ -2977,7 +2431,6 @@ theorem rows_sound {start len i : ℕ} (ok : rows start len = true)
   apply List.all_eq_true.mp ok
   simpa [List.mem_range'_1] using And.intro lo hi
 
-
 theorem windowFerm0 : rows 0 512 = true := by decide +kernel
 theorem windowFerm1 : rows 512 512 = true := by decide +kernel
 theorem windowFerm2 : rows 1024 512 = true := by decide +kernel
@@ -2997,9 +2450,6 @@ theorem classification (i : ℕ) (hi : i < 2730) : fermatRow i = true := by
   · exact rows_sound windowFerm4 (by omega) (by omega)
   exact rows_sound windowFerm5 (by omega) (by omega)
 
-
-
-set_option maxHeartbeats 2000000 in
 theorem classify_small_fermat
     (allRows : ∀ i < 2730, fermatRow i = true) {q t : ℕ}
     (ht : 20 ≤ t) (hp : q.Prime) (hq : q < 2^34) (hm : q%3 = 2)
@@ -3071,8 +2521,6 @@ theorem high_seed_exists {a : ℕ} (ha : a ≠ 0) (ha20 : 2^20 ∣ a) :
   obtain ⟨q,hp,hd,hm⟩ := OMA.R_Erdos1052_erdos_1052_R1_H2_R1.exists_prime_mod3 _ hm
   refine ⟨t,q,ht,hp,hm,hd,hd.trans ?_⟩
   simpa [Nat.fermatNumber, he, pow_mul] using hu.nat_add_dvd_pow_add_pow (2^2^t) 1
-
-
 
 open Finset
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (facts prime_dvd_prime_pow)
@@ -3210,7 +2658,6 @@ theorem dvd257 {m : ℕ} (hm : m % 16 = 8) : 257 ∣ 2 ^ m + 1 := by
   rw [pow_mul]
   exact h
 
-
 theorem five_classes {a : ℕ}
     (hd : ∀ d, 10 ≤ d → d ≤ 257 → d ∉ ({11,13} : Finset ℕ) → a%(2*d) ≠ d)
     (hf : ∀ d ∈ ({512,1024,2048,4096,8192,16384,32768,65536,131072,262144,524288} : Finset ℕ),
@@ -3294,8 +2741,6 @@ theorem five_classes {a : ℕ}
     clear * - d19 e
     omega
   exact d20
-
-
 
 theorem rootSeed {m : ℕ} {P : Finset ℕ} (C : X1WindowSeed.Ctx P m)
     (subset : ∀ p ∈ ([5,7,13,17,19,23,31,137,547] : List ℕ), p ∈ P)

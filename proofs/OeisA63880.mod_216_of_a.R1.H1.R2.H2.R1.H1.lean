@@ -2,10 +2,9 @@ import OMAReductions.R_OeisA63880_mod_216_of_a_R1_H1_R2_H2_R1
 
 /-! Removing prime factors of exponent one preserves the ratio of divisor sums. -/
 
-namespace OMA
 open OeisA63880
 
-private theorem staged_a63880_powerful_core : R_OeisA63880_mod_216_of_a_R1_H1_R2_H2_R1.H1 := by
+theorem OMA.solution : OMA.R_OeisA63880_mod_216_of_a_R1_H1_R2_H2_R1.H1 := by
   intro n
   induction n using Nat.strong_induction_on with
   | h n ih =>
@@ -46,7 +45,3 @@ private theorem staged_a63880_powerful_core : R_OeisA63880_mod_216_of_a_R1_H1_R2
         have hq1 := hdrem q hq hqm hqn_d
         rw [hnm, Nat.factorization_mul hm.ne' hp.ne_zero, Finsupp.add_apply, hp.factorization,
           Finsupp.single_eq_of_ne hqp, add_zero, hq1]
-
-end OMA
-
-theorem OMA.solution : OMA.R_OeisA63880_mod_216_of_a_R1_H1_R2_H2_R1.H1 := OMA.staged_a63880_powerful_core

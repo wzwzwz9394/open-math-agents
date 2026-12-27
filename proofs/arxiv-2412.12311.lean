@@ -35,17 +35,9 @@ theorem cor14 (n : ℕ) (hn : 1 ≤ n) (H : d n ^ 2 < 2 * p (n + 1)) :
   obtain ⟨q, hq, haq, hq2⟩ := Nat.exists_prime_lt_and_le_two_mul a (by omega)
   have hbq : b ≤ q := nth_succ_le j q hq haq
   have hb2 : b ≤ 2 * a := le_trans hbq hq2
-  have key : (b - a) ^ 2 < 4 * a := by
-    have e : b = a + (b - a) := by omega
-    set t := b - a
-    rw [e] at H
-    have : t ≤ a := by omega
-    nlinarith
+  have key : (b - a) ^ 2 < 4 * a := by omega
   have hcast : ((b - a : ℕ) : ℝ) ^ 2 < 4 * (a : ℝ) := by exact_mod_cast key
-  have h0 : (0 : ℝ) ≤ ((b - a : ℕ) : ℝ) := Nat.cast_nonneg _
-  have hs : Real.sqrt (4 * (a : ℝ)) = 2 * Real.sqrt a := by
-    rw [Real.sqrt_mul (by norm_num), show (4 : ℝ) = 2 ^ 2 by norm_num,
-      Real.sqrt_sq (by norm_num)]
+  have hs : Real.sqrt (4 * (a : ℝ)) = 2 * Real.sqrt a := by norm_num
   rw [← hs]
   exact Real.lt_sqrt_of_sq_lt hcast
 
@@ -66,9 +58,7 @@ theorem legendre (H : Conjecture11) (N : ℕ) (hN : 1 ≤ N) :
     have := Nat.le_nth_count inf_primes (N ^ 2 + 1)
     have hj' : Nat.count Nat.Prime (N ^ 2 + 1) = j + 1 := hj
     rwa [hj'] at this
-  have hH : (b - a) ^ 2 < 2 * b := by
-    have := H (j + 1) (by omega)
-    simpa [d, p] using this
+  have hH : (b - a) ^ 2 < 2 * b := by aesop
   refine ⟨b, Nat.prime_nth_prime _, by omega, ?_⟩
   by_contra hcon
   push Not at hcon
@@ -78,19 +68,11 @@ theorem legendre (H : Conjecture11) (N : ℕ) (hN : 1 ≤ N) :
   have htb : b = N ^ 2 + t := by omega
   have ht2 : 2 * N + 1 ≤ t := by nlinarith
   have hsq : t ^ 2 ≤ (b - a) ^ 2 := Nat.pow_le_pow_left e 2
-  have h4 : t ^ 2 < 2 * (N ^ 2 + t) := by
-    have := lt_of_le_of_lt hsq hH
-    rwa [htb] at this
+  have h4 : t ^ 2 < 2 * (N ^ 2 + t) := by omega
   nlinarith
-
-theorem main_proof :
-    Conjecture11 →
-      (∀ n : ℕ, 1 ≤ n → (d n : ℝ) < 2 * Real.sqrt (p n)) ∧
-      (∀ N : ℕ, 1 ≤ N → ∃ q : ℕ, q.Prime ∧ N ^ 2 < q ∧ q < (N + 1) ^ 2) :=
-  fun H => ⟨fun n hn => cor14 n hn (H n hn), legendre H⟩
 
 end OMA.P_arxiv_2412_12311
 
-
+open OMA.P_arxiv_2412_12311 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2412_12311.main :=
-  OMA.P_arxiv_2412_12311.main_proof
+  fun H => ⟨fun n hn => cor14 n hn (H n hn), legendre H⟩

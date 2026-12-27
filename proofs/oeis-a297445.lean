@@ -1,65 +1,33 @@
 import OMAStatements.S_oeis_a297445
 
-/-! Least witnesses for the threshold on ternary digit up-variation. -/
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297445.lean#L8-L13 (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297445.lean#L16-L23 (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297445.lean#L25-L56 (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297445.lean#L58-L61 (via LTS Wiki)
 -- Shorter proof: @STARDUSTLC666. First catalogue proof: @jleguina.
-
-namespace TernaryUpVariation
-
+-- Functional induction adapted from the A297556 shortening of @bnb9001's original Lean proof.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297556.lean#L3-L31
+-- Appending 02 in base three adds two units of upward variation.
 open OMA.S_oeis_a297445
 
-private lemma recurrence (n : ℕ) : a (n+2) = 9*a n+2 := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    change a (n+2) + 9*a (n+1) - 9*a n = 9*a (n+1)+2
-    omega
-
--- The two new digits account for at most two additional units of up-variation.
-private lemma digits_pair (q t u : ℕ) (hq : 0 < q) (ht : t < 3) (hu : u < 3) :
-    upVar (u+3*(t+3*q)) = (u-t) + (t-q%3) + upVar q := by
-  unfold upVar
-  rw [Nat.digits_add 3 (by decide) u (t+3*q) hu (Or.inr (by omega)),
-    Nat.digits_add 3 (by decide) t q ht (Or.inr hq.ne'),
-    Nat.digits_eq_cons_digits_div (by decide : 1 < 3) hq.ne']
-  simp only [upv]
-  omega
-
-private lemma least_threshold (n : ℕ) : ∃ w : ℕ, (w : ℤ) = a n ∧
-    0 < w ∧ upVar w = n ∧ ∀ m : ℕ, 0 < m → n ≤ upVar m → w ≤ m := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 => exact ⟨1,rfl,by decide,by decide,fun _ pos _ => pos⟩
-    | 1 =>
-      refine ⟨5,rfl,by decide,by decide,?_⟩
-      intro m _ high
-      by_contra! small
-      exact (not_lt_of_ge high) ((by decide : ∀ j : Fin 5, upVar j < 1) ⟨m,small⟩)
-    | k+2 =>
-      obtain ⟨w,eq,pos,value,bound⟩ := ih k (by omega)
-      have added := digits_pair w 0 2 pos (by decide) (by decide)
-      refine ⟨9*w+2,by rw [recurrence,← eq]; push_cast; rfl,by omega,?_,?_⟩
-      · rw [show 9*w+2 = 2+3*(0+3*w) by omega,added,value]
-        omega
-      · intro m hm high
-        have large : 9 ≤ m := by
-          by_contra! small
-          have h := (by decide : ∀ j : Fin 9, upVar j < 2) ⟨m,small⟩
-          change upVar m < 2 at h
-          omega
-        let q := m / 9
-        have qp : 0 < q := by dsimp [q]; omega
-        have gain := digits_pair q (m / 3 % 3) (m % 3) qp (by omega) (by omega)
-        rw [show m % 3 + 3 * (m / 3 % 3 + 3 * q) = m by dsimp [q]; omega] at gain
-        have low := bound q qp (by omega)
-        by_cases same : q = w
-        · rw [same,value] at gain
-          omega
-        · omega
-
-end TernaryUpVariation
+private def b : ℕ → ℕ
+  | 0 => 1
+  | 1 => 5
+  | n + 2 => 9 * b n + 2
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a297445.main := by
-  intro n
-  obtain ⟨w,eq,pos,value,bound⟩ := TernaryUpVariation.least_threshold n
-  exact ⟨w,eq,⟨pos,value⟩,fun m hm => bound m hm.1 hm.2.ge⟩
+  have step x (h : 2 < x) : upVar x = x % 3 - x / 3 % 3 + upVar (x / 3) := by
+    unfold upVar
+    rw [Nat.digits_def', Nat.digits_def'] <;> first | rfl | omega
+  have small : ∀ x < 9, upVar x < 2 ∧ upVar x ≤ x / 5 := by decide
+  have c n : (0 < b n ∧ upVar (b n) = n) ∧ ∀ x, 0 < x → n ≤ upVar x → b n ≤ x := by
+    induction n using b.induct with
+    | case3 n i =>
+      have e y (h : y = b n) : upVar y = n := h ▸ i.1.2
+      have k x : _ ∧ _ ∧ _ ∧ _ ∧ _ :=
+        ⟨step x, step (x / 3), e (x / 3 / 3), i.2 (x / 3 / 3), small x⟩
+      unfold b
+      exact ⟨by have := k (9 * b n + 2); omega, fun x _ _ => by have := k x; omega⟩
+    | _ => exact ⟨by decide, fun x _ _ => by have := small x; unfold b; omega⟩
+  have d n : a n = b n := by induction n using a.induct <;> simp [a, b, *] <;> omega
+  exact fun n => ⟨b n, (d n).symm, (c n).1, fun x h => (c n).2 x h.1 h.2.ge⟩

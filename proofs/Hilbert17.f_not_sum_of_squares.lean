@@ -54,17 +54,15 @@ theorem OMA.solution : type_of% @Hilbert17.f_not_sum_of_squares := by
         have hx0 : x 0 = μ 0 := by have := hx'.2 hxe; have := hy'.2 hye; omega
         exact ext2 hx0 (by exact_mod_cast mul_left_cancel₀ hq (show q * (x 1 : ℤ) = q * (μ 1 : ℤ) by rw [hx0] at hxe; linarith))
     rw [hf] at hpos
-    have hc : (μ 0 = 2 ∧ μ 1 = 1) ∨ (μ 0 = 1 ∧ μ 1 = 2) ∨ (μ 0 = 0 ∧ μ 1 = 0) := by
-      by_contra hne
-      have n1 : μ + μ ≠ e 4 2 := fun h => hne (.inl ⟨by have := congrArg (· 0) h; simp [e] at this; omega,
-        by have := congrArg (· 1) h; simp [e] at this; omega⟩)
-      have n2 : μ + μ ≠ e 2 4 := fun h => hne (.inr (.inl ⟨by have := congrArg (· 0) h; simp [e] at this; omega,
-        by have := congrArg (· 1) h; simp [e] at this; omega⟩))
-      have n3 : μ + μ ≠ 0 := fun h => hne (.inr (.inr ⟨by have := congrArg (· 0) h; simp at this; omega,
-        by have := congrArg (· 1) h; simp at this; omega⟩))
-      rw [if_neg n1, if_neg n2, if_neg n3] at hpos; split_ifs at hpos <;> linarith
+    have hc : μ + μ = e 4 2 ∨ μ + μ = e 2 4 ∨ μ + μ = 0 := by
+      by_contra! hn
+      rw [if_neg hn.1, if_neg hn.2.1, if_neg hn.2.2] at hpos
+      split_ifs at hpos <;> norm_num at hpos
     have := (hm i β hβ).1
-    rcases hc with ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ <;> simp [h0, h1] at this ⊢ <;> omega
+    have coords : (μ 0 = 2 ∧ μ 1 = 1) ∨ (μ 0 = 1 ∧ μ 1 = 2) ∨ (μ 0 = 0 ∧ μ 1 = 0) := by
+      simp [Finsupp.ext_iff, Fin.forall_fin_two, e] at hc
+      omega
+    rcases coords with ⟨h0, h1⟩ | ⟨h0, h1⟩ | ⟨h0, h1⟩ <;> simp [h0, h1] at this ⊢ <;> omega
   have hc := sqc (e 1 1) fun i β hβ γ hγ h => by
     have := top 1 1 (by norm_num) i β hβ; have := top 1 (-2) (by norm_num) i β hβ
     have := top (-2) 1 (by norm_num) i β hβ; have := top 1 1 (by norm_num) i γ hγ
@@ -73,9 +71,5 @@ theorem OMA.solution : type_of% @Hilbert17.f_not_sum_of_squares := by
     simp only [Finsupp.add_apply, he] at e0 e1
     exact ext2 (by rw [(he 1 1).1]; omega) (by rw [(he 1 1).2]; omega)
   rw [hf] at hc
-  have h1 : e 1 1 + e 1 1 = e 2 2 := ext2 (by simp [e]) (by simp [e])
-  have h2 : e 1 1 + e 1 1 ≠ e 4 2 := fun h => by have := congrArg (· 0) h; simp [e] at this
-  have h3 : e 1 1 + e 1 1 ≠ e 2 4 := fun h => by have := congrArg (· 1) h; simp [e] at this
-  have h4 : e 1 1 + e 1 1 ≠ 0 := fun h => by have := congrArg (· 0) h; simp [e] at this
-  rw [if_neg h2, if_neg h3, if_pos h1, if_neg h4] at hc
+  norm_num [Finsupp.ext_iff, Fin.forall_fin_two, e] at hc
   linarith [Finset.sum_nonneg fun i (_ : i ∈ Finset.univ) => sq_nonneg (coeff (e 1 1) (S i))]

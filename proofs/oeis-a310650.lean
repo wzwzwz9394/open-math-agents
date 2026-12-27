@@ -45,20 +45,8 @@ def pot (v : V) (i : Fin 10) : ℤ := Ac i * v.1 + Bc i * v.2.1 + Cc v.2.2 i
 /-- The largest potential at v. -/
 def F (v : V) : ℤ := max (max (max (max (max (max (max (max (max (pot v 0) (pot v 1)) (pot v 2)) (pot v 3)) (pot v 4)) (pot v 5)) (pot v 6)) (pot v 7)) (pot v 8)) (pot v 9)
 
-theorem le_F0 (v : V) : pot v 0 ≤ F v := le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_refl _)))))))))
-theorem le_F1 (v : V) : pot v 1 ≤ F v := le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_right _ _))))))))
-theorem le_F2 (v : V) : pot v 2 ≤ F v := le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_right _ _)))))))
-theorem le_F3 (v : V) : pot v 3 ≤ F v := le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_right _ _))))))
-theorem le_F4 (v : V) : pot v 4 ≤ F v := le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_right _ _)))))
-theorem le_F5 (v : V) : pot v 5 ≤ F v := le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_right _ _))))
-theorem le_F6 (v : V) : pot v 6 ≤ F v := le_max_of_le_left (le_max_of_le_left (le_max_of_le_left (le_max_right _ _)))
-theorem le_F7 (v : V) : pot v 7 ≤ F v := le_max_of_le_left (le_max_of_le_left (le_max_right _ _))
-theorem le_F8 (v : V) : pot v 8 ≤ F v := le_max_of_le_left (le_max_right _ _)
-theorem le_F9 (v : V) : pot v 9 ≤ F v := le_max_right _ _
-
 theorem le_F (v : V) (i : Fin 10) : pot v i ≤ F v := by
-  fin_cases i
-  exacts [le_F0 v, le_F1 v, le_F2 v, le_F3 v, le_F4 v, le_F5 v, le_F6 v, le_F7 v, le_F8 v, le_F9 v]
+  fin_cases i <;> simp only [F, le_max_iff, le_refl, or_true, true_or, Fin.reduceFinMk]
 
 theorem F_le (v : V) (t : ℤ) (h0 : pot v 0 ≤ t) (h1 : pot v 1 ≤ t) (h2 : pot v 2 ≤ t) (h3 : pot v 3 ≤ t) (h4 : pot v 4 ≤ t) (h5 : pot v 5 ≤ t) (h6 : pot v 6 ≤ t) (h7 : pot v 7 ≤ t) (h8 : pot v 8 ≤ t) (h9 : pot v 9 ≤ t) : F v ≤ t :=
   max_le (max_le (max_le (max_le (max_le (max_le (max_le (max_le (max_le (h0) h1) h2) h3) h4) h5) h6) h7) h8) h9
@@ -287,6 +275,8 @@ multiplier, where c ≤ 1) and l0 ≥ 0 of the bound R0c s + 1 ≤ pot t, whose 
 whose constants add up to a positive number; kind 2 is a line of slot k1 without lattice points
 (modulus l0). Fields from bit 0: kind (2 bits), edge position (6), k1, k2, k3 (2 each), m1, m2, m3
 (4 each, stored as value + 8), l0 (1). -/
+def ruleT4 : ℕ := 805885039711253848580211280278652926783727583829037532733646841217883438556037547589925990259672575127381771139981508874105338209602371121047099798202431635984983886155419943943643333598135067789673630931405236613056338413298084563284161448432672632098355900434151763393620751147649071319324895497655879129982045319291359764531164164680716310450341857060486795727486905168314664016366867274998943106788204345197450018618140541535744779084091499106437741515140665118938590917449863614543674397321954116837843546937900811585092587876966085888406041901115585382430931332680860894989161645921852396348625979132817768579034880980587334858347344846814024150464265927655424
+
 def ruleT (s : ℕ) : ℕ :=
   match s with
   | 0 => 805885039711253848580211280278652926783727583829037532733646841217883438556037547589925990259672575127381771139981508874105338209602371121047099798202431635984983886155419943943643333598135067789673630931405236613056338413298084563284161448432672632098355900434151763393620751147649071319324895497655879129982045319291359764531164164680716310450341857060492548345518464579219397795356619225437596586634915774704438736035158974380126234307961554668608588364187457245156593701931721277955414808781221141722383068500763639525548232050255318377533324162613851616960138752321558045634427362579849549407451937318765695390208029710246872831439636369762835963211275732910092
@@ -295,10 +285,10 @@ def ruleT (s : ℕ) : ℕ :=
   | 3 => 805886210837904284623876793979883584370582316287063938580443300517293663263383305385453142965894767801571931342004028824050090186743464489207919424104805046137358313176245654821441131577547464704924758572601669556890198898490094231039968668502118647427953768379632457333311039284526397375055720571712962132012605440843658186734479793724959355104967887401699292075105799171041121205170068802610117351862705891599804902330707359255656458862138551402133995751946561760784256331844932561804253318139352617364884785976807927192987550319824087295402410430276555115993575738600674678991517654818172803774301415034480633671757392997697550370472748291326594574426517704671284
   | 4 => 805885039711253848580211280278652926783727583829037532733646841217883438556037547589925990259672575127381771139981508874105338209602371121047099798202431635984983886155419943943643333598135067789673630931405236613056338413298084563284161448432672632098355900434151763393620751147649071319324895497655879129982045319291359764531164164680716310450341857060486795727486905168314664016366867274998943106788204345197450018618140541535744779084091499106437741515140665118938590917449863614543674397321954116837843546937900811585092587876966085888406041901115585382430931332680860894989161645921852396348625979132817768579034880980587334858347344846814024150464265927655424
   | 5 => 805887111704558466195919495573952262394848355932174496094712485845011239246046240501522188553553165299724161421520688581918704303117616452010183196901118635038340589177519076450094378452990228950892790286298056449999909011475184471534102136560414941156107858336152321907123188562896863646778176375561271545683193412786991517887810574739945462767725656163189294518586726996567608887984890003720772652536517878717459378554866682953466486785799548435839522565540318542804679047559583280298299105884940580271634889257929724332593580222539599994231066157412593676113113776824045494832120409216038493981874330950166498478530044345991963462084317534200847255361936383148124
-  | 6 => 805885039711253848580211280278652926783727583829037532733646841217883438556037547589925990259672575127381771139981508874105338209602371121047099798202431635984983886155419943943643333598135067789673630931405236613056338413298084563284161448432672632098355900434151763393620751147649071319324895497655879129982045319291359764531164164680716310450341857060486795727486905168314664016366867274998943106788204345197450018618140541535744779084091499106437741515140665118938590917449863614543674397321954116837843546937900811585092587876966085888406041901115585382430931332680860894989161645921852396348625979132817768579034880980587334858347344846814024150464265927655424
-  | 7 => 805885039711253848580211280278652926783727583829037532733646841217883438556037547589925990259672575127381771139981508874105338209602371121047099798202431635984983886155419943943643333598135067789673630931405236613056338413298084563284161448432672632098355900434151763393620751147649071319324895497655879129982045319291359764531164164680716310450341857060486795727486905168314664016366867274998943106788204345197450018618140541535744779084091499106437741515140665118938590917449863614543674397321954116837843546937900811585092587876966085888406041901115585382430931332680860894989161645921852396348625979132817768579034880980587334858347344846814024150464265927655424
+  | 6 => ruleT4
+  | 7 => ruleT4
   | 8 => 805885039711253848580211280278652926783727583829037532733646841217883438556037547589925990259672575127381771139981508874105338209602371121047099798202431635984983886155419943943643333598135067789673630931405236613056338413298084563284161448432672632098355900434151763393620751147649071319324895497655879129982045319291359764531164164680718227604499467818231837121717850380928334978882090952752976108954329687711589587457847669885397732956993287047135368851024739172600873551840102061037530341792799266685338594384736042916828097535098824210332922960591031042994582957405688029723888928756661122516601888719310708815035751147226510317979099631916872631385445611208856
-  | 9 => 805885039711253848580211280278652926783727583829037532733646841217883438556037547589925990259672575127381771139981508874105338209602371121047099798202431635984983886155419943943643333598135067789673630931405236613056338413298084563284161448432672632098355900434151763393620751147649071319324895497655879129982045319291359764531164164680716310450341857060486795727486905168314664016366867274998943106788204345197450018618140541535744779084091499106437741515140665118938590917449863614543674397321954116837843546937900811585092587876966085888406041901115585382430931332680860894989161645921852396348625979132817768579034880980587334858347344846814024150464265927655424
+  | 9 => ruleT4
   | _ => 0
 
 def rword (s : Fin 10) (t : Fin 10) (c0 c1 c2 c3 : ℕ) : ℕ :=
@@ -372,73 +362,11 @@ def tables_ok_dec : PLift (sidesOK = true ∧ dlOK = true) := ⟨by
 
 theorem tables_ok : sidesOK = true ∧ dlOK = true := tables_ok_dec.down
 
-def farsOK0_dec : PLift (farsOK 0 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK1_dec : PLift (farsOK 1 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK2_dec : PLift (farsOK 2 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK3_dec : PLift (farsOK 3 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK4_dec : PLift (farsOK 4 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK5_dec : PLift (farsOK 5 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK6_dec : PLift (farsOK 6 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK7_dec : PLift (farsOK 7 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK8_dec : PLift (farsOK 8 = true) := ⟨by
-  decide +kernel⟩
-
-def farsOK9_dec : PLift (farsOK 9 = true) := ⟨by
-  decide +kernel⟩
-
 theorem farsOK_all (k : Fin 10) : farsOK k = true := by
-  fin_cases k
-  exacts [farsOK0_dec.down, farsOK1_dec.down, farsOK2_dec.down, farsOK3_dec.down, farsOK4_dec.down, farsOK5_dec.down, farsOK6_dec.down, farsOK7_dec.down, farsOK8_dec.down, farsOK9_dec.down]
-
-def rulesOK0_dec : PLift (rulesOK 0 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK1_dec : PLift (rulesOK 1 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK2_dec : PLift (rulesOK 2 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK3_dec : PLift (rulesOK 3 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK4_dec : PLift (rulesOK 4 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK5_dec : PLift (rulesOK 5 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK6_dec : PLift (rulesOK 6 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK7_dec : PLift (rulesOK 7 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK8_dec : PLift (rulesOK 8 = true) := ⟨by
-  decide +kernel⟩
-
-def rulesOK9_dec : PLift (rulesOK 9 = true) := ⟨by
-  decide +kernel⟩
+  fin_cases k <;> decide +kernel
 
 theorem rulesOK_all (k : Fin 10) : rulesOK k = true := by
-  fin_cases k
-  exacts [rulesOK0_dec.down, rulesOK1_dec.down, rulesOK2_dec.down, rulesOK3_dec.down, rulesOK4_dec.down, rulesOK5_dec.down, rulesOK6_dec.down, rulesOK7_dec.down, rulesOK8_dec.down, rulesOK9_dec.down]
+  fin_cases k <;> decide +kernel
 
 theorem far_ok (s : Fin 10) (t j : Fin 10) (hrep : repB s t = true) (hjt : j ≠ t) (hjn : ∀ k, j ≠ nb t k) :
     farXY t j = true ∧ farC s t j = true := by
@@ -1112,39 +1040,8 @@ def nearOK (s : Fin 10) : Bool :=
       (Nat.blt (nearE s a b) 48 && Nat.beq (srcv (nearE s a b)) s.val &&
         decide (fvNn s a b (nearE s a b) + 1 = fvN s a b))
 
-def nearOK0_dec : PLift (nearOK 0 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK1_dec : PLift (nearOK 1 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK2_dec : PLift (nearOK 2 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK3_dec : PLift (nearOK 3 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK4_dec : PLift (nearOK 4 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK5_dec : PLift (nearOK 5 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK6_dec : PLift (nearOK 6 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK7_dec : PLift (nearOK 7 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK8_dec : PLift (nearOK 8 = true) := ⟨by
-  decide +kernel⟩
-
-def nearOK9_dec : PLift (nearOK 9 = true) := ⟨by
-  decide +kernel⟩
-
 theorem nearOK_all (k : Fin 10) : nearOK k = true := by
-  fin_cases k
-  exacts [nearOK0_dec.down, nearOK1_dec.down, nearOK2_dec.down, nearOK3_dec.down, nearOK4_dec.down, nearOK5_dec.down, nearOK6_dec.down, nearOK7_dec.down, nearOK8_dec.down, nearOK9_dec.down]
+  fin_cases k <;> decide +kernel
 
 /-- Every vertex of a checked class s with F at most R0c s, other than v0, has a neighbor where fv is
 one less. -/
@@ -1305,10 +1202,6 @@ theorem dist_eq (v : V) : G.dist v0 v = (fv v).toNat := by
     show (fv w).toNat + 1 = (fv v).toNat
     omega
 
-/-- Off the list O the graph distance from v0 is the largest potential. -/
-theorem dist_eq_F (v : V) (hv : ∀ o ∈ O, o.1 ≠ v) : G.dist v0 v = (F v).toNat := by
-  rw [dist_eq v, fv_of v hv]
-
 /-- From n = 2 on, the coordination sequence counts the level set F = n. -/
 theorem a_eq_F (n : ℕ) (hn : 2 ≤ n) : a n = Set.ncard {v : V | (F v).toNat = n} := by
   unfold a
@@ -1384,39 +1277,8 @@ def smallT (s : Fin 10) (n : ℕ) : ℕ := tgetN 524417 2 (Nat.add (Nat.mul s.va
 def smallOK (s : Fin 10) : Bool :=
   (List.range 2).all fun n => decide (((boxS s).filter fun v => (fv v).toNat = n).card = smallT s n)
 
-def smallOK0_dec : PLift (smallOK 0 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK1_dec : PLift (smallOK 1 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK2_dec : PLift (smallOK 2 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK3_dec : PLift (smallOK 3 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK4_dec : PLift (smallOK 4 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK5_dec : PLift (smallOK 5 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK6_dec : PLift (smallOK 6 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK7_dec : PLift (smallOK 7 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK8_dec : PLift (smallOK 8 = true) := ⟨by
-  decide +kernel⟩
-
-def smallOK9_dec : PLift (smallOK 9 = true) := ⟨by
-  decide +kernel⟩
-
 theorem smallOK_all (k : Fin 10) : smallOK k = true := by
-  fin_cases k
-  exacts [smallOK0_dec.down, smallOK1_dec.down, smallOK2_dec.down, smallOK3_dec.down, smallOK4_dec.down, smallOK5_dec.down, smallOK6_dec.down, smallOK7_dec.down, smallOK8_dec.down, smallOK9_dec.down]
+  fin_cases k <;> decide +kernel
 
 /-- The coordination sequence below n = 2. -/
 theorem small_vals : (List.range 2).map a = [1, 4] := by
@@ -2651,158 +2513,36 @@ theorem b_recur (q : ℕ) : (b (q + 9) : ℤ) = b (q + 8) + b (q + 3) - b (q + 2
   induction q using Nat.strong_induction_on with
   | _ q ih =>
     rcases (show q < 6 ∨ 6 ≤ q by omega) with hq | hq
-    · have h := congrArg (Nat.cast : ℕ → ℤ) (recur_base q hq)
-      push_cast at h
-      linarith
+    · have := recur_base q hq; omega
     · obtain ⟨v, rfl⟩ : ∃ v, q = v + 6 := ⟨q - 6, by omega⟩
       have h0 : (b (v + 9) : ℤ) = b (v + 8) + b (v + 3) - b (v + 2) := ih (v + 0) (by omega)
       have hd := drec v
-      have s2 : (b (v + 8) : ℤ) = b (v + 2) + dv (v + 0) := by
-        have h := b_step (v + 2) (le_trans (by decide : 2 ≤ 2) (Nat.le_add_left _ v))
-        rw [show v + 2 + 6 = v + 8 from Nat.add_assoc _ _ _,
-          show v + 2 - 2 = v + 0 from Nat.add_sub_assoc (by decide : 2 ≤ 2) v] at h
-        exact_mod_cast h
-      have s3 : (b (v + 9) : ℤ) = b (v + 3) + dv (v + 1) := by
-        have h := b_step (v + 3) (le_trans (by decide : 2 ≤ 3) (Nat.le_add_left _ v))
-        rw [show v + 3 + 6 = v + 9 from Nat.add_assoc _ _ _,
-          show v + 3 - 2 = v + 1 from Nat.add_sub_assoc (by decide : 2 ≤ 3) v] at h
-        exact_mod_cast h
-      have s8 : (b (v + 14) : ℤ) = b (v + 8) + dv (v + 6) := by
-        have h := b_step (v + 8) (le_trans (by decide : 2 ≤ 8) (Nat.le_add_left _ v))
-        rw [show v + 8 + 6 = v + 14 from Nat.add_assoc _ _ _,
-          show v + 8 - 2 = v + 6 from Nat.add_sub_assoc (by decide : 2 ≤ 8) v] at h
-        exact_mod_cast h
-      have s9 : (b (v + 15) : ℤ) = b (v + 9) + dv (v + 7) := by
-        have h := b_step (v + 9) (le_trans (by decide : 2 ≤ 9) (Nat.le_add_left _ v))
-        rw [show v + 9 + 6 = v + 15 from Nat.add_assoc _ _ _,
-          show v + 9 - 2 = v + 7 from Nat.add_sub_assoc (by decide : 2 ≤ 9) v] at h
-        exact_mod_cast h
-      show (b (v + 15) : ℤ) = b (v + 14) + b (v + 9) - b (v + 8)
-      linear_combination s9 - (1) * s8 - (1) * s3 - (-1) * s2 + h0 + hd
+      have s : ∀ k, (b (v + k + 2 + 6) : ℤ) = b (v + k + 2) + dv (v + k) := fun k => by
+        rw [b_step (v + k + 2) (by omega)]; simp
+      linear_combination (norm := ring_nf) s 7 - s 6 - s 1 + s 0 + h0 + hd
 
 /-- The recurrence. -/
 theorem recur : ∀ n : ℕ, 8 < n → (a n : ℤ) = a (n - 1) + a (n - 6) - a (n - 7) := by
   intro n hn
   obtain ⟨q, rfl⟩ : ∃ q, n = q + 9 := ⟨n - 9, by omega⟩
-  rw [show q + 9 - 1 = q + 8 from Nat.add_sub_assoc (by decide : 1 ≤ 9) q, show q + 9 - 6 = q + 3 from Nat.add_sub_assoc (by decide : 6 ≤ 9) q, show q + 9 - 7 = q + 2 from Nat.add_sub_assoc (by decide : 7 ≤ 9) q]
-  simp only [a_eq_b]
-  exact b_recur q
-
-/-- b (n - k) for k ≤ n, and [n = j]: the shapes of the coefficients of the g.f. -/
-def bk (n k : ℕ) : ℕ := cond (Nat.ble k n) (b (Nat.sub n k)) 0
-
-def ind (n j : ℕ) : ℕ := cond (Nat.beq n j) 1 0
-
-theorem cast_bk (n k : ℕ) : ((bk n k : ℕ) : ℚ) = if k ≤ n then ((b (n - k) : ℕ) : ℚ) else 0 := by
-  rw [bk]
-  by_cases h : k ≤ n
-  · rw [if_pos h, Nat.ble_eq_true_of_le h]
-    rfl
-  · rw [if_neg h]
-    cases hb : Nat.ble k n
-    · simp
-    · exact absurd (Nat.le_of_ble_eq_true hb) h
-
-theorem cast_ind (n j : ℕ) : ((ind n j : ℕ) : ℚ) = if n = j then 1 else 0 := by
-  rw [ind]
-  by_cases h : n = j
-  · subst h
-    rw [Nat.beq_refl, if_pos rfl]
-    simp
-  · rw [if_neg h, beq_ff _ _ h]
-    simp
-
-/-- The coefficients of A * DEN and NUM agree below 9, in natural numbers (negative terms moved
-across). -/
-def gfL (n : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (b n) (bk n 7)) (ind n 6)) (Nat.mul 2 (ind n 8))
-
-def gfR (n : ℕ) : ℕ := Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (Nat.add (bk n 1) (bk n 6)) (ind n 0)) (Nat.mul 3 (ind n 1))) (Nat.mul 2 (ind n 2))) (Nat.mul 8 (ind n 3))) (Nat.mul 6 (ind n 4))) (Nat.mul 6 (ind n 5))) (Nat.mul 5 (ind n 7))
-
-def gfK : PLift ((allR 9 fun n => Nat.beq (gfL n) (gfR n)) = true) :=
-  ⟨by decide +kernel⟩
-
-/-- The coefficient identity of the g.f. below 9, from the kernel check. -/
-theorem gf_low (n : ℕ) (hn : n < 9) :
-    1 * (b (n) : ℚ) - 1 * (if 1 ≤ n then (b (n - 1) : ℚ) else 0) - 1 * (if 6 ≤ n then (b (n - 6) : ℚ) else 0) + 1 * (if 7 ≤ n then (b (n - 7) : ℚ) else 0) =
-      (if n = 0 then (1 : ℚ) else 0) * 1 + (if n = 1 then (1 : ℚ) else 0) * 3 + (if n = 2 then (1 : ℚ) else 0) * 2 + (if n = 3 then (1 : ℚ) else 0) * 8 + (if n = 4 then (1 : ℚ) else 0) * 6 + (if n = 5 then (1 : ℚ) else 0) * 6 - (if n = 6 then (1 : ℚ) else 0) * 1 + (if n = 7 then (1 : ℚ) else 0) * 5 - (if n = 8 then (1 : ℚ) else 0) * 2 := by
-  have h := (allR_iff _ _).1 gfK.down n hn
-  rw [Nat.beq_eq] at h
-  have hq := congrArg (Nat.cast : ℕ → ℚ) h
-  simp only [gfL, gfR, Nat.add_eq, Nat.mul_eq, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one,
-    Nat.cast_zero, cast_bk, cast_ind] at hq
-  linarith
-
-/-- The coefficient identity of the g.f. from 9 on, from the recurrence. -/
-theorem gf_high (q : ℕ) :
-    1 * (b (q + 9) : ℚ) - 1 * (if 1 ≤ q + 9 then (b (q + 9 - 1) : ℚ) else 0) - 1 * (if 6 ≤ q + 9 then (b (q + 9 - 6) : ℚ) else 0) + 1 * (if 7 ≤ q + 9 then (b (q + 9 - 7) : ℚ) else 0) =
-      (if q + 9 = 0 then (1 : ℚ) else 0) * 1 + (if q + 9 = 1 then (1 : ℚ) else 0) * 3 + (if q + 9 = 2 then (1 : ℚ) else 0) * 2 + (if q + 9 = 3 then (1 : ℚ) else 0) * 8 + (if q + 9 = 4 then (1 : ℚ) else 0) * 6 + (if q + 9 = 5 then (1 : ℚ) else 0) * 6 - (if q + 9 = 6 then (1 : ℚ) else 0) * 1 + (if q + 9 = 7 then (1 : ℚ) else 0) * 5 - (if q + 9 = 8 then (1 : ℚ) else 0) * 2 := by
-  have h : (b (q + 9) : ℤ) = b (q + 8) + b (q + 3) - b (q + 2) := b_recur (q + 0)
-  have hq := congrArg (fun z : ℤ => (z : ℚ)) h
-  push_cast at hq
-  simp only [show q + 9 - 1 = q + 8 from Nat.add_sub_assoc (by decide : 1 ≤ 9) q, show q + 9 - 6 = q + 3 from Nat.add_sub_assoc (by decide : 6 ≤ 9) q, show q + 9 - 7 = q + 2 from Nat.add_sub_assoc (by decide : 7 ≤ 9) q, show 1 ≤ q + 9 from le_trans (by decide : 1 ≤ 9) (Nat.le_add_left 9 q), show 6 ≤ q + 9 from le_trans (by decide : 6 ≤ 9) (Nat.le_add_left 9 q), show 7 ≤ q + 9 from le_trans (by decide : 7 ≤ 9) (Nat.le_add_left 9 q), show ¬ q + 9 = 0 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 0 < 9) (Nat.le_add_left 9 q)), show ¬ q + 9 = 1 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 1 < 9) (Nat.le_add_left 9 q)), show ¬ q + 9 = 2 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 2 < 9) (Nat.le_add_left 9 q)), show ¬ q + 9 = 3 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 3 < 9) (Nat.le_add_left 9 q)), show ¬ q + 9 = 4 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 4 < 9) (Nat.le_add_left 9 q)), show ¬ q + 9 = 5 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 5 < 9) (Nat.le_add_left 9 q)), show ¬ q + 9 = 6 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 6 < 9) (Nat.le_add_left 9 q)), show ¬ q + 9 = 7 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 7 < 9) (Nat.le_add_left 9 q)), show ¬ q + 9 = 8 from Nat.ne_of_gt (lt_of_lt_of_le (by decide : 8 < 9) (Nat.le_add_left 9 q)), if_true, if_false]
-  linear_combination (1) * hq
-
-open PowerSeries in
-/-- The denominator times A, as a sum of monomials. -/
-theorem gf_den (A : ℚ⟦X⟧) : A * (X ^ 7 - X ^ 6 - X + 1) = C 1 * A - C 1 * (A * X ^ 1) - C 1 * (A * X ^ 6) + C 1 * (A * X ^ 7) := by
-  simp only [map_one]
-  ring
-
-open PowerSeries in
-/-- The numerator as a sum of monomials. -/
-theorem gf_num : (-2 * X ^ 8 + 5 * X ^ 7 - X ^ 6 + 6 * X ^ 5 + 6 * X ^ 4 + 8 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 : ℚ⟦X⟧) = X ^ 0 * C 1 + X ^ 1 * C 3 + X ^ 2 * C 2 + X ^ 3 * C 8 + X ^ 4 * C 6 + X ^ 5 * C 6 - X ^ 6 * C 1 + X ^ 7 * C 5 - X ^ 8 * C 2 := by
-  simp only [map_ofNat, map_one]
-  ring
-
-open PowerSeries in
-/-- The generating function. -/
-theorem gf : PowerSeries.mk (fun n => (a n : ℚ)) * (X ^ 7 - X ^ 6 - X + 1) =
-      -2 * X ^ 8 + 5 * X ^ 7 - X ^ 6 + 6 * X ^ 5 + 6 * X ^ 4 + 8 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 := by
-  set A : ℚ⟦X⟧ := PowerSeries.mk (fun n => (a n : ℚ)) with hA
-  rw [gf_den A, gf_num]
-  ext n
-  have hc : ∀ k, coeff k A = (b k : ℚ) := fun k => by rw [hA, coeff_mk, a_eq_b]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
-  rcases Nat.lt_or_ge n 9 with hn | hn
-  · linarith [gf_low n hn]
-  · obtain ⟨q, rfl⟩ : ∃ q, n = q + 9 := ⟨n - 9, by omega⟩
-    linarith [gf_high q]
+  simpa only [a_eq_b, Nat.reduceSubDiff] using b_recur q
 
 end Count
 
-open PowerSeries in
-/-- The generating function. -/
-theorem gf : PowerSeries.mk (fun n => (a n : ℚ)) * (X ^ 7 - X ^ 6 - X + 1) =
-      -2 * X ^ 8 + 5 * X ^ 7 - X ^ 6 + 6 * X ^ 5 + 6 * X ^ 4 + 8 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 := Count.gf
-
-/-- The recurrence. -/
-theorem recur : ∀ n : ℕ, 8 < n → (a n : ℤ) = a (n - 1) + a (n - 6) - a (n - 7) := Count.recur
-
-/-- Controls: the entry's data a(0..49). -/
-theorem controls : (List.range 50).map a =
-    [1, 4, 6, 14, 20, 26, 26, 34, 34, 42, 48, 54, 54, 62, 62, 70, 76, 82, 82, 90, 90, 98, 104, 110, 110, 118, 118, 126, 132, 138, 138, 146, 146, 154, 160, 166, 166, 174, 174, 182, 188, 194, 194, 202, 202, 210, 216, 222, 222, 230] := Count.controls
-
-/-- The step a(n + 6) = a(n) + 28 for n ≥ 2. -/
-theorem a_step (n : ℕ) (hn : 2 ≤ n) : a (n + 6) = a n + 28 := Count.a_step n hn
-
-/-- The closed form per residue of n mod 6, for n ≥ 2. -/
-theorem a_closed (k : ℕ) :
-    a (6 * k + 2) = 28 * k + 6 ∧
-    a (6 * k + 3) = 28 * k + 14 ∧
-    a (6 * k + 4) = 28 * k + 20 ∧
-    a (6 * k + 5) = 28 * k + 26 ∧
-    a (6 * k + 6) = 28 * k + 26 ∧
-    a (6 * k + 7) = 28 * k + 34 := Count.a_closed k
-
-open PowerSeries in
-/-- main of the statement, word for word. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => (a n : ℚ)) * (X ^ 7 - X ^ 6 - X + 1) =
-      -2 * X ^ 8 + 5 * X ^ 7 - X ^ 6 + 6 * X ^ 5 + 6 * X ^ 4 + 8 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 ∧
-    ∀ n : ℕ, 8 < n → (a n : ℤ) = a (n - 1) + a (n - 6) - a (n - 7) :=
-  ⟨gf, recur⟩
-
 end OMA.S_oeis_a310650
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a310650.main :=
-  OMA.S_oeis_a310650.conjecture
+open PowerSeries OMA.S_oeis_a310650 Count in
+theorem OMA.solution : type_of% @OMA.S_oeis_a310650.main := by
+  refine ⟨?_, recur⟩
+  rw [show ((X ^ 7 - X ^ 6 - X + 1) : ℚ⟦X⟧) = 1 - X ^ 1 - X ^ 6 + X ^ 7 by ring,
+    show (-2 * X ^ 8 + 5 * X ^ 7 - X ^ 6 + 6 * X ^ 5 + 6 * X ^ 4 + 8 * X ^ 3 + 2 * X ^ 2 + 3 * X + 1 : ℚ⟦X⟧) = 1 + 3 * X ^ 1 + 2 * X ^ 2 + 8 * X ^ 3 + 6 * X ^ 4 + 6 * X ^ 5 - X ^ 6 + 5 * X ^ 7 - 2 * X ^ 8 by ring]
+  ext n
+  simp only [mul_sub, mul_add, mul_one, ← map_ofNat (C (R := ℚ)), map_add, map_sub, coeff_C_mul,
+    mul_left_comm _ (C _), coeff_mul_X_pow', coeff_X_pow, coeff_C, coeff_one, coeff_mk]
+  rcases Nat.lt_or_ge n 9 with hn | hn
+  · interval_cases n <;> norm_num [a_eq_b, b, initV, dv, dtabV, tblV, ctabN, nmod, Nat.shiftRight_eq_div_pow]
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 9 := ⟨n - 9, by omega⟩
+    have h := recur (m + 9) (by omega)
+    simp (disch := omega) only [Nat.reduceSubDiff, if_pos, if_neg] at h ⊢
+    qify at h
+    linear_combination h

@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a258219
-import Mathlib
 
 namespace A258219V2
 
@@ -81,12 +80,12 @@ theorem coeff_X2D (V : ℚ⟦X⟧) (n : ℕ) :
   | zero => simp [coeff_X_pow_mul']
   | succ m =>
     rw [show m + 1 + 1 = m + 2 by ring, coeff_X_pow_mul, coeff_derivative]
-    push_cast <;> ring
+    push_cast; ring
 
 theorem coeff_ric_zero (b c : ℚ) (V : ℚ⟦X⟧) : coeff 0 (ric b c V) = 1 - coeff 0 V := by
   unfold ric
   rw [two_eq_C]
-  simp [coeff_X_pow_mul']
+  simp
 
 theorem coeff_ric_succ (b c : ℚ) (V : ℚ⟦X⟧) (n : ℕ) :
     coeff (n + 1) (ric b c V) = (2 * (n : ℚ) + b) * coeff n V - coeff (n + 1) V
@@ -182,65 +181,35 @@ theorem Cc_succ (k i : ℕ) : Cc k (i + 1) = alphaQ k i := by
   unfold Cc alphaQ numer
   rcases Nat.mod_two_eq_zero_or_one i with h | h
   · rw [if_neg (by omega : ¬ (i + 1) % 2 = 0), if_pos h]
-    push_cast <;> ring
+    push_cast; ring
   · rw [if_pos (by omega : (i + 1) % 2 = 0), if_neg (by omega : ¬ i % 2 = 0)]
-    push_cast <;> ring
+    push_cast; ring
 
 theorem alpha_pos (k i : ℕ) : 0 < alphaQ k i := by
   unfold alphaQ numer
   split_ifs <;> positivity
 
-theorem step (b c : ℚ) (V W : ℚ⟦X⟧) (hV0 : constantCoeff V = 1) (hR : ric b c V = 0)
+theorem step (b c : ℚ) (V W : ℚ⟦X⟧) (hR : ric b c V = 0)
     (ha : b + c ≠ 0) (hW : W = C (b + c)⁻¹ * mk (fun n => coeff (n + 1) (1 - V⁻¹))) :
-    constantCoeff W = 1 ∧ ric (2 - b) (b + c) W = 0 ∧ V = (1 - C (b + c) * X * W)⁻¹ := by
-  have hVinv : V * V⁻¹ = 1 := PowerSeries.mul_inv_cancel V (by rw [hV0]; exact one_ne_zero)
-  have hc0 : constantCoeff (1 - V⁻¹) = 0 := by
-    rw [map_sub, map_one, constantCoeff_inv, hV0, inv_one, sub_self]
-  have hXW : X * mk (fun n => coeff (n + 1) (1 - V⁻¹)) = 1 - V⁻¹ := by
-    rw [← sub_const_eq_X_mul_shift, hc0, map_zero, sub_zero]
-  have hU : 1 - C (b + c) * X * W = V⁻¹ := by
-    have e : C (b + c) * X * W =
-        C ((b + c) * (b + c)⁻¹) * (X * mk (fun n => coeff (n + 1) (1 - V⁻¹))) := by
-      rw [hW, map_mul]
-      ring
-    rw [e, mul_inv_cancel₀ ha, map_one, one_mul, hXW]
-    ring
+    V * (1 - C (b + c) * X * W) = 1 ∧ ric (2 - b) (b + c) W = 0 := by
+  have hV0 : constantCoeff V = 1 := by
+    have h := coeff_ric_zero b c V
+    rw [hR, map_zero,coeff_zero_eq_constantCoeff_apply] at h
+    exact (sub_eq_zero.mp h.symm).symm
   have h2 : V * (1 - C (b + c) * X * W) = 1 := by
-    rw [hU]
-    exact hVinv
-  have hv1 : coeff 1 V = b + c := by
-    have h1 := coeff_ric_succ b c V 0
-    rw [hR, map_zero] at h1
-    simp only [Finset.Nat.antidiagonal_zero, Finset.sum_singleton,
-      coeff_zero_eq_constantCoeff_apply, hV0, zero_add, Nat.cast_zero, mul_zero, mul_one] at h1
-    linarith
-  have hW0 : constantCoeff W = 1 := by
-    have h3 := congrArg (coeff (0 + 1)) h2
-    have e : V * (1 - C (b + c) * X * W) = V - C (b + c) * (X * (V * W)) := by ring
-    rw [e, map_sub, coeff_C_mul, coeff_succ_X_mul, coeff_zero_eq_constantCoeff_apply, map_mul,
-      hV0, coeff_one, zero_add, hv1] at h3
-    simp only [one_ne_zero, if_false, one_mul] at h3
-    have h4 : (b + c) * constantCoeff W = (b + c) * 1 := by linarith
-    exact mul_left_cancel₀ ha h4
-  refine ⟨hW0, ?_, ?_⟩
-  · have hlei : V * derivative ℚ (1 - C (b + c) * X * W) + (1 - C (b + c) * X * W) * derivative ℚ V = 0 := by
-      have := congrArg (derivative ℚ) h2
-      rw [Derivation.leibniz, derivative_one, smul_eq_mul, smul_eq_mul] at this
-      exact this
-    have hDU : derivative ℚ (1 - C (b + c) * X * W) = -(C (b + c) * (W + X * derivative ℚ W)) := by
-      simp only [map_sub, derivative_one, Derivation.leibniz, derivative_X, derivative_C,
-        smul_eq_mul]
-      ring
-    have hDV : derivative ℚ V = -V ^ 2 * derivative ℚ (1 - C (b + c) * X * W) := by
-      linear_combination (-(derivative ℚ V)) * h2 + V * hlei
+    rw [hW, mul_mul_mul_comm, ← map_mul, mul_inv_cancel₀ ha, map_one, one_mul,
+      ← sub_const_eq_X_mul_shift, map_sub, map_one, constantCoeff_inv, hV0,
+      inv_one, sub_self, map_zero, sub_zero, sub_sub_cancel]
+    exact PowerSeries.mul_inv_cancel _ (by simp [hV0])
+  refine ⟨h2, ?_⟩
+  · have hd := congrArg (derivative ℚ) h2
+    simp only [Derivation.leibniz, smul_eq_mul, map_sub, derivative_one, derivative_C, derivative_X] at hd
     have hDV' : derivative ℚ V = V ^ 2 * C (b + c) * (W + X * derivative ℚ W) := by
-      rw [hDV, hDU]
-      ring
+      linear_combination (-(derivative ℚ V)) * h2 + V * hd
     have hA : (C (b + c) : ℚ⟦X⟧) = C b + C c := map_add C b c
-    have hC2 : (C (2 - b) : ℚ⟦X⟧) = 2 - C b := by rw [map_sub, map_ofNat]
     have hmain : C (b + c) * X * ric (2 - b) (b + c) W = 0 := by
       unfold ric at hR ⊢
-      rw [hC2]
+      rw [map_sub, map_ofNat]
       linear_combination (1 - C (b + c) * X * W) ^ 2 * hR
         + (-2 * X ^ 2 * (1 - C (b + c) * X * W) ^ 2) * hDV'
         + (-(2 * X ^ 2 * C (b + c) * (W + X * derivative ℚ W) * ((1 - C (b + c) * X * W) * V + 1)
@@ -252,55 +221,24 @@ theorem step (b c : ℚ) (V W : ℚ⟦X⟧) (hV0 : constantCoeff V = 1) (hR : ri
       have := congrArg constantCoeff h
       rwa [constantCoeff_C, map_zero] at this
     exact (mul_eq_zero.mp hmain).resolve_left hCX
-  · have hcc : constantCoeff (1 - C (b + c) * X * W) ≠ 0 := by
-      rw [hU, constantCoeff_inv, hV0, inv_one]
-      exact one_ne_zero
-    exact ((PowerSeries.inv_eq_iff_mul_eq_one hcc).mpr h2).symm
 
 /-- The tails of the continued fraction, defined backwards from `G`. -/
 noncomputable def Sx (k : ℕ) : ℕ → ℚ⟦X⟧
   | 0 => G k
   | i + 1 => C (alphaQ k i)⁻¹ * mk (fun n => coeff (n + 1) (1 - (Sx k i)⁻¹))
 
-theorem Sx_inv (k : ℕ) :
-    ∀ i, constantCoeff (Sx k i) = 1 ∧ ric (Bc k i) (Cc k i) (Sx k i) = 0 := by
-  intro i
-  induction i with
-  | zero =>
-    refine ⟨?_, ?_⟩
-    · show constantCoeff (G k) = 1
-      rw [← coeff_zero_eq_constantCoeff_apply, coeff_G, F_zero]
-    · have hB : Bc k 0 = k := by simp [Bc]
-      have hC : Cc k 0 = 1 := by simp [Cc]
-      rw [hB, hC]
-      exact riccati k
-  | succ i ih =>
-    obtain ⟨h0, hR⟩ := ih
-    have ha : Bc k i + Cc k i ≠ 0 := by
-      rw [← alpha_eq]
-      exact (alpha_pos k i).ne'
-    have hS := step (Bc k i) (Cc k i) (Sx k i) (Sx k (i + 1)) h0 hR ha
-      (by rw [← alpha_eq]; rfl)
-    refine ⟨hS.1, ?_⟩
-    rw [Bc_succ, Cc_succ, alpha_eq]
-    exact hS.2.1
-
-theorem Sx_rec (k i : ℕ) : Sx k i = (1 - C (alphaQ k i) * X * Sx k (i + 1))⁻¹ := by
-  obtain ⟨h0, hR⟩ := Sx_inv k i
-  have ha : Bc k i + Cc k i ≠ 0 := by
-    rw [← alpha_eq]
-    exact (alpha_pos k i).ne'
-  have hS := step (Bc k i) (Cc k i) (Sx k i) (Sx k (i + 1)) h0 hR ha
-    (by rw [← alpha_eq]; rfl)
-  rw [alpha_eq]
-  exact hS.2.2
-
-
 theorem tails_mul (k i : ℕ) : Sx k i * (1 - C (alphaQ k i) * X * Sx k (i + 1)) = 1 := by
-  have hcc : constantCoeff (1 - C (alphaQ k i) * X * Sx k (i + 1)) ≠ 0 := by
-    simp [constantCoeff_X]
-  rw [Sx_rec k i]
-  exact PowerSeries.inv_mul_cancel _ hcc
+  have next (j : ℕ) (h : ric (Bc k j) (Cc k j) (Sx k j) = 0) :=
+    step _ _ _ (Sx k (j+1)) h (by rw [← alpha_eq]; exact (alpha_pos k j).ne')
+      (by rw [← alpha_eq]; rfl)
+  have hr : ric (Bc k i) (Cc k i) (Sx k i) = 0 := by
+    induction i with
+    | zero => simpa [Bc,Cc,Sx] using riccati k
+    | succ i ih =>
+      rw [Bc_succ,Cc_succ,alpha_eq]
+      exact (next i ih).2
+  rw [alpha_eq]
+  exact (next i hr).1
 
 end A258219V2
 

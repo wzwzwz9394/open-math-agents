@@ -1,5 +1,9 @@
 import FormalConjectures.OEIS.«114216»
 import Mathlib
+set_option maxHeartbeats 0 in
+section
+set_option maxRecDepth 20000 in
+section
 
 /-!
 Donovan Johnson found this counterexample in May 2010, as recorded in
@@ -477,8 +481,6 @@ def validTable (i : ℕ) : Bool :=
   (primeTable i).all (fun v => decide (7≤v.1 ∧ v.1≤40000 ∧ 30*v.2%v.1=1)) &&
   ((primeTable i).map Prod.fst == (List.range' (512*i) 512).filter possible)
 
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
 theorem table_ok (i : ℕ) (hi : i<79) : validTable i = true := by
   interval_cases i <;> decide +kernel
 
@@ -1017,7 +1019,6 @@ def execute (l b : ℕ) (m : Eight) (x : ℕ) : ℕ :=
   let u := geo (2^l)
   Nat.rec x (eightSteps u (u*(30*b)+offset l*1920) m) 64
 
-set_option maxRecDepth 5000 in
 theorem execute_tile (l b x : ℕ) : execute l b (mats (64*2^l) b) x = tile l 64 b 0 x := by
   let n := 2^l
   have h (r : ℕ) : gather 64 0 l (primeMask (64*n) b r) = primeMask (64*n) b r :=
@@ -1166,7 +1167,6 @@ theorem state_three : state 3 = 1 := by
 
 
 
-set_option maxRecDepth 20000 in
 theorem initial_state : maskedState (30*1334)=27335 := by
   have e0 : state 3 = 1 := state_three
   have e1 : state 515 = 463 := early_finish 3 512 1 463 (by decide) (by decide) (by decide +kernel) e0
@@ -1455,8 +1455,6 @@ noncomputable def templates : ℕ → List ((ℕ×ℕ)×ℕ)
   | 77 => tpl77
   | 78 => tpl78
   | _ => []
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
 theorem templates_eq (i : ℕ) (hi : i<79) : templates i = decorate (primeTable i) := by
   interval_cases i
   · decide +kernel
@@ -1601,17 +1599,18 @@ theorem useCertificate (l b first last : ℕ) (v : List ℕ) (hw : 64*2^l=width)
 
 
 
-theorem certificateAt (i j l b first last : ℕ) (v : List ℕ)
-    (hi : i=30*b) (hj : j=30*(b+width)) (hw : 64*2^l=width)
-    (hb : 40000<30*b) (hend : 30*(b+width)+30<2^31) (hf : first<2^64) (hl : last<2^64)
-    (h1 : v.getD 1 0=specialMask b 1) (h7 : v.getD 2 0=specialMask b 7)
-    (h11 : v.getD 3 0=specialMask b 11) (h13 : v.getD 4 0=specialMask b 13)
-    (h17 : v.getD 5 0=specialMask b 17) (h19 : v.getD 6 0=specialMask b 19)
-    (h23 : v.getD 7 0=specialMask b 23) (h29 : v.getD 8 0=specialMask b 29)
-    (hz : agrees l b first last (v.getD 0 0) (asEight v)) (hs : maskedState i=first) :
+theorem certificateAt (j l b last : ℕ) (v : List ℕ) {i first : ℕ} (hs : maskedState i=first)
+    (hi : i=30*b := by decide) (hj : j=30*(b+width) := by decide) (hw : 64*2^l=width := by decide)
+    (hb : 40000<30*b := by decide) (hend : 30*(b+width)+30<2^31 := by decide) (hf : first<2^64 := by decide)
+    (hl : last<2^64 := by decide)
+    (g0 : v.getD 1 0=specialMask b 1 ∧ v.getD 2 0=specialMask b 7 ∧ v.getD 3 0=specialMask b 11 ∧
+      v.getD 4 0=specialMask b 13 := by decide +kernel)
+    (g1 : v.getD 5 0=specialMask b 17 ∧ v.getD 6 0=specialMask b 19 ∧ v.getD 7 0=specialMask b 23 ∧
+      v.getD 8 0=specialMask b 29 := by decide +kernel)
+    (hz : agrees l b first last (v.getD 0 0) (asEight v) := by decide +kernel) :
     maskedState j=last := by
   subst i; subst j
-  exact useCertificate l b first last v hw hb hend hf hl h1 h7 h11 h13 h17 h19 h23 h29 hz hs
+  exact useCertificate l b first last v hw hb hend hf hl g0.1 g0.2.1 g0.2.2.1 g0.2.2.2 g1.1 g1.2.1 g1.2.2.1 g1.2.2.2 hz hs
 
 theorem finishAt (i : ℕ) (hi : cap ≤ i) (h : maskedState i=1) : state 1579691810=1 := by
   change state cap = 1
@@ -1632,107 +1631,56 @@ def parallelTrials (l : ℕ) (inputs : List (ℕ×ℕ)) : List (List ℕ) :=
 
 
 
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData0 : List (List ℕ) := eval% (parallelTrials 13 [(1334,27335),(525622,6675955)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData1 : List (List ℕ) := eval% (parallelTrials 13 [(1049910,9947883),(1574198,30300235)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData2 : List (List ℕ) := eval% (parallelTrials 13 [(2098486,37184987),(2622774,19080875)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData3 : List (List ℕ) := eval% (parallelTrials 13 [(3147062,89971383),(3671350,1024171)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData4 : List (List ℕ) := eval% (parallelTrials 13 [(4195638,42216603),(4719926,38062495)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData5 : List (List ℕ) := eval% (parallelTrials 13 [(5244214,23230851),(5768502,145545477)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData6 : List (List ℕ) := eval% (parallelTrials 13 [(6292790,51552487),(6817078,165362685)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData7 : List (List ℕ) := eval% (parallelTrials 13 [(7341366,219928713),(7865654,182127477)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData8 : List (List ℕ) := eval% (parallelTrials 13 [(8389942,222358871),(8914230,266854931)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData9 : List (List ℕ) := eval% (parallelTrials 13 [(9438518,100780875),(9962806,70935177)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData10 : List (List ℕ) := eval% (parallelTrials 13 [(10487094,117899831),(11011382,302062873)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData11 : List (List ℕ) := eval% (parallelTrials 13 [(11535670,114028321),(12059958,35927277)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData12 : List (List ℕ) := eval% (parallelTrials 13 [(12584246,256363773),(13108534,314954125)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData13 : List (List ℕ) := eval% (parallelTrials 13 [(13632822,346308753),(14157110,392026685)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData14 : List (List ℕ) := eval% (parallelTrials 13 [(14681398,40841613),(15205686,136792831)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData15 : List (List ℕ) := eval% (parallelTrials 13 [(15729974,368458277),(16254262,101932817)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData16 : List (List ℕ) := eval% (parallelTrials 13 [(16778550,201337877),(17302838,91408225)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData17 : List (List ℕ) := eval% (parallelTrials 13 [(17827126,297215085),(18351414,283298217)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData18 : List (List ℕ) := eval% (parallelTrials 13 [(18875702,275284043),(19399990,320191395)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData19 : List (List ℕ) := eval% (parallelTrials 13 [(19924278,587923145),(20448566,481713799)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData20 : List (List ℕ) := eval% (parallelTrials 13 [(20972854,612899309),(21497142,13084745)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData21 : List (List ℕ) := eval% (parallelTrials 13 [(22021430,427276843),(22545718,569769107)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData22 : List (List ℕ) := eval% (parallelTrials 13 [(23070006,225348525),(23594294,596206849)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData23 : List (List ℕ) := eval% (parallelTrials 13 [(24118582,266162299),(24642870,560569065)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData24 : List (List ℕ) := eval% (parallelTrials 13 [(25167158,291621433),(25691446,473311345)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData25 : List (List ℕ) := eval% (parallelTrials 13 [(26215734,646107933),(26740022,725257051)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData26 : List (List ℕ) := eval% (parallelTrials 13 [(27264310,36966123),(27788598,247916621)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData27 : List (List ℕ) := eval% (parallelTrials 13 [(28312886,99579895),(28837174,140772947)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData28 : List (List ℕ) := eval% (parallelTrials 13 [(29361462,353043519),(29885750,837942811)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData29 : List (List ℕ) := eval% (parallelTrials 13 [(30410038,816299051),(30934326,222261741)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData30 : List (List ℕ) := eval% (parallelTrials 13 [(31458614,163400005),(31982902,405175489)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData31 : List (List ℕ) := eval% (parallelTrials 13 [(32507190,970869085),(33031478,907023799)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData32 : List (List ℕ) := eval% (parallelTrials 13 [(33555766,510487127),(34080054,248754119)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData33 : List (List ℕ) := eval% (parallelTrials 13 [(34604342,214150931),(35128630,371444749)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData34 : List (List ℕ) := eval% (parallelTrials 13 [(35652918,439315777),(36177206,559010687)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData35 : List (List ℕ) := eval% (parallelTrials 13 [(36701494,79908053),(37225782,58652357)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData36 : List (List ℕ) := eval% (parallelTrials 13 [(37750070,313392947),(38274358,65894603)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData37 : List (List ℕ) := eval% (parallelTrials 13 [(38798646,407786867),(39322934,820931915)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData38 : List (List ℕ) := eval% (parallelTrials 13 [(39847222,280862575),(40371510,1040141723)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData39 : List (List ℕ) := eval% (parallelTrials 13 [(40895798,851971927),(41420086,567367483)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData40 : List (List ℕ) := eval% (parallelTrials 13 [(41944374,425310033),(42468662,690014591)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData41 : List (List ℕ) := eval% (parallelTrials 13 [(42992950,1019848695),(43517238,1188640955)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData42 : List (List ℕ) := eval% (parallelTrials 13 [(44041526,1260301659),(44565814,182231345)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData43 : List (List ℕ) := eval% (parallelTrials 13 [(45090102,591572493),(45614390,1167415699)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData44 : List (List ℕ) := eval% (parallelTrials 13 [(46138678,1057462171),(46662966,383694563)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData45 : List (List ℕ) := eval% (parallelTrials 13 [(47187254,1233000375),(47711542,1242481365)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData46 : List (List ℕ) := eval% (parallelTrials 13 [(48235830,296349663),(48760118,758732285)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData47 : List (List ℕ) := eval% (parallelTrials 13 [(49284406,761768813),(49808694,1353060573)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData48 : List (List ℕ) := eval% (parallelTrials 13 [(50332982,987984839),(50857270,1015380871)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData49 : List (List ℕ) := eval% (parallelTrials 13 [(51381558,685439295),(51905846,1194955495)])
-set_option maxHeartbeats 5000000 in
 noncomputable def blockData50 : List (List ℕ) := eval% (parallelTrials 13 [(52430134,470480561)])
 noncomputable def vector0 := blockData0.getD 0 []
 noncomputable def vector1 := blockData0.getD 1 []
@@ -1835,619 +1783,110 @@ noncomputable def vector97 := blockData48.getD 1 []
 noncomputable def vector98 := blockData49.getD 0 []
 noncomputable def vector99 := blockData49.getD 1 []
 noncomputable def vector100 := blockData50.getD 0 []
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
 theorem transfer0 (e0 : maskedState 40020 = 27335) : maskedState 959487060 = 405175489 := by
-  have m0g0 : vector0.getD 1 0 = specialMask 1334 1 ∧ vector0.getD 2 0 = specialMask 1334 7 ∧ vector0.getD 3 0 = specialMask 1334 11 ∧ vector0.getD 4 0 = specialMask 1334 13 := by decide +kernel
-  have m0g1 : vector0.getD 5 0 = specialMask 1334 17 ∧ vector0.getD 6 0 = specialMask 1334 19 ∧ vector0.getD 7 0 = specialMask 1334 23 ∧ vector0.getD 8 0 = specialMask 1334 29 := by decide +kernel
-  have h0 : agrees 13 1334 27335 6675955 (vector0.getD 0 0) (asEight vector0) := by decide +kernel
-  have e1 := certificateAt 40020 15768660 13 1334 27335 6675955 vector0
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m0g0.1 m0g0.2.1 m0g0.2.2.1 m0g0.2.2.2 m0g1.1 m0g1.2.1 m0g1.2.2.1 m0g1.2.2.2 h0 e0
-  have m1g0 : vector1.getD 1 0 = specialMask 525622 1 ∧ vector1.getD 2 0 = specialMask 525622 7 ∧ vector1.getD 3 0 = specialMask 525622 11 ∧ vector1.getD 4 0 = specialMask 525622 13 := by decide +kernel
-  have m1g1 : vector1.getD 5 0 = specialMask 525622 17 ∧ vector1.getD 6 0 = specialMask 525622 19 ∧ vector1.getD 7 0 = specialMask 525622 23 ∧ vector1.getD 8 0 = specialMask 525622 29 := by decide +kernel
-  have h1 : agrees 13 525622 6675955 9947883 (vector1.getD 0 0) (asEight vector1) := by decide +kernel
-  have e2 := certificateAt 15768660 31497300 13 525622 6675955 9947883 vector1
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m1g0.1 m1g0.2.1 m1g0.2.2.1 m1g0.2.2.2 m1g1.1 m1g1.2.1 m1g1.2.2.1 m1g1.2.2.2 h1 e1
-  have m2g0 : vector2.getD 1 0 = specialMask 1049910 1 ∧ vector2.getD 2 0 = specialMask 1049910 7 ∧ vector2.getD 3 0 = specialMask 1049910 11 ∧ vector2.getD 4 0 = specialMask 1049910 13 := by decide +kernel
-  have m2g1 : vector2.getD 5 0 = specialMask 1049910 17 ∧ vector2.getD 6 0 = specialMask 1049910 19 ∧ vector2.getD 7 0 = specialMask 1049910 23 ∧ vector2.getD 8 0 = specialMask 1049910 29 := by decide +kernel
-  have h2 : agrees 13 1049910 9947883 30300235 (vector2.getD 0 0) (asEight vector2) := by decide +kernel
-  have e3 := certificateAt 31497300 47225940 13 1049910 9947883 30300235 vector2
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m2g0.1 m2g0.2.1 m2g0.2.2.1 m2g0.2.2.2 m2g1.1 m2g1.2.1 m2g1.2.2.1 m2g1.2.2.2 h2 e2
-  have m3g0 : vector3.getD 1 0 = specialMask 1574198 1 ∧ vector3.getD 2 0 = specialMask 1574198 7 ∧ vector3.getD 3 0 = specialMask 1574198 11 ∧ vector3.getD 4 0 = specialMask 1574198 13 := by decide +kernel
-  have m3g1 : vector3.getD 5 0 = specialMask 1574198 17 ∧ vector3.getD 6 0 = specialMask 1574198 19 ∧ vector3.getD 7 0 = specialMask 1574198 23 ∧ vector3.getD 8 0 = specialMask 1574198 29 := by decide +kernel
-  have h3 : agrees 13 1574198 30300235 37184987 (vector3.getD 0 0) (asEight vector3) := by decide +kernel
-  have e4 := certificateAt 47225940 62954580 13 1574198 30300235 37184987 vector3
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m3g0.1 m3g0.2.1 m3g0.2.2.1 m3g0.2.2.2 m3g1.1 m3g1.2.1 m3g1.2.2.1 m3g1.2.2.2 h3 e3
-  have m4g0 : vector4.getD 1 0 = specialMask 2098486 1 ∧ vector4.getD 2 0 = specialMask 2098486 7 ∧ vector4.getD 3 0 = specialMask 2098486 11 ∧ vector4.getD 4 0 = specialMask 2098486 13 := by decide +kernel
-  have m4g1 : vector4.getD 5 0 = specialMask 2098486 17 ∧ vector4.getD 6 0 = specialMask 2098486 19 ∧ vector4.getD 7 0 = specialMask 2098486 23 ∧ vector4.getD 8 0 = specialMask 2098486 29 := by decide +kernel
-  have h4 : agrees 13 2098486 37184987 19080875 (vector4.getD 0 0) (asEight vector4) := by decide +kernel
-  have e5 := certificateAt 62954580 78683220 13 2098486 37184987 19080875 vector4
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m4g0.1 m4g0.2.1 m4g0.2.2.1 m4g0.2.2.2 m4g1.1 m4g1.2.1 m4g1.2.2.1 m4g1.2.2.2 h4 e4
-  have m5g0 : vector5.getD 1 0 = specialMask 2622774 1 ∧ vector5.getD 2 0 = specialMask 2622774 7 ∧ vector5.getD 3 0 = specialMask 2622774 11 ∧ vector5.getD 4 0 = specialMask 2622774 13 := by decide +kernel
-  have m5g1 : vector5.getD 5 0 = specialMask 2622774 17 ∧ vector5.getD 6 0 = specialMask 2622774 19 ∧ vector5.getD 7 0 = specialMask 2622774 23 ∧ vector5.getD 8 0 = specialMask 2622774 29 := by decide +kernel
-  have h5 : agrees 13 2622774 19080875 89971383 (vector5.getD 0 0) (asEight vector5) := by decide +kernel
-  have e6 := certificateAt 78683220 94411860 13 2622774 19080875 89971383 vector5
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m5g0.1 m5g0.2.1 m5g0.2.2.1 m5g0.2.2.2 m5g1.1 m5g1.2.1 m5g1.2.2.1 m5g1.2.2.2 h5 e5
-  have m6g0 : vector6.getD 1 0 = specialMask 3147062 1 ∧ vector6.getD 2 0 = specialMask 3147062 7 ∧ vector6.getD 3 0 = specialMask 3147062 11 ∧ vector6.getD 4 0 = specialMask 3147062 13 := by decide +kernel
-  have m6g1 : vector6.getD 5 0 = specialMask 3147062 17 ∧ vector6.getD 6 0 = specialMask 3147062 19 ∧ vector6.getD 7 0 = specialMask 3147062 23 ∧ vector6.getD 8 0 = specialMask 3147062 29 := by decide +kernel
-  have h6 : agrees 13 3147062 89971383 1024171 (vector6.getD 0 0) (asEight vector6) := by decide +kernel
-  have e7 := certificateAt 94411860 110140500 13 3147062 89971383 1024171 vector6
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m6g0.1 m6g0.2.1 m6g0.2.2.1 m6g0.2.2.2 m6g1.1 m6g1.2.1 m6g1.2.2.1 m6g1.2.2.2 h6 e6
-  have m7g0 : vector7.getD 1 0 = specialMask 3671350 1 ∧ vector7.getD 2 0 = specialMask 3671350 7 ∧ vector7.getD 3 0 = specialMask 3671350 11 ∧ vector7.getD 4 0 = specialMask 3671350 13 := by decide +kernel
-  have m7g1 : vector7.getD 5 0 = specialMask 3671350 17 ∧ vector7.getD 6 0 = specialMask 3671350 19 ∧ vector7.getD 7 0 = specialMask 3671350 23 ∧ vector7.getD 8 0 = specialMask 3671350 29 := by decide +kernel
-  have h7 : agrees 13 3671350 1024171 42216603 (vector7.getD 0 0) (asEight vector7) := by decide +kernel
-  have e8 := certificateAt 110140500 125869140 13 3671350 1024171 42216603 vector7
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m7g0.1 m7g0.2.1 m7g0.2.2.1 m7g0.2.2.2 m7g1.1 m7g1.2.1 m7g1.2.2.1 m7g1.2.2.2 h7 e7
-  have m8g0 : vector8.getD 1 0 = specialMask 4195638 1 ∧ vector8.getD 2 0 = specialMask 4195638 7 ∧ vector8.getD 3 0 = specialMask 4195638 11 ∧ vector8.getD 4 0 = specialMask 4195638 13 := by decide +kernel
-  have m8g1 : vector8.getD 5 0 = specialMask 4195638 17 ∧ vector8.getD 6 0 = specialMask 4195638 19 ∧ vector8.getD 7 0 = specialMask 4195638 23 ∧ vector8.getD 8 0 = specialMask 4195638 29 := by decide +kernel
-  have h8 : agrees 13 4195638 42216603 38062495 (vector8.getD 0 0) (asEight vector8) := by decide +kernel
-  have e9 := certificateAt 125869140 141597780 13 4195638 42216603 38062495 vector8
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m8g0.1 m8g0.2.1 m8g0.2.2.1 m8g0.2.2.2 m8g1.1 m8g1.2.1 m8g1.2.2.1 m8g1.2.2.2 h8 e8
-  have m9g0 : vector9.getD 1 0 = specialMask 4719926 1 ∧ vector9.getD 2 0 = specialMask 4719926 7 ∧ vector9.getD 3 0 = specialMask 4719926 11 ∧ vector9.getD 4 0 = specialMask 4719926 13 := by decide +kernel
-  have m9g1 : vector9.getD 5 0 = specialMask 4719926 17 ∧ vector9.getD 6 0 = specialMask 4719926 19 ∧ vector9.getD 7 0 = specialMask 4719926 23 ∧ vector9.getD 8 0 = specialMask 4719926 29 := by decide +kernel
-  have h9 : agrees 13 4719926 38062495 23230851 (vector9.getD 0 0) (asEight vector9) := by decide +kernel
-  have e10 := certificateAt 141597780 157326420 13 4719926 38062495 23230851 vector9
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m9g0.1 m9g0.2.1 m9g0.2.2.1 m9g0.2.2.2 m9g1.1 m9g1.2.1 m9g1.2.2.1 m9g1.2.2.2 h9 e9
-  have m10g0 : vector10.getD 1 0 = specialMask 5244214 1 ∧ vector10.getD 2 0 = specialMask 5244214 7 ∧ vector10.getD 3 0 = specialMask 5244214 11 ∧ vector10.getD 4 0 = specialMask 5244214 13 := by decide +kernel
-  have m10g1 : vector10.getD 5 0 = specialMask 5244214 17 ∧ vector10.getD 6 0 = specialMask 5244214 19 ∧ vector10.getD 7 0 = specialMask 5244214 23 ∧ vector10.getD 8 0 = specialMask 5244214 29 := by decide +kernel
-  have h10 : agrees 13 5244214 23230851 145545477 (vector10.getD 0 0) (asEight vector10) := by decide +kernel
-  have e11 := certificateAt 157326420 173055060 13 5244214 23230851 145545477 vector10
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m10g0.1 m10g0.2.1 m10g0.2.2.1 m10g0.2.2.2 m10g1.1 m10g1.2.1 m10g1.2.2.1 m10g1.2.2.2 h10 e10
-  have m11g0 : vector11.getD 1 0 = specialMask 5768502 1 ∧ vector11.getD 2 0 = specialMask 5768502 7 ∧ vector11.getD 3 0 = specialMask 5768502 11 ∧ vector11.getD 4 0 = specialMask 5768502 13 := by decide +kernel
-  have m11g1 : vector11.getD 5 0 = specialMask 5768502 17 ∧ vector11.getD 6 0 = specialMask 5768502 19 ∧ vector11.getD 7 0 = specialMask 5768502 23 ∧ vector11.getD 8 0 = specialMask 5768502 29 := by decide +kernel
-  have h11 : agrees 13 5768502 145545477 51552487 (vector11.getD 0 0) (asEight vector11) := by decide +kernel
-  have e12 := certificateAt 173055060 188783700 13 5768502 145545477 51552487 vector11
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m11g0.1 m11g0.2.1 m11g0.2.2.1 m11g0.2.2.2 m11g1.1 m11g1.2.1 m11g1.2.2.1 m11g1.2.2.2 h11 e11
-  have m12g0 : vector12.getD 1 0 = specialMask 6292790 1 ∧ vector12.getD 2 0 = specialMask 6292790 7 ∧ vector12.getD 3 0 = specialMask 6292790 11 ∧ vector12.getD 4 0 = specialMask 6292790 13 := by decide +kernel
-  have m12g1 : vector12.getD 5 0 = specialMask 6292790 17 ∧ vector12.getD 6 0 = specialMask 6292790 19 ∧ vector12.getD 7 0 = specialMask 6292790 23 ∧ vector12.getD 8 0 = specialMask 6292790 29 := by decide +kernel
-  have h12 : agrees 13 6292790 51552487 165362685 (vector12.getD 0 0) (asEight vector12) := by decide +kernel
-  have e13 := certificateAt 188783700 204512340 13 6292790 51552487 165362685 vector12
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m12g0.1 m12g0.2.1 m12g0.2.2.1 m12g0.2.2.2 m12g1.1 m12g1.2.1 m12g1.2.2.1 m12g1.2.2.2 h12 e12
-  have m13g0 : vector13.getD 1 0 = specialMask 6817078 1 ∧ vector13.getD 2 0 = specialMask 6817078 7 ∧ vector13.getD 3 0 = specialMask 6817078 11 ∧ vector13.getD 4 0 = specialMask 6817078 13 := by decide +kernel
-  have m13g1 : vector13.getD 5 0 = specialMask 6817078 17 ∧ vector13.getD 6 0 = specialMask 6817078 19 ∧ vector13.getD 7 0 = specialMask 6817078 23 ∧ vector13.getD 8 0 = specialMask 6817078 29 := by decide +kernel
-  have h13 : agrees 13 6817078 165362685 219928713 (vector13.getD 0 0) (asEight vector13) := by decide +kernel
-  have e14 := certificateAt 204512340 220240980 13 6817078 165362685 219928713 vector13
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m13g0.1 m13g0.2.1 m13g0.2.2.1 m13g0.2.2.2 m13g1.1 m13g1.2.1 m13g1.2.2.1 m13g1.2.2.2 h13 e13
-  have m14g0 : vector14.getD 1 0 = specialMask 7341366 1 ∧ vector14.getD 2 0 = specialMask 7341366 7 ∧ vector14.getD 3 0 = specialMask 7341366 11 ∧ vector14.getD 4 0 = specialMask 7341366 13 := by decide +kernel
-  have m14g1 : vector14.getD 5 0 = specialMask 7341366 17 ∧ vector14.getD 6 0 = specialMask 7341366 19 ∧ vector14.getD 7 0 = specialMask 7341366 23 ∧ vector14.getD 8 0 = specialMask 7341366 29 := by decide +kernel
-  have h14 : agrees 13 7341366 219928713 182127477 (vector14.getD 0 0) (asEight vector14) := by decide +kernel
-  have e15 := certificateAt 220240980 235969620 13 7341366 219928713 182127477 vector14
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m14g0.1 m14g0.2.1 m14g0.2.2.1 m14g0.2.2.2 m14g1.1 m14g1.2.1 m14g1.2.2.1 m14g1.2.2.2 h14 e14
-  have m15g0 : vector15.getD 1 0 = specialMask 7865654 1 ∧ vector15.getD 2 0 = specialMask 7865654 7 ∧ vector15.getD 3 0 = specialMask 7865654 11 ∧ vector15.getD 4 0 = specialMask 7865654 13 := by decide +kernel
-  have m15g1 : vector15.getD 5 0 = specialMask 7865654 17 ∧ vector15.getD 6 0 = specialMask 7865654 19 ∧ vector15.getD 7 0 = specialMask 7865654 23 ∧ vector15.getD 8 0 = specialMask 7865654 29 := by decide +kernel
-  have h15 : agrees 13 7865654 182127477 222358871 (vector15.getD 0 0) (asEight vector15) := by decide +kernel
-  have e16 := certificateAt 235969620 251698260 13 7865654 182127477 222358871 vector15
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m15g0.1 m15g0.2.1 m15g0.2.2.1 m15g0.2.2.2 m15g1.1 m15g1.2.1 m15g1.2.2.1 m15g1.2.2.2 h15 e15
-  have m16g0 : vector16.getD 1 0 = specialMask 8389942 1 ∧ vector16.getD 2 0 = specialMask 8389942 7 ∧ vector16.getD 3 0 = specialMask 8389942 11 ∧ vector16.getD 4 0 = specialMask 8389942 13 := by decide +kernel
-  have m16g1 : vector16.getD 5 0 = specialMask 8389942 17 ∧ vector16.getD 6 0 = specialMask 8389942 19 ∧ vector16.getD 7 0 = specialMask 8389942 23 ∧ vector16.getD 8 0 = specialMask 8389942 29 := by decide +kernel
-  have h16 : agrees 13 8389942 222358871 266854931 (vector16.getD 0 0) (asEight vector16) := by decide +kernel
-  have e17 := certificateAt 251698260 267426900 13 8389942 222358871 266854931 vector16
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m16g0.1 m16g0.2.1 m16g0.2.2.1 m16g0.2.2.2 m16g1.1 m16g1.2.1 m16g1.2.2.1 m16g1.2.2.2 h16 e16
-  have m17g0 : vector17.getD 1 0 = specialMask 8914230 1 ∧ vector17.getD 2 0 = specialMask 8914230 7 ∧ vector17.getD 3 0 = specialMask 8914230 11 ∧ vector17.getD 4 0 = specialMask 8914230 13 := by decide +kernel
-  have m17g1 : vector17.getD 5 0 = specialMask 8914230 17 ∧ vector17.getD 6 0 = specialMask 8914230 19 ∧ vector17.getD 7 0 = specialMask 8914230 23 ∧ vector17.getD 8 0 = specialMask 8914230 29 := by decide +kernel
-  have h17 : agrees 13 8914230 266854931 100780875 (vector17.getD 0 0) (asEight vector17) := by decide +kernel
-  have e18 := certificateAt 267426900 283155540 13 8914230 266854931 100780875 vector17
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m17g0.1 m17g0.2.1 m17g0.2.2.1 m17g0.2.2.2 m17g1.1 m17g1.2.1 m17g1.2.2.1 m17g1.2.2.2 h17 e17
-  have m18g0 : vector18.getD 1 0 = specialMask 9438518 1 ∧ vector18.getD 2 0 = specialMask 9438518 7 ∧ vector18.getD 3 0 = specialMask 9438518 11 ∧ vector18.getD 4 0 = specialMask 9438518 13 := by decide +kernel
-  have m18g1 : vector18.getD 5 0 = specialMask 9438518 17 ∧ vector18.getD 6 0 = specialMask 9438518 19 ∧ vector18.getD 7 0 = specialMask 9438518 23 ∧ vector18.getD 8 0 = specialMask 9438518 29 := by decide +kernel
-  have h18 : agrees 13 9438518 100780875 70935177 (vector18.getD 0 0) (asEight vector18) := by decide +kernel
-  have e19 := certificateAt 283155540 298884180 13 9438518 100780875 70935177 vector18
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m18g0.1 m18g0.2.1 m18g0.2.2.1 m18g0.2.2.2 m18g1.1 m18g1.2.1 m18g1.2.2.1 m18g1.2.2.2 h18 e18
-  have m19g0 : vector19.getD 1 0 = specialMask 9962806 1 ∧ vector19.getD 2 0 = specialMask 9962806 7 ∧ vector19.getD 3 0 = specialMask 9962806 11 ∧ vector19.getD 4 0 = specialMask 9962806 13 := by decide +kernel
-  have m19g1 : vector19.getD 5 0 = specialMask 9962806 17 ∧ vector19.getD 6 0 = specialMask 9962806 19 ∧ vector19.getD 7 0 = specialMask 9962806 23 ∧ vector19.getD 8 0 = specialMask 9962806 29 := by decide +kernel
-  have h19 : agrees 13 9962806 70935177 117899831 (vector19.getD 0 0) (asEight vector19) := by decide +kernel
-  have e20 := certificateAt 298884180 314612820 13 9962806 70935177 117899831 vector19
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m19g0.1 m19g0.2.1 m19g0.2.2.1 m19g0.2.2.2 m19g1.1 m19g1.2.1 m19g1.2.2.1 m19g1.2.2.2 h19 e19
-  have m20g0 : vector20.getD 1 0 = specialMask 10487094 1 ∧ vector20.getD 2 0 = specialMask 10487094 7 ∧ vector20.getD 3 0 = specialMask 10487094 11 ∧ vector20.getD 4 0 = specialMask 10487094 13 := by decide +kernel
-  have m20g1 : vector20.getD 5 0 = specialMask 10487094 17 ∧ vector20.getD 6 0 = specialMask 10487094 19 ∧ vector20.getD 7 0 = specialMask 10487094 23 ∧ vector20.getD 8 0 = specialMask 10487094 29 := by decide +kernel
-  have h20 : agrees 13 10487094 117899831 302062873 (vector20.getD 0 0) (asEight vector20) := by decide +kernel
-  have e21 := certificateAt 314612820 330341460 13 10487094 117899831 302062873 vector20
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m20g0.1 m20g0.2.1 m20g0.2.2.1 m20g0.2.2.2 m20g1.1 m20g1.2.1 m20g1.2.2.1 m20g1.2.2.2 h20 e20
-  have m21g0 : vector21.getD 1 0 = specialMask 11011382 1 ∧ vector21.getD 2 0 = specialMask 11011382 7 ∧ vector21.getD 3 0 = specialMask 11011382 11 ∧ vector21.getD 4 0 = specialMask 11011382 13 := by decide +kernel
-  have m21g1 : vector21.getD 5 0 = specialMask 11011382 17 ∧ vector21.getD 6 0 = specialMask 11011382 19 ∧ vector21.getD 7 0 = specialMask 11011382 23 ∧ vector21.getD 8 0 = specialMask 11011382 29 := by decide +kernel
-  have h21 : agrees 13 11011382 302062873 114028321 (vector21.getD 0 0) (asEight vector21) := by decide +kernel
-  have e22 := certificateAt 330341460 346070100 13 11011382 302062873 114028321 vector21
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m21g0.1 m21g0.2.1 m21g0.2.2.1 m21g0.2.2.2 m21g1.1 m21g1.2.1 m21g1.2.2.1 m21g1.2.2.2 h21 e21
-  have m22g0 : vector22.getD 1 0 = specialMask 11535670 1 ∧ vector22.getD 2 0 = specialMask 11535670 7 ∧ vector22.getD 3 0 = specialMask 11535670 11 ∧ vector22.getD 4 0 = specialMask 11535670 13 := by decide +kernel
-  have m22g1 : vector22.getD 5 0 = specialMask 11535670 17 ∧ vector22.getD 6 0 = specialMask 11535670 19 ∧ vector22.getD 7 0 = specialMask 11535670 23 ∧ vector22.getD 8 0 = specialMask 11535670 29 := by decide +kernel
-  have h22 : agrees 13 11535670 114028321 35927277 (vector22.getD 0 0) (asEight vector22) := by decide +kernel
-  have e23 := certificateAt 346070100 361798740 13 11535670 114028321 35927277 vector22
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m22g0.1 m22g0.2.1 m22g0.2.2.1 m22g0.2.2.2 m22g1.1 m22g1.2.1 m22g1.2.2.1 m22g1.2.2.2 h22 e22
-  have m23g0 : vector23.getD 1 0 = specialMask 12059958 1 ∧ vector23.getD 2 0 = specialMask 12059958 7 ∧ vector23.getD 3 0 = specialMask 12059958 11 ∧ vector23.getD 4 0 = specialMask 12059958 13 := by decide +kernel
-  have m23g1 : vector23.getD 5 0 = specialMask 12059958 17 ∧ vector23.getD 6 0 = specialMask 12059958 19 ∧ vector23.getD 7 0 = specialMask 12059958 23 ∧ vector23.getD 8 0 = specialMask 12059958 29 := by decide +kernel
-  have h23 : agrees 13 12059958 35927277 256363773 (vector23.getD 0 0) (asEight vector23) := by decide +kernel
-  have e24 := certificateAt 361798740 377527380 13 12059958 35927277 256363773 vector23
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m23g0.1 m23g0.2.1 m23g0.2.2.1 m23g0.2.2.2 m23g1.1 m23g1.2.1 m23g1.2.2.1 m23g1.2.2.2 h23 e23
-  have m24g0 : vector24.getD 1 0 = specialMask 12584246 1 ∧ vector24.getD 2 0 = specialMask 12584246 7 ∧ vector24.getD 3 0 = specialMask 12584246 11 ∧ vector24.getD 4 0 = specialMask 12584246 13 := by decide +kernel
-  have m24g1 : vector24.getD 5 0 = specialMask 12584246 17 ∧ vector24.getD 6 0 = specialMask 12584246 19 ∧ vector24.getD 7 0 = specialMask 12584246 23 ∧ vector24.getD 8 0 = specialMask 12584246 29 := by decide +kernel
-  have h24 : agrees 13 12584246 256363773 314954125 (vector24.getD 0 0) (asEight vector24) := by decide +kernel
-  have e25 := certificateAt 377527380 393256020 13 12584246 256363773 314954125 vector24
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m24g0.1 m24g0.2.1 m24g0.2.2.1 m24g0.2.2.2 m24g1.1 m24g1.2.1 m24g1.2.2.1 m24g1.2.2.2 h24 e24
-  have m25g0 : vector25.getD 1 0 = specialMask 13108534 1 ∧ vector25.getD 2 0 = specialMask 13108534 7 ∧ vector25.getD 3 0 = specialMask 13108534 11 ∧ vector25.getD 4 0 = specialMask 13108534 13 := by decide +kernel
-  have m25g1 : vector25.getD 5 0 = specialMask 13108534 17 ∧ vector25.getD 6 0 = specialMask 13108534 19 ∧ vector25.getD 7 0 = specialMask 13108534 23 ∧ vector25.getD 8 0 = specialMask 13108534 29 := by decide +kernel
-  have h25 : agrees 13 13108534 314954125 346308753 (vector25.getD 0 0) (asEight vector25) := by decide +kernel
-  have e26 := certificateAt 393256020 408984660 13 13108534 314954125 346308753 vector25
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m25g0.1 m25g0.2.1 m25g0.2.2.1 m25g0.2.2.2 m25g1.1 m25g1.2.1 m25g1.2.2.1 m25g1.2.2.2 h25 e25
-  have m26g0 : vector26.getD 1 0 = specialMask 13632822 1 ∧ vector26.getD 2 0 = specialMask 13632822 7 ∧ vector26.getD 3 0 = specialMask 13632822 11 ∧ vector26.getD 4 0 = specialMask 13632822 13 := by decide +kernel
-  have m26g1 : vector26.getD 5 0 = specialMask 13632822 17 ∧ vector26.getD 6 0 = specialMask 13632822 19 ∧ vector26.getD 7 0 = specialMask 13632822 23 ∧ vector26.getD 8 0 = specialMask 13632822 29 := by decide +kernel
-  have h26 : agrees 13 13632822 346308753 392026685 (vector26.getD 0 0) (asEight vector26) := by decide +kernel
-  have e27 := certificateAt 408984660 424713300 13 13632822 346308753 392026685 vector26
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m26g0.1 m26g0.2.1 m26g0.2.2.1 m26g0.2.2.2 m26g1.1 m26g1.2.1 m26g1.2.2.1 m26g1.2.2.2 h26 e26
-  have m27g0 : vector27.getD 1 0 = specialMask 14157110 1 ∧ vector27.getD 2 0 = specialMask 14157110 7 ∧ vector27.getD 3 0 = specialMask 14157110 11 ∧ vector27.getD 4 0 = specialMask 14157110 13 := by decide +kernel
-  have m27g1 : vector27.getD 5 0 = specialMask 14157110 17 ∧ vector27.getD 6 0 = specialMask 14157110 19 ∧ vector27.getD 7 0 = specialMask 14157110 23 ∧ vector27.getD 8 0 = specialMask 14157110 29 := by decide +kernel
-  have h27 : agrees 13 14157110 392026685 40841613 (vector27.getD 0 0) (asEight vector27) := by decide +kernel
-  have e28 := certificateAt 424713300 440441940 13 14157110 392026685 40841613 vector27
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m27g0.1 m27g0.2.1 m27g0.2.2.1 m27g0.2.2.2 m27g1.1 m27g1.2.1 m27g1.2.2.1 m27g1.2.2.2 h27 e27
-  have m28g0 : vector28.getD 1 0 = specialMask 14681398 1 ∧ vector28.getD 2 0 = specialMask 14681398 7 ∧ vector28.getD 3 0 = specialMask 14681398 11 ∧ vector28.getD 4 0 = specialMask 14681398 13 := by decide +kernel
-  have m28g1 : vector28.getD 5 0 = specialMask 14681398 17 ∧ vector28.getD 6 0 = specialMask 14681398 19 ∧ vector28.getD 7 0 = specialMask 14681398 23 ∧ vector28.getD 8 0 = specialMask 14681398 29 := by decide +kernel
-  have h28 : agrees 13 14681398 40841613 136792831 (vector28.getD 0 0) (asEight vector28) := by decide +kernel
-  have e29 := certificateAt 440441940 456170580 13 14681398 40841613 136792831 vector28
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m28g0.1 m28g0.2.1 m28g0.2.2.1 m28g0.2.2.2 m28g1.1 m28g1.2.1 m28g1.2.2.1 m28g1.2.2.2 h28 e28
-  have m29g0 : vector29.getD 1 0 = specialMask 15205686 1 ∧ vector29.getD 2 0 = specialMask 15205686 7 ∧ vector29.getD 3 0 = specialMask 15205686 11 ∧ vector29.getD 4 0 = specialMask 15205686 13 := by decide +kernel
-  have m29g1 : vector29.getD 5 0 = specialMask 15205686 17 ∧ vector29.getD 6 0 = specialMask 15205686 19 ∧ vector29.getD 7 0 = specialMask 15205686 23 ∧ vector29.getD 8 0 = specialMask 15205686 29 := by decide +kernel
-  have h29 : agrees 13 15205686 136792831 368458277 (vector29.getD 0 0) (asEight vector29) := by decide +kernel
-  have e30 := certificateAt 456170580 471899220 13 15205686 136792831 368458277 vector29
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m29g0.1 m29g0.2.1 m29g0.2.2.1 m29g0.2.2.2 m29g1.1 m29g1.2.1 m29g1.2.2.1 m29g1.2.2.2 h29 e29
-  have m30g0 : vector30.getD 1 0 = specialMask 15729974 1 ∧ vector30.getD 2 0 = specialMask 15729974 7 ∧ vector30.getD 3 0 = specialMask 15729974 11 ∧ vector30.getD 4 0 = specialMask 15729974 13 := by decide +kernel
-  have m30g1 : vector30.getD 5 0 = specialMask 15729974 17 ∧ vector30.getD 6 0 = specialMask 15729974 19 ∧ vector30.getD 7 0 = specialMask 15729974 23 ∧ vector30.getD 8 0 = specialMask 15729974 29 := by decide +kernel
-  have h30 : agrees 13 15729974 368458277 101932817 (vector30.getD 0 0) (asEight vector30) := by decide +kernel
-  have e31 := certificateAt 471899220 487627860 13 15729974 368458277 101932817 vector30
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m30g0.1 m30g0.2.1 m30g0.2.2.1 m30g0.2.2.2 m30g1.1 m30g1.2.1 m30g1.2.2.1 m30g1.2.2.2 h30 e30
-  have m31g0 : vector31.getD 1 0 = specialMask 16254262 1 ∧ vector31.getD 2 0 = specialMask 16254262 7 ∧ vector31.getD 3 0 = specialMask 16254262 11 ∧ vector31.getD 4 0 = specialMask 16254262 13 := by decide +kernel
-  have m31g1 : vector31.getD 5 0 = specialMask 16254262 17 ∧ vector31.getD 6 0 = specialMask 16254262 19 ∧ vector31.getD 7 0 = specialMask 16254262 23 ∧ vector31.getD 8 0 = specialMask 16254262 29 := by decide +kernel
-  have h31 : agrees 13 16254262 101932817 201337877 (vector31.getD 0 0) (asEight vector31) := by decide +kernel
-  have e32 := certificateAt 487627860 503356500 13 16254262 101932817 201337877 vector31
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m31g0.1 m31g0.2.1 m31g0.2.2.1 m31g0.2.2.2 m31g1.1 m31g1.2.1 m31g1.2.2.1 m31g1.2.2.2 h31 e31
-  have m32g0 : vector32.getD 1 0 = specialMask 16778550 1 ∧ vector32.getD 2 0 = specialMask 16778550 7 ∧ vector32.getD 3 0 = specialMask 16778550 11 ∧ vector32.getD 4 0 = specialMask 16778550 13 := by decide +kernel
-  have m32g1 : vector32.getD 5 0 = specialMask 16778550 17 ∧ vector32.getD 6 0 = specialMask 16778550 19 ∧ vector32.getD 7 0 = specialMask 16778550 23 ∧ vector32.getD 8 0 = specialMask 16778550 29 := by decide +kernel
-  have h32 : agrees 13 16778550 201337877 91408225 (vector32.getD 0 0) (asEight vector32) := by decide +kernel
-  have e33 := certificateAt 503356500 519085140 13 16778550 201337877 91408225 vector32
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m32g0.1 m32g0.2.1 m32g0.2.2.1 m32g0.2.2.2 m32g1.1 m32g1.2.1 m32g1.2.2.1 m32g1.2.2.2 h32 e32
-  have m33g0 : vector33.getD 1 0 = specialMask 17302838 1 ∧ vector33.getD 2 0 = specialMask 17302838 7 ∧ vector33.getD 3 0 = specialMask 17302838 11 ∧ vector33.getD 4 0 = specialMask 17302838 13 := by decide +kernel
-  have m33g1 : vector33.getD 5 0 = specialMask 17302838 17 ∧ vector33.getD 6 0 = specialMask 17302838 19 ∧ vector33.getD 7 0 = specialMask 17302838 23 ∧ vector33.getD 8 0 = specialMask 17302838 29 := by decide +kernel
-  have h33 : agrees 13 17302838 91408225 297215085 (vector33.getD 0 0) (asEight vector33) := by decide +kernel
-  have e34 := certificateAt 519085140 534813780 13 17302838 91408225 297215085 vector33
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m33g0.1 m33g0.2.1 m33g0.2.2.1 m33g0.2.2.2 m33g1.1 m33g1.2.1 m33g1.2.2.1 m33g1.2.2.2 h33 e33
-  have m34g0 : vector34.getD 1 0 = specialMask 17827126 1 ∧ vector34.getD 2 0 = specialMask 17827126 7 ∧ vector34.getD 3 0 = specialMask 17827126 11 ∧ vector34.getD 4 0 = specialMask 17827126 13 := by decide +kernel
-  have m34g1 : vector34.getD 5 0 = specialMask 17827126 17 ∧ vector34.getD 6 0 = specialMask 17827126 19 ∧ vector34.getD 7 0 = specialMask 17827126 23 ∧ vector34.getD 8 0 = specialMask 17827126 29 := by decide +kernel
-  have h34 : agrees 13 17827126 297215085 283298217 (vector34.getD 0 0) (asEight vector34) := by decide +kernel
-  have e35 := certificateAt 534813780 550542420 13 17827126 297215085 283298217 vector34
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m34g0.1 m34g0.2.1 m34g0.2.2.1 m34g0.2.2.2 m34g1.1 m34g1.2.1 m34g1.2.2.1 m34g1.2.2.2 h34 e34
-  have m35g0 : vector35.getD 1 0 = specialMask 18351414 1 ∧ vector35.getD 2 0 = specialMask 18351414 7 ∧ vector35.getD 3 0 = specialMask 18351414 11 ∧ vector35.getD 4 0 = specialMask 18351414 13 := by decide +kernel
-  have m35g1 : vector35.getD 5 0 = specialMask 18351414 17 ∧ vector35.getD 6 0 = specialMask 18351414 19 ∧ vector35.getD 7 0 = specialMask 18351414 23 ∧ vector35.getD 8 0 = specialMask 18351414 29 := by decide +kernel
-  have h35 : agrees 13 18351414 283298217 275284043 (vector35.getD 0 0) (asEight vector35) := by decide +kernel
-  have e36 := certificateAt 550542420 566271060 13 18351414 283298217 275284043 vector35
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m35g0.1 m35g0.2.1 m35g0.2.2.1 m35g0.2.2.2 m35g1.1 m35g1.2.1 m35g1.2.2.1 m35g1.2.2.2 h35 e35
-  have m36g0 : vector36.getD 1 0 = specialMask 18875702 1 ∧ vector36.getD 2 0 = specialMask 18875702 7 ∧ vector36.getD 3 0 = specialMask 18875702 11 ∧ vector36.getD 4 0 = specialMask 18875702 13 := by decide +kernel
-  have m36g1 : vector36.getD 5 0 = specialMask 18875702 17 ∧ vector36.getD 6 0 = specialMask 18875702 19 ∧ vector36.getD 7 0 = specialMask 18875702 23 ∧ vector36.getD 8 0 = specialMask 18875702 29 := by decide +kernel
-  have h36 : agrees 13 18875702 275284043 320191395 (vector36.getD 0 0) (asEight vector36) := by decide +kernel
-  have e37 := certificateAt 566271060 581999700 13 18875702 275284043 320191395 vector36
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m36g0.1 m36g0.2.1 m36g0.2.2.1 m36g0.2.2.2 m36g1.1 m36g1.2.1 m36g1.2.2.1 m36g1.2.2.2 h36 e36
-  have m37g0 : vector37.getD 1 0 = specialMask 19399990 1 ∧ vector37.getD 2 0 = specialMask 19399990 7 ∧ vector37.getD 3 0 = specialMask 19399990 11 ∧ vector37.getD 4 0 = specialMask 19399990 13 := by decide +kernel
-  have m37g1 : vector37.getD 5 0 = specialMask 19399990 17 ∧ vector37.getD 6 0 = specialMask 19399990 19 ∧ vector37.getD 7 0 = specialMask 19399990 23 ∧ vector37.getD 8 0 = specialMask 19399990 29 := by decide +kernel
-  have h37 : agrees 13 19399990 320191395 587923145 (vector37.getD 0 0) (asEight vector37) := by decide +kernel
-  have e38 := certificateAt 581999700 597728340 13 19399990 320191395 587923145 vector37
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m37g0.1 m37g0.2.1 m37g0.2.2.1 m37g0.2.2.2 m37g1.1 m37g1.2.1 m37g1.2.2.1 m37g1.2.2.2 h37 e37
-  have m38g0 : vector38.getD 1 0 = specialMask 19924278 1 ∧ vector38.getD 2 0 = specialMask 19924278 7 ∧ vector38.getD 3 0 = specialMask 19924278 11 ∧ vector38.getD 4 0 = specialMask 19924278 13 := by decide +kernel
-  have m38g1 : vector38.getD 5 0 = specialMask 19924278 17 ∧ vector38.getD 6 0 = specialMask 19924278 19 ∧ vector38.getD 7 0 = specialMask 19924278 23 ∧ vector38.getD 8 0 = specialMask 19924278 29 := by decide +kernel
-  have h38 : agrees 13 19924278 587923145 481713799 (vector38.getD 0 0) (asEight vector38) := by decide +kernel
-  have e39 := certificateAt 597728340 613456980 13 19924278 587923145 481713799 vector38
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m38g0.1 m38g0.2.1 m38g0.2.2.1 m38g0.2.2.2 m38g1.1 m38g1.2.1 m38g1.2.2.1 m38g1.2.2.2 h38 e38
-  have m39g0 : vector39.getD 1 0 = specialMask 20448566 1 ∧ vector39.getD 2 0 = specialMask 20448566 7 ∧ vector39.getD 3 0 = specialMask 20448566 11 ∧ vector39.getD 4 0 = specialMask 20448566 13 := by decide +kernel
-  have m39g1 : vector39.getD 5 0 = specialMask 20448566 17 ∧ vector39.getD 6 0 = specialMask 20448566 19 ∧ vector39.getD 7 0 = specialMask 20448566 23 ∧ vector39.getD 8 0 = specialMask 20448566 29 := by decide +kernel
-  have h39 : agrees 13 20448566 481713799 612899309 (vector39.getD 0 0) (asEight vector39) := by decide +kernel
-  have e40 := certificateAt 613456980 629185620 13 20448566 481713799 612899309 vector39
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m39g0.1 m39g0.2.1 m39g0.2.2.1 m39g0.2.2.2 m39g1.1 m39g1.2.1 m39g1.2.2.1 m39g1.2.2.2 h39 e39
-  have m40g0 : vector40.getD 1 0 = specialMask 20972854 1 ∧ vector40.getD 2 0 = specialMask 20972854 7 ∧ vector40.getD 3 0 = specialMask 20972854 11 ∧ vector40.getD 4 0 = specialMask 20972854 13 := by decide +kernel
-  have m40g1 : vector40.getD 5 0 = specialMask 20972854 17 ∧ vector40.getD 6 0 = specialMask 20972854 19 ∧ vector40.getD 7 0 = specialMask 20972854 23 ∧ vector40.getD 8 0 = specialMask 20972854 29 := by decide +kernel
-  have h40 : agrees 13 20972854 612899309 13084745 (vector40.getD 0 0) (asEight vector40) := by decide +kernel
-  have e41 := certificateAt 629185620 644914260 13 20972854 612899309 13084745 vector40
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m40g0.1 m40g0.2.1 m40g0.2.2.1 m40g0.2.2.2 m40g1.1 m40g1.2.1 m40g1.2.2.1 m40g1.2.2.2 h40 e40
-  have m41g0 : vector41.getD 1 0 = specialMask 21497142 1 ∧ vector41.getD 2 0 = specialMask 21497142 7 ∧ vector41.getD 3 0 = specialMask 21497142 11 ∧ vector41.getD 4 0 = specialMask 21497142 13 := by decide +kernel
-  have m41g1 : vector41.getD 5 0 = specialMask 21497142 17 ∧ vector41.getD 6 0 = specialMask 21497142 19 ∧ vector41.getD 7 0 = specialMask 21497142 23 ∧ vector41.getD 8 0 = specialMask 21497142 29 := by decide +kernel
-  have h41 : agrees 13 21497142 13084745 427276843 (vector41.getD 0 0) (asEight vector41) := by decide +kernel
-  have e42 := certificateAt 644914260 660642900 13 21497142 13084745 427276843 vector41
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m41g0.1 m41g0.2.1 m41g0.2.2.1 m41g0.2.2.2 m41g1.1 m41g1.2.1 m41g1.2.2.1 m41g1.2.2.2 h41 e41
-  have m42g0 : vector42.getD 1 0 = specialMask 22021430 1 ∧ vector42.getD 2 0 = specialMask 22021430 7 ∧ vector42.getD 3 0 = specialMask 22021430 11 ∧ vector42.getD 4 0 = specialMask 22021430 13 := by decide +kernel
-  have m42g1 : vector42.getD 5 0 = specialMask 22021430 17 ∧ vector42.getD 6 0 = specialMask 22021430 19 ∧ vector42.getD 7 0 = specialMask 22021430 23 ∧ vector42.getD 8 0 = specialMask 22021430 29 := by decide +kernel
-  have h42 : agrees 13 22021430 427276843 569769107 (vector42.getD 0 0) (asEight vector42) := by decide +kernel
-  have e43 := certificateAt 660642900 676371540 13 22021430 427276843 569769107 vector42
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m42g0.1 m42g0.2.1 m42g0.2.2.1 m42g0.2.2.2 m42g1.1 m42g1.2.1 m42g1.2.2.1 m42g1.2.2.2 h42 e42
-  have m43g0 : vector43.getD 1 0 = specialMask 22545718 1 ∧ vector43.getD 2 0 = specialMask 22545718 7 ∧ vector43.getD 3 0 = specialMask 22545718 11 ∧ vector43.getD 4 0 = specialMask 22545718 13 := by decide +kernel
-  have m43g1 : vector43.getD 5 0 = specialMask 22545718 17 ∧ vector43.getD 6 0 = specialMask 22545718 19 ∧ vector43.getD 7 0 = specialMask 22545718 23 ∧ vector43.getD 8 0 = specialMask 22545718 29 := by decide +kernel
-  have h43 : agrees 13 22545718 569769107 225348525 (vector43.getD 0 0) (asEight vector43) := by decide +kernel
-  have e44 := certificateAt 676371540 692100180 13 22545718 569769107 225348525 vector43
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m43g0.1 m43g0.2.1 m43g0.2.2.1 m43g0.2.2.2 m43g1.1 m43g1.2.1 m43g1.2.2.1 m43g1.2.2.2 h43 e43
-  have m44g0 : vector44.getD 1 0 = specialMask 23070006 1 ∧ vector44.getD 2 0 = specialMask 23070006 7 ∧ vector44.getD 3 0 = specialMask 23070006 11 ∧ vector44.getD 4 0 = specialMask 23070006 13 := by decide +kernel
-  have m44g1 : vector44.getD 5 0 = specialMask 23070006 17 ∧ vector44.getD 6 0 = specialMask 23070006 19 ∧ vector44.getD 7 0 = specialMask 23070006 23 ∧ vector44.getD 8 0 = specialMask 23070006 29 := by decide +kernel
-  have h44 : agrees 13 23070006 225348525 596206849 (vector44.getD 0 0) (asEight vector44) := by decide +kernel
-  have e45 := certificateAt 692100180 707828820 13 23070006 225348525 596206849 vector44
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m44g0.1 m44g0.2.1 m44g0.2.2.1 m44g0.2.2.2 m44g1.1 m44g1.2.1 m44g1.2.2.1 m44g1.2.2.2 h44 e44
-  have m45g0 : vector45.getD 1 0 = specialMask 23594294 1 ∧ vector45.getD 2 0 = specialMask 23594294 7 ∧ vector45.getD 3 0 = specialMask 23594294 11 ∧ vector45.getD 4 0 = specialMask 23594294 13 := by decide +kernel
-  have m45g1 : vector45.getD 5 0 = specialMask 23594294 17 ∧ vector45.getD 6 0 = specialMask 23594294 19 ∧ vector45.getD 7 0 = specialMask 23594294 23 ∧ vector45.getD 8 0 = specialMask 23594294 29 := by decide +kernel
-  have h45 : agrees 13 23594294 596206849 266162299 (vector45.getD 0 0) (asEight vector45) := by decide +kernel
-  have e46 := certificateAt 707828820 723557460 13 23594294 596206849 266162299 vector45
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m45g0.1 m45g0.2.1 m45g0.2.2.1 m45g0.2.2.2 m45g1.1 m45g1.2.1 m45g1.2.2.1 m45g1.2.2.2 h45 e45
-  have m46g0 : vector46.getD 1 0 = specialMask 24118582 1 ∧ vector46.getD 2 0 = specialMask 24118582 7 ∧ vector46.getD 3 0 = specialMask 24118582 11 ∧ vector46.getD 4 0 = specialMask 24118582 13 := by decide +kernel
-  have m46g1 : vector46.getD 5 0 = specialMask 24118582 17 ∧ vector46.getD 6 0 = specialMask 24118582 19 ∧ vector46.getD 7 0 = specialMask 24118582 23 ∧ vector46.getD 8 0 = specialMask 24118582 29 := by decide +kernel
-  have h46 : agrees 13 24118582 266162299 560569065 (vector46.getD 0 0) (asEight vector46) := by decide +kernel
-  have e47 := certificateAt 723557460 739286100 13 24118582 266162299 560569065 vector46
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m46g0.1 m46g0.2.1 m46g0.2.2.1 m46g0.2.2.2 m46g1.1 m46g1.2.1 m46g1.2.2.1 m46g1.2.2.2 h46 e46
-  have m47g0 : vector47.getD 1 0 = specialMask 24642870 1 ∧ vector47.getD 2 0 = specialMask 24642870 7 ∧ vector47.getD 3 0 = specialMask 24642870 11 ∧ vector47.getD 4 0 = specialMask 24642870 13 := by decide +kernel
-  have m47g1 : vector47.getD 5 0 = specialMask 24642870 17 ∧ vector47.getD 6 0 = specialMask 24642870 19 ∧ vector47.getD 7 0 = specialMask 24642870 23 ∧ vector47.getD 8 0 = specialMask 24642870 29 := by decide +kernel
-  have h47 : agrees 13 24642870 560569065 291621433 (vector47.getD 0 0) (asEight vector47) := by decide +kernel
-  have e48 := certificateAt 739286100 755014740 13 24642870 560569065 291621433 vector47
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m47g0.1 m47g0.2.1 m47g0.2.2.1 m47g0.2.2.2 m47g1.1 m47g1.2.1 m47g1.2.2.1 m47g1.2.2.2 h47 e47
-  have m48g0 : vector48.getD 1 0 = specialMask 25167158 1 ∧ vector48.getD 2 0 = specialMask 25167158 7 ∧ vector48.getD 3 0 = specialMask 25167158 11 ∧ vector48.getD 4 0 = specialMask 25167158 13 := by decide +kernel
-  have m48g1 : vector48.getD 5 0 = specialMask 25167158 17 ∧ vector48.getD 6 0 = specialMask 25167158 19 ∧ vector48.getD 7 0 = specialMask 25167158 23 ∧ vector48.getD 8 0 = specialMask 25167158 29 := by decide +kernel
-  have h48 : agrees 13 25167158 291621433 473311345 (vector48.getD 0 0) (asEight vector48) := by decide +kernel
-  have e49 := certificateAt 755014740 770743380 13 25167158 291621433 473311345 vector48
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m48g0.1 m48g0.2.1 m48g0.2.2.1 m48g0.2.2.2 m48g1.1 m48g1.2.1 m48g1.2.2.1 m48g1.2.2.2 h48 e48
-  have m49g0 : vector49.getD 1 0 = specialMask 25691446 1 ∧ vector49.getD 2 0 = specialMask 25691446 7 ∧ vector49.getD 3 0 = specialMask 25691446 11 ∧ vector49.getD 4 0 = specialMask 25691446 13 := by decide +kernel
-  have m49g1 : vector49.getD 5 0 = specialMask 25691446 17 ∧ vector49.getD 6 0 = specialMask 25691446 19 ∧ vector49.getD 7 0 = specialMask 25691446 23 ∧ vector49.getD 8 0 = specialMask 25691446 29 := by decide +kernel
-  have h49 : agrees 13 25691446 473311345 646107933 (vector49.getD 0 0) (asEight vector49) := by decide +kernel
-  have e50 := certificateAt 770743380 786472020 13 25691446 473311345 646107933 vector49
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m49g0.1 m49g0.2.1 m49g0.2.2.1 m49g0.2.2.2 m49g1.1 m49g1.2.1 m49g1.2.2.1 m49g1.2.2.2 h49 e49
-  have m50g0 : vector50.getD 1 0 = specialMask 26215734 1 ∧ vector50.getD 2 0 = specialMask 26215734 7 ∧ vector50.getD 3 0 = specialMask 26215734 11 ∧ vector50.getD 4 0 = specialMask 26215734 13 := by decide +kernel
-  have m50g1 : vector50.getD 5 0 = specialMask 26215734 17 ∧ vector50.getD 6 0 = specialMask 26215734 19 ∧ vector50.getD 7 0 = specialMask 26215734 23 ∧ vector50.getD 8 0 = specialMask 26215734 29 := by decide +kernel
-  have h50 : agrees 13 26215734 646107933 725257051 (vector50.getD 0 0) (asEight vector50) := by decide +kernel
-  have e51 := certificateAt 786472020 802200660 13 26215734 646107933 725257051 vector50
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m50g0.1 m50g0.2.1 m50g0.2.2.1 m50g0.2.2.2 m50g1.1 m50g1.2.1 m50g1.2.2.1 m50g1.2.2.2 h50 e50
-  have m51g0 : vector51.getD 1 0 = specialMask 26740022 1 ∧ vector51.getD 2 0 = specialMask 26740022 7 ∧ vector51.getD 3 0 = specialMask 26740022 11 ∧ vector51.getD 4 0 = specialMask 26740022 13 := by decide +kernel
-  have m51g1 : vector51.getD 5 0 = specialMask 26740022 17 ∧ vector51.getD 6 0 = specialMask 26740022 19 ∧ vector51.getD 7 0 = specialMask 26740022 23 ∧ vector51.getD 8 0 = specialMask 26740022 29 := by decide +kernel
-  have h51 : agrees 13 26740022 725257051 36966123 (vector51.getD 0 0) (asEight vector51) := by decide +kernel
-  have e52 := certificateAt 802200660 817929300 13 26740022 725257051 36966123 vector51
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m51g0.1 m51g0.2.1 m51g0.2.2.1 m51g0.2.2.2 m51g1.1 m51g1.2.1 m51g1.2.2.1 m51g1.2.2.2 h51 e51
-  have m52g0 : vector52.getD 1 0 = specialMask 27264310 1 ∧ vector52.getD 2 0 = specialMask 27264310 7 ∧ vector52.getD 3 0 = specialMask 27264310 11 ∧ vector52.getD 4 0 = specialMask 27264310 13 := by decide +kernel
-  have m52g1 : vector52.getD 5 0 = specialMask 27264310 17 ∧ vector52.getD 6 0 = specialMask 27264310 19 ∧ vector52.getD 7 0 = specialMask 27264310 23 ∧ vector52.getD 8 0 = specialMask 27264310 29 := by decide +kernel
-  have h52 : agrees 13 27264310 36966123 247916621 (vector52.getD 0 0) (asEight vector52) := by decide +kernel
-  have e53 := certificateAt 817929300 833657940 13 27264310 36966123 247916621 vector52
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m52g0.1 m52g0.2.1 m52g0.2.2.1 m52g0.2.2.2 m52g1.1 m52g1.2.1 m52g1.2.2.1 m52g1.2.2.2 h52 e52
-  have m53g0 : vector53.getD 1 0 = specialMask 27788598 1 ∧ vector53.getD 2 0 = specialMask 27788598 7 ∧ vector53.getD 3 0 = specialMask 27788598 11 ∧ vector53.getD 4 0 = specialMask 27788598 13 := by decide +kernel
-  have m53g1 : vector53.getD 5 0 = specialMask 27788598 17 ∧ vector53.getD 6 0 = specialMask 27788598 19 ∧ vector53.getD 7 0 = specialMask 27788598 23 ∧ vector53.getD 8 0 = specialMask 27788598 29 := by decide +kernel
-  have h53 : agrees 13 27788598 247916621 99579895 (vector53.getD 0 0) (asEight vector53) := by decide +kernel
-  have e54 := certificateAt 833657940 849386580 13 27788598 247916621 99579895 vector53
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m53g0.1 m53g0.2.1 m53g0.2.2.1 m53g0.2.2.2 m53g1.1 m53g1.2.1 m53g1.2.2.1 m53g1.2.2.2 h53 e53
-  have m54g0 : vector54.getD 1 0 = specialMask 28312886 1 ∧ vector54.getD 2 0 = specialMask 28312886 7 ∧ vector54.getD 3 0 = specialMask 28312886 11 ∧ vector54.getD 4 0 = specialMask 28312886 13 := by decide +kernel
-  have m54g1 : vector54.getD 5 0 = specialMask 28312886 17 ∧ vector54.getD 6 0 = specialMask 28312886 19 ∧ vector54.getD 7 0 = specialMask 28312886 23 ∧ vector54.getD 8 0 = specialMask 28312886 29 := by decide +kernel
-  have h54 : agrees 13 28312886 99579895 140772947 (vector54.getD 0 0) (asEight vector54) := by decide +kernel
-  have e55 := certificateAt 849386580 865115220 13 28312886 99579895 140772947 vector54
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m54g0.1 m54g0.2.1 m54g0.2.2.1 m54g0.2.2.2 m54g1.1 m54g1.2.1 m54g1.2.2.1 m54g1.2.2.2 h54 e54
-  have m55g0 : vector55.getD 1 0 = specialMask 28837174 1 ∧ vector55.getD 2 0 = specialMask 28837174 7 ∧ vector55.getD 3 0 = specialMask 28837174 11 ∧ vector55.getD 4 0 = specialMask 28837174 13 := by decide +kernel
-  have m55g1 : vector55.getD 5 0 = specialMask 28837174 17 ∧ vector55.getD 6 0 = specialMask 28837174 19 ∧ vector55.getD 7 0 = specialMask 28837174 23 ∧ vector55.getD 8 0 = specialMask 28837174 29 := by decide +kernel
-  have h55 : agrees 13 28837174 140772947 353043519 (vector55.getD 0 0) (asEight vector55) := by decide +kernel
-  have e56 := certificateAt 865115220 880843860 13 28837174 140772947 353043519 vector55
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m55g0.1 m55g0.2.1 m55g0.2.2.1 m55g0.2.2.2 m55g1.1 m55g1.2.1 m55g1.2.2.1 m55g1.2.2.2 h55 e55
-  have m56g0 : vector56.getD 1 0 = specialMask 29361462 1 ∧ vector56.getD 2 0 = specialMask 29361462 7 ∧ vector56.getD 3 0 = specialMask 29361462 11 ∧ vector56.getD 4 0 = specialMask 29361462 13 := by decide +kernel
-  have m56g1 : vector56.getD 5 0 = specialMask 29361462 17 ∧ vector56.getD 6 0 = specialMask 29361462 19 ∧ vector56.getD 7 0 = specialMask 29361462 23 ∧ vector56.getD 8 0 = specialMask 29361462 29 := by decide +kernel
-  have h56 : agrees 13 29361462 353043519 837942811 (vector56.getD 0 0) (asEight vector56) := by decide +kernel
-  have e57 := certificateAt 880843860 896572500 13 29361462 353043519 837942811 vector56
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m56g0.1 m56g0.2.1 m56g0.2.2.1 m56g0.2.2.2 m56g1.1 m56g1.2.1 m56g1.2.2.1 m56g1.2.2.2 h56 e56
-  have m57g0 : vector57.getD 1 0 = specialMask 29885750 1 ∧ vector57.getD 2 0 = specialMask 29885750 7 ∧ vector57.getD 3 0 = specialMask 29885750 11 ∧ vector57.getD 4 0 = specialMask 29885750 13 := by decide +kernel
-  have m57g1 : vector57.getD 5 0 = specialMask 29885750 17 ∧ vector57.getD 6 0 = specialMask 29885750 19 ∧ vector57.getD 7 0 = specialMask 29885750 23 ∧ vector57.getD 8 0 = specialMask 29885750 29 := by decide +kernel
-  have h57 : agrees 13 29885750 837942811 816299051 (vector57.getD 0 0) (asEight vector57) := by decide +kernel
-  have e58 := certificateAt 896572500 912301140 13 29885750 837942811 816299051 vector57
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m57g0.1 m57g0.2.1 m57g0.2.2.1 m57g0.2.2.2 m57g1.1 m57g1.2.1 m57g1.2.2.1 m57g1.2.2.2 h57 e57
-  have m58g0 : vector58.getD 1 0 = specialMask 30410038 1 ∧ vector58.getD 2 0 = specialMask 30410038 7 ∧ vector58.getD 3 0 = specialMask 30410038 11 ∧ vector58.getD 4 0 = specialMask 30410038 13 := by decide +kernel
-  have m58g1 : vector58.getD 5 0 = specialMask 30410038 17 ∧ vector58.getD 6 0 = specialMask 30410038 19 ∧ vector58.getD 7 0 = specialMask 30410038 23 ∧ vector58.getD 8 0 = specialMask 30410038 29 := by decide +kernel
-  have h58 : agrees 13 30410038 816299051 222261741 (vector58.getD 0 0) (asEight vector58) := by decide +kernel
-  have e59 := certificateAt 912301140 928029780 13 30410038 816299051 222261741 vector58
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m58g0.1 m58g0.2.1 m58g0.2.2.1 m58g0.2.2.2 m58g1.1 m58g1.2.1 m58g1.2.2.1 m58g1.2.2.2 h58 e58
-  have m59g0 : vector59.getD 1 0 = specialMask 30934326 1 ∧ vector59.getD 2 0 = specialMask 30934326 7 ∧ vector59.getD 3 0 = specialMask 30934326 11 ∧ vector59.getD 4 0 = specialMask 30934326 13 := by decide +kernel
-  have m59g1 : vector59.getD 5 0 = specialMask 30934326 17 ∧ vector59.getD 6 0 = specialMask 30934326 19 ∧ vector59.getD 7 0 = specialMask 30934326 23 ∧ vector59.getD 8 0 = specialMask 30934326 29 := by decide +kernel
-  have h59 : agrees 13 30934326 222261741 163400005 (vector59.getD 0 0) (asEight vector59) := by decide +kernel
-  have e60 := certificateAt 928029780 943758420 13 30934326 222261741 163400005 vector59
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m59g0.1 m59g0.2.1 m59g0.2.2.1 m59g0.2.2.2 m59g1.1 m59g1.2.1 m59g1.2.2.1 m59g1.2.2.2 h59 e59
-  have m60g0 : vector60.getD 1 0 = specialMask 31458614 1 ∧ vector60.getD 2 0 = specialMask 31458614 7 ∧ vector60.getD 3 0 = specialMask 31458614 11 ∧ vector60.getD 4 0 = specialMask 31458614 13 := by decide +kernel
-  have m60g1 : vector60.getD 5 0 = specialMask 31458614 17 ∧ vector60.getD 6 0 = specialMask 31458614 19 ∧ vector60.getD 7 0 = specialMask 31458614 23 ∧ vector60.getD 8 0 = specialMask 31458614 29 := by decide +kernel
-  have h60 : agrees 13 31458614 163400005 405175489 (vector60.getD 0 0) (asEight vector60) := by decide +kernel
-  have e61 := certificateAt 943758420 959487060 13 31458614 163400005 405175489 vector60
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m60g0.1 m60g0.2.1 m60g0.2.2.1 m60g0.2.2.2 m60g1.1 m60g1.2.1 m60g1.2.2.1 m60g1.2.2.2 h60 e60
+  have e1 := certificateAt 15768660 13 1334 6675955 vector0 e0
+  have e2 := certificateAt 31497300 13 525622 9947883 vector1 e1
+  have e3 := certificateAt 47225940 13 1049910 30300235 vector2 e2
+  have e4 := certificateAt 62954580 13 1574198 37184987 vector3 e3
+  have e5 := certificateAt 78683220 13 2098486 19080875 vector4 e4
+  have e6 := certificateAt 94411860 13 2622774 89971383 vector5 e5
+  have e7 := certificateAt 110140500 13 3147062 1024171 vector6 e6
+  have e8 := certificateAt 125869140 13 3671350 42216603 vector7 e7
+  have e9 := certificateAt 141597780 13 4195638 38062495 vector8 e8
+  have e10 := certificateAt 157326420 13 4719926 23230851 vector9 e9
+  have e11 := certificateAt 173055060 13 5244214 145545477 vector10 e10
+  have e12 := certificateAt 188783700 13 5768502 51552487 vector11 e11
+  have e13 := certificateAt 204512340 13 6292790 165362685 vector12 e12
+  have e14 := certificateAt 220240980 13 6817078 219928713 vector13 e13
+  have e15 := certificateAt 235969620 13 7341366 182127477 vector14 e14
+  have e16 := certificateAt 251698260 13 7865654 222358871 vector15 e15
+  have e17 := certificateAt 267426900 13 8389942 266854931 vector16 e16
+  have e18 := certificateAt 283155540 13 8914230 100780875 vector17 e17
+  have e19 := certificateAt 298884180 13 9438518 70935177 vector18 e18
+  have e20 := certificateAt 314612820 13 9962806 117899831 vector19 e19
+  have e21 := certificateAt 330341460 13 10487094 302062873 vector20 e20
+  have e22 := certificateAt 346070100 13 11011382 114028321 vector21 e21
+  have e23 := certificateAt 361798740 13 11535670 35927277 vector22 e22
+  have e24 := certificateAt 377527380 13 12059958 256363773 vector23 e23
+  have e25 := certificateAt 393256020 13 12584246 314954125 vector24 e24
+  have e26 := certificateAt 408984660 13 13108534 346308753 vector25 e25
+  have e27 := certificateAt 424713300 13 13632822 392026685 vector26 e26
+  have e28 := certificateAt 440441940 13 14157110 40841613 vector27 e27
+  have e29 := certificateAt 456170580 13 14681398 136792831 vector28 e28
+  have e30 := certificateAt 471899220 13 15205686 368458277 vector29 e29
+  have e31 := certificateAt 487627860 13 15729974 101932817 vector30 e30
+  have e32 := certificateAt 503356500 13 16254262 201337877 vector31 e31
+  have e33 := certificateAt 519085140 13 16778550 91408225 vector32 e32
+  have e34 := certificateAt 534813780 13 17302838 297215085 vector33 e33
+  have e35 := certificateAt 550542420 13 17827126 283298217 vector34 e34
+  have e36 := certificateAt 566271060 13 18351414 275284043 vector35 e35
+  have e37 := certificateAt 581999700 13 18875702 320191395 vector36 e36
+  have e38 := certificateAt 597728340 13 19399990 587923145 vector37 e37
+  have e39 := certificateAt 613456980 13 19924278 481713799 vector38 e38
+  have e40 := certificateAt 629185620 13 20448566 612899309 vector39 e39
+  have e41 := certificateAt 644914260 13 20972854 13084745 vector40 e40
+  have e42 := certificateAt 660642900 13 21497142 427276843 vector41 e41
+  have e43 := certificateAt 676371540 13 22021430 569769107 vector42 e42
+  have e44 := certificateAt 692100180 13 22545718 225348525 vector43 e43
+  have e45 := certificateAt 707828820 13 23070006 596206849 vector44 e44
+  have e46 := certificateAt 723557460 13 23594294 266162299 vector45 e45
+  have e47 := certificateAt 739286100 13 24118582 560569065 vector46 e46
+  have e48 := certificateAt 755014740 13 24642870 291621433 vector47 e47
+  have e49 := certificateAt 770743380 13 25167158 473311345 vector48 e48
+  have e50 := certificateAt 786472020 13 25691446 646107933 vector49 e49
+  have e51 := certificateAt 802200660 13 26215734 725257051 vector50 e50
+  have e52 := certificateAt 817929300 13 26740022 36966123 vector51 e51
+  have e53 := certificateAt 833657940 13 27264310 247916621 vector52 e52
+  have e54 := certificateAt 849386580 13 27788598 99579895 vector53 e53
+  have e55 := certificateAt 865115220 13 28312886 140772947 vector54 e54
+  have e56 := certificateAt 880843860 13 28837174 353043519 vector55 e55
+  have e57 := certificateAt 896572500 13 29361462 837942811 vector56 e56
+  have e58 := certificateAt 912301140 13 29885750 816299051 vector57 e57
+  have e59 := certificateAt 928029780 13 30410038 222261741 vector58 e58
+  have e60 := certificateAt 943758420 13 30934326 163400005 vector59 e59
+  have e61 := certificateAt 959487060 13 31458614 405175489 vector60 e60
   exact e61
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 0 in
 theorem transfer61 (e61 : maskedState 959487060 = 405175489) : maskedState 1588632660 = 1 := by
-  have m61g0 : vector61.getD 1 0 = specialMask 31982902 1 ∧ vector61.getD 2 0 = specialMask 31982902 7 ∧ vector61.getD 3 0 = specialMask 31982902 11 ∧ vector61.getD 4 0 = specialMask 31982902 13 := by decide +kernel
-  have m61g1 : vector61.getD 5 0 = specialMask 31982902 17 ∧ vector61.getD 6 0 = specialMask 31982902 19 ∧ vector61.getD 7 0 = specialMask 31982902 23 ∧ vector61.getD 8 0 = specialMask 31982902 29 := by decide +kernel
-  have h61 : agrees 13 31982902 405175489 970869085 (vector61.getD 0 0) (asEight vector61) := by decide +kernel
-  have e62 := certificateAt 959487060 975215700 13 31982902 405175489 970869085 vector61
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m61g0.1 m61g0.2.1 m61g0.2.2.1 m61g0.2.2.2 m61g1.1 m61g1.2.1 m61g1.2.2.1 m61g1.2.2.2 h61 e61
-  have m62g0 : vector62.getD 1 0 = specialMask 32507190 1 ∧ vector62.getD 2 0 = specialMask 32507190 7 ∧ vector62.getD 3 0 = specialMask 32507190 11 ∧ vector62.getD 4 0 = specialMask 32507190 13 := by decide +kernel
-  have m62g1 : vector62.getD 5 0 = specialMask 32507190 17 ∧ vector62.getD 6 0 = specialMask 32507190 19 ∧ vector62.getD 7 0 = specialMask 32507190 23 ∧ vector62.getD 8 0 = specialMask 32507190 29 := by decide +kernel
-  have h62 : agrees 13 32507190 970869085 907023799 (vector62.getD 0 0) (asEight vector62) := by decide +kernel
-  have e63 := certificateAt 975215700 990944340 13 32507190 970869085 907023799 vector62
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m62g0.1 m62g0.2.1 m62g0.2.2.1 m62g0.2.2.2 m62g1.1 m62g1.2.1 m62g1.2.2.1 m62g1.2.2.2 h62 e62
-  have m63g0 : vector63.getD 1 0 = specialMask 33031478 1 ∧ vector63.getD 2 0 = specialMask 33031478 7 ∧ vector63.getD 3 0 = specialMask 33031478 11 ∧ vector63.getD 4 0 = specialMask 33031478 13 := by decide +kernel
-  have m63g1 : vector63.getD 5 0 = specialMask 33031478 17 ∧ vector63.getD 6 0 = specialMask 33031478 19 ∧ vector63.getD 7 0 = specialMask 33031478 23 ∧ vector63.getD 8 0 = specialMask 33031478 29 := by decide +kernel
-  have h63 : agrees 13 33031478 907023799 510487127 (vector63.getD 0 0) (asEight vector63) := by decide +kernel
-  have e64 := certificateAt 990944340 1006672980 13 33031478 907023799 510487127 vector63
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m63g0.1 m63g0.2.1 m63g0.2.2.1 m63g0.2.2.2 m63g1.1 m63g1.2.1 m63g1.2.2.1 m63g1.2.2.2 h63 e63
-  have m64g0 : vector64.getD 1 0 = specialMask 33555766 1 ∧ vector64.getD 2 0 = specialMask 33555766 7 ∧ vector64.getD 3 0 = specialMask 33555766 11 ∧ vector64.getD 4 0 = specialMask 33555766 13 := by decide +kernel
-  have m64g1 : vector64.getD 5 0 = specialMask 33555766 17 ∧ vector64.getD 6 0 = specialMask 33555766 19 ∧ vector64.getD 7 0 = specialMask 33555766 23 ∧ vector64.getD 8 0 = specialMask 33555766 29 := by decide +kernel
-  have h64 : agrees 13 33555766 510487127 248754119 (vector64.getD 0 0) (asEight vector64) := by decide +kernel
-  have e65 := certificateAt 1006672980 1022401620 13 33555766 510487127 248754119 vector64
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m64g0.1 m64g0.2.1 m64g0.2.2.1 m64g0.2.2.2 m64g1.1 m64g1.2.1 m64g1.2.2.1 m64g1.2.2.2 h64 e64
-  have m65g0 : vector65.getD 1 0 = specialMask 34080054 1 ∧ vector65.getD 2 0 = specialMask 34080054 7 ∧ vector65.getD 3 0 = specialMask 34080054 11 ∧ vector65.getD 4 0 = specialMask 34080054 13 := by decide +kernel
-  have m65g1 : vector65.getD 5 0 = specialMask 34080054 17 ∧ vector65.getD 6 0 = specialMask 34080054 19 ∧ vector65.getD 7 0 = specialMask 34080054 23 ∧ vector65.getD 8 0 = specialMask 34080054 29 := by decide +kernel
-  have h65 : agrees 13 34080054 248754119 214150931 (vector65.getD 0 0) (asEight vector65) := by decide +kernel
-  have e66 := certificateAt 1022401620 1038130260 13 34080054 248754119 214150931 vector65
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m65g0.1 m65g0.2.1 m65g0.2.2.1 m65g0.2.2.2 m65g1.1 m65g1.2.1 m65g1.2.2.1 m65g1.2.2.2 h65 e65
-  have m66g0 : vector66.getD 1 0 = specialMask 34604342 1 ∧ vector66.getD 2 0 = specialMask 34604342 7 ∧ vector66.getD 3 0 = specialMask 34604342 11 ∧ vector66.getD 4 0 = specialMask 34604342 13 := by decide +kernel
-  have m66g1 : vector66.getD 5 0 = specialMask 34604342 17 ∧ vector66.getD 6 0 = specialMask 34604342 19 ∧ vector66.getD 7 0 = specialMask 34604342 23 ∧ vector66.getD 8 0 = specialMask 34604342 29 := by decide +kernel
-  have h66 : agrees 13 34604342 214150931 371444749 (vector66.getD 0 0) (asEight vector66) := by decide +kernel
-  have e67 := certificateAt 1038130260 1053858900 13 34604342 214150931 371444749 vector66
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m66g0.1 m66g0.2.1 m66g0.2.2.1 m66g0.2.2.2 m66g1.1 m66g1.2.1 m66g1.2.2.1 m66g1.2.2.2 h66 e66
-  have m67g0 : vector67.getD 1 0 = specialMask 35128630 1 ∧ vector67.getD 2 0 = specialMask 35128630 7 ∧ vector67.getD 3 0 = specialMask 35128630 11 ∧ vector67.getD 4 0 = specialMask 35128630 13 := by decide +kernel
-  have m67g1 : vector67.getD 5 0 = specialMask 35128630 17 ∧ vector67.getD 6 0 = specialMask 35128630 19 ∧ vector67.getD 7 0 = specialMask 35128630 23 ∧ vector67.getD 8 0 = specialMask 35128630 29 := by decide +kernel
-  have h67 : agrees 13 35128630 371444749 439315777 (vector67.getD 0 0) (asEight vector67) := by decide +kernel
-  have e68 := certificateAt 1053858900 1069587540 13 35128630 371444749 439315777 vector67
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m67g0.1 m67g0.2.1 m67g0.2.2.1 m67g0.2.2.2 m67g1.1 m67g1.2.1 m67g1.2.2.1 m67g1.2.2.2 h67 e67
-  have m68g0 : vector68.getD 1 0 = specialMask 35652918 1 ∧ vector68.getD 2 0 = specialMask 35652918 7 ∧ vector68.getD 3 0 = specialMask 35652918 11 ∧ vector68.getD 4 0 = specialMask 35652918 13 := by decide +kernel
-  have m68g1 : vector68.getD 5 0 = specialMask 35652918 17 ∧ vector68.getD 6 0 = specialMask 35652918 19 ∧ vector68.getD 7 0 = specialMask 35652918 23 ∧ vector68.getD 8 0 = specialMask 35652918 29 := by decide +kernel
-  have h68 : agrees 13 35652918 439315777 559010687 (vector68.getD 0 0) (asEight vector68) := by decide +kernel
-  have e69 := certificateAt 1069587540 1085316180 13 35652918 439315777 559010687 vector68
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m68g0.1 m68g0.2.1 m68g0.2.2.1 m68g0.2.2.2 m68g1.1 m68g1.2.1 m68g1.2.2.1 m68g1.2.2.2 h68 e68
-  have m69g0 : vector69.getD 1 0 = specialMask 36177206 1 ∧ vector69.getD 2 0 = specialMask 36177206 7 ∧ vector69.getD 3 0 = specialMask 36177206 11 ∧ vector69.getD 4 0 = specialMask 36177206 13 := by decide +kernel
-  have m69g1 : vector69.getD 5 0 = specialMask 36177206 17 ∧ vector69.getD 6 0 = specialMask 36177206 19 ∧ vector69.getD 7 0 = specialMask 36177206 23 ∧ vector69.getD 8 0 = specialMask 36177206 29 := by decide +kernel
-  have h69 : agrees 13 36177206 559010687 79908053 (vector69.getD 0 0) (asEight vector69) := by decide +kernel
-  have e70 := certificateAt 1085316180 1101044820 13 36177206 559010687 79908053 vector69
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m69g0.1 m69g0.2.1 m69g0.2.2.1 m69g0.2.2.2 m69g1.1 m69g1.2.1 m69g1.2.2.1 m69g1.2.2.2 h69 e69
-  have m70g0 : vector70.getD 1 0 = specialMask 36701494 1 ∧ vector70.getD 2 0 = specialMask 36701494 7 ∧ vector70.getD 3 0 = specialMask 36701494 11 ∧ vector70.getD 4 0 = specialMask 36701494 13 := by decide +kernel
-  have m70g1 : vector70.getD 5 0 = specialMask 36701494 17 ∧ vector70.getD 6 0 = specialMask 36701494 19 ∧ vector70.getD 7 0 = specialMask 36701494 23 ∧ vector70.getD 8 0 = specialMask 36701494 29 := by decide +kernel
-  have h70 : agrees 13 36701494 79908053 58652357 (vector70.getD 0 0) (asEight vector70) := by decide +kernel
-  have e71 := certificateAt 1101044820 1116773460 13 36701494 79908053 58652357 vector70
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m70g0.1 m70g0.2.1 m70g0.2.2.1 m70g0.2.2.2 m70g1.1 m70g1.2.1 m70g1.2.2.1 m70g1.2.2.2 h70 e70
-  have m71g0 : vector71.getD 1 0 = specialMask 37225782 1 ∧ vector71.getD 2 0 = specialMask 37225782 7 ∧ vector71.getD 3 0 = specialMask 37225782 11 ∧ vector71.getD 4 0 = specialMask 37225782 13 := by decide +kernel
-  have m71g1 : vector71.getD 5 0 = specialMask 37225782 17 ∧ vector71.getD 6 0 = specialMask 37225782 19 ∧ vector71.getD 7 0 = specialMask 37225782 23 ∧ vector71.getD 8 0 = specialMask 37225782 29 := by decide +kernel
-  have h71 : agrees 13 37225782 58652357 313392947 (vector71.getD 0 0) (asEight vector71) := by decide +kernel
-  have e72 := certificateAt 1116773460 1132502100 13 37225782 58652357 313392947 vector71
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m71g0.1 m71g0.2.1 m71g0.2.2.1 m71g0.2.2.2 m71g1.1 m71g1.2.1 m71g1.2.2.1 m71g1.2.2.2 h71 e71
-  have m72g0 : vector72.getD 1 0 = specialMask 37750070 1 ∧ vector72.getD 2 0 = specialMask 37750070 7 ∧ vector72.getD 3 0 = specialMask 37750070 11 ∧ vector72.getD 4 0 = specialMask 37750070 13 := by decide +kernel
-  have m72g1 : vector72.getD 5 0 = specialMask 37750070 17 ∧ vector72.getD 6 0 = specialMask 37750070 19 ∧ vector72.getD 7 0 = specialMask 37750070 23 ∧ vector72.getD 8 0 = specialMask 37750070 29 := by decide +kernel
-  have h72 : agrees 13 37750070 313392947 65894603 (vector72.getD 0 0) (asEight vector72) := by decide +kernel
-  have e73 := certificateAt 1132502100 1148230740 13 37750070 313392947 65894603 vector72
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m72g0.1 m72g0.2.1 m72g0.2.2.1 m72g0.2.2.2 m72g1.1 m72g1.2.1 m72g1.2.2.1 m72g1.2.2.2 h72 e72
-  have m73g0 : vector73.getD 1 0 = specialMask 38274358 1 ∧ vector73.getD 2 0 = specialMask 38274358 7 ∧ vector73.getD 3 0 = specialMask 38274358 11 ∧ vector73.getD 4 0 = specialMask 38274358 13 := by decide +kernel
-  have m73g1 : vector73.getD 5 0 = specialMask 38274358 17 ∧ vector73.getD 6 0 = specialMask 38274358 19 ∧ vector73.getD 7 0 = specialMask 38274358 23 ∧ vector73.getD 8 0 = specialMask 38274358 29 := by decide +kernel
-  have h73 : agrees 13 38274358 65894603 407786867 (vector73.getD 0 0) (asEight vector73) := by decide +kernel
-  have e74 := certificateAt 1148230740 1163959380 13 38274358 65894603 407786867 vector73
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m73g0.1 m73g0.2.1 m73g0.2.2.1 m73g0.2.2.2 m73g1.1 m73g1.2.1 m73g1.2.2.1 m73g1.2.2.2 h73 e73
-  have m74g0 : vector74.getD 1 0 = specialMask 38798646 1 ∧ vector74.getD 2 0 = specialMask 38798646 7 ∧ vector74.getD 3 0 = specialMask 38798646 11 ∧ vector74.getD 4 0 = specialMask 38798646 13 := by decide +kernel
-  have m74g1 : vector74.getD 5 0 = specialMask 38798646 17 ∧ vector74.getD 6 0 = specialMask 38798646 19 ∧ vector74.getD 7 0 = specialMask 38798646 23 ∧ vector74.getD 8 0 = specialMask 38798646 29 := by decide +kernel
-  have h74 : agrees 13 38798646 407786867 820931915 (vector74.getD 0 0) (asEight vector74) := by decide +kernel
-  have e75 := certificateAt 1163959380 1179688020 13 38798646 407786867 820931915 vector74
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m74g0.1 m74g0.2.1 m74g0.2.2.1 m74g0.2.2.2 m74g1.1 m74g1.2.1 m74g1.2.2.1 m74g1.2.2.2 h74 e74
-  have m75g0 : vector75.getD 1 0 = specialMask 39322934 1 ∧ vector75.getD 2 0 = specialMask 39322934 7 ∧ vector75.getD 3 0 = specialMask 39322934 11 ∧ vector75.getD 4 0 = specialMask 39322934 13 := by decide +kernel
-  have m75g1 : vector75.getD 5 0 = specialMask 39322934 17 ∧ vector75.getD 6 0 = specialMask 39322934 19 ∧ vector75.getD 7 0 = specialMask 39322934 23 ∧ vector75.getD 8 0 = specialMask 39322934 29 := by decide +kernel
-  have h75 : agrees 13 39322934 820931915 280862575 (vector75.getD 0 0) (asEight vector75) := by decide +kernel
-  have e76 := certificateAt 1179688020 1195416660 13 39322934 820931915 280862575 vector75
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m75g0.1 m75g0.2.1 m75g0.2.2.1 m75g0.2.2.2 m75g1.1 m75g1.2.1 m75g1.2.2.1 m75g1.2.2.2 h75 e75
-  have m76g0 : vector76.getD 1 0 = specialMask 39847222 1 ∧ vector76.getD 2 0 = specialMask 39847222 7 ∧ vector76.getD 3 0 = specialMask 39847222 11 ∧ vector76.getD 4 0 = specialMask 39847222 13 := by decide +kernel
-  have m76g1 : vector76.getD 5 0 = specialMask 39847222 17 ∧ vector76.getD 6 0 = specialMask 39847222 19 ∧ vector76.getD 7 0 = specialMask 39847222 23 ∧ vector76.getD 8 0 = specialMask 39847222 29 := by decide +kernel
-  have h76 : agrees 13 39847222 280862575 1040141723 (vector76.getD 0 0) (asEight vector76) := by decide +kernel
-  have e77 := certificateAt 1195416660 1211145300 13 39847222 280862575 1040141723 vector76
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m76g0.1 m76g0.2.1 m76g0.2.2.1 m76g0.2.2.2 m76g1.1 m76g1.2.1 m76g1.2.2.1 m76g1.2.2.2 h76 e76
-  have m77g0 : vector77.getD 1 0 = specialMask 40371510 1 ∧ vector77.getD 2 0 = specialMask 40371510 7 ∧ vector77.getD 3 0 = specialMask 40371510 11 ∧ vector77.getD 4 0 = specialMask 40371510 13 := by decide +kernel
-  have m77g1 : vector77.getD 5 0 = specialMask 40371510 17 ∧ vector77.getD 6 0 = specialMask 40371510 19 ∧ vector77.getD 7 0 = specialMask 40371510 23 ∧ vector77.getD 8 0 = specialMask 40371510 29 := by decide +kernel
-  have h77 : agrees 13 40371510 1040141723 851971927 (vector77.getD 0 0) (asEight vector77) := by decide +kernel
-  have e78 := certificateAt 1211145300 1226873940 13 40371510 1040141723 851971927 vector77
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m77g0.1 m77g0.2.1 m77g0.2.2.1 m77g0.2.2.2 m77g1.1 m77g1.2.1 m77g1.2.2.1 m77g1.2.2.2 h77 e77
-  have m78g0 : vector78.getD 1 0 = specialMask 40895798 1 ∧ vector78.getD 2 0 = specialMask 40895798 7 ∧ vector78.getD 3 0 = specialMask 40895798 11 ∧ vector78.getD 4 0 = specialMask 40895798 13 := by decide +kernel
-  have m78g1 : vector78.getD 5 0 = specialMask 40895798 17 ∧ vector78.getD 6 0 = specialMask 40895798 19 ∧ vector78.getD 7 0 = specialMask 40895798 23 ∧ vector78.getD 8 0 = specialMask 40895798 29 := by decide +kernel
-  have h78 : agrees 13 40895798 851971927 567367483 (vector78.getD 0 0) (asEight vector78) := by decide +kernel
-  have e79 := certificateAt 1226873940 1242602580 13 40895798 851971927 567367483 vector78
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m78g0.1 m78g0.2.1 m78g0.2.2.1 m78g0.2.2.2 m78g1.1 m78g1.2.1 m78g1.2.2.1 m78g1.2.2.2 h78 e78
-  have m79g0 : vector79.getD 1 0 = specialMask 41420086 1 ∧ vector79.getD 2 0 = specialMask 41420086 7 ∧ vector79.getD 3 0 = specialMask 41420086 11 ∧ vector79.getD 4 0 = specialMask 41420086 13 := by decide +kernel
-  have m79g1 : vector79.getD 5 0 = specialMask 41420086 17 ∧ vector79.getD 6 0 = specialMask 41420086 19 ∧ vector79.getD 7 0 = specialMask 41420086 23 ∧ vector79.getD 8 0 = specialMask 41420086 29 := by decide +kernel
-  have h79 : agrees 13 41420086 567367483 425310033 (vector79.getD 0 0) (asEight vector79) := by decide +kernel
-  have e80 := certificateAt 1242602580 1258331220 13 41420086 567367483 425310033 vector79
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m79g0.1 m79g0.2.1 m79g0.2.2.1 m79g0.2.2.2 m79g1.1 m79g1.2.1 m79g1.2.2.1 m79g1.2.2.2 h79 e79
-  have m80g0 : vector80.getD 1 0 = specialMask 41944374 1 ∧ vector80.getD 2 0 = specialMask 41944374 7 ∧ vector80.getD 3 0 = specialMask 41944374 11 ∧ vector80.getD 4 0 = specialMask 41944374 13 := by decide +kernel
-  have m80g1 : vector80.getD 5 0 = specialMask 41944374 17 ∧ vector80.getD 6 0 = specialMask 41944374 19 ∧ vector80.getD 7 0 = specialMask 41944374 23 ∧ vector80.getD 8 0 = specialMask 41944374 29 := by decide +kernel
-  have h80 : agrees 13 41944374 425310033 690014591 (vector80.getD 0 0) (asEight vector80) := by decide +kernel
-  have e81 := certificateAt 1258331220 1274059860 13 41944374 425310033 690014591 vector80
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m80g0.1 m80g0.2.1 m80g0.2.2.1 m80g0.2.2.2 m80g1.1 m80g1.2.1 m80g1.2.2.1 m80g1.2.2.2 h80 e80
-  have m81g0 : vector81.getD 1 0 = specialMask 42468662 1 ∧ vector81.getD 2 0 = specialMask 42468662 7 ∧ vector81.getD 3 0 = specialMask 42468662 11 ∧ vector81.getD 4 0 = specialMask 42468662 13 := by decide +kernel
-  have m81g1 : vector81.getD 5 0 = specialMask 42468662 17 ∧ vector81.getD 6 0 = specialMask 42468662 19 ∧ vector81.getD 7 0 = specialMask 42468662 23 ∧ vector81.getD 8 0 = specialMask 42468662 29 := by decide +kernel
-  have h81 : agrees 13 42468662 690014591 1019848695 (vector81.getD 0 0) (asEight vector81) := by decide +kernel
-  have e82 := certificateAt 1274059860 1289788500 13 42468662 690014591 1019848695 vector81
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m81g0.1 m81g0.2.1 m81g0.2.2.1 m81g0.2.2.2 m81g1.1 m81g1.2.1 m81g1.2.2.1 m81g1.2.2.2 h81 e81
-  have m82g0 : vector82.getD 1 0 = specialMask 42992950 1 ∧ vector82.getD 2 0 = specialMask 42992950 7 ∧ vector82.getD 3 0 = specialMask 42992950 11 ∧ vector82.getD 4 0 = specialMask 42992950 13 := by decide +kernel
-  have m82g1 : vector82.getD 5 0 = specialMask 42992950 17 ∧ vector82.getD 6 0 = specialMask 42992950 19 ∧ vector82.getD 7 0 = specialMask 42992950 23 ∧ vector82.getD 8 0 = specialMask 42992950 29 := by decide +kernel
-  have h82 : agrees 13 42992950 1019848695 1188640955 (vector82.getD 0 0) (asEight vector82) := by decide +kernel
-  have e83 := certificateAt 1289788500 1305517140 13 42992950 1019848695 1188640955 vector82
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m82g0.1 m82g0.2.1 m82g0.2.2.1 m82g0.2.2.2 m82g1.1 m82g1.2.1 m82g1.2.2.1 m82g1.2.2.2 h82 e82
-  have m83g0 : vector83.getD 1 0 = specialMask 43517238 1 ∧ vector83.getD 2 0 = specialMask 43517238 7 ∧ vector83.getD 3 0 = specialMask 43517238 11 ∧ vector83.getD 4 0 = specialMask 43517238 13 := by decide +kernel
-  have m83g1 : vector83.getD 5 0 = specialMask 43517238 17 ∧ vector83.getD 6 0 = specialMask 43517238 19 ∧ vector83.getD 7 0 = specialMask 43517238 23 ∧ vector83.getD 8 0 = specialMask 43517238 29 := by decide +kernel
-  have h83 : agrees 13 43517238 1188640955 1260301659 (vector83.getD 0 0) (asEight vector83) := by decide +kernel
-  have e84 := certificateAt 1305517140 1321245780 13 43517238 1188640955 1260301659 vector83
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m83g0.1 m83g0.2.1 m83g0.2.2.1 m83g0.2.2.2 m83g1.1 m83g1.2.1 m83g1.2.2.1 m83g1.2.2.2 h83 e83
-  have m84g0 : vector84.getD 1 0 = specialMask 44041526 1 ∧ vector84.getD 2 0 = specialMask 44041526 7 ∧ vector84.getD 3 0 = specialMask 44041526 11 ∧ vector84.getD 4 0 = specialMask 44041526 13 := by decide +kernel
-  have m84g1 : vector84.getD 5 0 = specialMask 44041526 17 ∧ vector84.getD 6 0 = specialMask 44041526 19 ∧ vector84.getD 7 0 = specialMask 44041526 23 ∧ vector84.getD 8 0 = specialMask 44041526 29 := by decide +kernel
-  have h84 : agrees 13 44041526 1260301659 182231345 (vector84.getD 0 0) (asEight vector84) := by decide +kernel
-  have e85 := certificateAt 1321245780 1336974420 13 44041526 1260301659 182231345 vector84
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m84g0.1 m84g0.2.1 m84g0.2.2.1 m84g0.2.2.2 m84g1.1 m84g1.2.1 m84g1.2.2.1 m84g1.2.2.2 h84 e84
-  have m85g0 : vector85.getD 1 0 = specialMask 44565814 1 ∧ vector85.getD 2 0 = specialMask 44565814 7 ∧ vector85.getD 3 0 = specialMask 44565814 11 ∧ vector85.getD 4 0 = specialMask 44565814 13 := by decide +kernel
-  have m85g1 : vector85.getD 5 0 = specialMask 44565814 17 ∧ vector85.getD 6 0 = specialMask 44565814 19 ∧ vector85.getD 7 0 = specialMask 44565814 23 ∧ vector85.getD 8 0 = specialMask 44565814 29 := by decide +kernel
-  have h85 : agrees 13 44565814 182231345 591572493 (vector85.getD 0 0) (asEight vector85) := by decide +kernel
-  have e86 := certificateAt 1336974420 1352703060 13 44565814 182231345 591572493 vector85
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m85g0.1 m85g0.2.1 m85g0.2.2.1 m85g0.2.2.2 m85g1.1 m85g1.2.1 m85g1.2.2.1 m85g1.2.2.2 h85 e85
-  have m86g0 : vector86.getD 1 0 = specialMask 45090102 1 ∧ vector86.getD 2 0 = specialMask 45090102 7 ∧ vector86.getD 3 0 = specialMask 45090102 11 ∧ vector86.getD 4 0 = specialMask 45090102 13 := by decide +kernel
-  have m86g1 : vector86.getD 5 0 = specialMask 45090102 17 ∧ vector86.getD 6 0 = specialMask 45090102 19 ∧ vector86.getD 7 0 = specialMask 45090102 23 ∧ vector86.getD 8 0 = specialMask 45090102 29 := by decide +kernel
-  have h86 : agrees 13 45090102 591572493 1167415699 (vector86.getD 0 0) (asEight vector86) := by decide +kernel
-  have e87 := certificateAt 1352703060 1368431700 13 45090102 591572493 1167415699 vector86
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m86g0.1 m86g0.2.1 m86g0.2.2.1 m86g0.2.2.2 m86g1.1 m86g1.2.1 m86g1.2.2.1 m86g1.2.2.2 h86 e86
-  have m87g0 : vector87.getD 1 0 = specialMask 45614390 1 ∧ vector87.getD 2 0 = specialMask 45614390 7 ∧ vector87.getD 3 0 = specialMask 45614390 11 ∧ vector87.getD 4 0 = specialMask 45614390 13 := by decide +kernel
-  have m87g1 : vector87.getD 5 0 = specialMask 45614390 17 ∧ vector87.getD 6 0 = specialMask 45614390 19 ∧ vector87.getD 7 0 = specialMask 45614390 23 ∧ vector87.getD 8 0 = specialMask 45614390 29 := by decide +kernel
-  have h87 : agrees 13 45614390 1167415699 1057462171 (vector87.getD 0 0) (asEight vector87) := by decide +kernel
-  have e88 := certificateAt 1368431700 1384160340 13 45614390 1167415699 1057462171 vector87
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m87g0.1 m87g0.2.1 m87g0.2.2.1 m87g0.2.2.2 m87g1.1 m87g1.2.1 m87g1.2.2.1 m87g1.2.2.2 h87 e87
-  have m88g0 : vector88.getD 1 0 = specialMask 46138678 1 ∧ vector88.getD 2 0 = specialMask 46138678 7 ∧ vector88.getD 3 0 = specialMask 46138678 11 ∧ vector88.getD 4 0 = specialMask 46138678 13 := by decide +kernel
-  have m88g1 : vector88.getD 5 0 = specialMask 46138678 17 ∧ vector88.getD 6 0 = specialMask 46138678 19 ∧ vector88.getD 7 0 = specialMask 46138678 23 ∧ vector88.getD 8 0 = specialMask 46138678 29 := by decide +kernel
-  have h88 : agrees 13 46138678 1057462171 383694563 (vector88.getD 0 0) (asEight vector88) := by decide +kernel
-  have e89 := certificateAt 1384160340 1399888980 13 46138678 1057462171 383694563 vector88
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m88g0.1 m88g0.2.1 m88g0.2.2.1 m88g0.2.2.2 m88g1.1 m88g1.2.1 m88g1.2.2.1 m88g1.2.2.2 h88 e88
-  have m89g0 : vector89.getD 1 0 = specialMask 46662966 1 ∧ vector89.getD 2 0 = specialMask 46662966 7 ∧ vector89.getD 3 0 = specialMask 46662966 11 ∧ vector89.getD 4 0 = specialMask 46662966 13 := by decide +kernel
-  have m89g1 : vector89.getD 5 0 = specialMask 46662966 17 ∧ vector89.getD 6 0 = specialMask 46662966 19 ∧ vector89.getD 7 0 = specialMask 46662966 23 ∧ vector89.getD 8 0 = specialMask 46662966 29 := by decide +kernel
-  have h89 : agrees 13 46662966 383694563 1233000375 (vector89.getD 0 0) (asEight vector89) := by decide +kernel
-  have e90 := certificateAt 1399888980 1415617620 13 46662966 383694563 1233000375 vector89
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m89g0.1 m89g0.2.1 m89g0.2.2.1 m89g0.2.2.2 m89g1.1 m89g1.2.1 m89g1.2.2.1 m89g1.2.2.2 h89 e89
-  have m90g0 : vector90.getD 1 0 = specialMask 47187254 1 ∧ vector90.getD 2 0 = specialMask 47187254 7 ∧ vector90.getD 3 0 = specialMask 47187254 11 ∧ vector90.getD 4 0 = specialMask 47187254 13 := by decide +kernel
-  have m90g1 : vector90.getD 5 0 = specialMask 47187254 17 ∧ vector90.getD 6 0 = specialMask 47187254 19 ∧ vector90.getD 7 0 = specialMask 47187254 23 ∧ vector90.getD 8 0 = specialMask 47187254 29 := by decide +kernel
-  have h90 : agrees 13 47187254 1233000375 1242481365 (vector90.getD 0 0) (asEight vector90) := by decide +kernel
-  have e91 := certificateAt 1415617620 1431346260 13 47187254 1233000375 1242481365 vector90
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m90g0.1 m90g0.2.1 m90g0.2.2.1 m90g0.2.2.2 m90g1.1 m90g1.2.1 m90g1.2.2.1 m90g1.2.2.2 h90 e90
-  have m91g0 : vector91.getD 1 0 = specialMask 47711542 1 ∧ vector91.getD 2 0 = specialMask 47711542 7 ∧ vector91.getD 3 0 = specialMask 47711542 11 ∧ vector91.getD 4 0 = specialMask 47711542 13 := by decide +kernel
-  have m91g1 : vector91.getD 5 0 = specialMask 47711542 17 ∧ vector91.getD 6 0 = specialMask 47711542 19 ∧ vector91.getD 7 0 = specialMask 47711542 23 ∧ vector91.getD 8 0 = specialMask 47711542 29 := by decide +kernel
-  have h91 : agrees 13 47711542 1242481365 296349663 (vector91.getD 0 0) (asEight vector91) := by decide +kernel
-  have e92 := certificateAt 1431346260 1447074900 13 47711542 1242481365 296349663 vector91
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m91g0.1 m91g0.2.1 m91g0.2.2.1 m91g0.2.2.2 m91g1.1 m91g1.2.1 m91g1.2.2.1 m91g1.2.2.2 h91 e91
-  have m92g0 : vector92.getD 1 0 = specialMask 48235830 1 ∧ vector92.getD 2 0 = specialMask 48235830 7 ∧ vector92.getD 3 0 = specialMask 48235830 11 ∧ vector92.getD 4 0 = specialMask 48235830 13 := by decide +kernel
-  have m92g1 : vector92.getD 5 0 = specialMask 48235830 17 ∧ vector92.getD 6 0 = specialMask 48235830 19 ∧ vector92.getD 7 0 = specialMask 48235830 23 ∧ vector92.getD 8 0 = specialMask 48235830 29 := by decide +kernel
-  have h92 : agrees 13 48235830 296349663 758732285 (vector92.getD 0 0) (asEight vector92) := by decide +kernel
-  have e93 := certificateAt 1447074900 1462803540 13 48235830 296349663 758732285 vector92
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m92g0.1 m92g0.2.1 m92g0.2.2.1 m92g0.2.2.2 m92g1.1 m92g1.2.1 m92g1.2.2.1 m92g1.2.2.2 h92 e92
-  have m93g0 : vector93.getD 1 0 = specialMask 48760118 1 ∧ vector93.getD 2 0 = specialMask 48760118 7 ∧ vector93.getD 3 0 = specialMask 48760118 11 ∧ vector93.getD 4 0 = specialMask 48760118 13 := by decide +kernel
-  have m93g1 : vector93.getD 5 0 = specialMask 48760118 17 ∧ vector93.getD 6 0 = specialMask 48760118 19 ∧ vector93.getD 7 0 = specialMask 48760118 23 ∧ vector93.getD 8 0 = specialMask 48760118 29 := by decide +kernel
-  have h93 : agrees 13 48760118 758732285 761768813 (vector93.getD 0 0) (asEight vector93) := by decide +kernel
-  have e94 := certificateAt 1462803540 1478532180 13 48760118 758732285 761768813 vector93
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m93g0.1 m93g0.2.1 m93g0.2.2.1 m93g0.2.2.2 m93g1.1 m93g1.2.1 m93g1.2.2.1 m93g1.2.2.2 h93 e93
-  have m94g0 : vector94.getD 1 0 = specialMask 49284406 1 ∧ vector94.getD 2 0 = specialMask 49284406 7 ∧ vector94.getD 3 0 = specialMask 49284406 11 ∧ vector94.getD 4 0 = specialMask 49284406 13 := by decide +kernel
-  have m94g1 : vector94.getD 5 0 = specialMask 49284406 17 ∧ vector94.getD 6 0 = specialMask 49284406 19 ∧ vector94.getD 7 0 = specialMask 49284406 23 ∧ vector94.getD 8 0 = specialMask 49284406 29 := by decide +kernel
-  have h94 : agrees 13 49284406 761768813 1353060573 (vector94.getD 0 0) (asEight vector94) := by decide +kernel
-  have e95 := certificateAt 1478532180 1494260820 13 49284406 761768813 1353060573 vector94
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m94g0.1 m94g0.2.1 m94g0.2.2.1 m94g0.2.2.2 m94g1.1 m94g1.2.1 m94g1.2.2.1 m94g1.2.2.2 h94 e94
-  have m95g0 : vector95.getD 1 0 = specialMask 49808694 1 ∧ vector95.getD 2 0 = specialMask 49808694 7 ∧ vector95.getD 3 0 = specialMask 49808694 11 ∧ vector95.getD 4 0 = specialMask 49808694 13 := by decide +kernel
-  have m95g1 : vector95.getD 5 0 = specialMask 49808694 17 ∧ vector95.getD 6 0 = specialMask 49808694 19 ∧ vector95.getD 7 0 = specialMask 49808694 23 ∧ vector95.getD 8 0 = specialMask 49808694 29 := by decide +kernel
-  have h95 : agrees 13 49808694 1353060573 987984839 (vector95.getD 0 0) (asEight vector95) := by decide +kernel
-  have e96 := certificateAt 1494260820 1509989460 13 49808694 1353060573 987984839 vector95
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m95g0.1 m95g0.2.1 m95g0.2.2.1 m95g0.2.2.2 m95g1.1 m95g1.2.1 m95g1.2.2.1 m95g1.2.2.2 h95 e95
-  have m96g0 : vector96.getD 1 0 = specialMask 50332982 1 ∧ vector96.getD 2 0 = specialMask 50332982 7 ∧ vector96.getD 3 0 = specialMask 50332982 11 ∧ vector96.getD 4 0 = specialMask 50332982 13 := by decide +kernel
-  have m96g1 : vector96.getD 5 0 = specialMask 50332982 17 ∧ vector96.getD 6 0 = specialMask 50332982 19 ∧ vector96.getD 7 0 = specialMask 50332982 23 ∧ vector96.getD 8 0 = specialMask 50332982 29 := by decide +kernel
-  have h96 : agrees 13 50332982 987984839 1015380871 (vector96.getD 0 0) (asEight vector96) := by decide +kernel
-  have e97 := certificateAt 1509989460 1525718100 13 50332982 987984839 1015380871 vector96
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m96g0.1 m96g0.2.1 m96g0.2.2.1 m96g0.2.2.2 m96g1.1 m96g1.2.1 m96g1.2.2.1 m96g1.2.2.2 h96 e96
-  have m97g0 : vector97.getD 1 0 = specialMask 50857270 1 ∧ vector97.getD 2 0 = specialMask 50857270 7 ∧ vector97.getD 3 0 = specialMask 50857270 11 ∧ vector97.getD 4 0 = specialMask 50857270 13 := by decide +kernel
-  have m97g1 : vector97.getD 5 0 = specialMask 50857270 17 ∧ vector97.getD 6 0 = specialMask 50857270 19 ∧ vector97.getD 7 0 = specialMask 50857270 23 ∧ vector97.getD 8 0 = specialMask 50857270 29 := by decide +kernel
-  have h97 : agrees 13 50857270 1015380871 685439295 (vector97.getD 0 0) (asEight vector97) := by decide +kernel
-  have e98 := certificateAt 1525718100 1541446740 13 50857270 1015380871 685439295 vector97
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m97g0.1 m97g0.2.1 m97g0.2.2.1 m97g0.2.2.2 m97g1.1 m97g1.2.1 m97g1.2.2.1 m97g1.2.2.2 h97 e97
-  have m98g0 : vector98.getD 1 0 = specialMask 51381558 1 ∧ vector98.getD 2 0 = specialMask 51381558 7 ∧ vector98.getD 3 0 = specialMask 51381558 11 ∧ vector98.getD 4 0 = specialMask 51381558 13 := by decide +kernel
-  have m98g1 : vector98.getD 5 0 = specialMask 51381558 17 ∧ vector98.getD 6 0 = specialMask 51381558 19 ∧ vector98.getD 7 0 = specialMask 51381558 23 ∧ vector98.getD 8 0 = specialMask 51381558 29 := by decide +kernel
-  have h98 : agrees 13 51381558 685439295 1194955495 (vector98.getD 0 0) (asEight vector98) := by decide +kernel
-  have e99 := certificateAt 1541446740 1557175380 13 51381558 685439295 1194955495 vector98
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m98g0.1 m98g0.2.1 m98g0.2.2.1 m98g0.2.2.2 m98g1.1 m98g1.2.1 m98g1.2.2.1 m98g1.2.2.2 h98 e98
-  have m99g0 : vector99.getD 1 0 = specialMask 51905846 1 ∧ vector99.getD 2 0 = specialMask 51905846 7 ∧ vector99.getD 3 0 = specialMask 51905846 11 ∧ vector99.getD 4 0 = specialMask 51905846 13 := by decide +kernel
-  have m99g1 : vector99.getD 5 0 = specialMask 51905846 17 ∧ vector99.getD 6 0 = specialMask 51905846 19 ∧ vector99.getD 7 0 = specialMask 51905846 23 ∧ vector99.getD 8 0 = specialMask 51905846 29 := by decide +kernel
-  have h99 : agrees 13 51905846 1194955495 470480561 (vector99.getD 0 0) (asEight vector99) := by decide +kernel
-  have e100 := certificateAt 1557175380 1572904020 13 51905846 1194955495 470480561 vector99
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m99g0.1 m99g0.2.1 m99g0.2.2.1 m99g0.2.2.2 m99g1.1 m99g1.2.1 m99g1.2.2.1 m99g1.2.2.2 h99 e99
-  have m100g0 : vector100.getD 1 0 = specialMask 52430134 1 ∧ vector100.getD 2 0 = specialMask 52430134 7 ∧ vector100.getD 3 0 = specialMask 52430134 11 ∧ vector100.getD 4 0 = specialMask 52430134 13 := by decide +kernel
-  have m100g1 : vector100.getD 5 0 = specialMask 52430134 17 ∧ vector100.getD 6 0 = specialMask 52430134 19 ∧ vector100.getD 7 0 = specialMask 52430134 23 ∧ vector100.getD 8 0 = specialMask 52430134 29 := by decide +kernel
-  have h100 : agrees 13 52430134 470480561 1 (vector100.getD 0 0) (asEight vector100) := by decide +kernel
-  have e101 := certificateAt 1572904020 1588632660 13 52430134 470480561 1 vector100
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    m100g0.1 m100g0.2.1 m100g0.2.2.1 m100g0.2.2.2 m100g1.1 m100g1.2.1 m100g1.2.2.1 m100g1.2.2.2 h100 e100
+  have e62 := certificateAt 975215700 13 31982902 970869085 vector61 e61
+  have e63 := certificateAt 990944340 13 32507190 907023799 vector62 e62
+  have e64 := certificateAt 1006672980 13 33031478 510487127 vector63 e63
+  have e65 := certificateAt 1022401620 13 33555766 248754119 vector64 e64
+  have e66 := certificateAt 1038130260 13 34080054 214150931 vector65 e65
+  have e67 := certificateAt 1053858900 13 34604342 371444749 vector66 e66
+  have e68 := certificateAt 1069587540 13 35128630 439315777 vector67 e67
+  have e69 := certificateAt 1085316180 13 35652918 559010687 vector68 e68
+  have e70 := certificateAt 1101044820 13 36177206 79908053 vector69 e69
+  have e71 := certificateAt 1116773460 13 36701494 58652357 vector70 e70
+  have e72 := certificateAt 1132502100 13 37225782 313392947 vector71 e71
+  have e73 := certificateAt 1148230740 13 37750070 65894603 vector72 e72
+  have e74 := certificateAt 1163959380 13 38274358 407786867 vector73 e73
+  have e75 := certificateAt 1179688020 13 38798646 820931915 vector74 e74
+  have e76 := certificateAt 1195416660 13 39322934 280862575 vector75 e75
+  have e77 := certificateAt 1211145300 13 39847222 1040141723 vector76 e76
+  have e78 := certificateAt 1226873940 13 40371510 851971927 vector77 e77
+  have e79 := certificateAt 1242602580 13 40895798 567367483 vector78 e78
+  have e80 := certificateAt 1258331220 13 41420086 425310033 vector79 e79
+  have e81 := certificateAt 1274059860 13 41944374 690014591 vector80 e80
+  have e82 := certificateAt 1289788500 13 42468662 1019848695 vector81 e81
+  have e83 := certificateAt 1305517140 13 42992950 1188640955 vector82 e82
+  have e84 := certificateAt 1321245780 13 43517238 1260301659 vector83 e83
+  have e85 := certificateAt 1336974420 13 44041526 182231345 vector84 e84
+  have e86 := certificateAt 1352703060 13 44565814 591572493 vector85 e85
+  have e87 := certificateAt 1368431700 13 45090102 1167415699 vector86 e86
+  have e88 := certificateAt 1384160340 13 45614390 1057462171 vector87 e87
+  have e89 := certificateAt 1399888980 13 46138678 383694563 vector88 e88
+  have e90 := certificateAt 1415617620 13 46662966 1233000375 vector89 e89
+  have e91 := certificateAt 1431346260 13 47187254 1242481365 vector90 e90
+  have e92 := certificateAt 1447074900 13 47711542 296349663 vector91 e91
+  have e93 := certificateAt 1462803540 13 48235830 758732285 vector92 e92
+  have e94 := certificateAt 1478532180 13 48760118 761768813 vector93 e93
+  have e95 := certificateAt 1494260820 13 49284406 1353060573 vector94 e94
+  have e96 := certificateAt 1509989460 13 49808694 987984839 vector95 e95
+  have e97 := certificateAt 1525718100 13 50332982 1015380871 vector96 e96
+  have e98 := certificateAt 1541446740 13 50857270 685439295 vector97 e97
+  have e99 := certificateAt 1557175380 13 51381558 1194955495 vector98 e98
+  have e100 := certificateAt 1572904020 13 51905846 470480561 vector99 e99
+  have e101 := certificateAt 1588632660 13 52430134 1 vector100 e100
   exact e101
 theorem terminal : state 1579691810=1 := finishAt 1588632660 (by decide) (transfer61 (transfer0 initial_state))
 

@@ -8,8 +8,6 @@ namespace P261594
 
 abbrev R3 := ZMod 3
 
-theorem three_eq : (3 : R3) = 0 := rfl
-
 theorem two_pow (k : ℕ) : (2 : R3) ^ (k * (k - 1)) = 1 := by
   obtain ⟨j, hj⟩ : Even (k * (k - 1)) := Nat.even_mul_pred_self k
   rw [hj, ← two_mul, pow_mul, show (2 : R3) ^ 2 = 1 from rfl, one_pow]
@@ -30,12 +28,8 @@ theorem P_iff (n : ℕ) : (∃ m : ℕ, IsNoDigitTwoBase3 m ∧
     (n = 9 * m ∨ n = 9 * m + 1 ∨ n = 9 * m + 3 ∨ n = 9 * m + 4)) ↔ IsNoDigitTwoBase3 n := by
   rw [dig_succ n, dig_succ (n / 3)]
   constructor
-  · rintro ⟨m, hm, h⟩
-    have e : n / 3 / 3 = m := by omega
-    rw [e]
-    exact ⟨by omega, by omega, hm⟩
-  · rintro ⟨h0, h1, h2⟩
-    refine ⟨n / 3 / 3, h2, by omega⟩
+  · grind
+  · grind
 
 open Classical in
 noncomputable def H : PowerSeries R3 := mk fun n => if IsNoDigitTwoBase3 n then 1 else 0
@@ -46,24 +40,14 @@ theorem H_eq : H = (1 + X) * H.subst (X ^ 3 : PowerSeries R3) := by
   ext n
   rw [add_mul, one_mul, map_add]
   rcases n with _ | n
-  · simp [H, coeff_subst_X_pow, IsNoDigitTwoBase3]
+  · simp
   · rw [coeff_succ_X_mul, coeff_subst_X_pow (by norm_num), coeff_subst_X_pow (by norm_num)]
     simp only [H, coeff_mk]
     rw [dig_succ (n + 1)]
     rcases (by omega : (n + 1) % 3 = 0 ∨ (n + 1) % 3 = 1 ∨ (n + 1) % 3 = 2) with h | h | h
-    · rw [if_pos (show 3 ∣ n + 1 by omega), if_neg (show ¬ 3 ∣ n by omega)]
-      have h2 : ¬ (n + 1) % 3 = 2 := by omega
-      by_cases hD : IsNoDigitTwoBase3 ((n + 1) / 3)
-      · rw [if_pos ⟨h2, hD⟩, if_pos hD]; simp
-      · rw [if_neg (fun hh => hD hh.2), if_neg hD]; simp
-    · rw [if_neg (show ¬ 3 ∣ n + 1 by omega), if_pos (show 3 ∣ n by omega),
-        show n / 3 = (n + 1) / 3 by omega]
-      have h2 : ¬ (n + 1) % 3 = 2 := by omega
-      by_cases hD : IsNoDigitTwoBase3 ((n + 1) / 3)
-      · rw [if_pos ⟨h2, hD⟩, if_pos hD]; simp
-      · rw [if_neg (fun hh => hD hh.2), if_neg hD]; simp
-    · rw [if_neg (show ¬ 3 ∣ n + 1 by omega), if_neg (show ¬ 3 ∣ n by omega)]
-      simp [h]
+    · grind
+    · grind
+    · grind
 
 theorem H0 : constantCoeff H = 1 := by
   rw [← coeff_zero_eq_constantCoeff_apply]
@@ -77,7 +61,7 @@ theorem K_one : H ^ 2 * (1 + X) = 1 := by
   have hcube : ((1 + X) ^ 3 : PowerSeries R3) = 1 + X ^ 3 := by
     have : ((1 + X) ^ 3 : PowerSeries R3) = 1 + X ^ 3 + C 3 * (X + X ^ 2) := by
       simp only [map_ofNat]; ring
-    rw [this, three_eq, map_zero, zero_mul, add_zero]
+    aesop
   have hKs : K = K.subst (X ^ 3 : PowerSeries R3) := by
     have e : K = (1 + X ^ 3) * S ^ 2 := by
       rw [hK, ← hcube]; nth_rewrite 1 [H_eq]; ring
@@ -120,7 +104,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a261594.main := by
     · rw [coeff_succ_mul_X, coeff_mk, pow_succ]
       simp only [Nat.succ_ne_zero, if_false]
       have : (2 : ZMod 3) + 1 = 0 := rfl
-      linear_combination (2 : ZMod 3) ^ n * this
+      grind
   have hB2 : B ^ 2 * (1 + X) = 1 := by
     rw [hBdef, ← map_pow, hE, hF]
   have hsq : B ^ 2 = P261594.H ^ 2 := by
@@ -128,12 +112,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a261594.main := by
       rw [sub_mul, hB2, P261594.K_one, sub_self]
     rcases mul_eq_zero.mp this with h | h
     · exact sub_eq_zero.mp h
-    · exfalso
-      have := congrArg constantCoeff h
-      simp at this
+    · grind
   have hBH : B = P261594.H := by
-    have : (B - P261594.H) * (B + P261594.H) = 0 := by
-      rw [show (B - P261594.H) * (B + P261594.H) = B ^ 2 - P261594.H ^ 2 by ring, hsq, sub_self]
+    have : (B - P261594.H) * (B + P261594.H) = 0 := by grind
     rcases mul_eq_zero.mp this with h | h
     · exact sub_eq_zero.mp h
     · exfalso

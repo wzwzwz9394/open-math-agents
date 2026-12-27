@@ -247,74 +247,47 @@ private lemma dp_eq_tbl_0 (j k : Fin 10) : dp 0 j k = tbl_0 j k := by
 
 private lemma dp_eq_tbl_1 (j k : Fin 10) : dp 1 j k = tbl_1 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 0 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_0 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_0]
-  rw [h1]
+  simp only [dp_eq_tbl_0]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_eq_tbl_2 (j k : Fin 10) : dp 2 j k = tbl_2 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 1 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_1 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_1]
-  rw [h1]
+  simp only [dp_eq_tbl_1]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_eq_tbl_3 (j k : Fin 10) : dp 3 j k = tbl_3 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 2 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_2 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_2]
-  rw [h1]
+  simp only [dp_eq_tbl_2]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_eq_tbl_4 (j k : Fin 10) : dp 4 j k = tbl_4 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 3 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_3 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_3]
-  rw [h1]
+  simp only [dp_eq_tbl_3]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_eq_tbl_5 (j k : Fin 10) : dp 5 j k = tbl_5 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 4 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_4 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_4]
-  rw [h1]
+  simp only [dp_eq_tbl_4]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_eq_tbl_6 (j k : Fin 10) : dp 6 j k = tbl_6 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 5 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_5 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_5]
-  rw [h1]
+  simp only [dp_eq_tbl_5]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_eq_tbl_7 (j k : Fin 10) : dp 7 j k = tbl_7 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 6 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_6 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_6]
-  rw [h1]
+  simp only [dp_eq_tbl_6]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_eq_tbl_8 (j k : Fin 10) : dp 8 j k = tbl_8 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 7 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_7 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_7]
-  rw [h1]
+  simp only [dp_eq_tbl_7]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_eq_tbl_9 (j k : Fin 10) : dp 9 j k = tbl_9 j k := by
   rw [dp_succ_eq]
-  have h1 : (∑ i : Fin 10, if colOk i j k = true then dp 8 i j else 0) =
-      ∑ i : Fin 10, if colOk i j k = true then tbl_8 i j else 0 := by
-    apply Finset.sum_congr rfl; intro i _; rw [dp_eq_tbl_8]
-  rw [h1]
+  simp only [dp_eq_tbl_8]
   fin_cases j <;> fin_cases k <;> rfl
 
 private lemma dp_rec_base :
@@ -323,15 +296,6 @@ private lemma dp_rec_base :
   rw [dp_eq_tbl_0, dp_eq_tbl_1, dp_eq_tbl_2, dp_eq_tbl_3, dp_eq_tbl_4, dp_eq_tbl_5, dp_eq_tbl_6, dp_eq_tbl_7, dp_eq_tbl_8, dp_eq_tbl_9]
   revert j k; decide
 
-private lemma sum_lin (f9 f8 f7 f6 f5 f4 f3 f2 f1 f0 : Fin 10 → ℕ) (g : Fin 10 → Bool)
-    (h : ∀ i : Fin 10, f9 i + 36 * f7 i + 126 * f5 i + 84 * f3 i + 9 * f1 i = 9 * f8 i + 84 * f6 i + 126 * f4 i + 36 * f2 i + f0 i) :
-    (∑ i : Fin 10, if g i = true then f9 i else 0) + 36 * (∑ i : Fin 10, if g i = true then f7 i else 0) + 126 * (∑ i : Fin 10, if g i = true then f5 i else 0) + 84 * (∑ i : Fin 10, if g i = true then f3 i else 0) + 9 * (∑ i : Fin 10, if g i = true then f1 i else 0) = 9 * (∑ i : Fin 10, if g i = true then f8 i else 0) + 84 * (∑ i : Fin 10, if g i = true then f6 i else 0) + 126 * (∑ i : Fin 10, if g i = true then f4 i else 0) + 36 * (∑ i : Fin 10, if g i = true then f2 i else 0) + (∑ i : Fin 10, if g i = true then f0 i else 0) := by
-  simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
-  apply Finset.sum_congr rfl; intro i _
-  cases g i
-  · simp
-  · simp only [↓reduceIte]; exact h i
-
 private lemma dp_rec (m : ℕ) :
     ∀ j k : Fin 10, dp (m + 9) j k + 36 * dp (m + 7) j k + 126 * dp (m + 5) j k + 84 * dp (m + 3) j k + 9 * dp (m + 1) j k = 9 * dp (m + 8) j k + 84 * dp (m + 6) j k + 126 * dp (m + 4) j k + 36 * dp (m + 2) j k + dp m j k := by
   induction m with
@@ -339,7 +303,12 @@ private lemma dp_rec (m : ℕ) :
   | succ m ih =>
     intro j k
     rw [dp_succ_eq (m + 9), dp_succ_eq (m + 8), dp_succ_eq (m + 7), dp_succ_eq (m + 6), dp_succ_eq (m + 5), dp_succ_eq (m + 4), dp_succ_eq (m + 3), dp_succ_eq (m + 2), dp_succ_eq (m + 1), dp_succ_eq m]
-    exact sum_lin (fun i => dp (m + 9) i j) (fun i => dp (m + 8) i j) (fun i => dp (m + 7) i j) (fun i => dp (m + 6) i j) (fun i => dp (m + 5) i j) (fun i => dp (m + 4) i j) (fun i => dp (m + 3) i j) (fun i => dp (m + 2) i j) (fun i => dp (m + 1) i j) (fun i => dp m i j) (fun i => colOk i j k) (fun i => ih i j)
+    simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    by_cases h : colOk i j k = true
+    · simpa only [h,↓reduceIte] using ih i j
+    · simp [h]
 
 private abbrev ValidSeq (n : ℕ) (j k : Fin 10) :=
   {s : Fin (n + 2) → Fin 10 //
@@ -468,135 +437,41 @@ private lemma a_rec_d (m : ℕ) :
 
 private lemma a_zero : a 0 = 0 := by unfold a; simp
 private lemma a_val_1 : a 1 = 100 := by
-  rw [a_eq_sum_dp 0]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 0 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_0 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_0 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 0]; simp only [dp_eq_tbl_0]; decide
 private lemma a_val_2 : a 2 = 368 := by
-  rw [a_eq_sum_dp 1]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 1 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_1 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_1 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 1]; simp only [dp_eq_tbl_1]; decide
 private lemma a_val_3 : a 3 = 1112 := by
-  rw [a_eq_sum_dp 2]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 2 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_2 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_2 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 2]; simp only [dp_eq_tbl_2]; decide
 private lemma a_val_4 : a 4 = 2906 := by
-  rw [a_eq_sum_dp 3]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 3 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_3 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_3 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 3]; simp only [dp_eq_tbl_3]; decide
 private lemma a_val_5 : a 5 = 6800 := by
-  rw [a_eq_sum_dp 4]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 4 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_4 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_4 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 4]; simp only [dp_eq_tbl_4]; decide
 private lemma a_val_6 : a 6 = 14588 := by
-  rw [a_eq_sum_dp 5]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 5 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_5 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_5 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 5]; simp only [dp_eq_tbl_5]; decide
 private lemma a_val_7 : a 7 = 29174 := by
-  rw [a_eq_sum_dp 6]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 6 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_6 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_6 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 6]; simp only [dp_eq_tbl_6]; decide
 private lemma a_val_8 : a 8 = 55057 := by
-  rw [a_eq_sum_dp 7]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 7 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_7 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_7 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 7]; simp only [dp_eq_tbl_7]; decide
 private lemma a_val_9 : a 9 = 98958 := by
-  rw [a_eq_sum_dp 8]
-  have h : (∑ j : Fin 10, ∑ k : Fin 10, dp 8 j k) = ∑ j : Fin 10, ∑ k : Fin 10, tbl_8 j k := by
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro k _
-    exact dp_eq_tbl_8 j k
-  rw [h]; decide
+  rw [a_eq_sum_dp 8]; simp only [dp_eq_tbl_8]; decide
 
-private lemma coeff_X_pow_mul_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (PowerSeries.X ^ j * f) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  induction j generalizing n with
-  | zero => simp
-  | succ j ih =>
-    rw [pow_succ', mul_assoc]
-    cases n with
-    | zero => simp
-    | succ m =>
-      rw [PowerSeries.coeff_succ_X_mul, ih m]
-      split_ifs with h1 h2
-      · simp [Nat.succ_sub_succ]
-      · omega
-      · omega
-      · rfl
-
-private lemma coeff_mul_X_pow_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (f * PowerSeries.X ^ j) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  rw [mul_comm]; exact coeff_X_pow_mul_eq f j n
-
+open PowerSeries in
+set_option maxHeartbeats 2000000 in
 theorem solution : type_of% @OMA.S_oeis_a202334.main := by
-  have hrec_d : ∀ n : ℕ, 9 < n →
-      (a n : ℤ) = 9 * (a (n - 1) : ℤ) - 36 * (a (n - 2) : ℤ) + 84 * (a (n - 3) : ℤ) - 126 * (a (n - 4) : ℤ) + 126 * (a (n - 5) : ℤ) - 84 * (a (n - 6) : ℤ) + 36 * (a (n - 7) : ℤ) - 9 * (a (n - 8) : ℤ) + (a (n - 9) : ℤ) := by
-    intro n hn
-    have h := a_rec_d (n - 10)
-    simp only [show n - 10 + 10 = n by omega, show n - 10 + 9 = n - 1 by omega, show n - 10 + 8 = n - 2 by omega, show n - 10 + 7 = n - 3 by omega, show n - 10 + 6 = n - 4 by omega, show n - 10 + 5 = n - 5 by omega, show n - 10 + 4 = n - 6 by omega, show n - 10 + 3 = n - 7 by omega, show n - 10 + 2 = n - 8 by omega, show n - 10 + 1 = n - 9 by omega] at h
+  refine ⟨?_,?_⟩
+  · rw [show ((1-X)^9 : ℚ⟦X⟧) = 1 - 9*X + 36*X^2 - 84*X^3 + 126*X^4 - 126*X^5 + 84*X^6 - 36*X^7 + 9*X^8 - X^9 by ring]
+    ext (_|_|_|_|_|_|_|_|_|_|m) <;>
+      simp [a_zero,a_val_1,a_val_2,a_val_3,a_val_4,a_val_5,a_val_6,a_val_7,a_val_8,a_val_9,pow_succ,mul_add,mul_sub,← mul_assoc,
+        coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat C] <;> try norm_num
+    have h := a_rec_d m
+    have g := congrArg (Nat.cast : ℕ → ℚ) h
+    push_cast at g
+    linarith only [g]
+  · rintro (_|_|_|_|_|_|_|_|_|_|m) h <;> try omega
+    have j := a_rec_d m
+    simp [Nat.add_assoc]
     omega
-  refine ⟨?_, hrec_d⟩
-  ext n
-  have hexp : (1 - (PowerSeries.X : PowerSeries ℚ)) ^ 9 = 1 - PowerSeries.C 9 * PowerSeries.X ^ 1 + PowerSeries.C 36 * PowerSeries.X ^ 2 - PowerSeries.C 84 * PowerSeries.X ^ 3 + PowerSeries.C 126 * PowerSeries.X ^ 4 - PowerSeries.C 126 * PowerSeries.X ^ 5 + PowerSeries.C 84 * PowerSeries.X ^ 6 - PowerSeries.C 36 * PowerSeries.X ^ 7 + PowerSeries.C 9 * PowerSeries.X ^ 8 - PowerSeries.X ^ 9 := by
-    simp only [map_ofNat]; ring
-  rw [hexp]
-  have hR : (PowerSeries.X : PowerSeries ℚ) * (100 - 532 * PowerSeries.X + 1400 * PowerSeries.X ^ 2 - 2254 * PowerSeries.X ^ 3 + 2366 * PowerSeries.X ^ 4 - 1636 * PowerSeries.X ^ 5 + 722 * PowerSeries.X ^ 6 - 185 * PowerSeries.X ^ 7 + 21 * PowerSeries.X ^ 8) = PowerSeries.C 100 * PowerSeries.X ^ 1 - PowerSeries.C 532 * PowerSeries.X ^ 2 + PowerSeries.C 1400 * PowerSeries.X ^ 3 - PowerSeries.C 2254 * PowerSeries.X ^ 4 + PowerSeries.C 2366 * PowerSeries.X ^ 5 - PowerSeries.C 1636 * PowerSeries.X ^ 6 + PowerSeries.C 722 * PowerSeries.X ^ 7 - PowerSeries.C 185 * PowerSeries.X ^ 8 + PowerSeries.C 21 * PowerSeries.X ^ 9 := by
-    simp only [map_ofNat]; ring
-  rw [hR]
-  have hc : ∀ (c : ℚ) (j : ℕ), PowerSeries.coeff n (PowerSeries.mk (fun m => (a m : ℚ)) * (PowerSeries.C c * PowerSeries.X ^ j)) =
-      c * if j ≤ n then (a (n - j) : ℚ) else 0 := by
-    intro c j
-    rw [mul_comm (PowerSeries.C c), ← mul_assoc, mul_comm _ (PowerSeries.C c),
-        PowerSeries.coeff_C_mul, coeff_mul_X_pow_eq, PowerSeries.coeff_mk]
-  have hX : ∀ (j : ℕ), PowerSeries.coeff n (PowerSeries.mk (fun m => (a m : ℚ)) * PowerSeries.X ^ j) =
-      if j ≤ n then (a (n - j) : ℚ) else 0 := by
-    intro j; rw [coeff_mul_X_pow_eq, PowerSeries.coeff_mk]
-  simp only [mul_add, mul_sub, mul_one, map_add, map_sub, PowerSeries.coeff_mk, hc, hX,
-    PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow]
-  rcases n with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | m
-  · simp [a_zero]
-  · simp [a_zero, a_val_1]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5, a_val_6]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5, a_val_6, a_val_7]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5, a_val_6, a_val_7, a_val_8]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5, a_val_6, a_val_7, a_val_8, a_val_9]; try norm_num
-  · have hgt : 9 < m + 10 := by omega
-    have hr := hrec_d (m + 10) hgt
-    have hrq : (a (m + 10) : ℚ) = 9 * (a (m + 9) : ℚ) - 36 * (a (m + 8) : ℚ) + 84 * (a (m + 7) : ℚ) - 126 * (a (m + 6) : ℚ) + 126 * (a (m + 5) : ℚ) - 84 * (a (m + 4) : ℚ) + 36 * (a (m + 3) : ℚ) - 9 * (a (m + 2) : ℚ) + (a (m + 1) : ℚ) := by
-      exact_mod_cast hr
-    simp only [show 1 ≤ m + 10 by omega, show 2 ≤ m + 10 by omega, show 3 ≤ m + 10 by omega, show 4 ≤ m + 10 by omega, show 5 ≤ m + 10 by omega, show 6 ≤ m + 10 by omega, show 7 ≤ m + 10 by omega, show 8 ≤ m + 10 by omega, show 9 ≤ m + 10 by omega, ↓reduceIte,
-      show m + 10 - 1 = m + 9 by omega, show m + 10 - 2 = m + 8 by omega, show m + 10 - 3 = m + 7 by omega, show m + 10 - 4 = m + 6 by omega, show m + 10 - 5 = m + 5 by omega, show m + 10 - 6 = m + 4 by omega, show m + 10 - 7 = m + 3 by omega, show m + 10 - 8 = m + 2 by omega, show m + 10 - 9 = m + 1 by omega,
-      show ¬(m + 10 = 1) by omega, show ¬(m + 10 = 2) by omega, show ¬(m + 10 = 3) by omega, show ¬(m + 10 = 4) by omega, show ¬(m + 10 = 5) by omega, show ¬(m + 10 = 6) by omega, show ¬(m + 10 = 7) by omega, show ¬(m + 10 = 8) by omega, show ¬(m + 10 = 9) by omega]
-    linarith
 
 end OMA.P_oeis_a202334
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a202334.main :=
-  OMA.P_oeis_a202334.solution
+theorem OMA.solution : type_of% @OMA.S_oeis_a202334.main := OMA.P_oeis_a202334.solution

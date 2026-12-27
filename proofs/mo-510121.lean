@@ -59,8 +59,7 @@ private def vertex (t : ℝ) (ht : 0 ≤ t) (n : ℕ) (hn : t ≤ n) : Model :=
     refine ⟨ht, ?_, ?_, ⟨n+1, ?_⟩, ?_⟩
     · intro k
       by_cases hk : k = n <;> simp [lp.single_apply, Pi.single_apply, hk]
-    · rw [tsum_eq_single n (fun k hk => lp.single_apply_ne 1 n 1 hk)]
-      exact lp.single_apply_self _ _ _
+    · simp
     · intro k hk
       apply lp.single_apply_ne
       omega
@@ -165,7 +164,7 @@ private lemma segments : HasSegments Model := by
       rcases le_total v a with hv | hv
       · simp [m, min_eq_left (huv.trans hv), min_eq_left hv]
       · rcases le_total u a with hu | hu
-        · simpa [m, min_eq_left hu, min_eq_right hv] using sub_nonneg.mpr hv
+        · aesop
         · simpa [m, min_eq_right hu, min_eq_right hv] using huv
     rcases le_total (s : ℝ) (t : ℝ) with hst | hts
     · rw [abs_of_nonpos (by linarith [hv_mono hst]), abs_of_nonpos (sub_nonpos.mpr (hm_mono hst)),
@@ -187,29 +186,16 @@ private lemma segments : HasSegments Model := by
       linarith
     · rfl
 
-private lemma line_four_point (a b c d : ℝ) :
-    |a-b| + |c-d| ≤ max (|a-c| + |b-d|) (|a-d| + |b-c|) := by
-  rcases le_total a b with hab | hab <;> rcases le_total c d with hcd | hcd
-  · rw [abs_of_nonpos (sub_nonpos.mpr hab), abs_of_nonpos (sub_nonpos.mpr hcd)]
-    exact le_trans (by linarith [neg_le_abs (a-d), le_abs_self (b-c)]) (le_max_right _ _)
-  · rw [abs_of_nonpos (sub_nonpos.mpr hab), abs_of_nonneg (sub_nonneg.mpr hcd)]
-    exact le_trans (by linarith [neg_le_abs (a-c), le_abs_self (b-d)]) (le_max_left _ _)
-  · rw [abs_of_nonneg (sub_nonneg.mpr hab), abs_of_nonpos (sub_nonpos.mpr hcd)]
-    exact le_trans (by linarith [le_abs_self (a-c), neg_le_abs (b-d)]) (le_max_left _ _)
-  · rw [abs_of_nonneg (sub_nonneg.mpr hab), abs_of_nonneg (sub_nonneg.mpr hcd)]
-    exact le_trans (by linarith [le_abs_self (a-d), neg_le_abs (b-c)]) (le_max_right _ _)
-
 private lemma hyperbolic : FourPointHyperbolic Model := by
   refine ⟨4, by norm_num, fun a b c d => ?_⟩
   have below (x y : Model) : |height x - height y| ≤ dist x y := by
     rw [dist_model]
-    linarith [norm_nonneg (profile x - profile y)]
+    simp
   have above (x y : Model) : dist x y ≤ |height x - height y| + 2 := by
     rw [dist_model]
     linarith [horizontal_bound x y]
   have hmax := max_le_max (add_le_add (below a c) (below b d)) (add_le_add (below a d) (below b c))
-  linarith [above a b, above c d,
-    (line_four_point (height a) (height b) (height c) (height d)).trans hmax]
+  grind
 
 private lemma no_ray (g : ℝ≥0 → Model) (hg : Isometry g) : False := by
   let x := g 0
@@ -242,14 +228,14 @@ private lemma no_ray (g : ℝ≥0 → Model) (hg : Isometry g) : False := by
   have ht₁ : T₀ ≤ (t₁ : ℝ) := le_rfl
   have ht₂ : T₀ ≤ (t₂ : ℝ) := by
     change T₀ ≤ T₀ + (M : ℝ) + 1
-    linarith [Nat.cast_nonneg (α := ℝ) M]
+    grind
   have hh₁ := hheight t₁ ht₁
   have hh₂ := hheight t₂ ht₂
   have hbig : (M : ℝ) < height (g t₂) := by
     rw [hh₂]
     change (M : ℝ) < T₀ + (M : ℝ) + 1 + height x - 2
     dsimp [T₀]
-    linarith [Nat.cast_nonneg (α := ℝ) N]
+    grind
   have hdis := horizontal_disjoint (g t₁) (g t₂) fun n => by
     by_cases hn : M ≤ n
     · exact Or.inl (hM n hn)

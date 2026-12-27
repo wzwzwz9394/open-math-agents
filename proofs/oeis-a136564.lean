@@ -13,11 +13,10 @@ private def singleArc : RawComponent where
     constructor
     intro u v
     by_cases h : u = v
-    · subst v
-      exact SimpleGraph.Reachable.refl _
+    · simp_all
     · apply SimpleGraph.Adj.reachable
       refine ⟨h, 0, ?_⟩
-      fin_cases u <;> fin_cases v <;> simp_all
+      grind
 
 private def edge : Component := Quotient.mk _ singleArc
 
@@ -35,8 +34,7 @@ private lemma raw_bound (A : RawComponent) : A.v ≤ A.m + 1 := by
   have hinj : Function.Injective index := by
     intro e f h
     apply Subtype.ext
-    exact ((cover e e.property).choose_spec).symm.trans
-      ((congrArg endpoints h).trans (cover f f.property).choose_spec)
+    grind
   have hc := Nat.card_le_card_of_injective index hinj
   have hv := A.connected.card_vert_le_card_edgeSet_add_one
   simp only [Nat.card_fin] at hc hv
@@ -116,7 +114,7 @@ private lemma stabilize (n k : ℕ) (hn : 2*k ≤ n) :
   constructor
   · intro a b hab
     apply Subtype.ext
-    exact (Multiset.cons_inj_right edge).mp (congrArg Subtype.val hab)
+    aesop
   · rintro ⟨g, ha, hv⟩
     have hm : edge ∈ g := by
       by_contra h

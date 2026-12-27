@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a024459
-import Mathlib.RingTheory.PowerSeries.Basic
 import Mathlib.Tactic
 
 -- Original Lean proof: @eliayousf.
@@ -41,31 +40,18 @@ private theorem d_odd (n : ℕ) : d (2 * n + 1) = fibonacci (n + 2) * lucas (n +
     show 2*n+1+2-(n+1)=n+2 by omega]
   ring
 
-private theorem product_recur (p q : ℕ) :
-    fibonacci (p + 3) * lucas (q + 3) =
-      2 * (fibonacci (p + 2) * lucas (q + 2)) +
-      2 * (fibonacci (p + 1) * lucas (q + 1)) - fibonacci p * lucas q := by
-  have hl₂ : fibonacci (p + 2) = fibonacci (p + 1) + fibonacci p := rfl
-  have hl₃ : fibonacci (p + 3) = fibonacci (p + 2) + fibonacci (p + 1) := rfl
-  have hr₂ : lucas (q + 2) = lucas (q + 1) + lucas q := rfl
-  have hr₃ : lucas (q + 3) = lucas (q + 2) + lucas (q + 1) := rfl
-  simp only [hl₃, hr₃, hl₂, hr₂]
-  ring
-
 private theorem d_recur (n : ℕ) :
     d (n + 6) = 2*d (n + 4) + 2*d (n + 2) - d n := by
-  let k := n / 2
-  obtain he | ho : n = 2*k ∨ n = 2*k+1 := by omega
-  · rw [show n+6=2*(k+3) by omega, show n+4=2*(k+2) by omega,
-      show n+2=2*(k+1) by omega, he]
-    simp only [d_even]
-    simpa only [Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] using product_recur (k+1) k
-  · rw [show n+6=2*(k+3)+1 by omega, show n+4=2*(k+2)+1 by omega,
-      show n+2=2*(k+1)+1 by omega, ho]
-    simp only [d_odd]
-    simpa only [Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] using product_recur (k+2) (k+2)
+  obtain ⟨k,rfl|rfl⟩ : ∃ k, n = 2*k ∨ n = 2*k+1 := ⟨n/2,by omega⟩
+  · rw [show 2*k+6=2*(k+3) by omega, show 2*k+4=2*(k+2) by omega,show 2*k+2=2*(k+1) by omega]
+    simp only [d_even,fibonacci.eq_3 (k+2),fibonacci.eq_3 (k+1),lucas.eq_3 (k+1),lucas.eq_3 k]
+    ring
+  · simp only [show ∀ j, 2*k+1+j=2*k+j+1 from fun j => by omega]
+    rw [show 2*k+6=2*(k+3) by omega, show 2*k+4=2*(k+2) by omega,show 2*k+2=2*(k+1) by omega]
+    simp only [d_odd,fibonacci.eq_3 (k+3),fibonacci.eq_3 (k+2),lucas.eq_3 (k+3),lucas.eq_3 (k+2)]
+    ring
 
-private noncomputable def fibResidual : ℤ⟦X⟧ := (1-X-X^2) * mk a
+private noncomputable def fibResidual : ℤ⟦X⟧ := (1-X-X^2) * PowerSeries.mk a
 
 private theorem first_coeff (n : ℕ) :
     coeff n fibResidual =
@@ -79,8 +65,11 @@ private theorem first_shifted (n : ℕ) :
   rw [first_coeff, if_pos (by omega), if_pos (by omega),
     show n+2-1 = n+1 by omega, show n+2-2 = n by omega, d]
 
-/-- Mathar's ordinary generating function, with numerator and denominator both negated. -/
-theorem main : type_of% @OMA.S_oeis_a024459.main := by
+end OpenMath.A024459
+
+open Finset PowerSeries OpenMath.A024459 OMA.S_oeis_a024459 in
+/-- Mathar's ordinary generating function. -/
+theorem OMA.solution : type_of% @OMA.S_oeis_a024459.main := by
   have hden :
       ((1+X^2 : ℤ⟦X⟧) * (1+X-X^2) * (1-X-X^2)^2) =
         (1-X-X^2) * (1-C 2*X^2-C 2*X^4+X^6) := by
@@ -95,15 +84,6 @@ theorem main : type_of% @OMA.S_oeis_a024459.main := by
       simp only [coeff_X, coeff_X_pow] <;>
       norm_num [first_coeff, a, weightedSum, lucas, fibonacci, Finset.sum_range_succ]
   · obtain ⟨k, rfl⟩ : ∃ k : ℕ, n = k + 8 := ⟨n - 8, by omega⟩
-    rw [if_pos (by omega), if_pos (by omega), if_pos (by omega),
-      show k+8 = (k+6)+2 by omega, first_shifted,
-      show k+6+2-2 = (k+4)+2 by omega, first_shifted,
-      show k+6+2-4 = (k+2)+2 by omega, first_shifted,
-      show k+6+2-6 = k+2 by omega, first_shifted]
-    rw [d_recur]
-    simp only [coeff_X, coeff_X_pow]
-    split_ifs <;> omega
-
-end OpenMath.A024459
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a024459.main := OpenMath.A024459.main
+    simp (disch := omega) only [if_pos,if_neg,Nat.add_sub_assoc,Nat.reduceSub,coeff_X,coeff_X_pow]
+    rw [first_shifted (k+6), first_shifted (k+4),first_shifted (k+2),first_shifted k,d_recur]
+    ring

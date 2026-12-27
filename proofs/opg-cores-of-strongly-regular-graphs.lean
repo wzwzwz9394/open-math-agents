@@ -1,12 +1,21 @@
 import OMAStatements.S_opg_cores_of_strongly_regular_graphs
 import Mathlib
 
+-- Problem: Cores of strongly regular graphs
+-- Credit: @xor2k
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/f2c5c25c18e94d826088e25085d037635ffd0b21/proofs/opg-cores-of-strongly-regular-graphs.lean (via LTS Wiki)
+-- David E. Roberson, Homomorphisms of Strongly Regular Graphs, arXiv:1601.00969.
+-- We extend the previous formalization to two primitive graphs of the same
+-- parameters. Their least-eigenvalue projectors agree on the diagonal and
+-- on edges after pullback. Positivity then identifies their eigenspaces
+-- in the direction required by the second-neighbourhood argument.
+
 open OMA.S_opg_cores_of_strongly_regular_graphs
 open scoped BigOperators
 
 namespace OPGCoresSRG
 
-/-! ### Section 1: Coloring/Clique Helper & Basic SRG Counting -/
+/-! ### Coloring/Clique Helper & Basic SRG Counting -/
 
 private lemma chromaticNumber_eq_cliqueNum_of_clique_coloring
     {V : Type*} [Fintype V] {G : SimpleGraph V}
@@ -81,115 +90,20 @@ private lemma srg_param_eq {V : Type*} [Fintype V] [DecidableEq V]
     rcases srg_double_count h (by omega) with h1 | h0
     · exact h1
     · omega
-  let N1 : Finset V := Finset.univ.filter fun w => G.Adj u w
-  let N2 : Finset V := Finset.univ.filter fun w => w ≠ u ∧ ¬ G.Adj u w
-  have hN1_card : N1.card = k := by rw [← degree_eq_filter, h.regular u]
-  have hN2_card : N2.card = n - 1 - k := by
-    have hpart : (Finset.univ : Finset V).card = 1 + N1.card + N2.card := by
-      have hdisj1 : Disjoint ({u} : Finset V) N1 := by
-        simp only [Finset.disjoint_singleton_left, N1, Finset.mem_filter, Finset.mem_univ, true_and]
-        exact G.loopless.irrefl u
-      have hdisj2 : Disjoint ({u} ∪ N1) N2 := by
-        rw [Finset.disjoint_left]
-        intro w hw1 hw2
-        simp only [Finset.mem_union, Finset.mem_singleton, N1, N2, Finset.mem_filter,
-          Finset.mem_univ, true_and] at hw1 hw2
-        rcases hw1 with rfl | hadj
-        · exact hw2.1 rfl
-        · exact hw2.2 hadj
-      have hunion : ({u} ∪ N1) ∪ N2 = Finset.univ := by
-        ext w
-        simp only [Finset.mem_union, Finset.mem_singleton, N1, N2, Finset.mem_filter,
-          Finset.mem_univ, true_and, iff_true]
-        by_cases hwu : w = u
-        · exact Or.inl (Or.inl hwu)
-        · by_cases hadj : G.Adj u w
-          · exact Or.inl (Or.inr hadj)
-          · exact Or.inr ⟨hwu, hadj⟩
-      rw [← hunion, Finset.card_union_of_disjoint hdisj2, Finset.card_union_of_disjoint hdisj1,
-        Finset.card_singleton]
-    have hcardV : (Finset.univ : Finset V).card = n := h.card
-    omega
-  -- Count pairs (v, w) ∈ N1 × N2 with G.Adj v w in two ways
-  let P : Finset (V × V) := (N1 ×ˢ N2).filter fun p => G.Adj p.1 p.2
-  have hcount1 : P.card = k * (k - 1 - ℓ) := by
-    have hsum : P.card = ∑ v ∈ N1, (N2.filter fun w => G.Adj v w).card := by
-      rw [Finset.card_filter, Finset.sum_product]
-      refine Finset.sum_congr rfl fun v _ => ?_
-      rw [Finset.card_filter]
-    rw [hsum]
-    have hterm : ∀ v ∈ N1, (N2.filter fun w => G.Adj v w).card = k - 1 - ℓ := by
-      intro v hv
-      simp only [N1, Finset.mem_filter, Finset.mem_univ, true_and] at hv
-      let Nv : Finset V := Finset.univ.filter fun w => G.Adj v w
-      have hNv_card : Nv.card = k := by rw [← degree_eq_filter, h.regular v]
-      let A1 : Finset V := Finset.univ.filter fun w => G.Adj u w ∧ G.Adj v w
-      have hA1_card : A1.card = ℓ := by rw [← commonNeighbors_card_eq_filter, h.of_adj u v hv]
-      have hpart : Nv = ({u} ∪ A1) ∪ (N2.filter fun w => G.Adj v w) := by
-        ext w
-        simp only [Nv, A1, N2, Finset.mem_union, Finset.mem_singleton, Finset.mem_filter,
-          Finset.mem_univ, true_and]
-        constructor
-        · intro hvw
-          by_cases hwu : w = u
-          · exact Or.inl (Or.inl hwu)
-          · by_cases huw : G.Adj u w
-            · exact Or.inl (Or.inr ⟨huw, hvw⟩)
-            · exact Or.inr ⟨⟨hwu, huw⟩, hvw⟩
-        · rintro ((rfl | ⟨_, hvw⟩) | ⟨_, hvw⟩)
-          · exact hv.symm
-          · exact hvw
-          · exact hvw
-      have hd1 : Disjoint ({u} : Finset V) A1 := by
-        simp only [Finset.disjoint_singleton_left, A1, Finset.mem_filter, Finset.mem_univ, true_and]
-        intro h1; exact G.loopless.irrefl u h1.1
-      have hd2 : Disjoint ({u} ∪ A1) (N2.filter fun w => G.Adj v w) := by
-        rw [Finset.disjoint_left]
-        intro w hw1 hw2
-        simp only [Finset.mem_union, Finset.mem_singleton, A1, N2, Finset.mem_filter,
-          Finset.mem_univ, true_and] at hw1 hw2
-        rcases hw1 with rfl | ⟨huw, _⟩
-        · exact hw2.1.1 rfl
-        · exact hw2.1.2 huw
-      have hc := congr_arg Finset.card hpart
-      rw [hNv_card, Finset.card_union_of_disjoint hd2, Finset.card_union_of_disjoint hd1,
-        Finset.card_singleton, hA1_card] at hc
-      omega
-    rw [Finset.sum_congr rfl hterm, Finset.sum_const, smul_eq_mul, hN1_card]
-  have hcount2 : P.card = (n - 1 - k) * μ := by
-    have hsum : P.card = ∑ w ∈ N2, (N1.filter fun v => G.Adj v w).card := by
-      rw [Finset.card_filter, Finset.sum_product_right]
-      refine Finset.sum_congr rfl fun w _ => ?_
-      rw [Finset.card_filter]
-    rw [hsum]
-    have hterm : ∀ w ∈ N2, (N1.filter fun v => G.Adj v w).card = μ := by
-      intro w hw
-      simp only [N2, Finset.mem_filter, Finset.mem_univ, true_and] at hw
-      have heq : (N1.filter fun v => G.Adj v w) =
-          Finset.univ.filter fun v => G.Adj u v ∧ G.Adj w v := by
-        ext v
-        simp only [N1, Finset.mem_filter, Finset.mem_univ, true_and]
-        exact ⟨fun ⟨h1, h2⟩ => ⟨h1, h2.symm⟩, fun ⟨h1, h2⟩ => ⟨h1, h2.symm⟩⟩
-      rw [heq, ← commonNeighbors_card_eq_filter]
-      exact h.of_not_adj hw.1.symm hw.2
-    rw [Finset.sum_congr rfl hterm, Finset.sum_const, smul_eq_mul, hN2_card]
-  have hμle : μ ≤ k := by
-    by_cases hN2 : N2.Nonempty
-    · obtain ⟨w, hw⟩ := hN2
-      simp only [N2, Finset.mem_filter, Finset.mem_univ, true_and] at hw
-      have hsub : (Finset.univ.filter fun v => G.Adj u v ∧ G.Adj w v) ⊆ N1 := by
-        intro v hv; simp only [N1, Finset.mem_filter, Finset.mem_univ, true_and] at hv ⊢; exact hv.1
-      have hle := Finset.card_le_card hsub
-      rw [← commonNeighbors_card_eq_filter, h.of_not_adj hw.1.symm hw.2, hN1_card] at hle
-      exact hle
-    · rw [Finset.not_nonempty_iff_eq_empty] at hN2
-      have : n - 1 - k = 0 := by rw [← hN2_card, hN2, Finset.card_empty]
-      -- In this branch k = n - 1, wait: μ is arbitrary if N2 is empty!
-      -- Wait: if k = n - 1, we only call srg_param_eq when k + 1 < n!
-      omega
-  exact ⟨by omega, hμle, hℓ⟩
+  have hparam := h.param_eq G (by omega : 0 < n)
+  rw [show k-ℓ-1 = k-1-ℓ by omega,show n-k-1 = n-1-k by omega] at hparam
+  have hm : 0 < Gᶜ.degree u := by rw [h.compl_is_regular u]; omega
+  obtain ⟨v,ha⟩ := (Gᶜ.degree_pos_iff_exists_adj u).mp hm
+  rw [SimpleGraph.compl_adj] at ha
+  have hs : (Finset.univ.filter fun w => G.Adj u w ∧ G.Adj v w) ⊆
+      Finset.univ.filter fun w => G.Adj u w := fun w hw =>
+    Finset.mem_filter.mpr ⟨Finset.mem_univ _,(Finset.mem_filter.mp hw).2.1⟩
+  have hc := Finset.card_le_card hs
+  rw [← commonNeighbors_card_eq_filter,h.of_not_adj ha.1 ha.2,← degree_eq_filter,
+    h.regular u] at hc
+  exact ⟨hparam,hc,hℓ⟩
 
-/-! ### Section 2: Imprimitive SRG Cases -/
+/-! ### Imprimitive SRG Cases -/
 
 private lemma srg_imprimitive_mu_zero {V : Type*} [Fintype V] [DecidableEq V]
     {G : SimpleGraph V} [DecidableRel G.Adj] {n k ℓ : ℕ}
@@ -323,7 +237,7 @@ private lemma srg_imprimitive_mu_eq_k {V : Type*} [Fintype V] [DecidableEq V]
     rw [← Quotient.out_eq (Quotient.mk R u), ← Quotient.out_eq (Quotient.mk R v), hval]
   exact Quotient.exact hq huv
 
-/-! ### Section 3: Lemma 2.1 (Second Neighborhood Connectivity in Primitive SRGs) -/
+/-! ### Lemma 2.1 (Second Neighborhood Connectivity in Primitive SRGs) -/
 
 private lemma second_neighborhood_connected {V : Type*} [Fintype V] [DecidableEq V]
     {G : SimpleGraph V} [DecidableRel G.Adj] {n k ℓ μ : ℕ}
@@ -439,18 +353,42 @@ private lemma second_neighborhood_connected {V : Type*} [Fintype V] [DecidableEq
   have hpos : 0 < (n - 1 - k) * μ := Nat.mul_pos (by omega) (by omega)
   omega
 
-/-! ### Section 4: Primitive SRG Roberson Proof (Pure Matrix Algebra, No Spectral Theorem) -/
 
-private lemma srg_primitive_pullback_eigen {V : Type*} [Fintype V] [DecidableEq V]
+open scoped MatrixOrder
+open Matrix
+
+private lemma psd_of_projection {V : Type*} [Fintype V] (P : Matrix V V ℝ)
+    (hs : P.transpose = P) (hq : P * P = P) : P.PosSemidef := by
+  have h : Pᴴ = P := by simpa using hs
+  simpa only [h,hq] using posSemidef_conjTranspose_mul_self P
+
+/-- For positive semidefinite matrices trace orthogonality implies orthogonal ranges. -/
+private lemma trace_zero {V : Type*} [Fintype V] {X Y : Matrix V V ℝ}
+    (hx : X.PosSemidef) (hy : Y.PosSemidef) (h : (X*Y).trace = 0) : X*Y = 0 := by
+  classical
+  obtain ⟨a,rfl⟩ := CStarAlgebra.nonneg_iff_eq_star_mul_self.mp hx.nonneg
+  obtain ⟨b,rfl⟩ := CStarAlgebra.nonneg_iff_eq_star_mul_self.mp hy.nonneg
+  have hz : a * star b = 0 := by
+    apply trace_conjTranspose_mul_self_eq_zero_iff.mp
+    rw [← star_eq_conjTranspose, star_mul, star_star]
+    rw [← Matrix.mul_assoc, Matrix.trace_mul_comm _ b] at h
+    simpa only [Matrix.mul_assoc] using h
+  rw [← Matrix.mul_assoc, Matrix.mul_assoc (star a) a, hz, Matrix.mul_zero, Matrix.zero_mul]
+
+private lemma projector {V : Type*} [Fintype V] [DecidableEq V]
     {G : SimpleGraph V} [DecidableRel G.Adj] {n k ℓ μ : ℕ}
-    (h : G.IsSRGWith n k ℓ μ) (hμ1 : 1 ≤ μ) (hμk : μ < k) (hkn : k + 1 < n) (f : G →g G) :
-    ∃ (τ aE bE cE : ℝ) (Eτ : Matrix V V ℝ),
-      bE ≠ cE ∧
-      (∀ u v : V, Eτ u v = if u = v then aE else if G.Adj u v then bE else cE) ∧
-      Eτ * (Matrix.of fun u v => if G.Adj u v then (1 : ℝ) else 0) = τ • Eτ ∧
-      (Matrix.of fun u v => Eτ (f u) (f v)) *
-        (Matrix.of fun u v => if G.Adj u v then (1 : ℝ) else 0) =
-        τ • (Matrix.of fun u v => Eτ (f u) (f v)) := by
+    (h : G.IsSRGWith n k ℓ μ) (hμ1 : 1 ≤ μ) (hμk : μ < k) (hkn : k + 1 < n) :
+    let bc := (ℓ : ℝ) - μ
+    let Δ := Real.sqrt (bc ^ 2 + 4 * ((k : ℝ) - μ))
+    let θ := (bc + Δ) / 2
+    let τ := (bc - Δ) / 2
+    let a := (θ - τ)⁻¹ * (θ + ((k : ℝ) - θ) / n)
+    let b := (θ - τ)⁻¹ * (-1 + ((k : ℝ) - θ) / n)
+    let c := (θ - τ)⁻¹ * (((k : ℝ) - θ) / n)
+    let A : Matrix V V ℝ := Matrix.of fun u v => if G.Adj u v then 1 else 0
+    ∃ E : Matrix V V ℝ, b ≠ c ∧
+      (∀ u v : V, E u v = if u = v then a else if G.Adj u v then b else c) ∧
+      E*A = τ • E ∧ E.PosSemidef ∧ (A - τ • (1 : Matrix V V ℝ)).PosSemidef := by
     -- SRG parameters as reals
     obtain ⟨hparam_nat, _, hℓ_le⟩ := srg_param_eq h (by omega) (by omega)
     have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (show 0 < n by omega)
@@ -546,34 +484,16 @@ private lemma srg_primitive_pullback_eigen {V : Type*} [Fintype V] [DecidableEq 
       rw [Matrix.transpose_mul, Matrix.transpose_smul, hA_sym, hJ_sym] at this
       exact this
     have hAA : A * A = cc • (1 : Matrix V V ℝ) + bc • A + (μ : ℝ) • J := by
+      change (G.adjMatrix ℝ) * G.adjMatrix ℝ = _
+      rw [← pow_two,h.matrix_eq]
       ext u v
-      simp only [A, J, Matrix.mul_apply, Matrix.add_apply, Matrix.smul_apply, Matrix.one_apply,
-        Matrix.of_apply, smul_eq_mul]
-      have hsum : (∑ w : V, (if G.Adj u w then (1 : ℝ) else 0) *
-          (if G.Adj w v then (1 : ℝ) else 0)) =
-          ((Finset.univ.filter fun w : V => G.Adj u w ∧ G.Adj v w).card : ℝ) := by
-        rw [Finset.card_filter, Nat.cast_sum]
-        refine Finset.sum_congr rfl fun w _ => ?_
-        by_cases h1 : G.Adj u w <;> by_cases h2 : G.Adj v w
-        · simp [h1, h2, h2.symm]
-        · have h2' : ¬ G.Adj w v := fun h' => h2 h'.symm
-          simp [h1, h2, h2']
-        · simp [h1, h2]
-        · simp [h1, h2]
-      rw [hsum]
-      by_cases huv : u = v
-      · subst huv
-        have heq : (Finset.univ.filter fun w : V => G.Adj u w ∧ G.Adj u w) =
-            Finset.univ.filter fun w : V => G.Adj u w := by ext w; simp
-        rw [heq, ← degree_eq_filter, h.regular u]
-        simp only [G.loopless.irrefl u, ↓reduceIte, mul_one, mul_zero, add_zero, cc]
-        ring
-      · by_cases hadj : G.Adj u v
-        · rw [← commonNeighbors_card_eq_filter, h.of_adj u v hadj]
-          simp only [huv, hadj, ↓reduceIte, mul_zero, zero_add, mul_one, bc]
-          ring
-        · rw [← commonNeighbors_card_eq_filter, h.of_not_adj huv hadj]
-          simp only [huv, hadj, ↓reduceIte, mul_zero, add_zero, zero_add, mul_one]
+      simp only [Matrix.add_apply, Matrix.smul_apply]
+      simp only [nsmul_eq_mul, smul_eq_mul, Matrix.one_apply, SimpleGraph.adjMatrix_apply, A, J, Matrix.of_apply, SimpleGraph.compl_adj]
+      by_cases e : u = v
+      · subst v
+        simp [cc]
+      by_cases ha : G.Adj u v <;>
+        simp [e,ha,bc]
     -- Define orthogonal projections E0, Eτ, Eθ
     let E0 : Matrix V V ℝ := (n : ℝ)⁻¹ • J
     let Eτ : Matrix V V ℝ := (θ - τ)⁻¹ • (θ • (1 : Matrix V V ℝ) - A + (((k : ℝ) - θ) / (n : ℝ)) • J)
@@ -666,219 +586,86 @@ private lemma srg_primitive_pullback_eigen {V : Type*} [Fintype V] [DecidableEq 
       intro heq
       have h0 : -(θ - τ)⁻¹ = 0 := by linarith
       exact inv_ne_zero hθτ_ne (by linarith)
-    have hkb_eq_τa : (k : ℝ) * bE = τ * aE := by
-      have hne : Nonempty V := Fintype.card_pos_iff.mp (by rw [h.card]; omega)
-      obtain ⟨u0⟩ := hne
-      have hdiag := congr_fun (congr_fun hEτA u0) u0
-      simp only [Matrix.mul_apply, Matrix.smul_apply, smul_eq_mul, hEτ_entry u0 u0, ↓reduceIte] at hdiag
-      have hsum : (∑ w : V, Eτ u0 w * A w u0) = (k : ℝ) * bE := by
-        have hterm : ∀ w : V, Eτ u0 w * A w u0 = if G.Adj u0 w then bE else 0 := by
-          intro w
-          simp only [A, Matrix.of_apply]
-          by_cases hadj : G.Adj u0 w
-          · have hne : u0 ≠ w := hadj.ne
-            simp [hadj, hadj.symm, hEτ_entry u0 w, hne]
-          · have hba : ¬ G.Adj w u0 := fun h' => hadj h'.symm
-            simp [hadj, hba]
-        simp_rw [hterm]
-        simp only [Finset.sum_ite, Finset.sum_const, nsmul_eq_mul, mul_zero, add_zero]
-        rw [← degree_eq_filter, h.regular u0]
-      linarith
-    -- Define pullback matrix Mf u v = Eτ (f u) (f v), prove Mf * A = τ • Mf
-    let Mf : Matrix V V ℝ := Matrix.of fun u v => Eτ (f u) (f v)
-    have hMf_A : Mf * A = τ • Mf := by
-      -- Compute ∑ u, ∑ v, Mf u v * (A - τ • 1) u v = 0 directly
-      let Q : Matrix V V ℝ := A - τ • (1 : Matrix V V ℝ)
-      have htr_zero : (∑ u : V, ∑ v : V, Mf u v * Q u v) = 0 := by
-        have hrow : ∀ u : V, (∑ v : V, Mf u v * Q u v) = (k : ℝ) * bE - τ * aE := by
-          intro u
-          have hterm : ∀ v : V, Mf u v * Q u v =
-              (if v = u then -τ * aE else 0) + (if G.Adj u v then bE else 0) := by
-            intro v
-            simp only [Mf, Q, A, Matrix.of_apply, Matrix.sub_apply, Matrix.smul_apply,
-              Matrix.one_apply, smul_eq_mul]
-            by_cases hvu : v = u
-            · subst hvu
-              simp [hEτ_entry (f v) (f v)]
-              ring
-            · have huv : u ≠ v := Ne.symm hvu
-              by_cases hadj : G.Adj u v
-              · have hfadj : G.Adj (f u) (f v) := f.map_rel hadj
-                simp [hvu, huv, hadj, hEτ_entry (f u) (f v), hfadj, hfadj.ne]
-              · simp [hvu, huv, hadj]
-          simp_rw [hterm, Finset.sum_add_distrib]
-          have h1 : (∑ v : V, if v = u then -τ * aE else 0) = -τ * aE := by simp
-          have h2 : (∑ v : V, if G.Adj u v then bE else 0) = (k : ℝ) * bE := by
-            rw [Finset.sum_ite, Finset.sum_const, Finset.sum_const_zero, add_zero, nsmul_eq_mul,
-              ← degree_eq_filter, h.regular u]
-          rw [h1, h2]; ring
-        simp_rw [hrow, hkb_eq_τa, sub_self, Finset.sum_const_zero]
-      -- Express as sum of squares over w : V using Eτ = Eτ^T * Eτ and Q = (k-τ) E0^T E0 + (θ-τ) Eθ^T Eθ
-      let y : V → V → ℝ := fun w u => Eτ (f u) w
-      have hMf_gram : ∀ u v : V, Mf u v = ∑ w : V, y w u * y w v := by
-        intro u v
-        have h1 := congr_fun (congr_fun hEτ_sq (f u)) (f v)
-        simp only [Mf, Matrix.of_apply, Matrix.mul_apply] at h1 ⊢
-        rw [← h1]
-        refine Finset.sum_congr rfl fun w _ => ?_
-        have hsym : Eτ w (f v) = Eτ (f v) w := by
-          have := congr_fun (congr_fun hEτ_sym (f v)) w
-          simpa [Matrix.transpose_apply] using this
-        rw [hsym]
-      have hquad_sos : ∀ z : V → ℝ,
-          (∑ u : V, ∑ v : V, z u * Q u v * z v) =
-          ((k : ℝ) - τ) * (∑ x : V, (E0.mulVec z x) ^ 2) +
-          (θ - τ) * (∑ x : V, (Eθ.mulVec z x) ^ 2) := by
-        intro z
-        have hproj : ∀ (P : Matrix V V ℝ), P.transpose = P → P * P = P →
-            (∑ u : V, ∑ v : V, z u * P u v * z v) = ∑ x : V, (P.mulVec z x) ^ 2 := by
-          intro P hPsym hPsq
-          have h1 : ∀ u v : V, P u v = ∑ x : V, P x u * P x v := by
-            intro u v
-            have := congr_fun (congr_fun hPsq u) v
-            rw [← this, Matrix.mul_apply]
-            refine Finset.sum_congr rfl fun x _ => ?_
-            have hs : P u x = P x u := by
-              have := congr_fun (congr_fun hPsym x) u
-              simpa [Matrix.transpose_apply] using this
-            rw [hs]
-          calc (∑ u : V, ∑ v : V, z u * P u v * z v)
-              = ∑ u : V, ∑ v : V, ∑ x : V, (P x u * z u) * (P x v * z v) := by
-                  refine Finset.sum_congr rfl fun u _ => Finset.sum_congr rfl fun v _ => ?_
-                  rw [h1 u v, Finset.mul_sum, Finset.sum_mul]
-                  refine Finset.sum_congr rfl fun x _ => by ring
-            _ = ∑ x : V, ∑ u : V, ∑ v : V, (P x u * z u) * (P x v * z v) := by
-                  calc (∑ u : V, ∑ v : V, ∑ x : V, (P x u * z u) * (P x v * z v))
-                      = ∑ u : V, ∑ x : V, ∑ v : V, (P x u * z u) * (P x v * z v) :=
-                          Finset.sum_congr rfl fun u _ => Finset.sum_comm
-                    _ = ∑ x : V, ∑ u : V, ∑ v : V, (P x u * z u) * (P x v * z v) :=
-                          Finset.sum_comm
-            _ = ∑ x : V, (P.mulVec z x) ^ 2 := by
-                  refine Finset.sum_congr rfl fun x _ => ?_
-                  rw [sq, Matrix.mulVec, dotProduct, Finset.sum_mul]
-                  refine Finset.sum_congr rfl fun u _ => ?_
-                  rw [Finset.mul_sum]
-        have hQ_eq : ∀ u v : V, z u * Q u v * z v =
-            ((k : ℝ) - τ) * (z u * E0 u v * z v) + (θ - τ) * (z u * Eθ u v * z v) := by
-          intro u v
-          have hq := congr_fun (congr_fun hQ_decomp u) v
-          simp only [Q, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul] at hq ⊢
-          rw [hq]; ring
-        simp_rw [hQ_eq, Finset.sum_add_distrib, ← Finset.mul_sum]
-        rw [hproj E0 hE0_sym hE0_sq, hproj Eθ hEθ_sym hEθ_sq]
-      have htot_sos : (∑ w : V, (((k : ℝ) - τ) * (∑ x : V, (E0.mulVec (y w) x) ^ 2) +
-          (θ - τ) * (∑ x : V, (Eθ.mulVec (y w) x) ^ 2))) = 0 := by
-        rw [← htr_zero]
-        simp_rw [← hquad_sos]
-        calc (∑ w : V, ∑ u : V, ∑ v : V, y w u * Q u v * y w v)
-            = ∑ u : V, ∑ v : V, ∑ w : V, y w u * y w v * Q u v := by
-                rw [Finset.sum_comm]
-                refine Finset.sum_congr rfl fun u _ => ?_
-                rw [Finset.sum_comm]
-                refine Finset.sum_congr rfl fun v _ => Finset.sum_congr rfl fun w _ => by ring
-          _ = ∑ u : V, ∑ v : V, Mf u v * Q u v := by
-                refine Finset.sum_congr rfl fun u _ => Finset.sum_congr rfl fun v _ => ?_
-                rw [hMf_gram u v, Finset.sum_mul]
-      have hQ_y_zero : ∀ w : V, Q.mulVec (y w) = 0 := by
-        intro w
-        have hterm_nn : ∀ w' : V, 0 ≤ ((k : ℝ) - τ) * (∑ x : V, (E0.mulVec (y w') x) ^ 2) +
-            (θ - τ) * (∑ x : V, (Eθ.mulVec (y w') x) ^ 2) := fun w' =>
-          add_nonneg
-            (mul_nonneg (by linarith) (Finset.sum_nonneg fun _ _ => sq_nonneg _))
-            (mul_nonneg (by linarith) (Finset.sum_nonneg fun _ _ => sq_nonneg _))
-        have hw0 : ((k : ℝ) - τ) * (∑ x : V, (E0.mulVec (y w) x) ^ 2) +
-            (θ - τ) * (∑ x : V, (Eθ.mulVec (y w) x) ^ 2) = 0 :=
-          (Finset.sum_eq_zero_iff_of_nonneg (fun w' _ => hterm_nn w')).mp htot_sos w (Finset.mem_univ w)
-        have ha_nn : 0 ≤ ((k : ℝ) - τ) * (∑ x : V, (E0.mulVec (y w) x) ^ 2) :=
-          mul_nonneg (by linarith only [hk_pos, hτ_neg]) (Finset.sum_nonneg fun _ _ => sq_nonneg _)
-        have hb_nn : 0 ≤ (θ - τ) * (∑ x : V, (Eθ.mulVec (y w) x) ^ 2) :=
-          mul_nonneg (by linarith only [hθ_sub_τ, hsΔ_pos]) (Finset.sum_nonneg fun _ _ => sq_nonneg _)
-        have ha0 : ((k : ℝ) - τ) * (∑ x : V, (E0.mulVec (y w) x) ^ 2) = 0 := by
-          linarith only [hw0, ha_nn, hb_nn]
-        have hb0 : (θ - τ) * (∑ x : V, (Eθ.mulVec (y w) x) ^ 2) = 0 := by
-          linarith only [hw0, ha_nn, hb_nn]
-        have hE0_sum0 : ∑ x : V, (E0.mulVec (y w) x) ^ 2 = 0 :=
-          (mul_eq_zero.mp ha0).resolve_left (by linarith only [hk_pos, hτ_neg])
-        have hEθ_sum0 : ∑ x : V, (Eθ.mulVec (y w) x) ^ 2 = 0 :=
-          (mul_eq_zero.mp hb0).resolve_left (by linarith only [hθ_sub_τ, hsΔ_pos])
-        have hE0_y : E0.mulVec (y w) = 0 := by
-          ext x
-          have hx0 : (E0.mulVec (y w) x) ^ 2 = 0 :=
-            (Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)).mp hE0_sum0 x (Finset.mem_univ x)
-          exact sq_eq_zero_iff.mp hx0
-        have hEθ_y : Eθ.mulVec (y w) = 0 := by
-          ext x
-          have hx0 : (Eθ.mulVec (y w) x) ^ 2 = 0 :=
-            (Finset.sum_eq_zero_iff_of_nonneg (fun _ _ => sq_nonneg _)).mp hEθ_sum0 x (Finset.mem_univ x)
-          exact sq_eq_zero_iff.mp hx0
-        calc Q.mulVec (y w)
-            = (((k : ℝ) - τ) • E0 + (θ - τ) • Eθ).mulVec (y w) := by rw [← hQ_decomp]
-          _ = ((k : ℝ) - τ) • E0.mulVec (y w) + (θ - τ) • Eθ.mulVec (y w) := by
-              simp only [Matrix.add_mulVec, Matrix.smul_mulVec]
-          _ = 0 := by rw [hE0_y, hEθ_y, smul_zero, smul_zero, add_zero]
-      -- Deduce A * Mf = τ • Mf and transpose to Mf * A = τ • Mf
-      have hAMf : A * Mf = τ • Mf := by
-        ext u v
-        have hstep : ∀ w : V, (A.mulVec (y w)) u = τ * y w u := by
-          intro w
-          have hq := congr_fun (hQ_y_zero w) u
-          simp only [Q, Matrix.sub_mulVec, Matrix.smul_mulVec, Matrix.one_mulVec,
-            Pi.sub_apply, Pi.smul_apply, Pi.zero_apply, smul_eq_mul] at hq
-          linarith
-        simp only [Matrix.mul_apply, Matrix.smul_apply, smul_eq_mul]
-        calc (∑ x : V, A u x * Mf x v)
-            = ∑ x : V, ∑ w : V, (A u x * y w x) * y w v := by
-                refine Finset.sum_congr rfl fun x _ => ?_
-                rw [hMf_gram x v, Finset.mul_sum]
-                refine Finset.sum_congr rfl fun w _ => by ring
-          _ = ∑ w : V, (A.mulVec (y w) u) * y w v := by
-                rw [Finset.sum_comm]
-                refine Finset.sum_congr rfl fun w _ => ?_
-                simp only [Matrix.mulVec, dotProduct, Finset.sum_mul]
-          _ = ∑ w : V, (τ * y w u) * y w v :=
-                Finset.sum_congr rfl fun w _ => by rw [hstep w]
-          _ = τ * Mf u v := by
-                rw [hMf_gram u v, Finset.mul_sum]
-                refine Finset.sum_congr rfl fun w _ => by ring
-      have hMf_sym : Mf.transpose = Mf := by
-        ext u v
-        have := congr_fun (congr_fun hEτ_sym (f u)) (f v)
-        simpa [Mf, Matrix.transpose_apply] using this
-      have := congr_arg Matrix.transpose hAMf
-      rw [Matrix.transpose_mul, Matrix.transpose_smul, hA_sym, hMf_sym] at this
-      exact this
-    exact ⟨τ, aE, bE, cE, Eτ, hb_ne_c, hEτ_entry, hEτA, hMf_A⟩
+    refine ⟨Eτ,hb_ne_c,hEτ_entry,hEτA,psd_of_projection _ hEτ_sym hEτ_sq,?_⟩
+    change (A - τ • (1 : Matrix V V ℝ)).PosSemidef
+    rw [hQ_decomp]
+    exact ((psd_of_projection _ hE0_sym hE0_sq).smul (show 0 ≤ (k:ℝ)-τ by linarith)).add
+      ((psd_of_projection _ hEθ_sym hEθ_sq).smul (show 0 ≤ θ-τ by linarith))
 
-private lemma srg_primitive_dichotomy {V : Type*} [Fintype V] [DecidableEq V]
-    {G : SimpleGraph V} [DecidableRel G.Adj] {n k ℓ μ : ℕ}
-    (h : G.IsSRGWith n k ℓ μ) (hμ1 : 1 ≤ μ) (hμk : μ < k) (hkn : k + 1 < n) (f : G →g G) :
+/-- Matching the entries of an extremal matrix on the support of the dual
+certificate keeps the same eigenvalue equation. -/
+private lemma transfer {V : Type*} [Fintype V] [DecidableEq V]
+    {X Y A : Matrix V V ℝ} {τ : ℝ} (hx : X*A = τ • X) (hy : Y.PosSemidef)
+    (hq : (A - τ • (1 : Matrix V V ℝ)).PosSemidef)
+    (agree : ∀ i j, i = j ∨ A j i ≠ 0 → Y i j = X i j) :
+    Y*A = τ • Y := by
+  let Q := A - τ • (1 : Matrix V V ℝ)
+  have ht : (Y*Q).trace = (X*Q).trace := by
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp only [diag_apply, Matrix.mul_apply]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    by_cases h : i = j ∨ A j i ≠ 0
+    · rw [agree i j h]
+    push Not at h
+    simp [Q, h.1.symm, h.2]
+  have h0 : X*Q = 0 := by
+    unfold Q
+    rw [Matrix.mul_sub, Matrix.mul_smul,
+      Matrix.mul_one,hx,sub_self]
+  rw [h0,Matrix.trace_zero] at ht
+  have hz := OPGCoresSRG.trace_zero hy hq ht
+  rwa [Matrix.mul_sub, Matrix.mul_smul, Matrix.mul_one,sub_eq_zero] at hz
+
+private lemma pullback {V W : Type*} [Fintype V] [Fintype W] [DecidableEq V] [DecidableEq W]
+    {G : SimpleGraph V} {H : SimpleGraph W} [DecidableRel G.Adj] [DecidableRel H.Adj] {n k ℓ μ : ℕ}
+    (h : G.IsSRGWith n k ℓ μ) (hH : H.IsSRGWith n k ℓ μ)
+    (hμ1 : 1 ≤ μ) (hμk : μ < k) (hkn : k+1 < n) (f : G →g H) :
+    let A : Matrix V V ℝ := Matrix.of fun u v => if G.Adj u v then 1 else 0
+    ∃ (τ a b c : ℝ) (E M : Matrix V V ℝ), b ≠ c ∧
+      (∀ u v, E u v = if u = v then a else if G.Adj u v then b else c) ∧
+      (∀ u v, M u v = if f u = f v then a else if H.Adj (f u) (f v) then b else c) ∧
+      E*A = τ • E ∧ M*A = τ • M := by
+  obtain ⟨E,hn,he,ha,_,hq⟩ := projector h hμ1 hμk hkn
+  obtain ⟨F,_,hf,_,hp,_⟩ := projector hH hμ1 hμk hkn
+  refine ⟨_,_,_,_,E,F.submatrix f f,hn,he,fun u v => hf (f u) (f v),ha,?_⟩
+  apply transfer ha (hp.submatrix f) hq
+  rintro i j (rfl | hji)
+  · simp only [submatrix_apply,hf,he,↓reduceIte]
+  have hij : G.Adj i j := by
+    by_contra hne
+    exact hji (by simp [show ¬ G.Adj j i from fun a => hne a.symm])
+  have hfij := f.map_rel hij
+  simp [hf,he,hij,hij.ne,hfij,hfij.ne]
+
+private lemma srg_primitive_dichotomy {V W : Type*} [Fintype W] [DecidableEq W] [Fintype V] [DecidableEq V]
+    {H : SimpleGraph W} [DecidableRel H.Adj] {G : SimpleGraph V} [DecidableRel G.Adj] {n k ℓ μ : ℕ}
+    (h : G.IsSRGWith n k ℓ μ) (hH : H.IsSRGWith n k ℓ μ) (hμ1 : 1 ≤ μ) (hμk : μ < k) (hkn : k + 1 < n) (f : G →g H) :
     ∀ u : V,
-      (∀ v : V, v ≠ u → ¬ G.Adj u v → f v = f u ∨ G.Adj (f u) (f v)) ∨
-      (∀ v : V, v ≠ u → ¬ G.Adj u v → f v ≠ f u ∧ ¬ G.Adj (f u) (f v)) := by
-      obtain ⟨τ, _, bE, cE, Eτ, hb_ne_c, hEτ_entry, hEτA, hMf_A⟩ :=
-        srg_primitive_pullback_eigen h hμ1 hμk hkn f
+      (∀ v : V, v ≠ u → ¬ G.Adj u v → f v = f u ∨ H.Adj (f u) (f v)) ∨
+      (∀ v : V, v ≠ u → ¬ G.Adj u v → f v ≠ f u ∧ ¬ H.Adj (f u) (f v)) := by
+      obtain ⟨τ, _, bE, cE, Eτ, Mf, hb_ne_c, hEτ_entry, hMf, hEτA, hMf_A⟩ :=
+        pullback h hH hμ1 hμk hkn f
       let A : Matrix V V ℝ := Matrix.of fun u v => if G.Adj u v then 1 else 0
-      let Mf : Matrix V V ℝ := Matrix.of fun u v => Eτ (f u) (f v)
       change Eτ * A = τ • Eτ at hEτA
       change Mf * A = τ • Mf at hMf_A
       intro u
       let N2 : Finset V := Finset.univ.filter fun w => w ≠ u ∧ ¬ G.Adj u w
-      let C2 : Finset V := N2.filter fun w => f w ≠ f u ∧ ¬ G.Adj (f u) (f w)
-      let C01 : Finset V := N2.filter fun w => f w = f u ∨ G.Adj (f u) (f w)
+      let C2 : Finset V := N2.filter fun w => f w ≠ f u ∧ ¬ H.Adj (f u) (f w)
+      let C01 : Finset V := N2.filter fun w => f w = f u ∨ H.Adj (f u) (f w)
       have hnoedge : ∀ v ∈ C2, ∀ w ∈ C01, ¬ G.Adj v w := by
         intro v hv w hw hvw
         simp only [C2, N2, Finset.mem_filter, Finset.mem_univ, true_and] at hv
         simp only [C01, N2, Finset.mem_filter, Finset.mem_univ, true_and] at hw
-        -- First: f w ≠ f u since f v ~ f w while f v ≁ f u
+        -- f w ≠ f u since f v ~ f w while f v ≁ f u
         rcases hw.2 with hfw_eq | hfw_adj
-        · have hfvw : G.Adj (f v) (f w) := f.map_rel hvw
+        · have hfvw : H.Adj (f v) (f w) := f.map_rel hvw
           rw [hfw_eq] at hfvw
           exact hv.2.2 hfvw.symm
         · -- Now use (Mf * A) u v - (Eτ * A) u v = 0 to show no w ∈ N2 ∩ N1(v) can have f w ~ f u!
           have h1 := congr_fun (congr_fun hMf_A u) v
           have h2 := congr_fun (congr_fun hEτA u) v
           have hMf_uv : Mf u v = cE := by
-            simp only [Mf, Matrix.of_apply, hEτ_entry (f u) (f v), hv.2.1.symm, hv.2.2, ↓reduceIte]
+            simp only [hMf u v, hv.2.1.symm, hv.2.2, ↓reduceIte]
           have hEτ_uv : Eτ u v = cE := by
             simp only [hEτ_entry u v, hv.1.1.symm, hv.1.2, ↓reduceIte]
           simp only [Matrix.mul_apply, Matrix.smul_apply, smul_eq_mul, hMf_uv, hEτ_uv] at h1 h2
@@ -886,7 +673,7 @@ private lemma srg_primitive_dichotomy {V : Type*} [Fintype V] [DecidableEq V]
             simp_rw [sub_mul, Finset.sum_sub_distrib]; linarith
           -- Every term (Mf u z - Eτ u z) * A z v is either 0 or (bE - cE)
           let Bad : Finset V := Finset.univ.filter fun z =>
-            G.Adj z v ∧ z ≠ u ∧ ¬ G.Adj u z ∧ G.Adj (f u) (f z)
+            G.Adj z v ∧ z ≠ u ∧ ¬ G.Adj u z ∧ H.Adj (f u) (f z)
           have hsum_bad : (∑ z : V, (Mf u z - Eτ u z) * A z v) = (Bad.card : ℝ) * (bE - cE) := by
             have hterm : ∀ z : V, (Mf u z - Eτ u z) * A z v =
                 if z ∈ Bad then (bE - cE) else 0 := by
@@ -897,17 +684,17 @@ private lemma srg_primitive_dichotomy {V : Type*} [Fintype V] [DecidableEq V]
                 by_cases hzu : z = u
                 · subst hzu; exact absurd hzv hv.1.2
                 · by_cases huz : G.Adj u z
-                  · have hfu_fz : G.Adj (f u) (f z) := f.map_rel huz
-                    simp [hzu, huz, Mf, hEτ_entry, Ne.symm hzu, hfu_fz, hfu_fz.ne]
+                  · have hfu_fz : H.Adj (f u) (f z) := f.map_rel huz
+                    simp [hzu, huz, hMf, hEτ_entry, Ne.symm hzu, hfu_fz, hfu_fz.ne]
                   · -- z ∈ N2(u) and z ~ v; f z cannot equal f u since f z ~ f v and f v ≁ f u
                     have hfz_ne : f u ≠ f z := by
                       intro heq
-                      have hfzv : G.Adj (f z) (f v) := f.map_rel hzv
+                      have hfzv : H.Adj (f z) (f v) := f.map_rel hzv
                       rw [← heq] at hfzv
                       exact hv.2.2 hfzv
-                    by_cases hfu_fz : G.Adj (f u) (f z)
-                    · simp [hzu, huz, hfu_fz, Mf, hEτ_entry, Ne.symm hzu, hfz_ne]
-                    · simp [hzu, huz, hfu_fz, Mf, hEτ_entry, Ne.symm hzu, hfz_ne]
+                    by_cases hfu_fz : H.Adj (f u) (f z)
+                    · simp [hzu, huz, hfu_fz, hMf, hEτ_entry, Ne.symm hzu, hfz_ne]
+                    · simp [hzu, huz, hfu_fz, hMf, hEτ_entry, Ne.symm hzu, hfz_ne]
               · simp [hzv]
             simp_rw [hterm]
             simp only [Finset.sum_ite, Finset.sum_const, nsmul_eq_mul, mul_zero, add_zero,
@@ -926,7 +713,7 @@ private lemma srg_primitive_dichotomy {V : Type*} [Fintype V] [DecidableEq V]
         (Finset.filter_subset _ _) (Finset.filter_subset _ _)
         (fun w hwu hna => by
           simp only [C2, C01, N2, Finset.mem_filter, Finset.mem_univ, true_and]
-          by_cases h1 : f w = f u ∨ G.Adj (f u) (f w)
+          by_cases h1 : f w = f u ∨ H.Adj (f u) (f w)
           · exact Or.inr ⟨⟨hwu, hna⟩, h1⟩
           · push Not at h1; exact Or.inl ⟨⟨hwu, hna⟩, h1⟩)
         (by
@@ -948,7 +735,7 @@ private lemma srg_primitive_dichotomy {V : Type*} [Fintype V] [DecidableEq V]
       · right
         intro v hvu hna
         by_contra hnot
-        have h1 : f v = f u ∨ G.Adj (f u) (f v) := by tauto
+        have h1 : f v = f u ∨ H.Adj (f u) (f v) := by tauto
         have : v ∈ C01 := by simp [C01, N2, hvu, hna, h1]
         rw [hC01_empty] at this
         exact Finset.notMem_empty v this
@@ -959,74 +746,64 @@ private lemma srg_primitive_exists_nonneighbor_in_N2 {V : Type*} [Fintype V] [De
     (u0 x : V) (hax : G.Adj u0 x) :
     ∃ v : V, v ≠ u0 ∧ ¬ G.Adj u0 v ∧ ¬ G.Adj x v := by
   obtain ⟨hparam_nat, _, _⟩ := srg_param_eq h (by omega) hkn
-  let N2u : Finset V := Finset.univ.filter fun v => v ≠ u0 ∧ ¬ G.Adj u0 v
-  have hN2u_card : N2u.card = n - 1 - k := by
-    have hN1u : (Finset.univ.filter fun v => G.Adj u0 v).card = k := by
-      rw [← degree_eq_filter, h.regular u0]
-    have hdisj1 : Disjoint ({u0} : Finset V) (Finset.univ.filter fun v => G.Adj u0 v) := by
-      simp
-    have hdisj2 : Disjoint ({u0} ∪ Finset.univ.filter fun v => G.Adj u0 v) N2u := by
-      rw [Finset.disjoint_left]
-      intro v hv1 hv2
-      simp only [Finset.mem_union, Finset.mem_singleton, N2u, Finset.mem_filter,
-        Finset.mem_univ, true_and] at hv1 hv2
-      rcases hv1 with rfl | hadj
-      · exact hv2.1 rfl
-      · exact hv2.2 hadj
-    have hunion : ({u0} ∪ Finset.univ.filter fun v => G.Adj u0 v) ∪ N2u = Finset.univ := by
-      ext v; simp only [Finset.mem_union, Finset.mem_singleton, N2u, Finset.mem_filter,
-        Finset.mem_univ, true_and, iff_true]; tauto
-    have htot := congr_arg Finset.card hunion
-    rw [Finset.card_union_of_disjoint hdisj2, Finset.card_union_of_disjoint hdisj1,
-      Finset.card_singleton, hN1u, Finset.card_univ, h.card] at htot
-    omega
-  have hNx_N2 : (N2u.filter fun v => G.Adj x v).card = k - 1 - ℓ := by
-    let Nx : Finset V := Finset.univ.filter fun v => G.Adj x v
-    let Cux : Finset V := Finset.univ.filter fun v => G.Adj u0 v ∧ G.Adj x v
-    have hNx_card : Nx.card = k := by rw [← degree_eq_filter, h.regular x]
-    have hCux_card : Cux.card = ℓ := by
-      rw [← commonNeighbors_card_eq_filter, h.of_adj u0 x hax]
-    have hpart : Nx = ({u0} ∪ Cux) ∪ (N2u.filter fun v => G.Adj x v) := by
-      ext v
-      simp only [Nx, Cux, N2u, Finset.mem_union, Finset.mem_singleton, Finset.mem_filter,
-        Finset.mem_univ, true_and]
-      constructor
-      · intro hxv
-        by_cases hvu : v = u0
-        · exact Or.inl (Or.inl hvu)
-        · by_cases huv : G.Adj u0 v
-          · exact Or.inl (Or.inr ⟨huv, hxv⟩)
-          · exact Or.inr ⟨⟨hvu, huv⟩, hxv⟩
-      · rintro ((rfl | ⟨_, hxv⟩) | ⟨_, hxv⟩)
-        · exact hax.symm
-        · exact hxv
-        · exact hxv
-    have hd1 : Disjoint ({u0} : Finset V) Cux := by simp [Cux]
-    have hd2 : Disjoint ({u0} ∪ Cux) (N2u.filter fun v => G.Adj x v) := by
-      rw [Finset.disjoint_left]
-      intro v hv1 hv2
-      simp only [Finset.mem_union, Finset.mem_singleton, Cux, N2u, Finset.mem_filter,
-        Finset.mem_univ, true_and] at hv1 hv2
-      rcases hv1 with rfl | ⟨huv, _⟩
-      · exact hv2.1.1 rfl
-      · exact hv2.1.2 huv
-    have hc := congr_arg Finset.card hpart
-    rw [hNx_card, Finset.card_union_of_disjoint hd2, Finset.card_union_of_disjoint hd1,
-      Finset.card_singleton, hCux_card] at hc
-    omega
-  have hlt : (N2u.filter fun v => G.Adj x v).card < N2u.card := by
-    rw [hNx_N2, hN2u_card]
-    have h1 : k * (k - 1 - ℓ) < k * (n - 1 - k) := by
-      calc k * (k - 1 - ℓ) = (n - 1 - k) * μ := hparam_nat
-        _ < (n - 1 - k) * k := Nat.mul_lt_mul_of_pos_left hμk (by omega)
-        _ = k * (n - 1 - k) := Nat.mul_comm _ _
-    exact Nat.lt_of_mul_lt_mul_left h1
-  have hssub : (N2u.filter fun v => G.Adj x v) ⊂ N2u :=
-    Finset.ssubset_iff_subset_ne.mpr ⟨Finset.filter_subset _ _, fun heq => by
-      have := congr_arg Finset.card heq; omega⟩
-  obtain ⟨v, hv_N2, hv_not⟩ := Finset.exists_of_ssubset hssub
-  have hv2 := (Finset.mem_filter.mp hv_N2).2
-  exact ⟨v, hv2.1, hv2.2, fun hadj => hv_not (Finset.mem_filter.mpr ⟨hv_N2, hadj⟩)⟩
+  have hlt : k - 1 - ℓ < n - 1 - k := by
+    apply Nat.lt_of_mul_lt_mul_left (a := k)
+    rw [hparam_nat,Nat.mul_comm k (n-1-k)]
+    exact Nat.mul_lt_mul_of_pos_left hμk (by omega)
+  have hc := h.card_commonNeighbors_eq_of_not_adj_compl hax.ne
+    (show ¬ Gᶜ.Adj u0 x by simp [SimpleGraph.compl_adj,hax])
+  have hp : 0 < Fintype.card (Gᶜ.commonNeighbors u0 x) := by omega
+  obtain ⟨v,hv⟩ := Set.nonempty_coe_sort.mp (Fintype.card_pos_iff.mp hp)
+  change Gᶜ.Adj u0 v ∧ Gᶜ.Adj x v at hv
+  simp only [SimpleGraph.compl_adj] at hv
+  exact ⟨v,hv.1.1.symm,hv.1.2,hv.2.2⟩
+
+/-- Roberson's dichotomy, for maps between different primitive strongly regular
+graphs of the same parameters. A homomorphism either gives an isomorphism
+or has image contained in a clique. -/
+theorem roberson {V W : Type*} [Fintype V] [Fintype W]
+    {G : SimpleGraph V} {H : SimpleGraph W} [DecidableRel G.Adj] [DecidableRel H.Adj]
+    {n k ℓ μ : ℕ} (h : G.IsSRGWith n k ℓ μ) (hH : H.IsSRGWith n k ℓ μ)
+    (hμ1 : 1 ≤ μ) (hμk : μ < k) (hkn : k+1 < n) (f : G →g H) :
+    (Function.Bijective f ∧ ∀ x y, H.Adj (f x) (f y) ↔ G.Adj x y) ∨ H.IsClique (Set.range f) := by
+  classical
+  have dich := srg_primitive_dichotomy h hH hμ1 hμk hkn f
+  let good (u : V) := ∀ v, v ≠ u → ¬ G.Adj u v → f v ≠ f u ∧ ¬ H.Adj (f u) (f v)
+  have move {u v} (hu : good u) (hne : v ≠ u) (hna : ¬ G.Adj u v) : good v := by
+    rcases dich v with hbad|hgood
+    · obtain ⟨h₁,h₂⟩ := hu v hne hna
+      rcases hbad u hne.symm (fun a => hna a.symm) with he|ha
+      · exact (h₁ he.symm).elim
+      · exact (h₂ ha.symm).elim
+    exact hgood
+  by_cases hex : ∃ u, good u
+  · obtain ⟨u,hu⟩ := hex
+    have all (x : V) : good x := by
+      by_cases e : x = u
+      · exact e.symm ▸ hu
+      by_cases a : G.Adj u x
+      · obtain ⟨v,hne,hna,hx⟩ := srg_primitive_exists_nonneighbor_in_N2 h hμ1 hμk hkn u x a
+        exact move (move hu hne hna) (fun eq => hna (eq ▸ a)) (fun t => hx t.symm)
+      exact move hu e a
+    left
+    constructor
+    · refine (Fintype.bijective_iff_injective_and_card f).mpr ⟨?_,h.card.trans hH.card.symm⟩
+      intro x y eq
+      by_contra ne
+      by_cases a : G.Adj x y
+      · exact (f.map_rel a).ne eq
+      exact (all x y (Ne.symm ne) a).1 eq.symm
+    intro x y
+    refine ⟨fun a => ?_, fun a => f.map_rel a⟩
+    by_contra hna
+    exact (all x y (fun e => a.ne (congrArg f e.symm)) hna).2 a
+  right
+  rintro _ ⟨u,rfl⟩ _ ⟨v,rfl⟩ hne
+  by_cases a : G.Adj u v
+  · exact f.map_rel a
+  rcases dich u with hbad|hgood
+  · exact (hbad v (fun eq => hne (congrArg f eq.symm)) a).resolve_left hne.symm
+  exact (hex ⟨u,hgood⟩).elim
 
 private lemma srg_primitive_core_or_clique {V : Type*} [Fintype V] [DecidableEq V]
     {G : SimpleGraph V} [DecidableRel G.Adj] {n k ℓ μ : ℕ}
@@ -1037,75 +814,15 @@ private lemma srg_primitive_core_or_clique {V : Type*} [Fintype V] [DecidableEq 
   · right
     push Not at hcore
     obtain ⟨f, hf_not_bij⟩ := hcore
-    have hdichot := srg_primitive_dichotomy h hμ1 hμk hkn f
-    -- If SOME u0 satisfies the second branch, then ALL vertices do, making f injective (hence bijective)!
-    by_cases hex : ∃ u0 : V, ∀ v : V, v ≠ u0 → ¬ G.Adj u0 v → f v ≠ f u0 ∧ ¬ G.Adj (f u0) (f v)
-    · exfalso
-      obtain ⟨u0, hu0⟩ := hex
-      have h_all_N2 : ∀ v : V, v ≠ u0 → ¬ G.Adj u0 v →
-          ∀ z : V, z ≠ v → ¬ G.Adj v z → f z ≠ f v ∧ ¬ G.Adj (f v) (f z) := by
-        intro v hvu hna
-        rcases hdichot v with hbad | hgood
-        · exfalso
-          have h1 := hu0 v hvu hna
-          have h2 := hbad u0 hvu.symm (fun hadj => hna hadj.symm)
-          rcases h2 with heq | hadj
-          · exact h1.1 heq.symm
-          · exact h1.2 hadj.symm
-        · exact hgood
-      have h_all : ∀ x : V, ∀ z : V, z ≠ x → ¬ G.Adj x z → f z ≠ f x ∧ ¬ G.Adj (f x) (f z) := by
-        intro x
-        by_cases hxu : x = u0
-        · subst hxu; exact hu0
-        · by_cases hax : G.Adj u0 x
-          · obtain ⟨v, hv_ne, hv_na, hxv_na⟩ :=
-              srg_primitive_exists_nonneighbor_in_N2 h hμ1 hμk hkn u0 x hax
-            have hxv_ne : x ≠ v := fun heq => hv_na (heq ▸ hax)
-            have hv_good := h_all_N2 v hv_ne hv_na x hxv_ne (fun hadj => hxv_na hadj.symm)
-            rcases hdichot x with hbad | hgood
-            · exfalso
-              rcases hbad v hxv_ne.symm hxv_na with heq | hadj
-              · exact hv_good.1 heq.symm
-              · exact hv_good.2 hadj.symm
-            · exact hgood
-          · exact h_all_N2 x hxu hax
-      have hinj : Function.Injective f := by
-        intro x y hxy
-        by_contra hne
-        by_cases hadj : G.Adj x y
-        · have h1 := f.map_rel hadj
-          rw [hxy] at h1
-          exact G.loopless.irrefl (f y) h1
-        · exact (h_all x y (fun heq => hne heq.symm) hadj).1 hxy.symm
-      exact hf_not_bij (Finite.injective_iff_bijective.mp hinj)
-    · -- Otherwise, EVERY u satisfies the first branch, so Im(f) is a clique!
-      push Not at hex
-      have hall_clique : ∀ u v : V, f u ≠ f v → G.Adj (f u) (f v) := by
-        intro u v hne
-        have huv : u ≠ v := fun heq => hne (congr_arg f heq)
-        by_cases hadj : G.Adj u v
-        · exact f.map_rel hadj
-        · rcases hdichot u with hgood | hbad
-          · exact (hgood v huv.symm hadj).resolve_left hne.symm
-          · obtain ⟨w, hwu, hna, hw_not⟩ := hex u
-            have hw := hbad w hwu hna
-            exact False.elim (hw.2 (hw_not hw.1))
-      let S : Finset V := Finset.univ.image f
-      have hS_clique : G.IsClique (S : Set V) := by
-        intro a ha b hb hab
-        simp only [Finset.mem_coe, S, Finset.mem_image, Finset.mem_univ, true_and] at ha hb
-        obtain ⟨u, rfl⟩ := ha
-        obtain ⟨v, rfl⟩ := hb
-        exact hall_clique u v hab
-      let c : V → S := fun v => ⟨f v, Finset.mem_image.mpr ⟨v, Finset.mem_univ v, rfl⟩⟩
-      refine chromaticNumber_eq_cliqueNum_of_clique_coloring hS_clique c ?_
-      intro u v huv heq
-      have hfv : f u = f v := congr_arg Subtype.val heq
-      have h1 := f.map_rel huv
-      rw [hfv] at h1
-      exact G.loopless.irrefl (f v) h1
+    rcases roberson h h hμ1 hμk hkn f with ⟨hb,_⟩|hc
+    · exact (hf_not_bij hb).elim
+    let S := Finset.univ.image f
+    have hs : G.IsClique (S : Set V) := by simpa [S] using hc
+    refine chromaticNumber_eq_cliqueNum_of_clique_coloring hs
+      (fun v => ⟨f v,Finset.mem_image.mpr ⟨v,Finset.mem_univ _,rfl⟩⟩) ?_
+    exact fun a eq => (f.map_rel a).ne (congrArg Subtype.val eq)
 
-/-! ### Section 5: Assemble All Cases -/
+/-! ### Assemble All Cases -/
 
 private theorem main_proof :
     ∀ (V : Type) [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj] (n k ℓ μ : ℕ),

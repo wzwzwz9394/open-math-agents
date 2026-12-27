@@ -40,11 +40,7 @@ theorem part_one (p : ℕ) [Fact p.Prime] (m : ℤ) (N : ℕ) (hN : 4 ≤ N) (a 
     Finset.exists_ne_map_eq_of_card_lt_of_maps_to (by decide) hmaps
   let e : Fin 4 → Fin N := fun t => ⟨t, lt_of_lt_of_le t.isLt hN⟩
   apply Matrix.det_zero_of_row_eq (i := e i) (j := e i')
-  · intro h
-    apply hne
-    ext
-    have := congrArg Fin.val h
-    simpa [e] using this
+  · grind
   · funext k
     simp only [Matrix.of_apply, e, L_mul]
     have h2 : L p (m + ((i : ℕ) : ℤ)) = L p (m + ((i' : ℕ) : ℤ)) := by
@@ -68,10 +64,7 @@ theorem part_two (p : ℕ) [Fact p.Prime] (m : ℕ) (a b : Fin m → ℤ) (c : F
     intro k
     simp only [hM, Matrix.of_apply, Fin.val_zero, Nat.cast_zero, mul_zero, zero_add, L_mul, hβ,
       hu, Finset.sum_mul, mul_assoc]
-  have hrow0' : ∀ k, M' 0 k = β * u k := by
-    intro k
-    simp only [hM', Matrix.of_apply, Fin.val_zero, Nat.cast_zero, mul_zero, zero_mul, zero_add,
-      L_zero, add_zero, L_mul, hβ, hu, Finset.sum_mul, mul_assoc]
+  have hrow0' : ∀ k, M' 0 k = β * u k := by simp_all
   by_cases hb : β = 0
   · have h1 : M.det = 0 := Matrix.det_eq_zero_of_row_eq_zero 0 (fun k => by rw [hrow0, hb, zero_mul])
     have h2 : M'.det = 0 :=
@@ -83,12 +76,7 @@ theorem part_two (p : ℕ) [Fact p.Prime] (m : ℕ) (a b : Fin m → ℤ) (c : F
       1 + Matrix.replicateCol Unit w * Matrix.replicateRow Unit e0 with hE
     have hdetE : E.det = 1 := by
       rw [hE, Matrix.det_one_add_replicateCol_mul_replicateRow]
-      have : e0 ⬝ᵥ w = 0 := by
-        simp only [dotProduct, he0, hw]
-        rw [Finset.sum_eq_single (0 : Fin (n + 1))]
-        · simp [hu0]
-        · intro j _ hj; simp [Pi.single_apply, hj]
-        · simp
+      have : e0 ⬝ᵥ w = 0 := by simp_all
       rw [this, add_zero]
     have hEM : E * M' = M := by
       ext j k

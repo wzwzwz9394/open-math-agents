@@ -11,13 +11,18 @@ section Helpers
 variable {X : Type} [TopologicalSpace X]
 variable {F : TopCat.Sheaf AddCommGrpCat.{0} (TopCat.of X)}
 
-private noncomputable def toOver (U : Opens (TopCat.of X)) (φ : F ⟶ F) :
-    (CategoryTheory.sheafHom F F).1.obj (op U) :=
+private abbrev SH (F : TopCat.Sheaf AddCommGrpCat.{0} (TopCat.of X)) :=
+  CategoryTheory.sheafHom F F
+
+private abbrev Op (X : Type) [TopologicalSpace X] : Type := Opens (TopCat.of X)
+
+private noncomputable def toOver (U : Op X) (φ : F ⟶ F) :
+    (SH F).1.obj (op U) :=
   ((Opens.grothendieckTopology (TopCat.of X)).overPullback AddCommGrpCat.{0} U).map φ
 
-private lemma sheafHom_ext {U : Opens (TopCat.of X)}
-    {s₁ s₂ : (CategoryTheory.sheafHom F F).1.obj (op U)}
-    (h : ∀ (V : Opens (TopCat.of X)) (hVU : V ≤ U),
+private lemma sheafHom_ext {U : Op X}
+    {s₁ s₂ : (SH F).1.obj (op U)}
+    (h : ∀ (V : Op X) (hVU : V ≤ U),
       s₁.hom.app (op (Over.mk (homOfLE hVU))) = s₂.hom.app (op (Over.mk (homOfLE hVU)))) :
     s₁ = s₂ := by
   apply CategoryTheory.Sheaf.homEquiv.injective
@@ -25,22 +30,22 @@ private lemma sheafHom_ext {U : Opens (TopCat.of X)}
   funext ⟨⟨V, ⟨⟨⟩⟩, hVU⟩⟩
   exact h V hVU.le
 
-private lemma sheafHom_map_toOver {U W : Opens (TopCat.of X)} (hWU : W ≤ U) (φ : F ⟶ F) :
-    (CategoryTheory.sheafHom F F).1.map (homOfLE hWU).op (toOver U φ) = toOver W φ :=
+private lemma sheafHom_map_toOver {U W : Op X} (hWU : W ≤ U) (φ : F ⟶ F) :
+    (SH F).1.map (homOfLE hWU).op (toOver U φ) = toOver W φ :=
   sheafHom_ext fun _ _ => rfl
 
-private noncomputable def fromTop (t : (CategoryTheory.sheafHom F F).1.obj (op ⊤)) : F ⟶ F :=
+private noncomputable def fromTop (t : (SH F).1.obj (op ⊤)) : F ⟶ F :=
   ⟨{ app := fun V => t.hom.app (op (Over.mk (homOfLE (le_top : V.unop ≤ ⊤))))
      naturality := fun {V W} f => by
        have hnat := t.hom.naturality (Over.homMk f.unop (by rfl) :
          Over.mk (homOfLE (le_top : W.unop ≤ ⊤)) ⟶ Over.mk (homOfLE (le_top : V.unop ≤ ⊤))).op
        exact hnat }⟩
 
-private lemma toOver_fromTop (t : (CategoryTheory.sheafHom F F).1.obj (op ⊤)) :
+private lemma toOver_fromTop (t : (SH F).1.obj (op ⊤)) :
     toOver ⊤ (fromTop t) = t :=
   sheafHom_ext fun _ _ => rfl
 
-private lemma agreesOn_iff_toOver_eq {φ ψ : F ⟶ F} {U : Opens (TopCat.of X)} :
+private lemma agreesOn_iff_toOver_eq {φ ψ : F ⟶ F} {U : Op X} :
     AgreesOn φ ψ U ↔ toOver U φ = toOver U ψ := by
   constructor
   · intro h
@@ -49,36 +54,36 @@ private lemma agreesOn_iff_toOver_eq {φ ψ : F ⟶ F} {U : Opens (TopCat.of X)}
     have h' := congrArg (fun α => α.hom.app (op (Over.mk (homOfLE hVU)))) h
     exact h'
 
-private lemma agreesOn_refl (φ : F ⟶ F) (U : Opens (TopCat.of X)) : AgreesOn φ φ U :=
+private lemma agreesOn_refl (φ : F ⟶ F) (U : Op X) : AgreesOn φ φ U :=
   fun _ _ => rfl
 
-private lemma agreesOn_symm {φ ψ : F ⟶ F} {U : Opens (TopCat.of X)}
+private lemma agreesOn_symm {φ ψ : F ⟶ F} {U : Op X}
     (h : AgreesOn φ ψ U) : AgreesOn ψ φ U :=
   fun V hVU => (h V hVU).symm
 
-private lemma agreesOn_trans {φ ψ χ : F ⟶ F} {U : Opens (TopCat.of X)}
+private lemma agreesOn_trans {φ ψ χ : F ⟶ F} {U : Op X}
     (h1 : AgreesOn φ ψ U) (h2 : AgreesOn ψ χ U) : AgreesOn φ χ U :=
   fun V hVU => (h1 V hVU).trans (h2 V hVU)
 
-private lemma agreesOn_mono {φ ψ : F ⟶ F} {U W : Opens (TopCat.of X)}
+private lemma agreesOn_mono {φ ψ : F ⟶ F} {U W : Op X}
     (hWU : W ≤ U) (h : AgreesOn φ ψ U) : AgreesOn φ ψ W :=
   fun V hVW => h V (hVW.trans hWU)
 
-private lemma agreesOn_add {φ₁ φ₂ ψ₁ ψ₂ : F ⟶ F} {U : Opens (TopCat.of X)}
+private lemma agreesOn_add {φ₁ φ₂ ψ₁ ψ₂ : F ⟶ F} {U : Op X}
     (h1 : AgreesOn φ₁ ψ₁ U) (h2 : AgreesOn φ₂ ψ₂ U) :
     AgreesOn (φ₁ + φ₂) (ψ₁ + ψ₂) U := by
   intro V hVU
   change φ₁.hom.app (op V) + φ₂.hom.app (op V) = ψ₁.hom.app (op V) + ψ₂.hom.app (op V)
   rw [h1 V hVU, h2 V hVU]
 
-private lemma agreesOn_sub {φ₁ φ₂ ψ₁ ψ₂ : F ⟶ F} {U : Opens (TopCat.of X)}
+private lemma agreesOn_sub {φ₁ φ₂ ψ₁ ψ₂ : F ⟶ F} {U : Op X}
     (h1 : AgreesOn φ₁ ψ₁ U) (h2 : AgreesOn φ₂ ψ₂ U) :
     AgreesOn (φ₁ - φ₂) (ψ₁ - ψ₂) U := by
   intro V hVU
   change φ₁.hom.app (op V) - φ₂.hom.app (op V) = ψ₁.hom.app (op V) - ψ₂.hom.app (op V)
   rw [h1 V hVU, h2 V hVU]
 
-private lemma agreesOn_comp {φ₁ φ₂ ψ₁ ψ₂ : F ⟶ F} {U : Opens (TopCat.of X)}
+private lemma agreesOn_comp {φ₁ φ₂ ψ₁ ψ₂ : F ⟶ F} {U : Op X}
     (h1 : AgreesOn φ₁ ψ₁ U) (h2 : AgreesOn φ₂ ψ₂ U) :
     AgreesOn (φ₁ ≫ φ₂) (ψ₁ ≫ ψ₂) U := by
   intro V hVU
@@ -86,7 +91,7 @@ private lemma agreesOn_comp {φ₁ φ₂ ψ₁ ψ₂ : F ⟶ F} {U : Opens (TopC
   rw [h1 V hVU, h2 V hVU]
 
 private lemma agreesOn_sum {α : Type*} (S : Finset α)
-    (φ ψ : α → (F ⟶ F)) (U : Opens (TopCat.of X))
+    (φ ψ : α → (F ⟶ F)) (U : Op X)
     (h : ∀ a ∈ S, AgreesOn (φ a) (ψ a) U) :
     AgreesOn (∑ a ∈ S, φ a) (∑ a ∈ S, ψ a) U := by
   classical
@@ -104,8 +109,8 @@ private lemma eq_of_agreesOn_top {φ ψ : F ⟶ F} (h : AgreesOn φ ψ ⊤) : φ
   funext V
   exact h V.unop le_top
 
-private lemma agreesOn_of_cover {α : Type*} (U : α → Opens (TopCat.of X))
-    (V : Opens (TopCat.of X)) (hcov : V ≤ iSup U)
+private lemma agreesOn_of_cover {α : Type*} (U : α → Op X)
+    (V : Op X) (hcov : V ≤ iSup U)
     {φ ψ : F ⟶ F} (h : ∀ a, AgreesOn φ ψ (V ⊓ U a)) :
     AgreesOn φ ψ V := by
   intro W hWV
@@ -113,7 +118,7 @@ private lemma agreesOn_of_cover {α : Type*} (U : α → Opens (TopCat.of X))
   refine TopCat.Sheaf.eq_of_locally_eq' F (fun a => W ⊓ U a) W
     (fun a => homOfLE inf_le_left) ?_ _ _ ?_
   · intro x hx
-    have hxU : x ∈ (iSup U : Opens (TopCat.of X)) := hcov (hWV hx)
+    have hxU : x ∈ (iSup U : Op X) := hcov (hWV hx)
     rw [Opens.mem_iSup] at hxU
     obtain ⟨a, hxa⟩ := hxU
     rw [Opens.mem_iSup]
@@ -129,26 +134,26 @@ private lemma agreesOn_of_cover {α : Type*} (U : α → Opens (TopCat.of X))
     exact ConcreteCategory.congr_hom (h a (W ⊓ U a) hle) _
 
 private lemma subsingleton_sheafHom_bot :
-    Subsingleton ((CategoryTheory.sheafHom F F).1.obj (op ⊥)) := by
+    Subsingleton ((SH F).1.obj (op ⊥)) := by
   constructor
   intro s₁ s₂
-  refine TopCat.Sheaf.eq_of_locally_eq' (CategoryTheory.sheafHom F F)
+  refine TopCat.Sheaf.eq_of_locally_eq' (SH F)
     (fun e : Empty => e.elim) ⊥ (fun e : Empty => e.elim) ?_ s₁ s₂ (fun e => e.elim)
   intro x hx
   exact False.elim hx
 
-private lemma glue_two_sheafHom (U₁ U₂ : Opens (TopCat.of X))
-    (s₁ : (CategoryTheory.sheafHom F F).1.obj (op U₁))
-    (s₂ : (CategoryTheory.sheafHom F F).1.obj (op U₂))
-    (hcompat : (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : U₁ ⊓ U₂ ≤ U₁)).op s₁ =
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : U₁ ⊓ U₂ ≤ U₂)).op s₂) :
-    ∃ s : (CategoryTheory.sheafHom F F).1.obj (op (U₁ ⊔ U₂)),
-      (CategoryTheory.sheafHom F F).1.map (homOfLE le_sup_left).op s = s₁ ∧
-      (CategoryTheory.sheafHom F F).1.map (homOfLE le_sup_right).op s = s₂ := by
-  let U : Bool → Opens (TopCat.of X) := fun b => if b then U₁ else U₂
-  let sf : ∀ b : Bool, (CategoryTheory.sheafHom F F).1.obj (op (U b)) :=
+private lemma glue_two_sheafHom (U₁ U₂ : Op X)
+    (s₁ : (SH F).1.obj (op U₁))
+    (s₂ : (SH F).1.obj (op U₂))
+    (hcompat : (SH F).1.map (homOfLE (inf_le_left : U₁ ⊓ U₂ ≤ U₁)).op s₁ =
+      (SH F).1.map (homOfLE (inf_le_right : U₁ ⊓ U₂ ≤ U₂)).op s₂) :
+    ∃ s : (SH F).1.obj (op (U₁ ⊔ U₂)),
+      (SH F).1.map (homOfLE le_sup_left).op s = s₁ ∧
+      (SH F).1.map (homOfLE le_sup_right).op s = s₂ := by
+  let U : Bool → Op X := fun b => if b then U₁ else U₂
+  let sf : ∀ b : Bool, (SH F).1.obj (op (U b)) :=
     fun b => match b with | true => s₁ | false => s₂
-  have hcp : TopCat.Presheaf.IsCompatible (CategoryTheory.sheafHom F F).1 U sf := by
+  have hcp : TopCat.Presheaf.IsCompatible (SH F).1 U sf := by
     intro b₁ b₂
     cases b₁ <;> cases b₂
     · rfl
@@ -162,28 +167,28 @@ private lemma glue_two_sheafHom (U₁ U₂ : Opens (TopCat.of X))
     refine sup_le ?_ ?_
     · exact le_iSup U true
     · exact le_iSup U false
-  obtain ⟨s, hs, _⟩ := TopCat.Sheaf.existsUnique_gluing' (CategoryTheory.sheafHom F F)
+  obtain ⟨s, hs, _⟩ := TopCat.Sheaf.existsUnique_gluing' (SH F)
     U (U₁ ⊔ U₂) (fun b => match b with | true => homOfLE le_sup_left | false => homOfLE le_sup_right)
     hcov sf hcp
   exact ⟨s, hs true, hs false⟩
 
-private lemma glue_globalEnd {α : Type*} (U : α → Opens (TopCat.of X))
+private lemma glue_globalEnd {α : Type*} (U : α → Op X)
     (hcov : (⋃ a, (U a : Set X)) = Set.univ)
     (φ : α → (F ⟶ F))
     (hcompat : ∀ a b, AgreesOn (φ a) (φ b) (U a ⊓ U b)) :
     ∃ ψ : F ⟶ F, ∀ a, AgreesOn ψ (φ a) (U a) := by
-  let sf : ∀ a : α, (CategoryTheory.sheafHom F F).1.obj (op (U a)) :=
+  let sf : ∀ a : α, (SH F).1.obj (op (U a)) :=
     fun a => toOver (U a) (φ a)
-  have hcp : TopCat.Presheaf.IsCompatible (CategoryTheory.sheafHom F F).1 U sf := by
+  have hcp : TopCat.Presheaf.IsCompatible (SH F).1 U sf := by
     intro a b
     exact sheafHom_ext fun V hV => hcompat a b V hV
-  have htop : (⊤ : Opens (TopCat.of X)) ≤ iSup U := by
+  have htop : (⊤ : Op X) ≤ iSup U := by
     intro x _
     have hx : x ∈ (⋃ a, (U a : Set X)) := hcov.symm ▸ Set.mem_univ x
     rw [Set.mem_iUnion] at hx
     rw [Opens.mem_iSup]
     exact hx
-  obtain ⟨t, ht, _⟩ := TopCat.Sheaf.existsUnique_gluing' (CategoryTheory.sheafHom F F)
+  obtain ⟨t, ht, _⟩ := TopCat.Sheaf.existsUnique_gluing' (SH F)
     U ⊤ (fun a => homOfLE le_top) htop sf hcp
   refine ⟨fromTop t, fun a => ?_⟩
   rw [agreesOn_iff_toOver_eq]
@@ -204,8 +209,8 @@ private lemma isClosed_endSupport (φ : F ⟶ F) : IsClosed (endSupport φ) := b
 
 private lemma agreesOn_zero_compl_endSupport (φ : F ⟶ F) :
     AgreesOn φ 0 ⟨(endSupport φ)ᶜ, (isClosed_endSupport φ).isOpen_compl⟩ := by
-  let O : Opens (TopCat.of X) := ⟨(endSupport φ)ᶜ, (isClosed_endSupport φ).isOpen_compl⟩
-  have hex : ∀ x : (O : Set X), ∃ V : Opens (TopCat.of X), x.1 ∈ (V : Set X) ∧ AgreesOn φ 0 V := by
+  let O : Op X := ⟨(endSupport φ)ᶜ, (isClosed_endSupport φ).isOpen_compl⟩
+  have hex : ∀ x : (O : Set X), ∃ V : Op X, x.1 ∈ (V : Set X) ∧ AgreesOn φ 0 V := by
     intro ⟨x, hx⟩
     simp only [O, Opens.coe_mk, Set.mem_compl_iff, endSupport, Set.mem_ofPred_eq,
       not_forall, not_not] at hx
@@ -219,7 +224,7 @@ private lemma agreesOn_zero_compl_endSupport (φ : F ⟶ F) :
   · intro x
     exact agreesOn_mono inf_le_right (hV x)
 
-private lemma endSupport_subset_compl_of_agreesOn_zero {φ : F ⟶ F} {V : Opens (TopCat.of X)}
+private lemma endSupport_subset_compl_of_agreesOn_zero {φ : F ⟶ F} {V : Op X}
     (h : AgreesOn φ 0 V) : endSupport φ ⊆ (V : Set X)ᶜ := by
   intro x hx hxV
   exact hx V hxV h
@@ -231,12 +236,12 @@ section DirectionAB
 private lemma soft_imp_sep
     {X : Type} [TopologicalSpace X] [T2Space X] [ParacompactSpace X]
     (F : TopCat.Sheaf AddCommGrpCat.{0} (TopCat.of X))
-    (hsoft : IsSoft (CategoryTheory.sheafHom F F)) :
+    (hsoft : IsSoft (SH F)) :
     HasSeparationEndomorphisms F := by
   intro A B hA hB hAB
   obtain ⟨U₀set, V₀set, hU₀o, hV₀o, hAU₀, hBV₀, hdisj⟩ := normal_separation hA hB hAB
-  let U₀ : Opens (TopCat.of X) := ⟨U₀set, hU₀o⟩
-  let V₀ : Opens (TopCat.of X) := ⟨V₀set, hV₀o⟩
+  let U₀ : Op X := ⟨U₀set, hU₀o⟩
+  let V₀ : Op X := ⟨V₀set, hV₀o⟩
   have hinf : U₀ ⊓ V₀ = ⊥ := by
     ext x
     simp only [Opens.coe_inf, Opens.coe_bot, Set.mem_inter_iff, Set.mem_empty_iff_false,
@@ -244,59 +249,59 @@ private lemma soft_imp_sep
     intro hxU hxV
     exact Set.disjoint_left.mp hdisj hxU hxV
   have hcompat :
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : U₀ ⊓ V₀ ≤ U₀)).op
+      (SH F).1.map (homOfLE (inf_le_left : U₀ ⊓ V₀ ≤ U₀)).op
         (toOver U₀ (𝟙 F)) =
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : U₀ ⊓ V₀ ≤ V₀)).op
+      (SH F).1.map (homOfLE (inf_le_right : U₀ ⊓ V₀ ≤ V₀)).op
         (toOver V₀ 0) := by
-    have : Subsingleton ((CategoryTheory.sheafHom F F).1.obj (op (U₀ ⊓ V₀))) := by
+    have : Subsingleton ((SH F).1.obj (op (U₀ ⊓ V₀))) := by
       rw [hinf]
       exact subsingleton_sheafHom_bot
     exact Subsingleton.elim _ _
   obtain ⟨s, hs1, hs2⟩ := glue_two_sheafHom U₀ V₀ (toOver U₀ (𝟙 F)) (toOver V₀ 0) hcompat
-  have hABsub : A ∪ B ⊆ ((U₀ ⊔ V₀ : Opens (TopCat.of X)) : Set X) :=
+  have hABsub : A ∪ B ⊆ ((U₀ ⊔ V₀ : Op X) : Set X) :=
     Set.union_subset (hAU₀.trans Set.subset_union_left) (hBV₀.trans Set.subset_union_right)
   obtain ⟨t, W, hWU, hABW, htW⟩ := hsoft (A ∪ B) (hA.union hB) (U₀ ⊔ V₀) hABsub s
   refine ⟨fromTop t, W ⊓ U₀, W ⊓ V₀, ?_, ?_, ?_, ?_⟩
   · exact Set.subset_inter (Set.subset_union_left.trans hABW) hAU₀
   · exact Set.subset_inter (Set.subset_union_right.trans hABW) hBV₀
   · rw [agreesOn_iff_toOver_eq]
-    have h1 : (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : W ⊓ U₀ ≤ W)).op
-        ((CategoryTheory.sheafHom F F).1.map (homOfLE (le_top : W ≤ ⊤)).op t) =
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : W ⊓ U₀ ≤ W)).op
-        ((CategoryTheory.sheafHom F F).1.map (homOfLE hWU).op s) :=
+    have h1 : (SH F).1.map (homOfLE (inf_le_left : W ⊓ U₀ ≤ W)).op
+        ((SH F).1.map (homOfLE (le_top : W ≤ ⊤)).op t) =
+      (SH F).1.map (homOfLE (inf_le_left : W ⊓ U₀ ≤ W)).op
+        ((SH F).1.map (homOfLE hWU).op s) :=
       congrArg _ htW
-    have h2 : (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : W ⊓ U₀ ≤ U₀)).op
-        ((CategoryTheory.sheafHom F F).1.map (homOfLE (le_sup_left : U₀ ≤ U₀ ⊔ V₀)).op s) =
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : W ⊓ U₀ ≤ U₀)).op
+    have h2 : (SH F).1.map (homOfLE (inf_le_right : W ⊓ U₀ ≤ U₀)).op
+        ((SH F).1.map (homOfLE (le_sup_left : U₀ ≤ U₀ ⊔ V₀)).op s) =
+      (SH F).1.map (homOfLE (inf_le_right : W ⊓ U₀ ≤ U₀)).op
         (toOver U₀ (𝟙 F)) :=
       congrArg _ hs1
     rw [← toOver_fromTop t, sheafHom_map_toOver, sheafHom_map_toOver] at h1
     rw [sheafHom_map_toOver] at h2
     have h3 :
-        (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : W ⊓ U₀ ≤ W)).op
-          ((CategoryTheory.sheafHom F F).1.map (homOfLE hWU).op s) =
-        (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : W ⊓ U₀ ≤ U₀)).op
-          ((CategoryTheory.sheafHom F F).1.map (homOfLE (le_sup_left : U₀ ≤ U₀ ⊔ V₀)).op s) :=
+        (SH F).1.map (homOfLE (inf_le_left : W ⊓ U₀ ≤ W)).op
+          ((SH F).1.map (homOfLE hWU).op s) =
+        (SH F).1.map (homOfLE (inf_le_right : W ⊓ U₀ ≤ U₀)).op
+          ((SH F).1.map (homOfLE (le_sup_left : U₀ ≤ U₀ ⊔ V₀)).op s) :=
       sheafHom_ext fun _ _ => rfl
     exact h1.trans (h3.trans h2)
   · rw [agreesOn_iff_toOver_eq]
-    have h1 : (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : W ⊓ V₀ ≤ W)).op
-        ((CategoryTheory.sheafHom F F).1.map (homOfLE (le_top : W ≤ ⊤)).op t) =
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : W ⊓ V₀ ≤ W)).op
-        ((CategoryTheory.sheafHom F F).1.map (homOfLE hWU).op s) :=
+    have h1 : (SH F).1.map (homOfLE (inf_le_left : W ⊓ V₀ ≤ W)).op
+        ((SH F).1.map (homOfLE (le_top : W ≤ ⊤)).op t) =
+      (SH F).1.map (homOfLE (inf_le_left : W ⊓ V₀ ≤ W)).op
+        ((SH F).1.map (homOfLE hWU).op s) :=
       congrArg _ htW
-    have h2 : (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : W ⊓ V₀ ≤ V₀)).op
-        ((CategoryTheory.sheafHom F F).1.map (homOfLE (le_sup_right : V₀ ≤ U₀ ⊔ V₀)).op s) =
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : W ⊓ V₀ ≤ V₀)).op
+    have h2 : (SH F).1.map (homOfLE (inf_le_right : W ⊓ V₀ ≤ V₀)).op
+        ((SH F).1.map (homOfLE (le_sup_right : V₀ ≤ U₀ ⊔ V₀)).op s) =
+      (SH F).1.map (homOfLE (inf_le_right : W ⊓ V₀ ≤ V₀)).op
         (toOver V₀ 0) :=
       congrArg _ hs2
     rw [← toOver_fromTop t, sheafHom_map_toOver, sheafHom_map_toOver] at h1
     rw [sheafHom_map_toOver] at h2
     have h3 :
-        (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : W ⊓ V₀ ≤ W)).op
-          ((CategoryTheory.sheafHom F F).1.map (homOfLE hWU).op s) =
-        (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : W ⊓ V₀ ≤ V₀)).op
-          ((CategoryTheory.sheafHom F F).1.map (homOfLE (le_sup_right : V₀ ≤ U₀ ⊔ V₀)).op s) :=
+        (SH F).1.map (homOfLE (inf_le_left : W ⊓ V₀ ≤ W)).op
+          ((SH F).1.map (homOfLE hWU).op s) =
+        (SH F).1.map (homOfLE (inf_le_right : W ⊓ V₀ ≤ V₀)).op
+          ((SH F).1.map (homOfLE (le_sup_right : V₀ ≤ U₀ ⊔ V₀)).op s) :=
       sheafHom_ext fun _ _ => rfl
     exact h1.trans (h3.trans h2)
 
@@ -308,9 +313,9 @@ private lemma pou_imp_soft
     {X : Type} [TopologicalSpace X]
     (F : TopCat.Sheaf AddCommGrpCat.{0} (TopCat.of X))
     (hpou : HasPartitionsOfUnity F) :
-    IsSoft (CategoryTheory.sheafHom F F) := by
+    IsSoft (SH F) := by
   intro K hK U hKU s
-  let cov : Bool → Opens (TopCat.of X) := fun b =>
+  let cov : Bool → Op X := fun b =>
     if b then U else ⟨Kᶜ, hK.isOpen_compl⟩
   have hcov : (⋃ b : Bool, (cov b : Set X)) = Set.univ := by
     ext x
@@ -343,8 +348,8 @@ private lemma pou_imp_soft
         simp
       rw [← hbool]
       exact agreesOn_mono inf_le_right (agreesOn_trans hsub (hS x))
-  let V₁ : Opens (TopCat.of X) := ⟨(endSupport (f true))ᶜ, (isClosed_endSupport (f true)).isOpen_compl⟩
-  let V₂ : Opens (TopCat.of X) := ⟨(endSupport (f false))ᶜ, (isClosed_endSupport (f false)).isOpen_compl⟩
+  let V₁ : Op X := ⟨(endSupport (f true))ᶜ, (isClosed_endSupport (f true)).isOpen_compl⟩
+  let V₂ : Op X := ⟨(endSupport (f false))ᶜ, (isClosed_endSupport (f false)).isOpen_compl⟩
   have hUV₁ : U ⊔ V₁ = ⊤ := by
     ext x
     simp only [Opens.coe_sup, Opens.coe_top, Set.mem_union, Set.mem_univ, iff_true]
@@ -356,7 +361,7 @@ private lemma pou_imp_soft
     exact hsupp false hxS hx
   have hf1_zero_V₁ : AgreesOn (f true) 0 V₁ := agreesOn_zero_compl_endSupport (f true)
   have hf2_zero_V₂ : AgreesOn (f false) 0 V₂ := agreesOn_zero_compl_endSupport (f false)
-  let W : Opens (TopCat.of X) := U ⊓ V₂
+  let W : Op X := U ⊓ V₂
   have hf1_id_W : AgreesOn (f true) (𝟙 F) W := by
     have hf2W : AgreesOn (f false) 0 W := agreesOn_mono inf_le_right hf2_zero_V₂
     have h1 : AgreesOn (f true) (𝟙 F - f false) W := by
@@ -366,10 +371,10 @@ private lemma pou_imp_soft
     have h2 : AgreesOn (𝟙 F - f false) (𝟙 F - 0) W :=
       agreesOn_sub (agreesOn_refl (𝟙 F) W) hf2W
     simpa using agreesOn_trans h1 h2
-  let s₁ : (CategoryTheory.sheafHom F F).1.obj (op U) := toOver U (f true) ≫ s
+  let s₁ : (SH F).1.obj (op U) := toOver U (f true) ≫ s
   have hcompat :
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : U ⊓ V₁ ≤ U)).op s₁ =
-      (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_right : U ⊓ V₁ ≤ V₁)).op (toOver V₁ 0) := by
+      (SH F).1.map (homOfLE (inf_le_left : U ⊓ V₁ ≤ U)).op s₁ =
+      (SH F).1.map (homOfLE (inf_le_right : U ⊓ V₁ ≤ V₁)).op (toOver V₁ 0) := by
     apply sheafHom_ext
     intro V hV
     change (f true).hom.app (op V) ≫ s.hom.app (op (Over.mk (homOfLE (hV.trans inf_le_left)))) =
@@ -380,20 +385,20 @@ private lemma pou_imp_soft
     change (0 : F.1.obj (op V) ⟶ F.1.obj (op V)) ≫ _ = 0
     exact Limits.zero_comp
   obtain ⟨tUV, htU, _⟩ := glue_two_sheafHom U V₁ s₁ (toOver V₁ 0) hcompat
-  let t : (CategoryTheory.sheafHom F F).1.obj (op ⊤) :=
-    (CategoryTheory.sheafHom F F).1.map (eqToHom hUV₁.symm).op tUV
+  let t : (SH F).1.obj (op ⊤) :=
+    (SH F).1.map (eqToHom hUV₁.symm).op tUV
   refine ⟨t, W, inf_le_left, Set.subset_inter hKU hKV₂, ?_⟩
   apply sheafHom_ext
   intro V hVW
   have h1 :
-      ((CategoryTheory.sheafHom F F).1.map (homOfLE (le_top : W ≤ ⊤)).op t).hom.app
+      ((SH F).1.map (homOfLE (le_top : W ≤ ⊤)).op t).hom.app
         (op (Over.mk (homOfLE hVW))) =
-      ((CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : W ≤ U)).op s₁).hom.app
+      ((SH F).1.map (homOfLE (inf_le_left : W ≤ U)).op s₁).hom.app
         (op (Over.mk (homOfLE hVW))) := by
     have hcomp :
-        (CategoryTheory.sheafHom F F).1.map (homOfLE (le_top : W ≤ ⊤)).op t =
-        (CategoryTheory.sheafHom F F).1.map (homOfLE (inf_le_left : W ≤ U)).op
-          ((CategoryTheory.sheafHom F F).1.map (homOfLE (le_sup_left : U ≤ U ⊔ V₁)).op tUV) := by
+        (SH F).1.map (homOfLE (le_top : W ≤ ⊤)).op t =
+        (SH F).1.map (homOfLE (inf_le_left : W ≤ U)).op
+          ((SH F).1.map (homOfLE (le_sup_left : U ≤ U ⊔ V₁)).op tUV) := by
       dsimp [t]
       rw [← Functor.map_comp_apply, ← Functor.map_comp_apply]
       congr 2
@@ -424,7 +429,7 @@ private lemma prodOneSub_append {ι : Type} (η : ι → (F ⟶ F)) (L : List ι
       simp [prodOneSub, ih, Category.assoc]
 
 private lemma prodOneSub_agreesOn_zero_of_mem {ι : Type} (η : ι → (F ⟶ F))
-    {N : Opens (TopCat.of X)} {L : List ι} {a : ι}
+    {N : Op X} {L : List ι} {a : ι}
     (ha : a ∈ L) (hη : AgreesOn (η a) (𝟙 F) N) :
     AgreesOn (prodOneSub η L) 0 N := by
   induction L with
@@ -443,7 +448,7 @@ private lemma prodOneSub_agreesOn_zero_of_mem {ι : Type} (η : ι → (F ⟶ F)
         simpa using h2
 
 private lemma prodOneSub_agreesOn_of_pairwise {ι : Type} [LinearOrder ι]
-    (η : ι → (F ⟶ F)) (N : Opens (TopCat.of X)) :
+    (η : ι → (F ⟶ F)) (N : Op X) :
     ∀ (n : ℕ) (L₁ L₂ : List ι), L₁.length + L₂.length ≤ n →
       L₁.Pairwise (· < ·) → L₂.Pairwise (· < ·) →
       (∀ j ∈ L₁, j ∉ L₂ → AgreesOn (η j) 0 N) →
@@ -669,12 +674,12 @@ private lemma sep_imp_pou_linearOrder
     {X : Type} [TopologicalSpace X] [T2Space X] [ParacompactSpace X]
     (F : TopCat.Sheaf AddCommGrpCat.{0} (TopCat.of X))
     (hsep : HasSeparationEndomorphisms F)
-    (ι : Type) [LinearOrder ι] (U : ι → Opens (TopCat.of X))
+    (ι : Type) [LinearOrder ι] (U : ι → Op X)
     (hUcov : (⋃ i, (U i : Set X)) = Set.univ) :
     ∃ (f : ι → (F ⟶ F)),
       (∀ i, endSupport (f i) ⊆ (U i : Set X)) ∧
       LocallyFinite (fun i => endSupport (f i)) ∧
-      ∀ x : X, ∃ (W : Opens (TopCat.of X)) (S : Finset ι),
+      ∀ x : X, ∃ (W : Op X) (S : Finset ι),
         x ∈ (W : Set X) ∧
         (∀ i, i ∉ S → AgreesOn (f i) 0 W) ∧
         AgreesOn (∑ i ∈ S, f i) (𝟙 F) W := by
@@ -685,14 +690,14 @@ private lemma sep_imp_pou_linearOrder
   have hV₁fin : LocallyFinite V₁ := hVfin.subset fun i => subset_closure.trans (hV₁sub i)
   obtain ⟨W, hWcov, hWopen, hWsub⟩ :=
     exists_iUnion_eq_closure_subset hV₁open hV₁fin.point_finite hV₁cov
-  have hex_eta : ∀ i : ι, ∃ (η : F ⟶ F) (P Q : Opens (TopCat.of X)),
+  have hex_eta : ∀ i : ι, ∃ (η : F ⟶ F) (P Q : Op X),
       closure (W i) ⊆ (P : Set X) ∧ (V₁ i)ᶜ ⊆ (Q : Set X) ∧
       AgreesOn η (𝟙 F) P ∧ AgreesOn η 0 Q := by
     intro i
     exact hsep (closure (W i)) (V₁ i)ᶜ isClosed_closure (hV₁open i).isClosed_compl
       (Set.disjoint_compl_right_iff_subset.mpr (hWsub i))
   choose η P Q hWP hVQ hηP hηQ using hex_eta
-  have hex_nbhd : ∀ x : X, ∃ (N : Opens (TopCat.of X)) (S : Finset ι),
+  have hex_nbhd : ∀ x : X, ∃ (N : Op X) (S : Finset ι),
       x ∈ (N : Set X) ∧ ∀ j : ι, j ∉ S → Disjoint (V j) (N : Set X) := by
     intro x
     obtain ⟨t, ht, hfin⟩ := hVfin x
@@ -771,7 +776,7 @@ private lemma sep_imp_pou_linearOrder
   have hxW_exists : x ∈ ⋃ i, W i := hWcov.symm ▸ Set.mem_univ x
   rw [Set.mem_iUnion] at hxW_exists
   obtain ⟨i₀, hxi₀⟩ := hxW_exists
-  let M : Opens (TopCat.of X) := N x ⊓ P i₀
+  let M : Op X := N x ⊓ P i₀
   have hxM : x ∈ (M : Set X) := ⟨hxN x, hWP i₀ (subset_closure hxi₀)⟩
   have hi₀S : i₀ ∈ S x := by
     by_contra hnot

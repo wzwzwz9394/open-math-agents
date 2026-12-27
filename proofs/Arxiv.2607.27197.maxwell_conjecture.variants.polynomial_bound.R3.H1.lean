@@ -30,35 +30,6 @@ lemma grad_zero {V : E → ℝ} {x} :
   rw [← toDual_gradient]
   exact (toDual ℝ _).map_eq_zero_iff.symm
 
-lemma hessian_iff (V : E → ℝ) (x : E) :
-    HasNondegenerateHessianAt V x ↔ (fderiv ℝ (fderiv ℝ V) x).IsInvertible := by
-  let L := fderiv ℝ (fderiv ℝ V) x
-  change (∀ v : E, v ≠ 0 → ∃ w, iteratedFDeriv ℝ 2 V x ![v,w] ≠ 0) ↔ L.IsInvertible
-  simp only [iteratedFDeriv_two_apply, Matrix.cons_val_zero, Matrix.cons_val_one]
-  change (∀ v : E, v ≠ 0 → ∃ w, L v w ≠ 0) ↔ L.IsInvertible
-  constructor
-  · intro h
-    have hk : L.ker = ⊥ := by
-      apply LinearMap.ker_eq_bot'.mpr
-      intro v hv
-      by_contra hn
-      obtain ⟨w, hw⟩ := h v hn
-      change L v = 0 at hv
-      exact hw (by rw [hv]; rfl)
-    have hdim : Module.finrank ℝ E = Module.finrank ℝ Dual :=
-      (toDual ℝ E).toLinearEquiv.finrank_eq
-    have hr : L.range = ⊤ := LinearMap.range_eq_top.mpr
-      ((LinearMap.injective_iff_surjective_of_finrank_eq_finrank hdim).mp (LinearMap.ker_eq_bot.mp hk))
-    exact ⟨ContinuousLinearEquiv.ofBijective L hk hr, rfl⟩
-  · rintro ⟨A,hA⟩ v hv
-    by_contra! h
-    apply hv
-    apply A.injective
-    rw [map_zero]
-    change (A : E →L[ℝ] Dual) v = 0
-    rw [hA]
-    ext w
-    exact h w
 lemma dist_derivative (a x : E) (h : x ≠ a) :
     HasFDerivAt (fun y => dist y a) ((dist x a)⁻¹ • innerSL ℝ (x-a)) x := by
   have hn := norm_ne_zero_iff.mpr (sub_ne_zero.mpr h)
@@ -134,23 +105,15 @@ lemma hessian_iff_inj {n : ℕ} (q : Fin n → ℝ) (a : Fin n → E) {x : E}
     exact deriv_force q a hy
   have hd := (innerSL ℝ (E := E)).hasFDerivAt.comp x
     ((force_smooth q a hx).differentiableAt one_ne_zero).hasFDerivAt.neg
-  rw [hessian_iff, hh.fderiv_eq]
-  change (fderiv ℝ (innerSL ℝ (E := E) ∘ (-force q a)) x).IsInvertible ↔ _
-  rw [hd.fderiv]
-  let L := fderiv ℝ (force q a) x
-  constructor
-  · rintro ⟨A, hA⟩ v w h
-    apply A.injective
-    change (A : E →L[ℝ] (E →L[ℝ] ℝ)) v = (A : E →L[ℝ] (E →L[ℝ] ℝ)) w
-    rw [hA]
-    simp only [ContinuousLinearMap.comp_apply, neg_apply, h]
-  · intro h
-    have hsur := (LinearMap.injective_iff_surjective_of_finrank_eq_finrank
-      (f := L.toLinearMap) rfl).mp h
-    let B := ContinuousLinearEquiv.ofBijective L (LinearMap.ker_eq_bot.mpr h)
-      (LinearMap.range_eq_top.mpr hsur)
-    refine ⟨(B.trans (ContinuousLinearEquiv.neg ℝ)).trans (toDual ℝ E).toContinuousLinearEquiv, ?_⟩
-    rfl
+  change (∀ v : E, v ≠ 0 → ∃ w, iteratedFDeriv ℝ 2 (potential q a) x ![v,w] ≠ 0) ↔ _
+  simp only [iteratedFDeriv_two_apply, Matrix.cons_val_zero, Matrix.cons_val_one]
+  rw [hh.fderiv_eq]
+  change (∀ v : E, v ≠ 0 → ∃ w, fderiv ℝ (innerSL ℝ (E := E) ∘ (-force q a)) x v w ≠ 0) ↔ _
+  rw [hd.fderiv, injective_iff_map_eq_zero]
+  refine forall_congr' fun v => ⟨fun h hv => by_contra fun h0 => ?_, fun h hv =>
+    ⟨-fderiv ℝ (force q a) x v, (inner_self_ne_zero (𝕜 := ℝ)).2 (neg_ne_zero.2 fun h' => hv (h h'))⟩⟩
+  obtain ⟨w, hw⟩ := h h0
+  simp [hv] at hw
 
 
 end OMA.MaxwellTransfer

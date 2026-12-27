@@ -1,5 +1,8 @@
 import OMAStatements.S_oeis_a235879
 
+/-! The row-transfer counting framework is from @jleguina, PR #29537. -/
+
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/19555dc63ab3656539900ad4586e8c1b3a56d035/proofs/oeis-a235882.lean (row transfer and palette counts)
 namespace OMA.S_oeis_a235879
 
 open PowerSeries Finset
@@ -10,371 +13,182 @@ open PowerSeries Finset
 abbrev Row := Fin 4 → Fin 3
 
 /-- The window condition on the 2 X 2 block with top row (p, q) and bottom row (r, s). -/
-def P (p q r s : Fin 3) : Prop :=
+def blockOK (p q r s : Fin 3) : Prop :=
   medEq (p).val (q).val (r).val (s).val = true
 
-instance (p q r s : Fin 3) : Decidable (P p q r s) := by unfold P; infer_instance
+instance (p q r s : Fin 3) : Decidable (blockOK p q r s) := by unfold blockOK; infer_instance
 
-/-- Row s may follow row r: every block between them satisfies P. -/
-def rowOK (r s : Fin 4 → Fin 3) : Prop :=
-  ∀ j j' : Fin 4, j'.val = j.val + 1 → P (r j) (r j') (s j) (s j')
+/-- Row s may follow row r: every block between them satisfies blockOK. -/
+def follows (r s : Fin 4 → Fin 3) : Prop :=
+  ∀ j j' : Fin 4, j'.val = j.val + 1 → blockOK (r j) (r j') (s j) (s j')
 
-instance : DecidableRel rowOK := fun r s => by unfold rowOK; infer_instance
+instance : DecidableRel follows := fun r s => by unfold follows; infer_instance
 
 /-- Consecutive rows allowed. -/
-def Valid {m : ℕ} (x : Fin m → Fin 4 → Fin 3) : Prop :=
-  ∀ i i' : Fin m, i'.val = i.val + 1 → rowOK (x i) (x i')
+def valid {m : ℕ} (x : Fin m → Fin 4 → Fin 3) : Prop :=
+  ∀ i i' : Fin m, i'.val = i.val + 1 → follows (x i) (x i')
 
-instance {m : ℕ} : DecidablePred (@Valid m) := fun x => by unfold Valid; infer_instance
+instance {m : ℕ} : DecidablePred (@valid m) := fun x => by unfold valid; infer_instance
 
 /-- The number of valid arrays with n + 1 rows. -/
-def cnt (n : ℕ) : ℕ :=
-  ((univ : Finset (Fin (n + 1) → Fin 4 → Fin 3)).filter Valid).card
-
-lemma a_eq (n : ℕ) : a n = cnt n := by
-  unfold a cnt
-  exact congrArg Finset.card (Finset.filter_congr (fun x _ => Iff.rfl))
-
-/-- W(n, r): valid arrays with n + 1 rows whose first row is r. -/
-def W (n : ℕ) (r : Fin 4 → Fin 3) : ℕ :=
-  ((univ : Finset (Fin (n + 1) → Fin 4 → Fin 3)).filter (fun x => Valid x ∧ x 0 = r)).card
+def ways (n : ℕ) (r : Row) : ℕ :=
+  ∑ y : Fin n → Row, if valid (Fin.cons r y) then 1 else 0
 
 lemma valid_cons {n : ℕ} (r : Row) (g : Fin (n + 1) → Row) :
-    Valid (Fin.cons r g : Fin (n + 2) → Row) ↔ rowOK r (g 0) ∧ Valid g := by
-  constructor
-  · intro h
-    refine ⟨?_, ?_⟩
-    · have := h 0 1 (by simp)
-      simpa using this
-    · intro i j hij
-      have := h i.succ j.succ (by simp [hij])
-      simpa using this
-  · rintro ⟨h0, hg⟩ i j hij
-    induction i using Fin.cases with
-    | zero =>
-      induction j using Fin.cases with
-      | zero => simp at hij
-      | succ j =>
-        have hj : j = 0 := by ext; simp at hij; omega
-        subst hj
-        simpa using h0
-    | succ i =>
-      induction j using Fin.cases with
-      | zero => simp at hij
-      | succ j =>
-        simp only [Fin.cons_succ]
-        exact hg i j (by simp at hij; omega)
+    valid (Fin.cons r g : Fin (n + 2) → Row) ↔ follows r (g 0) ∧ valid g := by
+  simp [valid,Fin.forall_fin_succ (n := n+1),Fin.val_eq_zero_iff]
 
-lemma cnt_sum (n : ℕ) : cnt n = ∑ r : Row, W n r := by
-  unfold cnt W
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun f => f 0) (t := univ) (by simp)]
-  refine Finset.sum_congr rfl (fun r _ => ?_)
-  congr 1
-  ext f
-  simp
-
-lemma W_zero (r : Row) : W 0 r = 1 := by
-  unfold W
-  rw [Finset.card_eq_one]
-  refine ⟨fun _ => r, ?_⟩
-  ext f
-  simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-  constructor
-  · rintro ⟨_, hf⟩
-    funext i
-    rw [Fin.fin_one_eq_zero i, hf]
-  · rintro rfl
-    refine ⟨?_, rfl⟩
-    intro i j hij
-    have := j.isLt
-    omega
-
-/-- Prepending the row r. -/
-def consEmb (n : ℕ) (r : Row) : (Fin (n + 1) → Row) ↪ (Fin (n + 2) → Row) where
-  toFun g := Fin.cons r g
-  inj' g g' h := by
-    funext i
-    have := congrFun h i.succ
-    simpa using this
-
-lemma consEmb_apply (n : ℕ) (r : Row) (g : Fin (n + 1) → Row) :
-    consEmb n r g = Fin.cons r g := rfl
-
-lemma W_succ (n : ℕ) (r : Row) :
-    W (n + 1) r = ∑ s : Row, if rowOK r s then W n s else 0 := by
-  have e : ((univ : Finset (Fin (n + 2) → Row)).filter (fun f => Valid f ∧ f 0 = r)) =
-      (((univ : Finset (Fin (n + 1) → Row)).filter (fun g => rowOK r (g 0) ∧ Valid g)).map
-        (consEmb n r)) := by
-    ext f
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map, consEmb_apply]
-    constructor
-    · rintro ⟨hv, h0⟩
-      refine ⟨Fin.tail f, ?_, ?_⟩
-      · have hf : f = Fin.cons r (Fin.tail f) := by
-          rw [← h0]; exact (Fin.cons_self_tail f).symm
-        rw [hf, valid_cons] at hv
-        exact hv
-      · rw [← h0]; exact Fin.cons_self_tail f
-    · rintro ⟨g, hg, rfl⟩
-      exact ⟨(valid_cons r g).2 hg, by simp⟩
-  unfold W
-  rw [e, Finset.card_map]
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun g => g 0) (t := univ) (by simp)]
-  refine Finset.sum_congr rfl (fun s _ => ?_)
-  split_ifs with hrs
-  · congr 1
-    ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    constructor
-    · rintro ⟨⟨_, hg⟩, h0⟩
-      exact ⟨hg, h0⟩
-    · rintro ⟨hg, h0⟩
-      exact ⟨⟨h0 ▸ hrs, hg⟩, h0⟩
-  · rw [Finset.card_eq_zero]
-    ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    rintro ⟨⟨hok, _⟩, h0⟩
-    exact hrs (h0 ▸ hok)
-
-lemma sum_cons {m : ℕ} (f : (Fin (m + 1) → Fin 3) → ℕ) :
-    ∑ s : Fin (m + 1) → Fin 3, f s = ∑ x : Fin 3, ∑ t : Fin m → Fin 3, f (Fin.cons x t) := by
-  rw [← Fintype.sum_prod_type']
-  exact Fintype.sum_equiv (Fin.consEquiv fun _ => Fin 3).symm _ _
-    (fun s => by simp [Fin.consEquiv, Fin.cons_self_tail])
-
-lemma sum_row (f : Row → ℕ) :
-    ∑ s : Row, f s = ∑ x0 : Fin 3, ∑ x1 : Fin 3, ∑ x2 : Fin 3, ∑ x3 : Fin 3, f ![x0, x1, x2, x3] := by
-  rw [sum_cons]
-  refine Finset.sum_congr rfl (fun x0 _ => ?_)
-  rw [sum_cons]
-  refine Finset.sum_congr rfl (fun x1 _ => ?_)
-  rw [sum_cons]
-  refine Finset.sum_congr rfl (fun x2 _ => ?_)
-  rw [sum_cons]
-  refine Finset.sum_congr rfl (fun x3 _ => ?_)
-  rw [Fintype.sum_unique]
-  exact congrArg f (by funext j; fin_cases j <;> rfl)
-
-lemma row_eta (r : Row) : r = ![r 0, r 1, r 2, r 3] := by
-  funext j
-  fin_cases j <;> rfl
-
-lemma rowOK_iff (r s : Row) : rowOK r s ↔ P (r 0) (r 1) (s 0) (s 1) ∧ P (r 1) (r 2) (s 1) (s 2) ∧ P (r 2) (r 3) (s 2) (s 3) := by
-  constructor
-  · intro h
-    exact ⟨h 0 1 rfl, h 1 2 rfl, h 2 3 rfl⟩
-  · rintro ⟨h0, h1, h2⟩ j j' hj
-    rcases j with ⟨j, hj0⟩
-    rcases j' with ⟨j', hj1⟩
-    simp only at hj
-    subst hj
-    have hjw : j < 3 := by omega
-    interval_cases j
-    · exact h0
-    · exact h1
-    · exact h2
-
-/-- One step of the transfer, the rows below r enumerated entry by entry. -/
-def T (g : Row → ℕ) (r : Row) : ℕ :=
-  ∑ x0 : Fin 3, ∑ x1 : Fin 3, if P (r 0) (r 1) x0 x1 then ∑ x2 : Fin 3, if P (r 1) (r 2) x1 x2 then ∑ x3 : Fin 3, if P (r 2) (r 3) x2 x3 then g ![x0, x1, x2, x3] else 0 else 0 else 0
-
-lemma T_eq (g : Row → ℕ) (r : Row) :
-    T g r = ∑ s, if rowOK r s then g s else 0 := by
-  rw [sum_row]
-  unfold T
-  simp only [rowOK_iff, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-    Matrix.cons_val_three, Matrix.cons_val_four, Matrix.cons_val_succ, Matrix.head_cons,
-    Matrix.tail_cons, ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero]
-
-lemma W_succT (n : ℕ) (r : Row) : W (n + 1) r = T (W n) r := by
-  rw [W_succ, T_eq]
-
-/-- The index of a row in the tables. -/
-def idx (r : Row) : ℕ := 27 * (r 0).val + 9 * (r 1).val + 3 * (r 2).val + (r 3).val
-
-/-- W(1, r), by the index of r. -/
-def L1 : List ℕ := [3, 2, 2, 2, 2, 1, 2, 1, 2, 2, 2, 1, 2, 2, 1, 1, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 2, 2, 2, 1, 2,
-    2, 1, 1, 1, 1, 2, 2, 1, 2, 3, 2, 1, 2, 2, 1, 1, 1, 1, 2, 2, 1, 2, 2, 2, 1, 2, 1, 1, 1, 2,
-    1, 2, 1, 1, 1, 1, 2, 2, 1, 2, 2, 2, 1, 2, 1, 2, 2, 2, 2, 3]
-
-def t1 (r : Row) : ℕ := L1.getD (idx r) 0
-
-/-- W(2, r), by the index of r. -/
-def L2 : List ℕ := [9, 4, 4, 4, 4, 1, 4, 1, 4, 4, 4, 1, 4, 4, 1, 1, 1, 1, 4, 1, 4, 1, 1, 1, 4, 1, 4, 4, 4, 1, 4,
-    4, 1, 1, 1, 1, 4, 4, 1, 4, 9, 4, 1, 4, 4, 1, 1, 1, 1, 4, 4, 1, 4, 4, 4, 1, 4, 1, 1, 1, 4,
-    1, 4, 1, 1, 1, 1, 4, 4, 1, 4, 4, 4, 1, 4, 1, 4, 4, 4, 4, 9]
-
-def t2 (r : Row) : ℕ := L2.getD (idx r) 0
-
-/-- W(3, r), by the index of r. -/
-def L3 : List ℕ := [27, 8, 8, 8, 8, 1, 8, 1, 8, 8, 8, 1, 8, 8, 1, 1, 1, 1, 8, 1, 8, 1, 1, 1, 8, 1, 8, 8, 8, 1, 8,
-    8, 1, 1, 1, 1, 8, 8, 1, 8, 27, 8, 1, 8, 8, 1, 1, 1, 1, 8, 8, 1, 8, 8, 8, 1, 8, 1, 1, 1, 8,
-    1, 8, 1, 1, 1, 1, 8, 8, 1, 8, 8, 8, 1, 8, 1, 8, 8, 8, 8, 27]
-
-def t3 (r : Row) : ℕ := L3.getD (idx r) 0
-
-def t0 (_ : Row) : ℕ := 1
-
-lemma W0f : W 0 = t0 := by
-  funext r
-  rw [W_zero]
+lemma count (n : ℕ) : a n = ∑ r : Row, ways n r := by
+  rw [a,card_filter,← (Fin.consEquiv fun _ => Row).sum_comp,Fintype.sum_prod_type]
   rfl
 
-lemma check1 : ∀ x0 x1 x2 x3 : Fin 3, T t0 ![x0, x1, x2, x3] = t1 ![x0, x1, x2, x3] := by
-  decide +kernel
+lemma ways_zero (r : Row) : ways 0 r = 1 := by
+  simp [ways, valid]
 
-lemma W1f : W 1 = t1 := by
-  funext r
-  rw [W_succT, W0f, row_eta r]
-  exact check1 (r 0) (r 1) (r 2) (r 3)
+lemma ways_succ (n : ℕ) (r : Row) :
+    ways (n + 1) r = ∑ s : Row, if follows r s then ways n s else 0 := by
+  unfold ways
+  rw [← (Fin.consEquiv (fun _ : Fin (n + 1) => Row)).sum_comp, Fintype.sum_prod_type]
+  refine sum_congr rfl fun s _ => ?_
+  change (∑ y : Fin n → Row, if valid (Fin.cons r (Fin.cons s y)) then 1 else 0) = _
+  simp only [valid_cons, Fin.cons_zero]
+  by_cases hr : follows r s <;> simp [hr]
 
-lemma check2 : ∀ x0 x1 x2 x3 : Fin 3, T t1 ![x0, x1, x2, x3] = t2 ![x0, x1, x2, x3] := by
-  decide +kernel
+private def edge (x y : Fin 3) : Finset (Fin 3) := if x = y then ∅ else {x,y}
 
-lemma W2f : W 2 = t2 := by
-  funext r
-  rw [W_succT, W1f, row_eta r]
-  exact check2 (r 0) (r 1) (r 2) (r 3)
+private theorem block_iff : ∀ p q r s, blockOK p q r s ↔ edge p r = edge q s := by decide
 
-lemma check3 : ∀ x0 x1 x2 x3 : Fin 3, T t2 ![x0, x1, x2, x3] = t3 ![x0, x1, x2, x3] := by
-  decide +kernel
+private theorem follows_iff (r s : Row) : follows r s ↔
+    ∀ j, edge (r j) (s j) = edge (r 0) (s 0) := by
+  constructor
+  · intro h j
+    induction j using Fin.induction with
+    | zero => rfl
+    | succ i ih => exact ((block_iff _ _ _ _).1 (h i.castSucc i.succ rfl)).symm.trans ih
+  · intro h j j' _
+    exact (block_iff _ _ _ _).2 ((h j).trans (h j').symm)
 
-lemma W3f : W 3 = t3 := by
-  funext r
-  rw [W_succT, W2f, row_eta r]
-  exact check3 (r 0) (r 1) (r 2) (r 3)
+private def palette (r : Row) : Finset (Fin 3) := univ.image r
+private def allowed (p : Fin 3) (s : Finset (Fin 3)) : Finset (Fin 3) :=
+  univ.filter fun t => ∀ x ∈ s, t = p ∨ x = p ∨ x = t
+private def exchange (r : Row) (t : Fin 3) : Row := Equiv.swap (r 0) t ∘ r
+private def nextRows (r : Row) : Finset Row := univ.filter (follows r)
+private def choices (k : ℕ) := if k = 1 then 3 else if k = 2 then 2 else 1
+private def degree (r : Row) := choices (palette r).card
 
-lemma check_rel : ∀ x0 x1 x2 x3 : Fin 3, t3 ![x0, x1, x2, x3] + 11 * t1 ![x0, x1, x2, x3] = 6 * t2 ![x0, x1, x2, x3] + 6 * t0 ![x0, x1, x2, x3] := by
-  decide +kernel
+private theorem edge_eq : ∀ x y p t : Fin 3, edge x y = edge p t ↔
+    (t = p ∨ x = p ∨ x = t) ∧ Equiv.swap p t x = y := by decide
 
-/-- The per-row relation: the g.f. denominator annihilates W(k + 0), ..., W(k + 3). -/
-lemma W_rec (k : ℕ) : ∀ r : Row, W (k + 3) r + 11 * W (k + 1) r = 6 * W (k + 2) r + 6 * W (k + 0) r := by
-  induction k with
-  | zero =>
-    intro r
-    simp only [Nat.zero_add, W0f, W1f, W2f, W3f]
-    rw [row_eta r]
-    exact check_rel (r 0) (r 1) (r 2) (r 3)
-  | succ k ih =>
-    intro r
-    rw [show k + 1 + 0 = (k + 0) + 1 from rfl, show k + 1 + 1 = (k + 1) + 1 from rfl, show k + 1 + 2 = (k + 2) + 1 from rfl, show k + 1 + 3 = (k + 3) + 1 from rfl]
-    rw [W_succ (k + 0), W_succ (k + 1), W_succ (k + 2), W_succ (k + 3)]
-    simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl (fun s _ => ?_)
-    split_ifs
-    · exact ih s
-    · simp
+private theorem nextRows_eq (r : Row) :
+    nextRows r = (allowed (r 0) (palette r)).image (exchange r) := by
+  ext s
+  simp only [nextRows, mem_filter, mem_univ, true_and, follows_iff, edge_eq, mem_image,
+    allowed, palette, forall_and]
+  constructor
+  · rintro ⟨h,g⟩
+    exact ⟨s 0,by rintro x ⟨j,rfl⟩; exact h j,funext g⟩
+  · rintro ⟨t,h,rfl⟩
+    simpa [exchange] using h
 
-lemma cnt_rec (k : ℕ) : cnt (k + 3)  + 11 * cnt (k + 1)  = 6 * cnt (k + 2)  + 6 * cnt (k + 0)  := by
-  simp only [cnt_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-  exact Finset.sum_congr rfl (fun r _ => W_rec k r)
+private theorem nextRows_card (r : Row) : (nextRows r).card = degree r := by
+  have size : ∀ (p : Fin 3) (s : Finset (Fin 3)), p ∈ s →
+      (allowed p s).card = choices s.card := by decide
+  rw [nextRows_eq, card_image_of_injective]
+  · exact size _ _ (mem_image_of_mem r (mem_univ 0))
+  · intro t u h
+    simpa [exchange] using congrFun h 0
 
-lemma sum_tab (t : Row → ℕ) : ∑ r : Row, t r = ∑ x0 : Fin 3, ∑ x1 : Fin 3, ∑ x2 : Fin 3, ∑ x3 : Fin 3, t ![x0, x1, x2, x3] := sum_row t
+private theorem colors_card_eq {r s : Row} (h : follows r s) :
+    (palette s).card = (palette r).card := by
+  have hs : s ∈ nextRows r := mem_filter.2 ⟨mem_univ _, h⟩
+  rw [nextRows_eq] at hs
+  obtain ⟨v, _, rfl⟩ := mem_image.1 hs
+  unfold palette exchange
+  rw [← image_image, card_image_of_injective _ (Equiv.swap _ _).injective]
 
-lemma cnt0 : cnt 0 = 81 := by
-  rw [cnt_sum, W0f, sum_tab]
-  decide +kernel
+private theorem ways_eq (n : ℕ) (r : Row) : ways n r = degree r ^ n := by
+  induction n generalizing r with
+  | zero => simp [ways_zero]
+  | succ n ih =>
+    rw [ways_succ, ← sum_filter]
+    calc
+      _ = ∑ s ∈ nextRows r, degree r ^ n := by
+        apply sum_congr rfl
+        intro s hs
+        have h := colors_card_eq (mem_filter.1 hs).2
+        simpa only [degree, h] using ih s
+      _ = _ := by rw [sum_const, smul_eq_mul, nextRows_card, pow_succ, Nat.mul_comm]
 
-lemma cnt1 : cnt 1 = 129 := by
-  rw [cnt_sum, W1f, sum_tab]
-  decide +kernel
+private def countPalette (s : Finset (Fin 3)) : ℕ :=
+  ((univ : Finset Row).filter (fun r => palette r = s)).card
 
-lemma cnt2 : cnt 2 = 231 := by
-  rw [cnt_sum, W2f, sum_tab]
-  decide +kernel
+private theorem count_subsets (s : Finset (Fin 3)) :
+    ∑ t ∈ s.powerset, countPalette t = s.card ^ 4 := by
+  let R : Finset Row := Fintype.piFinset fun _ => s
+  have h (r : Row) : r ∈ R ↔ palette r ⊆ s := by simp [R,palette,image_subset_iff]
+  have c : R.card = s.card ^ 4 := by simp [R,Fintype.card_piFinset]
+  rw [← c,card_eq_sum_card_fiberwise (f := palette) (t := s.powerset)
+    (fun r hr => mem_powerset.mpr ((h r).mp hr))]
+  refine sum_congr rfl fun t ht => ?_
+  unfold countPalette
+  congr 1
+  ext r
+  simp only [mem_filter,h,mem_univ,true_and]
+  exact (and_iff_right_of_imp (fun e => e.symm ▸ mem_powerset.mp ht)).symm
 
-lemma cnt3 : cnt 3 = 453 := by
-  rw [cnt_sum, W3f, sum_tab]
-  decide +kernel
+private def surjCounts : ℕ → ℕ
+  | 1 => 1
+  | 2 => 14
+  | 3 => 36
+  | _ => 0
 
-lemma a_cast (n : ℕ) : (a n : ℚ) = (cnt n : ℚ) := by
-  rw [a_eq]
+private theorem sum_surj : ∀ s : Finset (Fin 3),
+    ∑ t ∈ s.powerset, surjCounts t.card = s.card ^ 4 := by decide
 
-lemma a_rec (k : ℕ) : (a (k + 3) : ℚ) + 11 * (a (k + 1) : ℚ) = 6 * (a (k + 2) : ℚ) + 6 * (a (k + 0) : ℚ) := by
-  simp only [a_cast]
-  have h : cnt (k + 3) + 11 * cnt (k + 1) = 6 * cnt (k + 2) + 6 * cnt (k + 0) := by simpa only [Nat.add_assoc, Nat.reduceAdd] using cnt_rec (k + 0)
-  have h' : ((cnt (k + 3) : ℕ) : ℚ) + 11 * ((cnt (k + 1) : ℕ) : ℚ) = 6 * ((cnt (k + 2) : ℕ) : ℚ) + 6 * ((cnt (k + 0) : ℕ) : ℚ) := by exact_mod_cast h
-  linear_combination h'
+private theorem countPalette_eq (s : Finset (Fin 3)) : countPalette s = surjCounts s.card := by
+  induction s using Finset.strongInductionOn with
+  | _ s ih =>
+    have h : ∑ t ∈ s.powerset.erase s, countPalette t =
+        ∑ t ∈ s.powerset.erase s, surjCounts t.card := by
+      apply sum_congr rfl
+      intro t ht
+      exact ih t (ssubset_of_subset_of_ne (mem_powerset.1 (mem_erase.1 ht).2) (mem_erase.1 ht).1)
+    have hs := mem_powerset_self s
+    have h₁ := (sum_erase_add _ countPalette hs).trans (count_subsets s)
+    have h₂ := (sum_erase_add _ (fun t => surjCounts t.card) hs).trans (sum_surj s)
+    omega
 
-lemma a1 : (a 1 : ℚ) = 129 := by
-  rw [a_cast, cnt1]
-  norm_num
-
-lemma a2 : (a 2 : ℚ) = 231 := by
-  rw [a_cast, cnt2]
-  norm_num
-
-lemma a3 : (a 3 : ℚ) = 453 := by
-  rw [a_cast, cnt3]
-  norm_num
-
-/-- The g.f. as stated. -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-    ((1 - X) * (1 - 2 * X) * (1 - 3 * X)) =
-      3 * X * (43 - 181 * X + 162 * X ^ 2) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * ((1 - X) * (1 - 2 * X) * (1 - 3 * X)) = A - C (6 : ℚ) * (A * X ^ 1) + C (11 : ℚ) * (A * X ^ 2) - C (6 : ℚ) * (A * X ^ 3) := by
-    rw [show (C (6 : ℚ) : ℚ⟦X⟧) = 6 from map_ofNat C 6, show (C (11 : ℚ) : ℚ⟦X⟧) = 11 from map_ofNat C 11]
-    ring
-  have e2 : (3 * X * (43 - 181 * X + 162 * X ^ 2) : ℚ⟦X⟧) = C (129 : ℚ) * X ^ 1 - C (543 : ℚ) * X ^ 2 + C (486 : ℚ) * X ^ 3 := by
-    rw [show (C (129 : ℚ) : ℚ⟦X⟧) = 129 from map_ofNat C 129, show (C (486 : ℚ) : ℚ⟦X⟧) = 486 from map_ofNat C 486, show (C (543 : ℚ) : ℚ⟦X⟧) = 543 from map_ofNat C 543]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_X_pow, coeff_C, hA,
-    coeff_mk]
-  rcases Nat.lt_or_ge n 4 with hn | hn
-  · interval_cases n <;> norm_num only [a1, a2, a3, if_true, if_false]
-  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 4 := ⟨n - 4, by omega⟩
-    have h' := (show (a (k + 4) : ℚ) + 11 * (a (k + 2) : ℚ) = 6 * (a (k + 3) : ℚ) + 6 * (a (k + 1) : ℚ) by simpa only [Nat.add_assoc, Nat.reduceAdd] using a_rec (k + 1))
-    simp only [show k + 4 - 1 = k + 3 by omega, show k + 4 - 2 = k + 2 by omega, show k + 4 - 3 = k + 1 by omega, show ¬ (k + 4 = 0) by omega, show ¬ (k + 3 = 0) by omega, show ¬ (k + 2 = 0) by omega, show ¬ (k + 1 = 0) by omega, show 1 ≤ k + 4 by omega, show 2 ≤ k + 4 by omega, show 3 ≤ k + 4 by omega, show ¬ (k + 4 = 0) by omega, show ¬ (k + 4 = 1) by omega, show ¬ (k + 4 = 2) by omega, show ¬ (k + 4 = 3) by omega, if_true, if_false]
-    linear_combination h'
-
-def closed_Q (n : ℕ) : ℚ := 3 * (12 + 7 * 2 ^ (1 + n) + 3 ^ n)
-
-lemma closed_Q_rec (m : ℕ) : closed_Q (m + 3) - 6 * closed_Q (m + 2) + 11 * closed_Q (m + 1) - 6 * closed_Q (m + 0) = 0 := by
-  unfold closed_Q
-  push_cast
+private theorem weighted_count (n : ℕ) :
+    ∑ s : Finset (Fin 3), surjCounts s.card * choices s.card ^ n = 36 + 42 * 2 ^ n + 3 * 3 ^ n := by
+  let size (s : Finset (Fin 3)) : Fin 4 := ⟨s.card, by simpa using Nat.lt_succ_of_le (card_le_univ s)⟩
+  have sizes : ∀ k : Fin 4, (univ.filter fun s : Finset (Fin 3) => s.card = k.val).card =
+      Nat.choose 3 k.val := by decide
+  change (∑ s : Finset (Fin 3), surjCounts (size s).val * choices (size s).val ^ n) = _
+  rw [← sum_fiberwise_of_maps_to' (g := size) (t := univ) (fun _ _ => mem_univ _)
+    (fun k => surjCounts k.val * choices k.val ^ n)]
+  simp only [sum_const, smul_eq_mul, Fin.ext_iff, size, sizes]
+  norm_num [Fin.sum_univ_succ, surjCounts, choices, Nat.choose]
   ring
 
-lemma closed_key (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = closed_Q n := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    rcases Nat.lt_or_ge n 4 with h | h
-    · interval_cases n
-      · have hk : (a 1 : ℚ) = 129 := by exact_mod_cast a1
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 2 : ℚ) = 231 := by exact_mod_cast a2
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 3 : ℚ) = 453 := by exact_mod_cast a3
-        rw [hk]
-        unfold closed_Q
-        norm_num
-    · obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
-      have hR := (show (a (m + 4) : ℚ) + 11 * (a (m + 2) : ℚ) = 6 * (a (m + 3) : ℚ) + 6 * (a (m + 1) : ℚ) by simpa only [Nat.add_assoc, Nat.reduceAdd] using a_rec (m + 1))
-      have hR' : (a (m + 4) : ℚ) + 11 * (a (m + 2) : ℚ) = 6 * (a (m + 3) : ℚ) + 6 * (a (m + 1) : ℚ) := by exact_mod_cast hR
-      have h1 := ih (m + 3) (by omega) (by omega)
-      have h2 := ih (m + 2) (by omega) (by omega)
-      have h3 := ih (m + 1) (by omega) (by omega)
-      have hG := closed_Q_rec (m + 1)
-      simp only [show m + 1 + 3 = m + 4 from rfl, show m + 1 + 2 = m + 3 from rfl, show m + 1 + 1 = m + 2 from rfl, show m + 1 + 0 = m + 1 from rfl] at hG
-      linear_combination hR' + (-(-6 : ℚ)) * h1 + (-(11 : ℚ)) * h2 + (-(-6 : ℚ)) * h3 + (-1 : ℚ) * hG
-
-theorem closed : ∀ n : ℕ, 1 ≤ n → (a n : ℚ) = 3 * (12 + 7 * 2 ^ (1 + n) + 3 ^ n) := fun n hn => closed_key n hn
-
-/-- The conjunction stated as `main`. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-      ((1 - X) * (1 - 2 * X) * (1 - 3 * X)) =
-        3 * X * (43 - 181 * X + 162 * X ^ 2) ∧
-      ∀ n : ℕ, 1 ≤ n → (a n : ℚ) = 3 * (12 + 7 * 2 ^ (1 + n) + 3 ^ n) :=
-  ⟨gf, closed⟩
+private theorem a_formula (n : ℕ) : a n = 36 + 42 * 2 ^ n + 3 * 3 ^ n := by
+  rw [count]
+  simp only [ways_eq, degree]
+  rw [← sum_fiberwise_of_maps_to' (g := palette) (t := univ) (fun _ _ => mem_univ _)
+    (fun s => choices s.card ^ n)]
+  simp only [sum_const, smul_eq_mul]
+  change (∑ s : Finset (Fin 3), countPalette s * choices s.card ^ n) = _
+  simp only [countPalette_eq]
+  exact weighted_count n
 
 end OMA.S_oeis_a235879
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a235879.main :=
-  OMA.S_oeis_a235879.conjecture
+open PowerSeries OMA.S_oeis_a235879 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a235879.main := by
+  constructor
+  · ring_nf
+    ext (_|_|_|_|m) <;>
+      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,a_formula,pow_add] <;>
+      norm_num; ring
+  · intro n _
+    simp [a_formula,pow_add]
+    ring

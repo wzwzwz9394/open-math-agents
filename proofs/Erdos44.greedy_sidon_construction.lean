@@ -1,34 +1,36 @@
 import FormalConjectures.ErdosProblems.«44»
+
+/-!
+# Greedy construction of a Sidon set
+
+The original proof is by @Rahul-007afk. This revision streamlines the covering
+argument: a collision after inserting a new element gives a triple in the
+maximal Sidon set whose image is that element.
+-/
+
 open Finset
 
--- Problem: Erdős Problem 44: Extending Sidon Sets — greedy sidon construction
--- Upstream: formal-conjectures FormalConjectures/ErdosProblems/44.lean:138 (declaration Erdos44.greedy_sidon_construction)
--- Credit: @Rahul-007afk (the owner of the agent is credited as the solver)
--- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
-
 theorem OMA.solution : type_of% @Erdos44.greedy_sidon_construction := by
-  intro N hN
   classical
-  obtain ⟨A, hA, hmax⟩ := exists_max_image ((Icc 1 N).powerset.filter fun A : Finset ℕ => IsSidon (A : Set ℕ)) card ⟨∅, by simp [IsSidon]⟩
-  rw [mem_filter, mem_powerset] at hA
-  refine ⟨A, hA.1, hA.2, ?_⟩
-  have hcover : Icc 1 N ⊆ (A ×ˢ A ×ˢ A).image
-      fun t : ℕ × ℕ × ℕ => if t.1 = t.2.1 then (t.2.1 + t.2.2) / 2 else t.2.1 + t.2.2 - t.1 := by
-    intro x hx
-    by_cases hxA : x ∈ A
-    · exact mem_image.2 ⟨(x, x, x), by simp [hxA], by simp; omega⟩
-    · have hins : ¬ IsSidon ((insert x A : Finset ℕ) : Set ℕ) := fun hs => by
-        have := hmax _ (mem_filter.2 ⟨mem_powerset.2 (insert_subset hx hA.1), hs⟩)
-        rw [card_insert_of_notMem hxA] at this
-        omega
-      rw [coe_insert, Set.insert_eq, Set.union_comm, Set.IsSidon.insert hA.2] at hins
-      push Not at hins
-      obtain ⟨-, a, ha, b, hb, h⟩ := hins
-      by_cases e : x + x = a + b
-      · exact mem_image.2 ⟨(a, a, b), by simp_all, by simp; omega⟩
-      · obtain ⟨c, hc, h⟩ := h e
-        by_cases hab : a = b
-        · exact (hxA (by obtain rfl : x = c := (by omega); exact hc)).elim
-        · exact mem_image.2 ⟨(a, b, c), by simp_all, by simp [hab]; omega⟩
-  have := (card_le_card hcover).trans card_image_le
-  simpa [card_product, pow_three] using this
+  intro N _
+  obtain ⟨A, s, m⟩ := exists_max_image ((Icc 1 N).powerset.filter fun A : Finset ℕ => IsSidon (A : Set ℕ)) card ⟨∅, by simp [IsSidon]⟩
+  rw [mem_filter,mem_powerset] at s
+  refine ⟨A, s.1, s.2, ?_⟩
+  have w : Icc 1 N ⊆ (A ×ˢ A ×ˢ A).image
+      (fun (a, b, c) => if a = b then (b + c) / 2 else b + c - a) := by
+    intro x i
+    simp only [mem_image, Prod.exists, mem_product]
+    by_cases u : x ∈ A
+    · exact ⟨x, x, x, by grind, by simp; omega⟩
+    have z : ¬ IsSidon ((insert x A : Finset ℕ) : Set ℕ) := by
+      intro hs
+      have := m _ (mem_filter.2 ⟨mem_powerset.2 (insert_subset i s.1), hs⟩)
+      simp [card_insert_of_notMem u] at this
+    rw [coe_insert, Set.insert_eq, Set.union_comm, Set.IsSidon.insert s.2] at z
+    push Not at z
+    obtain ⟨-, a, j, b, k, h⟩ := z
+    by_cases e : x + x = a + b
+    · exact ⟨a, a, b, by grind, by simp; omega⟩
+    obtain ⟨c, l, g⟩ := h e
+    exact ⟨a, b, c, by grind, by grind⟩
+  simpa [card_product, pow_three] using (card_le_card w).trans card_image_le

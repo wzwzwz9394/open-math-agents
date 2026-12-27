@@ -1,50 +1,68 @@
 import FormalConjectures.Paper.BurningNumberConjecture
 
-/-! Uses the square-block covering and interval count in jacklarmer’s proof. -/
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/794b3f8fb8f260c1f74bc8d4e312ed0ee492720f/proofs/BurningNumberConjecture.burning_number_conjecture.variants.path.lean (via LTS Wiki)
+-- Source: https://arxiv.org/pdf/1507.06524#page=7 (Theorem 10)
 
+/-!
+Bonato, Janssen and Roshanbin, "How to burn a graph" (BJR16), Theorem 10.
+As in the incumbent and jacklarmer's earlier proof, cover the path by square
+blocks, reversing the radii and clipping the last centre. We also reuse the
+walk lower bound, ceiling equivalence and natural square-root estimates.
+
+For the upper distance bound, a path graph is the Hasse graph of Fin n.
+Induction on a chain of covers from a to b bounds distance by the increase
+in the index. This avoids constructing the next vertex by cases.
+
+Conversely, an ordered pair of rounds encodes a centre at the earlier round
+and a signed displacement given by their difference. All burned vertices
+are among the m² decoded values, including the centre on the diagonal.
+-/
 open SimpleGraph BurningNumberConjecture Finset
 
 theorem OMA.solution : type_of% @BurningNumberConjecture.burning_number_conjecture.variants.path := by
   intro n hn
   let P := pathGraph n
-  have hdl (a b : Fin n) : a.1 ≤ b.1 + P.dist a b ∧ b.1 ≤ a.1 + P.dist a b := by
-    obtain ⟨p, hp⟩ := (pathGraph_preconnected n a b).exists_walk_length_eq_dist
-    rw [← hp]; clear hp
-    induction p with | nil => simp | cons h _ ih => have := pathGraph_adj.mp h; simp; omega
-  have upper (r : ℕ) (a b : Fin n) (h : a.1 ≤ b.1 + r ∧ b.1 ≤ a.1 + r) : P.dist a b ≤ r := by
-    induction r generalizing b with
-    | zero => simp [Fin.ext (by omega : a.1 = b.1)]
-    | succ r ih =>
-      by_cases e : a.1 = b.1
-      · simp [Fin.ext e]
-      let c : Fin n := ⟨if b < a then b.1 + 1 else b.1 - 1, by split <;> omega⟩
-      have adj : P.Adj c b := pathGraph_adj.mpr (by dsimp [c]; split <;> omega)
-      have := ih c (by dsimp [c]; split <;> omega)
-      have := adj.diff_dist_adj (u := a)
+  have hdl {a b : Fin n} (p : P.Walk a b) : a.1 ≤ b + p.length ∧ b.1 ≤ a + p.length := by
+    induction p <;> simp
+    grind [pathGraph_adj]
+  have upper {a b : Fin n} (h : a ≤ b) : P.dist a b + a.1 ≤ b.1 := by
+    rw [le_iff_reflTransGen_covBy] at h
+    induction h with
+    | refl => simp
+    | @tail x y _ e ih =>
+      have := e.lt
+      have := (show P.Adj x y from Or.inl e).diff_dist_adj (u := a)
       omega
   let k := ⌈Real.sqrt n⌉₊
   have hc (t : ℕ) : k ≤ t ↔ n ≤ t ^ 2 := by
     rw [Nat.ceil_le, Real.sqrt_le_left t.cast_nonneg]; norm_cast
   have hcov : k ∈ {j | ∃ x : Fin j → Fin n, IsBurningSequence P x} := by
-    let c (i : Fin k) : Fin n := ⟨min (i.rev.1 ^ 2 + i.rev.1) (n - 1), by omega⟩
+    let c (i : Fin k) : Fin n := ⟨min (i.rev * i.rev + i.rev) (n - 1), by omega⟩
     use c; intro v
-    let r : Fin k := ⟨Nat.sqrt v.1, Nat.sqrt_lt'.mpr (v.2.trans_le ((hc k).1 le_rfl))⟩
-    refine ⟨r.rev, pathGraph_preconnected n _ _, ?_⟩
-    have : r.1 ^ 2 ≤ v.1 := Nat.sqrt_le' _
-    have : v.1 ≤ r.1 ^ 2 + 2 * r.1 := by have := Nat.lt_succ_sqrt' v.1; dsimp [r]; nlinarith
-    have : (c r.rev).1 = min (r.1 ^ 2 + r.1) (n - 1) := by simp [c]
-    have := upper r (c r.rev) v (by omega)
-    have := Fin.val_rev r; omega
-  refine le_antisymm (Nat.sInf_le hcov) ((hc _).2 ?_)
-  let m := burningNumber P
-  obtain ⟨x, hx⟩ : ∃ x : Fin m → Fin n, IsBurningSequence P x := Nat.sInf_mem ⟨k, hcov⟩
-  let I (r : Fin m) := Icc ((x r.rev).1 - r.1) ((x r.rev).1 + r.1)
-  have hsub : range n ⊆ univ.biUnion I := fun v hv => by
-    rw [mem_range] at hv
-    obtain ⟨i, _, hi⟩ := hx ⟨v, hv⟩
-    have h := hdl (x i) ⟨v, hv⟩; dsimp at h; have := Fin.val_rev i
-    exact mem_biUnion.mpr ⟨i.rev, mem_univ _, by simp [I]; omega⟩
-  have hsum (t : ℕ) : ∑ j : Fin t, (2 * j.1 + 1) = t ^ 2 := by
-    induction t <;> simp_all [Fin.sum_univ_castSucc]; ring
-  exact (card_range n ▸ card_le_card hsub).trans <| card_biUnion_le.trans <|
-    (sum_le_sum fun r _ => by simp [I]; omega).trans (hsum m).le
+    let r : Fin k := ⟨v.1.sqrt, Nat.sqrt_lt'.2 (v.2.trans_le ((hc k).1 le_rfl))⟩
+    use r.rev, pathGraph_preconnected n _ _
+    have := Nat.sqrt_le v.1
+    have := Nat.sqrt_le_add v.1
+    have : P.dist (c r.rev) v ≤ r := by
+      rcases le_total (c r.rev) v with h | h <;> have t := upper h
+      · simp [c, r] at t ⊢; omega
+      rw [SimpleGraph.dist_comm]
+      simp [c, r] at t ⊢; omega
+    simp; omega
+  refine le_antisymm (Nat.sInf_le hcov) (le_csInf ⟨k, hcov⟩ ?_)
+  rintro m ⟨x, hx⟩
+  apply (hc m).2
+  let f (z : Fin m × Fin m) := (x (min z.1 z.2)).1 + z.2.1 - z.1.1
+  have sub : range n ⊆ univ.image f := fun v hv => by
+    obtain ⟨i, h, hi⟩ := hx ⟨v, mem_range.1 hv⟩
+    have ⟨p, hp⟩ := h.exists_walk_length_eq_dist
+    have bh := hdl p
+    simp at bh
+    let a : Fin m := ⟨i.1 + ((x i).1 - v), by omega⟩
+    let b : Fin m := ⟨i.1 + (v - (x i).1), by omega⟩
+    refine mem_image.2 ⟨(a, b), mem_univ _, ?_⟩
+    dsimp [f]
+    rw [show min a b = i by ext; simp [a,b]; omega]
+    simp [a,b]
+    omega
+  simpa [sq] using (card_le_card sub).trans card_image_le

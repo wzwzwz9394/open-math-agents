@@ -1,118 +1,52 @@
 import OMAStatements.S_mo_267151
-import Mathlib
 
-namespace OMA.P_mo_267151
-
-open OMA.S_mo_267151
-
-open Classical in
-/-- The indicator function of the rationals on the real line. -/
-noncomputable def f (x : ℝ) : ℝ := if Irrational x then 0 else 1
-
-lemma f_nonneg (x : ℝ) : 0 ≤ f x := by
-  unfold f; split_ifs <;> norm_num
-
-lemma f_le_one (x : ℝ) : f x ≤ 1 := by
-  unfold f; split_ifs <;> norm_num
-
-lemma closed_fsigma {s : Set ℝ} (h : IsClosed s) : IsFSigma s :=
-  ⟨fun _ => s, fun _ => h, (Set.iUnion_const s).symm⟩
-
-lemma const_SB2 (a : ℝ) : SB2 (fun _ : ℝ => a) := by
-  intro c
-  apply closed_fsigma
-  by_cases h : a < c
-  · have e : (fun _ : ℝ => a) ⁻¹' Set.Iio c = Set.univ := by
-      ext z; simp [h]
-    rw [e]; exact isClosed_univ
-  · have e : (fun _ : ℝ => a) ⁻¹' Set.Iio c = ∅ := by
-      ext z; simp [h]
-    rw [e]; exact isClosed_empty
-
-/-- The function equal to `0` at `x` and to `1` elsewhere. -/
-noncomputable def bump (x : ℝ) : ℝ → ℝ := fun z => if z = x then 0 else 1
-
-lemma bump_SB2 (x : ℝ) : SB2 (bump x) := by
-  intro c
-  apply closed_fsigma
-  by_cases h1 : 1 < c
-  · have e : bump x ⁻¹' Set.Iio c = Set.univ := by
-      ext z
-      simp only [bump, Set.mem_preimage, Set.mem_Iio, Set.mem_univ, iff_true]
-      split_ifs <;> linarith
-    rw [e]; exact isClosed_univ
-  · by_cases h0 : 0 < c
-    · have e : bump x ⁻¹' Set.Iio c = {x} := by
-        ext z
-        simp only [bump, Set.mem_preimage, Set.mem_Iio, Set.mem_singleton_iff]
-        constructor
-        · intro hz
-          by_contra hne
-          rw [if_neg hne] at hz
-          linarith
-        · intro hz
-          rw [if_pos hz]
-          exact h0
-      rw [e]; exact isClosed_singleton
-    · have e : bump x ⁻¹' Set.Iio c = ∅ := by
-        ext z
-        simp only [bump, Set.mem_preimage, Set.mem_Iio, Set.mem_empty_iff_false, iff_false]
-        split_ifs <;> linarith
-      rw [e]; exact isClosed_empty
-
-lemma bdd (x : ℝ) :
-    BddBelow {y : ℝ | ∃ g : ℝ → ℝ, SB2 g ∧ (∀ z, f z ≤ g z) ∧ y = g x} := by
-  refine ⟨0, ?_⟩
-  rintro y ⟨g, _, hg, rfl⟩
-  exact (f_nonneg x).trans (hg x)
-
-lemma reg_irr (x : ℝ) (hx : Irrational x) : reg f x ≤ 0 := by
-  unfold reg
-  apply csInf_le (bdd x)
-  refine ⟨bump x, bump_SB2 x, ?_, by simp [bump]⟩
-  intro z
-  by_cases hz : z = x
-  · subst hz
-    simp [f, bump, hx]
-  · simp only [bump, if_neg hz]
-    exact f_le_one z
-
-lemma reg_rat (x : ℝ) (hx : ¬ Irrational x) : 1 ≤ reg f x := by
-  unfold reg
-  apply le_csInf
-  · exact ⟨1, fun _ => 1, const_SB2 1, f_le_one, rfl⟩
-  · rintro y ⟨g, _, hg, rfl⟩
-    have := hg x
-    simp only [f, if_neg hx] at this
-    exact this
-
-end OMA.P_mo_267151
-
-open OMA.P_mo_267151 in
+-- The disproof in PR #73792 was shortened in receipt 11426.
+-- This version keeps the rational indicator and its Baire category argument.
+-- Perplexity Claude Opus 5.6 High drafted the shortening.
+-- Perplexity GPT-6.3 Astra High revised and checked it.
+-- Codex GPT-6.3 Astra independently verified this file.
+open Set OMA.S_mo_267151 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_267151.main) := by
+  classical
   intro h
-  have hb : ∃ M : ℝ, ∀ x, |f x| ≤ M :=
-    ⟨1, fun x => abs_le.mpr ⟨by linarith [f_nonneg x], f_le_one x⟩⟩
-  obtain ⟨F, hF, hU⟩ := h ℝ f hb (1 / 2)
-  have e : OMA.S_mo_267151.reg f ⁻¹' Set.Iio (1 / 2) = {x | Irrational x} := by
+  let f (x : ℝ) : ℝ := if Irrational x then 0 else 1
+  have u (x : ℝ) : f x ≤ 1 := by dsimp [f]; split_ifs <;> norm_num
+  have b (x : ℝ) : |f x| ≤ 1 := by dsimp [f]; split_ifs <;> norm_num
+  have fs {s : Set ℝ} (hs : IsClosed s) : IsFSigma s :=
+    ⟨fun _ => s, fun _ => hs, (iUnion_const s).symm⟩
+  have r : reg f = f := funext fun x => by
+    let g (z : ℝ) := if z = x then f x else 1
+    have hg : SB2 g := fun c => fs <| by
+      by_cases k : 1 < c
+      · rw [show g ⁻¹' Iio c = univ from eq_univ_of_forall fun z => by
+          change g z < c
+          dsimp [g]
+          split_ifs
+          · exact (u x).trans_lt k
+          · exact k]
+        exact isClosed_univ
+      · refine ((finite_singleton x).subset ?_).isClosed
+        intro z hz
+        change z = x
+        by_contra e
+        exact k (by simpa [g, e] using hz)
+    unfold reg
+    refine IsLeast.csInf_eq ⟨⟨g, hg, ?_, by simp [g]⟩, ?_⟩
+    · intro z
+      by_cases e : z = x
+      · simp [g, e]
+      · simpa [g, e] using u z
+    · rintro _ ⟨a, -, k, rfl⟩
+      exact k x
+  obtain ⟨F, c, e⟩ := h ℝ f ⟨1, b⟩ (1 / 2)
+  have eq : (⋃ n, F n)ᶜ = {x : ℝ | ¬Irrational x} := by
+    rw [← e, r]
     ext x
-    simp only [Set.mem_preimage, Set.mem_Iio, Set.mem_ofPred_eq]
-    by_cases hx : Irrational x
-    · simp only [hx, iff_true]
-      linarith [reg_irr x hx]
-    · simp only [hx, iff_false, not_lt]
-      linarith [reg_rat x hx]
-  rw [e] at hU
-  have hQ : {x : ℝ | ¬ Irrational x} = ⋂ n, (F n)ᶜ := by
-    rw [← Set.compl_iUnion, ← hU]
-    rfl
-  have hG : IsGδ {x : ℝ | ¬ Irrational x} := by
-    rw [hQ]
-    exact IsGδ.iInter_of_isOpen (fun n => (hF n).isOpen_compl)
-  have hD : Dense {x : ℝ | ¬ Irrational x} := by
-    apply Rat.denseRange_cast.mono
-    rintro _ ⟨q, rfl⟩
-    exact Rat.not_irrational q
-  obtain ⟨x, h1, h2⟩ :=
-    (Dense.inter_of_Gδ IsGδ.setOfPred_irrational hG dense_irrational hD).nonempty
-  exact h2 h1
+    by_cases i : Irrational x <;> norm_num [f, i]
+  have G : IsGδ {x : ℝ | ¬ Irrational x} := by
+    rw [← eq, compl_iUnion]
+    exact IsGδ.iInter_of_isOpen fun n => (c n).isOpen_compl
+  have D : Dense {x : ℝ | ¬ Irrational x} :=
+    Rat.denseRange_cast.mono (by rintro _ ⟨q, rfl⟩; exact Rat.not_irrational q)
+  obtain ⟨x, i, j⟩ := (Dense.inter_of_Gδ IsGδ.setOfPred_irrational G dense_irrational D).nonempty
+  exact j i

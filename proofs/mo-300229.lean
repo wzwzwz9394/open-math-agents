@@ -16,10 +16,7 @@ lemma relations {K R D E ι : Type*} [Field K] [Field R] [DivisionRing D]
   | @insert j s hj ih =>
     intro c hc
     by_cases hz : c j = 0
-    · intro i hi
-      rcases Finset.mem_insert.mp hi with rfl | hi
-      · exact hz
-      · exact ih c (by simpa [Finset.sum_insert hj, hz] using hc) i hi
+    · simp_all
     let g (i : ι) := c i * (c j)⁻¹
     have hj1 : g j = 1 := mul_inv_cancel₀ hz
     have hg : f (∑ i ∈ insert j s, b i ⊗ₜ[K] g i) = 0 := by
@@ -35,13 +32,11 @@ lemma relations {K R D E ι : Type*} [Field K] [Field R] [DivisionRing D]
       simp only [← map_mul, ← map_sub, Finset.mul_sum, Finset.sum_mul,
         Algebra.TensorProduct.tmul_mul_tmul, one_mul, mul_one, ← Finset.sum_sub_distrib,
         ← TensorProduct.tmul_sub, mul_zero, zero_mul, sub_self] at heq
-      simpa only [Finset.sum_insert hj, hj1, one_mul, mul_one, sub_self,
-        TensorProduct.tmul_zero, zero_add] using heq
+      simp_all
     have scal (i : ι) (hi : i ∈ insert j s) : ∃ k : K, g i = algebraMap K D k :=
       (Algebra.IsCentral.mem_center_iff K).mp <| (Subalgebra.mem_center_iff).mpr (fun d => comm d i hi)
     let k (i : ι) := if hi : i ∈ insert j s then (scal i hi).choose else 0
-    have hk (i : ι) (hi : i ∈ insert j s) : g i = algebraMap K D (k i) := by
-      simpa only [k, dif_pos hi] using (scal i hi).choose_spec
+    have hk (i : ι) (hi : i ∈ insert j s) : g i = algebraMap K D (k i) := by grind
     have heq : (∑ i ∈ insert j s, b i ⊗ₜ[K] g i) =
         (∑ i ∈ insert j s, k i • b i) ⊗ₜ[K] (1 : D) := by
       rw [TensorProduct.sum_tmul]
@@ -61,7 +56,7 @@ lemma scalarField {R A : Type*} [CommRing R] [Ring A] [Algebra R A] {n : ℕ}
   classical
   obtain ⟨hnt, hinv⟩ := hs
   obtain ⟨v, w, hne⟩ := hnt.exists_pair_ne
-  obtain ⟨i, hi⟩ : ∃ i, v i ≠ w i := by simpa [funext_iff] using hne
+  obtain ⟨i, hi⟩ : ∃ i, v i ≠ w i := by grind
   refine ⟨⟨v i, w i, hi⟩, mul_comm, ?_⟩
   intro r hr
   let L : (Fin n → R) →ₗ[R] (Fin n → R) := r • LinearMap.id
@@ -89,7 +84,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_300229.main := by
   have hpos : 0 < n := by
     have hh := Module.finrank_pos (R := ℚ_[p]) (M := D)
     rw [hd] at hh
-    exact Nat.pos_of_ne_zero (by rintro rfl; simp at hh)
+    grind
   let : Nonempty (Fin n) := ⟨⟨0, hpos⟩⟩
   let f : (R ⊗[ℚ_[p]] D) →ₐ[R] Matrix (Fin n) (Fin n) R :=
     LinearMap.toMatrixAlgEquiv'.toAlgHom.comp ρ

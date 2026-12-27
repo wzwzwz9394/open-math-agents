@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a163774
-import Mathlib
 
 -- Problem: A163774, row sums of the central coefficients triangle A163771.
 -- Upstream: formal-conjectures statements/oeis-a163774.lean (declaration OMA.S_oeis_a163774.main)
@@ -9,7 +8,7 @@ import Mathlib
 
 namespace OMA.P_oeis_a163774
 
-open OMA.S_oeis_a163774
+open Finset OMA.S_oeis_a163774
 
 theorem swing_two_mul (i : ℕ) : swing (2 * i) = (2 * i).choose i := by
   unfold swing
@@ -17,34 +16,27 @@ theorem swing_two_mul (i : ℕ) : swing (2 * i) = (2 * i).choose i := by
     show 2 * i - i = i by omega, sq]
 
 theorem inner (n i : ℕ) (hi : i ≤ n) :
-    ∑ k ∈ Finset.range (i + 1), ((n - k).choose (n - i) : ℤ) = ((n + 1).choose i : ℤ) := by
-  have h1 : ∑ k ∈ Finset.range (i + 1), (n - k).choose (n - i) =
-      ∑ m ∈ Finset.Icc (n - i) n, m.choose (n - i) := by
-    apply Finset.sum_nbij' (fun k => n - k) (fun m => n - m)
-    · intro k hk; simp at hk ⊢; omega
-    · intro m hm; simp at hm ⊢; omega
-    · intro k hk; simp at hk; omega
-    · intro m hm; simp at hm; omega
-    · intro k hk; rfl
+    ∑ k ∈ range (i + 1), ((n - k).choose (n - i) : ℤ) = ((n + 1).choose i : ℤ) := by
+  have h1 : ∑ k ∈ range (i + 1), (n - k).choose (n - i) =
+      ∑ m ∈ Icc (n - i) n, m.choose (n - i) := by
+    apply sum_nbij' (n - ·) (n - ·) <;> intro k hk <;> simp at hk ⊢ <;> omega
   have h2 := Nat.sum_Icc_choose n (n - i)
   rw [← Nat.cast_sum, h1, h2, show n - i + 1 = n + 1 - i by omega, Nat.choose_symm (by omega)]
 
-theorem main' : ∀ n : ℕ, a n = ∑ k ∈ Finset.range (n + 1),
-      (-1) ^ (n - k) * ((n + 1).choose k : ℤ) * ((2 * k).choose k : ℤ) := by
+end OMA.P_oeis_a163774
+
+open Finset OMA.S_oeis_a163774 OMA.P_oeis_a163774 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a163774.main := by
   intro n
   unfold a T
-  rw [Finset.sum_comm' (t' := Finset.range (n + 1)) (s' := fun i => Finset.range (i + 1))]
-  · apply Finset.sum_congr rfl
+  rw [sum_comm' (t' := range (n + 1)) (s' := fun i => range (i + 1))]
+  · apply sum_congr rfl
     intro i hi
-    have hi' : i ≤ n := by simp at hi; omega
-    rw [← inner n i hi', Finset.mul_sum, Finset.sum_mul]
-    apply Finset.sum_congr rfl
+    have hi' := Nat.le_of_lt_succ (mem_range.mp hi)
+    rw [← inner n i hi', mul_sum, sum_mul]
+    apply sum_congr rfl
     intro k _
     rw [swing_two_mul]
   · intro k i
-    simp only [Finset.mem_range, Finset.mem_Icc]
+    simp
     omega
-
-end OMA.P_oeis_a163774
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a163774.main := OMA.P_oeis_a163774.main'

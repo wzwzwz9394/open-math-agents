@@ -11,24 +11,24 @@ namespace OrderSix
 
 variable {n : ℕ}
 
-def incidenceMatrix (incidence : Fin n → Fin n → Bool) : Matrix (Fin n) (Fin n) ℤ :=
-  Matrix.of fun i j => if incidence i j = true then 1 else 0
+def incidenceMatrix (q0 : Fin n → Fin n → Bool) : Matrix (Fin n) (Fin n) ℤ :=
+  Matrix.of fun i j => if q0 i j = true then 1 else 0
 
-lemma incidence_gram (incidence : Fin n → Fin n → Bool) (size : ℕ)
-    (rowSize : ∀ i, (Finset.univ.filter fun j => incidence i j = true).card = size)
-    (rowPairs : ∀ i j, i ≠ j → ∃! k, incidence i k = true ∧ incidence j k = true) :
-    incidenceMatrix incidence * (incidenceMatrix incidence)ᵀ =
+lemma incidence_gram (q0 : Fin n → Fin n → Bool) (size : ℕ)
+    (rowSize : ∀ i, (Finset.univ.filter fun j => q0 i j = true).card = size)
+    (rowPairs : ∀ i j, i ≠ j → ∃! k, q0 i k = true ∧ q0 j k = true) :
+    incidenceMatrix q0 * (incidenceMatrix q0)ᵀ =
       Matrix.of (fun i j => if i = j then (size : ℤ) else 1) := by
   ext i j
   rw [Matrix.mul_apply]
-  change ∑ k, (if incidence i k = true then (1 : ℤ) else 0) *
-    (if incidence j k = true then 1 else 0) = (if i = j then (size : ℤ) else 1)
+  change ∑ k, (if q0 i k = true then (1 : ℤ) else 0) *
+    (if q0 j k = true then 1 else 0) = (if i = j then (size : ℤ) else 1)
   calc
-    _ = ∑ k, if incidence i k = true ∧ incidence j k = true then (1 : ℤ) else 0 := by
+    _ = ∑ k, if q0 i k = true ∧ q0 j k = true then (1 : ℤ) else 0 := by
       apply Finset.sum_congr rfl
       intro k _
-      by_cases hi : incidence i k = true <;> by_cases hj : incidence j k = true <;> simp [hi, hj]
-    _ = ((Finset.univ.filter fun k => incidence i k = true ∧ incidence j k = true).card : ℤ) := by
+      by_cases hi : q0 i k = true <;> by_cases hj : q0 j k = true <;> simp [hi, hj]
+    _ = ((Finset.univ.filter fun k => q0 i k = true ∧ q0 j k = true).card : ℤ) := by
       rw [← Finset.sum_filter]
       simp
     _ = _ := by
@@ -36,17 +36,17 @@ lemma incidence_gram (incidence : Fin n → Fin n → Bool) (size : ℕ)
       · subst j
         simp [rowSize]
       · obtain ⟨point, onBoth, unique⟩ := rowPairs i j hij
-        have filter_eq : (Finset.univ.filter fun k => incidence i k = true ∧ incidence j k = true) =
+        have filter_eq : (Finset.univ.filter fun k => q0 i k = true ∧ q0 j k = true) =
             {point} := by
           ext candidate
           simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
           exact ⟨unique candidate, fun equal => equal ▸ onBoth⟩
         simp [filter_eq, hij]
 
-lemma incidence_row_sum (incidence : Fin n → Fin n → Bool) (size : ℕ)
-    (rowSize : ∀ i, (Finset.univ.filter fun j => incidence i j = true).card = size) (i : Fin n) :
-    ∑ j, incidenceMatrix incidence i j = (size : ℤ) := by
-  change ∑ j, (if incidence i j = true then (1 : ℤ) else 0) = _
+lemma incidence_row_sum (q0 : Fin n → Fin n → Bool) (size : ℕ)
+    (rowSize : ∀ i, (Finset.univ.filter fun j => q0 i j = true).card = size) (i : Fin n) :
+    ∑ j, incidenceMatrix q0 i j = (size : ℤ) := by
+  change ∑ j, (if q0 i j = true then (1 : ℤ) else 0) = _
   rw [← Finset.sum_filter]
   simp [rowSize]
 
@@ -56,21 +56,21 @@ open Matrix Finset
 
 namespace OrderTen
 
-def integerExtendedIncidence (incidence : Fin 111 → Fin 111 → Bool) :
+def integerExtendedIncidence (q0 : Fin 111 → Fin 111 → Bool) :
     Matrix (Fin 111) (Fin 112) ℤ :=
-  Matrix.of fun i => Fin.cons 1 (fun j => OrderSix.incidenceMatrix incidence i j)
+  Matrix.of fun i => Fin.cons 1 (fun j => OrderSix.incidenceMatrix q0 i j)
 
-def extendedIncidence (incidence : Fin 111 → Fin 111 → Bool) :
+def extendedIncidence (q0 : Fin 111 → Fin 111 → Bool) :
     Matrix (Fin 111) (Fin 112) (ZMod 2) :=
-  (integerExtendedIncidence incidence).map (Int.castRingHom (ZMod 2))
+  (integerExtendedIncidence q0).map (Int.castRingHom (ZMod 2))
 
-lemma extendedIncidence_gram_zero (incidence : Fin 111 → Fin 111 → Bool)
-    (rowSize : ∀ i, (Finset.univ.filter fun j => incidence i j = true).card = 11)
-    (rowPairs : ∀ i j, i ≠ j → ∃! k, incidence i k = true ∧ incidence j k = true) :
-    extendedIncidence incidence * (extendedIncidence incidence)ᵀ = 0 := by
-  let A := OrderSix.incidenceMatrix incidence
+lemma extendedIncidence_gram_zero (q0 : Fin 111 → Fin 111 → Bool)
+    (rowSize : ∀ i, (Finset.univ.filter fun j => q0 i j = true).card = 11)
+    (rowPairs : ∀ i j, i ≠ j → ∃! k, q0 i k = true ∧ q0 j k = true) :
+    extendedIncidence q0 * (extendedIncidence q0)ᵀ = 0 := by
+  let A := OrderSix.incidenceMatrix q0
   have gram : A * Aᵀ = Matrix.of (fun i j => if i = j then (11 : ℤ) else 1) :=
-    OrderSix.incidence_gram incidence 11 rowSize rowPairs
+    OrderSix.incidence_gram q0 11 rowSize rowPairs
   ext i j
   have entry : ∑ k, A i k * A j k = (if i = j then (11 : ℤ) else 1) := by
     simpa only [Matrix.mul_apply, Matrix.transpose_apply, Matrix.of_apply] using
@@ -93,14 +93,14 @@ lemma extendedIncidence_gram_zero (incidence : Fin 111 → Fin 111 → Bool)
   · simp only [if_neg eq]
     decide
 
--- The columns of the transpose generate the binary code of the extended incidence matrix.
-lemma extended_row_code_isotropic (incidence : Fin 111 → Fin 111 → Bool)
-    (rowSize : ∀ i, (Finset.univ.filter fun j => incidence i j = true).card = 11)
-    (rowPairs : ∀ i j, i ≠ j → ∃! k, incidence i k = true ∧ incidence j k = true)
+-- The columns of the transpose generate the binary code of the extended q0 matrix.
+lemma extended_row_code_isotropic (q0 : Fin 111 → Fin 111 → Bool)
+    (rowSize : ∀ i, (Finset.univ.filter fun j => q0 i j = true).card = 11)
+    (rowPairs : ∀ i j, i ≠ j → ∃! k, q0 i k = true ∧ q0 j k = true)
     (x y : Fin 111 → ZMod 2) :
-    ((extendedIncidence incidence)ᵀ *ᵥ x) ⬝ᵥ ((extendedIncidence incidence)ᵀ *ᵥ y) = 0 := by
-  let B := extendedIncidence incidence
-  have gram : B * Bᵀ = 0 := extendedIncidence_gram_zero incidence rowSize rowPairs
+    ((extendedIncidence q0)ᵀ *ᵥ x) ⬝ᵥ ((extendedIncidence q0)ᵀ *ᵥ y) = 0 := by
+  let B := extendedIncidence q0
+  have gram : B * Bᵀ = 0 := extendedIncidence_gram_zero q0 rowSize rowPairs
   change (Bᵀ *ᵥ x) ⬝ᵥ (Bᵀ *ᵥ y) = 0
   have pairing : (Bᵀ *ᵥ x) ⬝ᵥ (Bᵀ *ᵥ y) = x ⬝ᵥ ((B * Bᵀ) *ᵥ y) := by
     rw [← Matrix.mulVec_mulVec, dotProduct_mulVec x, mulVec_transpose]
@@ -113,20 +113,20 @@ lemma hammingNorm_sum_indicator {I : Type} [Fintype I] (u : I → ZMod 2) :
   rw [← Finset.sum_filter]
   simp [hammingNorm]
 
-lemma extended_row_weight (incidence : Fin 111 → Fin 111 → Bool)
-    (rowSize : ∀ i, (Finset.univ.filter fun j => incidence i j = true).card = 11) (i : Fin 111) :
-    hammingNorm (extendedIncidence incidence i) = 12 := by
+lemma extended_row_weight (q0 : Fin 111 → Fin 111 → Bool)
+    (rowSize : ∀ i, (Finset.univ.filter fun j => q0 i j = true).card = 11) (i : Fin 111) :
+    hammingNorm (extendedIncidence q0 i) = 12 := by
   rw [hammingNorm_sum_indicator, Fin.sum_univ_succ]
   simp only [extendedIncidence, Matrix.map_apply, integerExtendedIncidence, Matrix.of_apply,
     Fin.cons_zero, Fin.cons_succ]
   change (if ((1 : ℤ) : ZMod 2) ≠ 0 then (1 : ℕ) else 0) +
-    (∑ j, if (OrderSix.incidenceMatrix incidence i j : ZMod 2) ≠ 0 then (1 : ℕ) else 0) = 12
-  have tail : (∑ j, if (OrderSix.incidenceMatrix incidence i j : ZMod 2) ≠ 0 then (1 : ℕ) else 0) =
-      (Finset.univ.filter fun j => incidence i j = true).card := by
+    (∑ j, if (OrderSix.incidenceMatrix q0 i j : ZMod 2) ≠ 0 then (1 : ℕ) else 0) = 12
+  have tail : (∑ j, if (OrderSix.incidenceMatrix q0 i j : ZMod 2) ≠ 0 then (1 : ℕ) else 0) =
+      (Finset.univ.filter fun j => q0 i j = true).card := by
     have indicator (j : Fin 111) :
-        (if (OrderSix.incidenceMatrix incidence i j : ZMod 2) ≠ 0 then (1 : ℕ) else 0) =
-          (if incidence i j = true then 1 else 0) := by
-      by_cases bit : incidence i j = true <;> simp [OrderSix.incidenceMatrix, bit]
+        (if (OrderSix.incidenceMatrix q0 i j : ZMod 2) ≠ 0 then (1 : ℕ) else 0) =
+          (if q0 i j = true then 1 else 0) := by
+      by_cases bit : q0 i j = true <;> simp [OrderSix.incidenceMatrix, bit]
     simp_rw [indicator]
     rw [← Finset.sum_filter]
     simp
@@ -165,19 +165,19 @@ lemma weight_add_of_orthogonal {I : Type} [Fintype I] (x y : I → ZMod 2)
   have overlap := overlap_even x y orthogonal
   omega
 
--- Every word of the extended binary incidence code has weight divisible by four.
-lemma extended_code_doubly_even (incidence : Fin 111 → Fin 111 → Bool)
-    (rowSize : ∀ i, (Finset.univ.filter fun j => incidence i j = true).card = 11)
-    (rowPairs : ∀ i j, i ≠ j → ∃! k, incidence i k = true ∧ incidence j k = true)
-    (a : Fin 111 → ZMod 2) : 4 ∣ hammingNorm ((extendedIncidence incidence)ᵀ *ᵥ a) := by
-  let B := extendedIncidence incidence
+-- Every word of the extended binary q0 code has weight divisible by four.
+lemma extended_code_doubly_even (q0 : Fin 111 → Fin 111 → Bool)
+    (rowSize : ∀ i, (Finset.univ.filter fun j => q0 i j = true).card = 11)
+    (rowPairs : ∀ i j, i ≠ j → ∃! k, q0 i k = true ∧ q0 j k = true)
+    (a : Fin 111 → ZMod 2) : 4 ∣ hammingNorm ((extendedIncidence q0)ᵀ *ᵥ a) := by
+  let B := extendedIncidence q0
   have membership : Bᵀ *ᵥ a ∈ Submodule.span (ZMod 2) (Set.range Bᵀ.col) := by
     rw [← Matrix.range_mulVecLin]
     exact ⟨a, rfl⟩
   refine Submodule.span_induction (p := fun x _ => 4 ∣ hammingNorm x) ?_ ?_ ?_ ?_ membership
   · rintro _ ⟨i, rfl⟩
-    change 4 ∣ hammingNorm (extendedIncidence incidence i)
-    rw [extended_row_weight incidence rowSize]
+    change 4 ∣ hammingNorm (extendedIncidence q0 i)
+    rw [extended_row_weight q0 rowSize]
     decide
   · simp
   · intro x y hx hy hweightX hweightY
@@ -185,16 +185,16 @@ lemma extended_code_doubly_even (incidence : Fin 111 → Fin 111 → Bool)
     obtain ⟨a, rfl⟩ := hx
     obtain ⟨b, rfl⟩ := hy
     exact weight_add_of_orthogonal _ _
-      (extended_row_code_isotropic incidence rowSize rowPairs a b) hweightX hweightY
+      (extended_row_code_isotropic q0 rowSize rowPairs a b) hweightX hweightY
   · intro c x _ h
     rcases binary_values c with rfl | rfl <;> simp [h]
 
 def pointSupport (w : Fin 112 → ZMod 2) : Finset (Fin 111) :=
   Finset.univ.filter fun p => w p.succ ≠ 0
 
-def pointsOnLine (incidence : Fin 111 → Fin 111 → Bool) (S : Finset (Fin 111)) (l : Fin 111) :
+def pointsOnLine (q0 : Fin 111 → Fin 111 → Bool) (S : Finset (Fin 111)) (l : Fin 111) :
     Finset (Fin 111) :=
-  S.filter fun p => incidence l p = true
+  S.filter fun p => q0 l p = true
 
 lemma extended_weight_eq (w : Fin 112 → ZMod 2) :
     hammingNorm w = (if w 0 ≠ 0 then 1 else 0) + (pointSupport w).card := by
@@ -202,20 +202,20 @@ lemma extended_weight_eq (w : Fin 112 → ZMod 2) :
   exact congrArg (fun n : ℕ => (if w 0 ≠ 0 then 1 else 0) + n)
     (hammingNorm_sum_indicator (fun p : Fin 111 => w p.succ)).symm
 
-lemma row_dot_word (incidence : Fin 111 → Fin 111 → Bool) (l : Fin 111) (w : Fin 112 → ZMod 2) :
-    extendedIncidence incidence l ⬝ᵥ w = w 0 + ((pointsOnLine incidence (pointSupport w) l).card : ZMod 2) := by
+lemma row_dot_word (q0 : Fin 111 → Fin 111 → Bool) (l : Fin 111) (w : Fin 112 → ZMod 2) :
+    extendedIncidence q0 l ⬝ᵥ w = w 0 + ((pointsOnLine q0 (pointSupport w) l).card : ZMod 2) := by
   rw [dotProduct, Fin.sum_univ_succ]
-  have head : extendedIncidence incidence l 0 = 1 := by
+  have head : extendedIncidence q0 l 0 = 1 := by
     simp [extendedIncidence, integerExtendedIncidence]
   rw [head, one_mul]
-  have sum_eq : (∑ j : Fin 111, extendedIncidence incidence l j.succ * w j.succ) =
-      ((pointsOnLine incidence (pointSupport w) l).card : ZMod 2) := by
+  have sum_eq : (∑ j : Fin 111, extendedIncidence q0 l j.succ * w j.succ) =
+      ((pointsOnLine q0 (pointSupport w) l).card : ZMod 2) := by
     calc
-      _ = ∑ j : Fin 111, if w j.succ ≠ 0 ∧ incidence l j = true then (1 : ZMod 2) else 0 := by
+      _ = ∑ j : Fin 111, if w j.succ ≠ 0 ∧ q0 l j = true then (1 : ZMod 2) else 0 := by
         apply Finset.sum_congr rfl
         intro j _
-        change (OrderSix.incidenceMatrix incidence l j : ZMod 2) * w j.succ = _
-        by_cases bit : incidence l j = true <;>
+        change (OrderSix.incidenceMatrix q0 l j : ZMod 2) * w j.succ = _
+        by_cases bit : q0 l j = true <;>
           rcases binary_values (w j.succ) with hz | hz <;>
           simp [OrderSix.incidenceMatrix, bit, hz]
       _ = _ := by
@@ -223,17 +223,17 @@ lemma row_dot_word (incidence : Fin 111 → Fin 111 → Bool) (l : Fin 111) (w :
         simp [pointsOnLine, pointSupport, Finset.filter_filter, and_comm]
   exact congrArg (w 0 + ·) sum_eq
 
-lemma sum_pointsOnLine (incidence : Fin 111 → Fin 111 → Bool)
-    (columnSize : ∀ p, (Finset.univ.filter fun l => incidence l p = true).card = 11)
+lemma sum_pointsOnLine (q0 : Fin 111 → Fin 111 → Bool)
+    (columnSize : ∀ p, (Finset.univ.filter fun l => q0 l p = true).card = 11)
     (S : Finset (Fin 111)) :
-    (∑ l, (pointsOnLine incidence S l).card) = S.card * 11 := by
+    (∑ l, (pointsOnLine q0 S l).card) = S.card * 11 := by
   calc
-    _ = ∑ l : Fin 111, ∑ p ∈ S, if incidence l p = true then (1 : ℕ) else 0 := by
+    _ = ∑ l : Fin 111, ∑ p ∈ S, if q0 l p = true then (1 : ℕ) else 0 := by
       apply Finset.sum_congr rfl
       intro l _
       rw [← Finset.sum_filter]
       simp [pointsOnLine]
-    _ = ∑ p ∈ S, (Finset.univ.filter fun l => incidence l p = true).card := by
+    _ = ∑ p ∈ S, (Finset.univ.filter fun l => q0 l p = true).card := by
       rw [Finset.sum_comm]
       apply Finset.sum_congr rfl
       intro p _
@@ -266,25 +266,25 @@ lemma tail_parity_of_doublyEven (w : Fin 112 → ZMod 2) (even : 4 ∣ hammingNo
     simp only [h, oneNeZero, false_iff]
     omega
 
-lemma extendedIncidence_entry (incidence : Fin 111 → Fin 111 → Bool) (l p : Fin 111) :
-    OrderTen.extendedIncidence incidence l p.succ = if incidence l p = true then 1 else 0 := by
-  change (OrderSix.incidenceMatrix incidence l p : ZMod 2) = _
-  by_cases bit : incidence l p = true <;> simp [OrderSix.incidenceMatrix, bit]
+lemma extendedIncidence_entry (q0 : Fin 111 → Fin 111 → Bool) (l p : Fin 111) :
+    OrderTen.extendedIncidence q0 l p.succ = if q0 l p = true then 1 else 0 := by
+  change (OrderSix.incidenceMatrix q0 l p : ZMod 2) = _
+  by_cases bit : q0 l p = true <;> simp [OrderSix.incidenceMatrix, bit]
 
-lemma extendedIncidence_head (incidence : Fin 111 → Fin 111 → Bool) (l : Fin 111) :
-    OrderTen.extendedIncidence incidence l 0 = 1 := by
+lemma extendedIncidence_head (q0 : Fin 111 → Fin 111 → Bool) (l : Fin 111) :
+    OrderTen.extendedIncidence q0 l 0 = 1 := by
   simp [OrderTen.extendedIncidence, OrderTen.integerExtendedIncidence]
 
-lemma row_support (incidence : Fin 111 → Fin 111 → Bool) (l : Fin 111) :
-    OrderTen.pointSupport (OrderTen.extendedIncidence incidence l) =
-      Finset.univ.filter fun p => incidence l p = true := by
+lemma row_support (q0 : Fin 111 → Fin 111 → Bool) (l : Fin 111) :
+    OrderTen.pointSupport (OrderTen.extendedIncidence q0 l) =
+      Finset.univ.filter fun p => q0 l p = true := by
   ext p
   simp only [OrderTen.pointSupport, Finset.mem_filter, Finset.mem_univ, true_and, extendedIncidence_entry]
   split_ifs <;> simp_all
 
-lemma extended_word_explicit (incidence : Fin 111 → Fin 111 → Bool) (a : Fin 111 → ZMod 2) :
-    (OrderTen.extendedIncidence incidence)ᵀ *ᵥ a =
-      Fin.cons (∑ l, a l) (fun p => ∑ l, a l * (if incidence l p = true then 1 else 0)) := by
+lemma extended_word_explicit (q0 : Fin 111 → Fin 111 → Bool) (a : Fin 111 → ZMod 2) :
+    (OrderTen.extendedIncidence q0)ᵀ *ᵥ a =
+      Fin.cons (∑ l, a l) (fun p => ∑ l, a l * (if q0 l p = true then 1 else 0)) := by
   funext i
   refine Fin.cases ?_ (fun p => ?_) i
   · simp [Matrix.mulVec, dotProduct, extendedIncidence_head]
@@ -297,19 +297,19 @@ open Matrix Finset
 namespace OrderTenCaseShapes
 
 -- Every ordered pair of distinct points is counted on its unique common line.
-lemma sum_ordered_pairs (incidence : Fin 111 → Fin 111 → Bool)
-    (columnPairs : ∀ p q, p ≠ q → ∃! l, incidence l p = true ∧ incidence l q = true)
+lemma sum_ordered_pairs (q0 : Fin 111 → Fin 111 → Bool)
+    (columnPairs : ∀ p q, p ≠ q → ∃! l, q0 l p = true ∧ q0 l q = true)
     (S : Finset (Fin 111)) :
-    (∑ l, (OrderTen.pointsOnLine incidence S l).offDiag.card) = S.offDiag.card := by
+    (∑ l, (OrderTen.pointsOnLine q0 S l).offDiag.card) = S.offDiag.card := by
   classical
-  have on_line (l : Fin 111) : (OrderTen.pointsOnLine incidence S l).offDiag =
-      S.offDiag.filter (fun pq => incidence l pq.1 = true ∧ incidence l pq.2 = true) := by
+  have on_line (l : Fin 111) : (OrderTen.pointsOnLine q0 S l).offDiag =
+      S.offDiag.filter (fun pq => q0 l pq.1 = true ∧ q0 l pq.2 = true) := by
     ext pq
     simp only [Finset.mem_offDiag, OrderTen.pointsOnLine, Finset.mem_filter]
     tauto
   calc
     _ = ∑ l : Fin 111, ∑ pq ∈ S.offDiag,
-        if incidence l pq.1 = true ∧ incidence l pq.2 = true then (1 : ℕ) else 0 := by
+        if q0 l pq.1 = true ∧ q0 l pq.2 = true then (1 : ℕ) else 0 := by
       apply Finset.sum_congr rfl
       intro l _
       rw [on_line, ← Finset.sum_filter]
@@ -319,7 +319,7 @@ lemma sum_ordered_pairs (incidence : Fin 111 → Fin 111 → Bool)
       apply Finset.sum_congr rfl
       intro pq member
       obtain ⟨l, on_both, unique⟩ := columnPairs pq.1 pq.2 (Finset.mem_offDiag.mp member).2.2
-      have lines : (Finset.univ.filter (fun k => incidence k pq.1 = true ∧ incidence k pq.2 = true)) =
+      have lines : (Finset.univ.filter (fun k => q0 k pq.1 = true ∧ q0 k pq.2 = true)) =
           {l} := by
         ext k
         simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
@@ -345,19 +345,19 @@ lemma support_add_count {n : ℕ} (u v : Fin n → ZMod 2) :
   rwa [← OrderTen.hammingNorm_sum_indicator (u + v), ← OrderTen.hammingNorm_sum_indicator u,
     ← OrderTen.hammingNorm_sum_indicator v, overlap] at count
 
-lemma tail_weight_add_row (incidence : Fin 111 → Fin 111 → Bool)
-    (rowSize : ∀ l, (Finset.univ.filter fun p => incidence l p = true).card = 11)
+lemma tail_weight_add_row (q0 : Fin 111 → Fin 111 → Bool)
+    (rowSize : ∀ l, (Finset.univ.filter fun p => q0 l p = true).card = 11)
     (w : Fin 112 → ZMod 2) (l : Fin 111) :
-    OrderTenWeights.tailWeight (w + OrderTen.extendedIncidence incidence l) +
-      2 * (OrderTen.pointsOnLine incidence (OrderTen.pointSupport w) l).card =
+    OrderTenWeights.tailWeight (w + OrderTen.extendedIncidence q0 l) +
+      2 * (OrderTen.pointsOnLine q0 (OrderTen.pointSupport w) l).card =
       OrderTenWeights.tailWeight w + 11 := by
   let u := fun p : Fin 111 => w p.succ
-  let v := fun p : Fin 111 => OrderTen.extendedIncidence incidence l p.succ
+  let v := fun p : Fin 111 => OrderTen.extendedIncidence q0 l p.succ
   have row_weight : hammingNorm v = 11 := by
-    change (OrderTen.pointSupport (OrderTen.extendedIncidence incidence l)).card = 11
+    change (OrderTen.pointSupport (OrderTen.extendedIncidence q0 l)).card = 11
     rw [OrderTenWeights.row_support, rowSize]
   have overlap : (Finset.univ.filter fun p : Fin 111 => u p ≠ 0 ∧ v p ≠ 0) =
-      OrderTen.pointsOnLine incidence (OrderTen.pointSupport w) l := by
+      OrderTen.pointsOnLine q0 (OrderTen.pointSupport w) l := by
     ext p
     simp only [u, v, OrderTen.pointsOnLine, OrderTen.pointSupport, Finset.mem_filter,
       Finset.mem_univ, true_and, OrderTenWeights.extendedIncidence_entry]
@@ -366,19 +366,19 @@ lemma tail_weight_add_row (incidence : Fin 111 → Fin 111 → Bool)
   rw [overlap, row_weight] at counts
   exact counts
 
-def linesWithIntersection (incidence : Fin 111 → Fin 111 → Bool) (S : Finset (Fin 111)) (k : ℕ) :
-    Finset (Fin 111) := Finset.univ.filter fun l => (OrderTen.pointsOnLine incidence S l).card = k
+def linesWithIntersection (q0 : Fin 111 → Fin 111 → Bool) (S : Finset (Fin 111)) (k : ℕ) :
+    Finset (Fin 111) := Finset.univ.filter fun l => (OrderTen.pointsOnLine q0 S l).card = k
 
-def atPoint (incidence : Fin 111 → Fin 111 → Bool) (p : Fin 111) : Finset (Fin 111) :=
-  Finset.univ.filter fun l => incidence l p = true
+def atPoint (q0 : Fin 111 → Fin 111 → Bool) (p : Fin 111) : Finset (Fin 111) :=
+  Finset.univ.filter fun l => q0 l p = true
 
-lemma sum_pencil_avoiding_center (incidence : Fin 111 → Fin 111 → Bool)
-    (columnPairs : ∀ p q, p ≠ q → ∃! l, incidence l p = true ∧ incidence l q = true)
+lemma sum_pencil_avoiding_center (q0 : Fin 111 → Fin 111 → Bool)
+    (columnPairs : ∀ p q, p ≠ q → ∃! l, q0 l p = true ∧ q0 l q = true)
     (S : Finset (Fin 111)) (p : Fin 111) (not_center : p ∉ S) :
-    (∑ l ∈ atPoint incidence p, (OrderTen.pointsOnLine incidence S l).card) = S.card := by
+    (∑ l ∈ atPoint q0 p, (OrderTen.pointsOnLine q0 S l).card) = S.card := by
   classical
   calc
-    _ = ∑ l ∈ atPoint incidence p, ∑ q ∈ S, if incidence l q = true then (1 : ℕ) else 0 := by
+    _ = ∑ l ∈ atPoint q0 p, ∑ q ∈ S, if q0 l q = true then (1 : ℕ) else 0 := by
       apply Finset.sum_congr rfl
       intro l _
       rw [← Finset.sum_filter]
@@ -389,7 +389,7 @@ lemma sum_pencil_avoiding_center (incidence : Fin 111 → Fin 111 → Bool)
       intro q hq
       have distinct : p ≠ q := fun equal => not_center (equal.symm ▸ hq)
       obtain ⟨l, on_both, unique⟩ := columnPairs p q distinct
-      have one_line : (atPoint incidence p).filter (fun k => incidence k q = true) = {l} := by
+      have one_line : (atPoint q0 p).filter (fun k => q0 k q = true) = {l} := by
         ext k
         simp only [atPoint, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
         exact ⟨unique k, fun eq => eq.symm ▸ on_both⟩
@@ -403,58 +403,58 @@ open Matrix Finset
 
 namespace OrderTenCaseShapes
 
-lemma row_word_line_parity (incidence : Fin 111 → Fin 111 → Bool)
-    (rowSize : ∀ l, (Finset.univ.filter fun p => incidence l p = true).card = 11)
-    (rowPairs : ∀ i j, i ≠ j → ∃! k, incidence i k = true ∧ incidence j k = true)
+lemma row_word_line_parity (q0 : Fin 111 → Fin 111 → Bool)
+    (rowSize : ∀ l, (Finset.univ.filter fun p => q0 l p = true).card = 11)
+    (rowPairs : ∀ i j, i ≠ j → ∃! k, q0 i k = true ∧ q0 j k = true)
     (a : Fin 111 → ZMod 2) (l : Fin 111) :
-    let w := (OrderTen.extendedIncidence incidence)ᵀ *ᵥ a
-    (OrderTen.pointsOnLine incidence (OrderTen.pointSupport w) l).card % 2 = (w 0).val := by
+    let w := (OrderTen.extendedIncidence q0)ᵀ *ᵥ a
+    (OrderTen.pointsOnLine q0 (OrderTen.pointSupport w) l).card % 2 = (w 0).val := by
   intro w
-  have ortho := OrderTen.extended_row_code_isotropic incidence rowSize rowPairs (Pi.single l 1) a
+  have ortho := OrderTen.extended_row_code_isotropic q0 rowSize rowPairs (Pi.single l 1) a
   rw [Matrix.mulVec_single_one] at ortho
-  change OrderTen.extendedIncidence incidence l ⬝ᵥ w = 0 at ortho
+  change OrderTen.extendedIncidence q0 l ⬝ᵥ w = 0 at ortho
   rw [OrderTen.row_dot_word] at ortho
   have eq := eq_neg_of_add_eq_zero_left ortho
   have sign : ∀ b : ZMod 2, -b = b := by decide
   have val := congrArg ZMod.val eq.symm
-  rw [sign ((OrderTen.pointsOnLine incidence (OrderTen.pointSupport w) l).card : ZMod 2)] at val
+  rw [sign ((OrderTen.pointsOnLine q0 (OrderTen.pointSupport w) l).card : ZMod 2)] at val
   simpa only [ZMod.val_natCast] using val
 
-def supportDegree (incidence : Fin 111 → Fin 111 → Bool) (S : Finset (Fin 111))
+def supportDegree (q0 : Fin 111 → Fin 111 → Bool) (S : Finset (Fin 111))
     (k : ℕ) (p : Fin 111) : Finset (Fin 111) :=
-  OrderTen.pointsOnLine (Function.swap incidence) (linesWithIntersection incidence S k) p
+  OrderTen.pointsOnLine (Function.swap q0) (linesWithIntersection q0 S k) p
 
-lemma mem_supportDegree {incidence : Fin 111 → Fin 111 → Bool} {S : Finset (Fin 111)}
+lemma mem_supportDegree {q0 : Fin 111 → Fin 111 → Bool} {S : Finset (Fin 111)}
     {k : ℕ} {p l : Fin 111} :
-    l ∈ supportDegree incidence S k p ↔
-      (OrderTen.pointsOnLine incidence S l).card = k ∧ incidence l p = true := by
+    l ∈ supportDegree q0 S k p ↔
+      (OrderTen.pointsOnLine q0 S l).card = k ∧ q0 l p = true := by
   unfold supportDegree
   rw [OrderTen.pointsOnLine, Finset.mem_filter]
   unfold linesWithIntersection
   rw [Finset.mem_filter]
   simp
 
-lemma sum_pencil_containing_center (incidence : Fin 111 → Fin 111 → Bool)
-    (columnSize : ∀ p, (atPoint incidence p).card = 11)
-    (columnPairs : ∀ p q, p ≠ q → ∃! l, incidence l p = true ∧ incidence l q = true)
+lemma sum_pencil_containing_center (q0 : Fin 111 → Fin 111 → Bool)
+    (columnSize : ∀ p, (atPoint q0 p).card = 11)
+    (columnPairs : ∀ p q, p ≠ q → ∃! l, q0 l p = true ∧ q0 l q = true)
     (S : Finset (Fin 111)) (p : Fin 111) (inside : p ∈ S) :
-    (∑ l ∈ atPoint incidence p, (OrderTen.pointsOnLine incidence S l).card) = S.card + 10 := by
-  have without := sum_pencil_avoiding_center incidence columnPairs (S.erase p) p (by simp)
+    (∑ l ∈ atPoint q0 p, (OrderTen.pointsOnLine q0 S l).card) = S.card + 10 := by
+  have without := sum_pencil_avoiding_center q0 columnPairs (S.erase p) p (by simp)
   rw [Finset.card_erase_of_mem inside] at without
-  have split (l : Fin 111) (hl : l ∈ atPoint incidence p) :
-      (OrderTen.pointsOnLine incidence S l).card =
-        (OrderTen.pointsOnLine incidence (S.erase p) l).card + 1 := by
-    have member : p ∈ OrderTen.pointsOnLine incidence S l :=
+  have split (l : Fin 111) (hl : l ∈ atPoint q0 p) :
+      (OrderTen.pointsOnLine q0 S l).card =
+        (OrderTen.pointsOnLine q0 (S.erase p) l).card + 1 := by
+    have member : p ∈ OrderTen.pointsOnLine q0 S l :=
       Finset.mem_filter.mpr ⟨inside, (Finset.mem_filter.mp hl).2⟩
-    have same : OrderTen.pointsOnLine incidence (S.erase p) l =
-        (OrderTen.pointsOnLine incidence S l).erase p := by
+    have same : OrderTen.pointsOnLine q0 (S.erase p) l =
+        (OrderTen.pointsOnLine q0 S l).erase p := by
       ext q
       simp [OrderTen.pointsOnLine, and_assoc]
     rw [same, Finset.card_erase_of_mem member]
     have := Finset.card_pos.mpr ⟨p, member⟩
     omega
   calc
-    _ = ∑ l ∈ atPoint incidence p, ((OrderTen.pointsOnLine incidence (S.erase p) l).card + 1) :=
+    _ = ∑ l ∈ atPoint q0 p, ((OrderTen.pointsOnLine q0 (S.erase p) l).card + 1) :=
       Finset.sum_congr rfl split
     _ = _ := by
       rw [Finset.sum_add_distrib, without]
@@ -463,24 +463,24 @@ lemma sum_pencil_containing_center (incidence : Fin 111 → Fin 111 → Bool)
       omega
 
 
-lemma nineteen_point_line_counts (incidence : Fin 111 → Fin 111 → Bool)
-    (columnSize : ∀ p, (Finset.univ.filter fun l => incidence l p = true).card = 11)
-    (columnPairs : ∀ p q, p ≠ q → ∃! l, incidence l p = true ∧ incidence l q = true)
+lemma nineteen_point_line_counts (q0 : Fin 111 → Fin 111 → Bool)
+    (columnSize : ∀ p, (Finset.univ.filter fun l => q0 l p = true).card = 11)
+    (columnPairs : ∀ p q, p ≠ q → ∃! l, q0 l p = true ∧ q0 l q = true)
     (S : Finset (Fin 111)) (size : S.card = 19)
-    (lineCases : ∀ l, let k := (OrderTen.pointsOnLine incidence S l).card
+    (lineCases : ∀ l, let k := (OrderTen.pointsOnLine q0 S l).card
       k = 1 ∨ k = 3 ∨ k = 5) :
-    (linesWithIntersection incidence S 1).card = 68 ∧
-      (linesWithIntersection incidence S 3).card = 37 ∧
-      (linesWithIntersection incidence S 5).card = 6 := by
-  let k := fun l => (OrderTen.pointsOnLine incidence S l).card
-  let n := fun j => (linesWithIntersection incidence S j).card
+    (linesWithIntersection q0 S 1).card = 68 ∧
+      (linesWithIntersection q0 S 3).card = 37 ∧
+      (linesWithIntersection q0 S 5).card = 6 := by
+  let k := fun l => (OrderTen.pointsOnLine q0 S l).card
+  let n := fun j => (linesWithIntersection q0 S j).card
   have points : (∑ l, k l) = 209 := by
-    change (∑ l, (OrderTen.pointsOnLine incidence S l).card) = _
-    rw [OrderTen.sum_pointsOnLine incidence columnSize, size]
+    change (∑ l, (OrderTen.pointsOnLine q0 S l).card) = _
+    rw [OrderTen.sum_pointsOnLine q0 columnSize, size]
   have pairs : (∑ l, (k l*k l - k l)) = 342 := by
     calc
-      _ = ∑ l, (OrderTen.pointsOnLine incidence S l).offDiag.card := by simp only [k, Finset.offDiag_card]
-      _ = S.offDiag.card := sum_ordered_pairs incidence columnPairs S
+      _ = ∑ l, (OrderTen.pointsOnLine q0 S l).offDiag.card := by simp only [k, Finset.offDiag_card]
+      _ = S.offDiag.card := sum_ordered_pairs q0 columnPairs S
       _ = _ := by rw [Finset.offDiag_card, size]
   have countIndicator (j : ℕ) : (∑ l : Fin 111, if k l = j then (1 : ℕ) else 0) = n j := by
     rw [← Finset.sum_filter]
@@ -507,31 +507,31 @@ lemma nineteen_point_line_counts (incidence : Fin 111 → Fin 111 → Bool)
   omega
 
 
-theorem primitive_nineteen_line_sizes (incidence : Fin 111 → Fin 111 → Bool)
-    (rowSize : ∀ l, (Finset.univ.filter fun p => incidence l p = true).card = 11)
-    (rowPairs : ∀ i j, i ≠ j → ∃! k, incidence i k = true ∧ incidence j k = true)
+theorem primitive_nineteen_line_sizes (q0 : Fin 111 → Fin 111 → Bool)
+    (rowSize : ∀ l, (Finset.univ.filter fun p => q0 l p = true).card = 11)
+    (rowPairs : ∀ i j, i ≠ j → ∃! k, q0 i k = true ∧ q0 j k = true)
     (a : Fin 111 → ZMod 2)
-    (weight19 : OrderTenWeights.tailWeight ((OrderTen.extendedIncidence incidence)ᵀ *ᵥ a) = 19)
+    (weight19 : OrderTenWeights.tailWeight ((OrderTen.extendedIncidence q0)ᵀ *ᵥ a) = 19)
     (primitive : ∀ b c : Fin 111 → ZMod 2,
-      OrderTenWeights.tailWeight ((OrderTen.extendedIncidence incidence)ᵀ *ᵥ b) < 19 →
-      OrderTenWeights.tailWeight ((OrderTen.extendedIncidence incidence)ᵀ *ᵥ c) < 19 →
-      (OrderTen.extendedIncidence incidence)ᵀ *ᵥ a ≠
-        (OrderTen.extendedIncidence incidence)ᵀ *ᵥ b + (OrderTen.extendedIncidence incidence)ᵀ *ᵥ c)
+      OrderTenWeights.tailWeight ((OrderTen.extendedIncidence q0)ᵀ *ᵥ b) < 19 →
+      OrderTenWeights.tailWeight ((OrderTen.extendedIncidence q0)ᵀ *ᵥ c) < 19 →
+      (OrderTen.extendedIncidence q0)ᵀ *ᵥ a ≠
+        (OrderTen.extendedIncidence q0)ᵀ *ᵥ b + (OrderTen.extendedIncidence q0)ᵀ *ᵥ c)
     (l : Fin 111) :
-    let S := OrderTen.pointSupport ((OrderTen.extendedIncidence incidence)ᵀ *ᵥ a)
-    let k := (OrderTen.pointsOnLine incidence S l).card
+    let S := OrderTen.pointSupport ((OrderTen.extendedIncidence q0)ᵀ *ᵥ a)
+    let k := (OrderTen.pointsOnLine q0 S l).card
     k = 1 ∨ k = 3 ∨ k = 5 := by
   intro S k
-  let E := OrderTen.extendedIncidence incidence
+  let E := OrderTen.extendedIncidence q0
   let w := Eᵀ *ᵥ a
   have head : w 0 = 1 := by
     apply (OrderTen.binary_values (w 0)).resolve_left
     intro zero
     have parity := (OrderTenWeights.tail_parity_of_doublyEven w
-      (OrderTen.extended_code_doubly_even incidence rowSize rowPairs a)).1.mp zero
+      (OrderTen.extended_code_doubly_even q0 rowSize rowPairs a)).1.mp zero
     change OrderTenWeights.tailWeight w = 19 at weight19
     omega
-  have odd := row_word_line_parity incidence rowSize rowPairs a l
+  have odd := row_word_line_parity q0 rowSize rowPairs a l
   change k % 2 = (w 0).val at odd
   rw [head, ZMod.val_one] at odd
   by_contra! beyond
@@ -545,7 +545,7 @@ theorem primitive_nineteen_line_sizes (incidence : Fin 111 → Fin 111 → Bool)
   have added : Eᵀ *ᵥ b = w + E l := by
     unfold b
     rw [Matrix.mulVec_add, row]
-  have balance := tail_weight_add_row incidence rowSize w l
+  have balance := tail_weight_add_row q0 rowSize w l
   change OrderTenWeights.tailWeight (w + E l) + 2*k = OrderTenWeights.tailWeight w + 11 at balance
   have light_b : OrderTenWeights.tailWeight (Eᵀ *ᵥ b) < 19 := by
     rw [added]
@@ -553,7 +553,7 @@ theorem primitive_nineteen_line_sizes (incidence : Fin 111 → Fin 111 → Bool)
     omega
   have light_c : OrderTenWeights.tailWeight (Eᵀ *ᵥ c) < 19 := by
     rw [row]
-    change (OrderTen.pointSupport (OrderTen.extendedIncidence incidence l)).card < 19
+    change (OrderTen.pointSupport (OrderTen.extendedIncidence q0 l)).card < 19
     rw [OrderTenWeights.row_support, rowSize]
     decide
   apply primitive b c light_b light_c
@@ -568,18 +568,18 @@ theorem primitive_nineteen_line_sizes (incidence : Fin 111 → Fin 111 → Bool)
       decide
   rw [cancel, add_zero]
 
-lemma nineteen_support_degrees (incidence : Fin 111 → Fin 111 → Bool)
-    (columnSize : ∀ p, (atPoint incidence p).card = 11)
-    (columnPairs : ∀ p q, p ≠ q → ∃! l, incidence l p = true ∧ incidence l q = true)
+lemma nineteen_support_degrees (q0 : Fin 111 → Fin 111 → Bool)
+    (columnSize : ∀ p, (atPoint q0 p).card = 11)
+    (columnPairs : ∀ p q, p ≠ q → ∃! l, q0 l p = true ∧ q0 l q = true)
     (S : Finset (Fin 111)) (size : S.card = 19)
-    (shape : ∀ l, let k := (OrderTen.pointsOnLine incidence S l).card
+    (shape : ∀ l, let k := (OrderTen.pointsOnLine q0 S l).card
       k = 1 ∨ k = 3 ∨ k = 5) (p : Fin 111) :
-    (supportDegree incidence S 3 p).card + 2 * (supportDegree incidence S 5 p).card =
+    (supportDegree q0 S 3 p).card + 2 * (supportDegree q0 S 5 p).card =
       if p ∈ S then 9 else 4 := by
-  let k := fun l => (OrderTen.pointsOnLine incidence S l).card
-  let L := atPoint incidence p
-  have count (j : Nat) : (∑ l ∈ L, if k l = j then (1 : ℕ) else 0) = (supportDegree incidence S j p).card := by
-    have split : (L.filter fun l => k l = j) = supportDegree incidence S j p := by
+  let k := fun l => (OrderTen.pointsOnLine q0 S l).card
+  let L := atPoint q0 p
+  have count (j : Nat) : (∑ l ∈ L, if k l = j then (1 : ℕ) else 0) = (supportDegree q0 S j p).card := by
+    have split : (L.filter fun l => k l = j) = supportDegree q0 S j p := by
       ext l
       simp only [Finset.mem_filter, L, atPoint, Finset.mem_univ, true_and, mem_supportDegree, k, and_comm]
     rw [← Finset.sum_filter, split]
@@ -592,12 +592,12 @@ lemma nineteen_support_degrees (incidence : Fin 111 → Fin 111 → Bool)
   rw [show L.card = 11 from columnSize p] at sum
   by_cases inside : p ∈ S
   · have total : (∑ l ∈ L, k l) = 29 := by
-      exact (sum_pencil_containing_center incidence columnSize columnPairs S p inside).trans (by rw [size])
+      exact (sum_pencil_containing_center q0 columnSize columnPairs S p inside).trans (by rw [size])
     rw [total] at sum
     simp only [if_pos inside]
     omega
   · have total : (∑ l ∈ L, k l) = 19 :=
-      (sum_pencil_avoiding_center incidence columnPairs S p inside).trans size
+      (sum_pencil_avoiding_center q0 columnPairs S p inside).trans size
     rw [total] at sum
     simp only [if_neg inside]
     omega
@@ -606,18 +606,18 @@ end OrderTenCaseShapes
 
 
 theorem OMA.solution : OMA.R_Erdos723_erdos_723_variants_leq_11_R1_H2_R1_H4_R1.H1 := by
-  intro incidence rowSize columnSize rowPairs columnPairs
+  intro q0 rowSize columnSize rowPairs columnPairs
   dsimp only
   intro a weight primitive
-  let E := OrderTen.extendedIncidence incidence
+  let E := OrderTen.extendedIncidence q0
   let w := Eᵀ *ᵥ a
   let S := OrderTen.pointSupport w
   have coordinates (b : Fin 111 → ZMod 2) (p : Fin 111) : (Eᵀ *ᵥ b) p.succ =
-      ∑ l, b l * (if incidence l p = true then 1 else 0) := by
-    change ((OrderTen.extendedIncidence incidence)ᵀ *ᵥ b) p.succ = _
+      ∑ l, b l * (if q0 l p = true then 1 else 0) := by
+    change ((OrderTen.extendedIncidence q0)ᵀ *ᵥ b) p.succ = _
     rw [OrderTenWeights.extended_word_explicit, Fin.cons_succ]
   have tail (b : Fin 111 → ZMod 2) : OrderTenWeights.tailWeight (Eᵀ *ᵥ b) =
-      hammingNorm (fun p : Fin 111 => ∑ l, b l * (if incidence l p = true then 1 else 0)) := by
+      hammingNorm (fun p : Fin 111 => ∑ l, b l * (if q0 l p = true then 1 else 0)) := by
     change hammingNorm (fun p : Fin 111 => (Eᵀ *ᵥ b) p.succ) = _
     rw [funext (coordinates b)]
   have size : S.card = 19 := by
@@ -628,18 +628,18 @@ theorem OMA.solution : OMA.R_Erdos723_erdos_723_variants_leq_11_R1_H2_R1_H4_R1.H
       (lc : OrderTenWeights.tailWeight (Eᵀ *ᵥ c) < 19) :
       Eᵀ *ᵥ a ≠ Eᵀ *ᵥ b + Eᵀ *ᵥ c := by
     rw [tail] at lb lc
-    change (OrderTen.extendedIncidence incidence)ᵀ *ᵥ a ≠
-      (OrderTen.extendedIncidence incidence)ᵀ *ᵥ b + (OrderTen.extendedIncidence incidence)ᵀ *ᵥ c
-    rw [OrderTenWeights.extended_word_explicit incidence a, OrderTenWeights.extended_word_explicit incidence b,
-      OrderTenWeights.extended_word_explicit incidence c]
+    change (OrderTen.extendedIncidence q0)ᵀ *ᵥ a ≠
+      (OrderTen.extendedIncidence q0)ᵀ *ᵥ b + (OrderTen.extendedIncidence q0)ᵀ *ᵥ c
+    rw [OrderTenWeights.extended_word_explicit q0 a, OrderTenWeights.extended_word_explicit q0 b,
+      OrderTenWeights.extended_word_explicit q0 c]
     exact primitive b c lb lc
-  have shape := OrderTenCaseShapes.primitive_nineteen_line_sizes incidence rowSize rowPairs a size no_pair
-  have counts := OrderTenCaseShapes.nineteen_point_line_counts incidence columnSize columnPairs S size shape
+  have shape := OrderTenCaseShapes.primitive_nineteen_line_sizes q0 rowSize rowPairs a size no_pair
+  have counts := OrderTenCaseShapes.nineteen_point_line_counts q0 columnSize columnPairs S size shape
   refine ⟨S, size, shape, counts, ?_⟩
   intro p
-  have degree := OrderTenCaseShapes.nineteen_support_degrees incidence columnSize columnPairs S size shape p
-  have countsAt (j : Nat) : OrderTenCaseShapes.supportDegree incidence S j p =
-      Finset.univ.filter (fun l => (S.filter fun q => incidence l q = true).card = j ∧ incidence l p = true) := by
+  have degree := OrderTenCaseShapes.nineteen_support_degrees q0 columnSize columnPairs S size shape p
+  have countsAt (j : Nat) : OrderTenCaseShapes.supportDegree q0 S j p =
+      Finset.univ.filter (fun l => (S.filter fun q => q0 l q = true).card = j ∧ q0 l p = true) := by
     ext l
     simp [OrderTenCaseShapes.mem_supportDegree, OrderTen.pointsOnLine]
   rw [countsAt, countsAt] at degree

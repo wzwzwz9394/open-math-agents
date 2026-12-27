@@ -21,25 +21,17 @@ variable {d : ℕ} {x : ℚ}
 theorem R.p (h : R d x) : R d (x + 1) := h.elim fun n hn => ⟨n + 1, .inl (.inr ⟨x, hn, rfl⟩)⟩
 
 theorem R.a (h : R d x) (n : ℕ) : R d (x + n) := by
-  induction n with
-  | zero => simpa using h
-  | succ n ih => simpa [add_assoc] using ih.p
+  induction n <;> simp_all [← add_assoc, R.p]
 
-theorem m : R d (-(d : ℚ)) := ⟨1, .inr ⟨1, ⟨rfl, one_ne_zero⟩, div_one _⟩⟩
+theorem z : R d 0 := by
+  simpa using R.a (⟨1, .inr ⟨1, ⟨rfl, one_ne_zero⟩, div_one _⟩⟩ : R d (-(d : ℚ))) d
 
-theorem z : R d 0 := by simpa using (m (d := d)).a d
+theorem R.s (h : R d x) : R d (-d / x) :=
+  h.elim fun n hn => if hx : x = 0 then by simpa [hx] using z else ⟨n + 1, .inr ⟨x, ⟨hn, hx⟩, rfl⟩⟩
 
-theorem R.s (h : R d x) : R d (-d / x) := by
-  rcases eq_or_ne x 0 with rfl | hx
-  · simpa using z
-  · exact h.elim fun n hn => ⟨n + 1, .inr ⟨x, ⟨hn, hx⟩, rfl⟩⟩
-
-theorem R.b (hd : d ≠ 0) (h : R d x) : R d (x - 1) := by
-  have hd' : (d : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr hd
+theorem R.b (hd : (d : ℚ) ≠ 0) (h : R d x) : R d (x - 1) := by
   rcases eq_or_ne x 0 with rfl | h0
-  · obtain ⟨e, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hd
-    convert (m (d := e + 1)).a e using 1
-    push_cast; ring
+  · simpa [hd] using ((z (d := d)).a d).s
   rcases eq_or_ne x 1 with rfl | h1
   · simpa using z
   rcases eq_or_ne x 2 with rfl | h2
@@ -49,23 +41,16 @@ theorem R.b (hd : d ≠ 0) (h : R d x) : R d (x - 1) := by
   have e1 : -(d : ℚ) / x + d = d * (x - 1) / x := by field_simp; ring
   have e2 : -(d : ℚ) / (d * (x - 1) / x) + (2 : ℕ) = (x - 2) / (x - 1) := by
     push_cast; field_simp; ring
-  have e3 : -(d : ℚ) / ((x - 2) / (x - 1)) + d = -d / (x - 2) := by field_simp; ring
-  have e4 : -(d : ℚ) / (-d / (x - 2)) + 1 = x - 1 := by field_simp; ring
-  have k1 := h.s.a d
-  rw [e1] at k1
-  have k2 := k1.s.a 2
-  rw [e2] at k2
-  have k3 := k2.s.a d
-  rw [e3] at k3
-  exact e4 ▸ k3.s.p
+  convert ((e2 ▸ (e1 ▸ h.s.a d).s.a 2).s.a d).s.p using 1
+  field_simp; ring
 
-theorem R.t (hd : d ≠ 0) (h : R d x) (q : ℤ) : R d (x + q) := by
+theorem R.t (hd : (d : ℚ) ≠ 0) (h : R d x) (q : ℤ) : R d (x + q) := by
   induction q using Int.induction_on with
   | zero => simpa using h
   | succ n ih => convert ih.p using 1; push_cast; ring
   | pred n ih => convert ih.b hd using 1; push_cast; ring
 
-theorem all (hd : d ≠ 0) (b : ℕ) : ∀ a : ℤ, 0 < b → R d (a / b) := by
+theorem all (hd : (d : ℚ) ≠ 0) (b : ℕ) : ∀ a : ℤ, 0 < b → R d (a / b) := by
   induction b using Nat.strong_induction_on with
   | _ b ih =>
     intro a hb
@@ -78,14 +63,13 @@ theorem all (hd : d ≠ 0) (b : ℕ) : ∀ a : ℤ, 0 < b → R d (a / b) := by
       rcases Nat.eq_zero_or_pos r with rfl | h0
       · simpa using z
       · have hr' : (r : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr h0.ne'
-        have hd' : (d : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr hd
         convert (ih r (by omega) (-(d * b)) h0).s using 1
         push_cast; field_simp
     convert hz.t hd (a / b) using 1
     rw [show (a : ℚ) = r + b * (a / b : ℤ) by exact_mod_cast e.symm]
     field_simp
 
-theorem key (hd : d ≠ 0) (x : ℚ) : ∃! n, x ∈ row d n := by
+theorem key (hd : (d : ℚ) ≠ 0) (x : ℚ) : ∃! n, x ∈ row d n := by
   have h := all hd x.den x.num x.den_pos
   rw [Rat.num_div_den] at h
   classical
@@ -95,4 +79,4 @@ theorem key (hd : d ≠ 0) (x : ℚ) : ∃! n, x ∈ row d n := by
 end OMA.S_oeis_a243928
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a243928.main :=
-  fun x => by exact_mod_cast OMA.S_oeis_a243928.key (d := 3) three_ne_zero x
+  fun x => by exact_mod_cast OMA.S_oeis_a243928.key (d := 3) (by norm_num) x

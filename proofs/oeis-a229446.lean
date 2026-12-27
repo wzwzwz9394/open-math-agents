@@ -4,13 +4,10 @@ import Mathlib
 /-!
 # oeis-a229446: counting the 3 X n arrays
 
-Split an array (a list of columns) into its leftmost column and the rest. The local conditions
-are a chain condition, and each comparison (row i against row i + 1, nondecreasing)
-is decided at the first position where the two differ, so it only adds a flag saying whether the
-comparison is still pending. The numbers of valid arrays with a given leftmost column and given pending
-flags satisfy a linear recursion over the next column; their explicit polynomial closed forms are
-checked by induction over the 27 possible values of the leftmost column and 4 flag settings. Summing them gives
-Hardin's polynomial, and the generating function and Barker's recurrence follow from it.
+Compare consecutive lines lexicographically, keeping two flags for the comparisons
+that are still tied. Each additional line acts linearly on the continuation counts.
+The kernel checks the initial finite differences, and linearity propagates the recurrence.
+The initial values then determine the polynomial by strong induction.
 
 Source: OEIS A229446, https://oeis.org/A229446.
 -/
@@ -25,21 +22,12 @@ lemma lexle3 (r s : R) : toLex r ≤ toLex s ↔
   rw [le_iff_lt_or_eq]
   change (∃ i, (∀ j, j < i → r j = s j) ∧ r i < s i) ∨ r = s ↔ _
   rw [funext_iff]
-  simp only [Fin.exists_fin_succ, Fin.forall_fin_succ, Fin.forall_fin_one, IsEmpty.exists_iff,
+  simp only [Fin.exists_fin_succ, Fin.forall_fin_succ, IsEmpty.exists_iff,
     IsEmpty.forall_iff]
-  simp +decide only [Fin.succ_zero_eq_one, Fin.succ_one_eq_two, Fin.isValue, lt_self_iff_false,
+  simp +decide only [Fin.succ_zero_eq_one, Fin.succ_one_eq_two, Fin.isValue,
     false_imp_iff, true_imp_iff, and_true, true_and, or_false]
   rw [le_iff_lt_or_eq (a := r 2)]
   tauto
-
-lemma sum3 (g : R → ℚ) :
-    ∑ s : R, g s = ∑ x : Fin 3, ∑ y : Fin 3, ∑ z : Fin 3, g ![x, y, z] := by
-  let e : Fin 3 × Fin 3 × Fin 3 ≃ R :=
-    ⟨fun p => ![p.1, p.2.1, p.2.2], fun f => (f 0, f 1, f 2), fun p => by simp,
-      fun f => by ext i; fin_cases i <;> rfl⟩
-  rw [← e.sum_comp, Fintype.sum_prod_type]
-  simp only [Fintype.sum_prod_type]
-  rfl
 
 def rowOK (r : R) : Prop := ∀ j : Fin 2, ((r j.succ : ℤ) - r j.castSucc) % 3 ≠ 2
 
@@ -133,31 +121,14 @@ lemma a_succ (n : ℕ) : a (n + 1) = ∑ r : R, f true true n r := by
 
 lemma q_single (b0 b1 : Bool) (r : R) : Q b0 b1 [r] ↔ okT b0 b1 r := by
   unfold Q okT
-  rw [pall_cons_nil, c0_cons, c1_cons]
-  have h0 := c_nil0; have h1 := c_nil1
-  constructor
-  · rintro ⟨h, h0', h1'⟩
-    refine ⟨h, fun hb => ?_, fun hb => ?_⟩
-    · rcases h0' hb with h' | h' <;> [exact h'.le; exact h'.1.le]
-    · rcases h1' hb with h' | h' <;> [exact h'.le; exact h'.1.le]
-  · rintro ⟨h, h0', h1'⟩
-    refine ⟨h, fun hb => ?_, fun hb => ?_⟩
-    · rcases lt_or_eq_of_le (h0' hb) with h' | h' <;> [exact Or.inl h'; exact Or.inr ⟨h', h0⟩]
-    · rcases lt_or_eq_of_le (h1' hb) with h' | h' <;> [exact Or.inl h'; exact Or.inr ⟨h', h1⟩]
+  rw [pall_cons_nil,c0_cons,c1_cons]
+  simp only [c_nil0,c_nil1,and_true]
+  grind
 
 lemma aux (b : Bool) (x y : Fin 3) (C : Prop) :
     (b = true → (x < y ∨ (x = y ∧ C))) ↔ (b = true → x ≤ y) ∧ ((b && decide (x = y)) = true → C) := by
-  cases b
-  · simp
-  · simp only [true_imp_iff, Bool.true_and, decide_eq_true_eq]
-    constructor
-    · rintro (h | ⟨h, hc⟩)
-      · exact ⟨h.le, fun he => absurd he h.ne⟩
-      · exact ⟨h.le, fun _ => hc⟩
-    · rintro ⟨h, hc⟩
-      rcases lt_or_eq_of_le h with h' | h'
-      · exact Or.inl h'
-      · exact Or.inr ⟨h', hc h'⟩
+  cases b <;> simp
+  grind
 
 lemma q_cons (b0 b1 : Bool) (r s : R) (m : List R) :
     Q b0 b1 (r :: s :: m) ↔ (okT b0 b1 r ∧ adj r s) ∧
@@ -167,10 +138,9 @@ lemma q_cons (b0 b1 : Bool) (r s : R) (m : List R) :
   tauto
 
 lemma f_zero (b0 b1 : Bool) (r : R) : f b0 b1 0 r = if okT b0 b1 r then 1 else 0 := by
-  unfold f; simp only [LL]; rw [Finset.filter_singleton]
-  by_cases h : okT b0 b1 r
-  · rw [if_pos ((q_single b0 b1 r).mpr h), if_pos h]; rfl
-  · rw [if_neg (fun h' => h ((q_single b0 b1 r).mp h')), if_neg h]; rfl
+  unfold f
+  rw [LL,Finset.filter_singleton,q_single]
+  split <;> simp
 
 lemma f_succ (b0 b1 : Bool) (n : ℕ) (r : R) :
     f b0 b1 (n + 1) r = ∑ s : R, if okT b0 b1 r ∧ adjE r s then
@@ -179,80 +149,72 @@ lemma f_succ (b0 b1 : Bool) (n : ℕ) (r : R) :
   rw [card_cons]
   refine Finset.sum_congr rfl fun s _ => ?_
   simp only [q_cons, adj_iff]
-  split_ifs with h
-  · congr 1; ext m; simp [h]
-  · simp only [Finset.card_eq_zero, Finset.filter_eq_empty_iff]; intro m _ hm; exact h hm.1
+  split_ifs with h <;> simp [h]
 
-/-- Closed forms. -/
-def T00 : Fin 3 → Fin 3 → Fin 3 → ℚ → ℚ :=
-  ![![![(fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + (1 : ℚ) * x ^ 2 + ((11 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 3) * x ^ 3 + (1 : ℚ) * x ^ 2 + ((5 : ℚ) / 3) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 3) * x ^ 3 + ((1 : ℚ) / 2) * x ^ 2 + ((7 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + ((5 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]], ![![(fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((3 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((1 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]]]
+open Finset
+-- A linear recursion propagates the same finite-difference identity for all row counts.
+def V : ℕ → Bool → Bool → R → ℕ
+  | 0,b0,b1,r => if okT b0 b1 r then 1 else 0
+  | n+1,b0,b1,r => ∑ s ∈ univ.filter (fun s => okT b0 b1 r ∧ adjE r s),
+      V n (b0 && decide (r 0 = r 1)) (b1 && decide (r 1 = r 2)) s
 
-def T01 : Fin 3 → Fin 3 → Fin 3 → ℚ → ℚ :=
-  ![![![(fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((3 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 3) * x ^ 3 + (1 : ℚ) * x ^ 2 + ((5 : ℚ) / 3) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + ((1 : ℚ) / 2) * x ^ 2 + ((4 : ℚ) / 3) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + ((5 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]], ![![(fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((1 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]]]
-
-def T10 : Fin 3 → Fin 3 → Fin 3 → ℚ → ℚ :=
-  ![![![(fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((3 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((1 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 3) * x ^ 3 + ((1 : ℚ) / 2) * x ^ 2 + ((7 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + ((5 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]]]
-
-def T11 : Fin 3 → Fin 3 → Fin 3 → ℚ → ℚ :=
-  ![![![(fun x : ℚ => (1 : ℚ) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 2) * x ^ 2 + ((1 : ℚ) / 2) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + ((1 : ℚ) / 2) * x ^ 2 + ((4 : ℚ) / 3) * x ^ 1 + (1 : ℚ) * x ^ 0), (fun x : ℚ => ((1 : ℚ) / 6) * x ^ 3 + ((5 : ℚ) / 6) * x ^ 1 + (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]], ![![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => 0)], ![(fun x : ℚ => 0), (fun x : ℚ => 0), (fun x : ℚ => (1 : ℚ) * x ^ 0)]]]
-
-def PCv (b0 b1 : Bool) (i j k : Fin 3) (t : ℚ) : ℚ :=
-  (if b0 then (if b1 then T11 else T10) else (if b1 then T01 else T00)) i j k t
-
-set_option maxHeartbeats 8000000 in
-theorem f_closed (n : ℕ) : ∀ b0 b1 (x y z : Fin 3), (f b0 b1 n ![x, y, z] : ℚ) = PCv b0 b1 x y z n := by
+lemma eqV (n : ℕ) : ∀ b0 b1 r, f b0 b1 n r = V n b0 b1 r := by
   induction n with
-  | zero =>
-    intro b0 b1 x y z; rw [f_zero]
-    cases b0 <;> cases b1 <;> fin_cases x <;> fin_cases y <;> fin_cases z <;>
-      simp +decide [PCv, T00, T01, T10, T11, okT, rowOK]
+  | zero => exact fun b c r => f_zero b c r
   | succ n ih =>
-    intro b0 b1 x y z; rw [f_succ]; push_cast
-    rw [sum3]
-    simp only [Fin.sum_univ_three]
-    cases b0 <;> cases b1 <;> fin_cases x <;> fin_cases y <;> fin_cases z <;>
-      simp +decide only [okT, rowOK, adjE, if_true, if_false, Bool.false_and, Bool.true_and,
-        Bool.and_true, Bool.and_false, add_zero, zero_add] <;>
-      (try simp only [ih]) <;>
-      simp [PCv, T00, T01, T10, T11] <;> ring
+    intro b c r
+    rw [f_succ,V,sum_filter]
+    simp only [ih]
 
+set_option maxHeartbeats 1600000 in
+set_option maxRecDepth 4500 in
+lemma vr (n : ℕ) : ∀ b c r, V (n+4) b c r + 6*V (n+2) b c r + V n b c r =
+    4*V (n+3) b c r + 4*V (n+1) b c r := by
+  induction n with
+  | zero => decide +kernel
+  | succ n ih =>
+    intro b c r
+    simp only [V,mul_sum,← sum_add_distrib]
+    refine sum_congr rfl fun p _ => ?_
+    simpa only [V,mul_sum,← sum_add_distrib] using ih (b && decide (r 0 = r 1)) (c && decide (r 1 = r 2)) p
+
+lemma av (n : ℕ) : a (n+1) = ∑ r, V n true true r := by
+  simp only [a_succ,eqV]
+
+lemma ar (n : ℕ) : a ((n+4) + 1) + 6*a ((n+2) + 1) + a (n + 1) =
+    4*a ((n+3) + 1) + 4*a ((n+1) + 1) := by
+  simp only [av,mul_sum,← sum_add_distrib]
+  exact sum_congr rfl fun r _ => vr n true true r
+
+lemma init : a 1 = 8 ∧ a 2 = 13 ∧ a 3 = 22 ∧ a 4 = 37 := by
+  simp only [av]
+  decide +kernel
+
+set_option maxHeartbeats 1600000 in
 theorem a_closed (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = ((1 : ℚ) / 3) * (n : ℚ) ^ 3 + ((8 : ℚ) / 3) * (n : ℚ) ^ 1 + (5 : ℚ) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  rw [a_succ]; push_cast
-  rw [sum3]
-  simp only [Fin.sum_univ_three, f_closed]
-  simp [PCv, T11]
-  ring
-
-lemma av (k : ℕ) : (a (k + 1) : ℚ) = ((1 : ℚ) / 3) * ((k : ℚ) + 1) ^ 3 + ((8 : ℚ) / 3) * ((k : ℚ) + 1) ^ 1 + (5 : ℚ) := by
-  rw [a_closed (k + 1) (by omega)]; push_cast; ring
-
-open PowerSeries in
-theorem full :
-    (∀ n ≥ 1, (a n : ℚ) = (1 / 3) * n ^ 3 + (8 / 3) * n + 5) ∧
-    (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * (1 - X) ^ 4 =
-      8 - 19 * X + 18 * X ^ 2 - 5 * X ^ 3) ∧
-    (∀ n > 4, (a n : ℤ) = 4 * a (n - 1) - 6 * a (n - 2) + 4 * a (n - 3) - 1 * a (n - 4)) := by
-  refine ⟨fun n hn => by rw [a_closed n hn]; ring, ?_, fun n hn => ?_⟩
-  · have hX : (PowerSeries.mk fun n => (a (n + 1) : ℚ)) * (1 - X) ^ 4 =
-        PowerSeries.mk (fun n => (a (n + 1) : ℚ)) + C (-4 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 1) + C (6 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 2) + C (-4 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 3) + C (1 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 4) := by
-      simp only [map_neg, map_ofNat, map_one, neg_mul, one_mul]; ring
-    rw [hX, show (8 - 19 * X + 18 * X ^ 2 - 5 * X ^ 3 : PowerSeries ℚ) = C (8 : ℚ) * X ^ 0 + C (-19 : ℚ) * X ^ 1 + C (18 : ℚ) * X ^ 2 + C (-5 : ℚ) * X ^ 3 by
-      simp only [map_neg, map_ofNat, map_one, neg_mul, one_mul, pow_zero, mul_one]; ring]
-    ext k
-    simp only [map_add, coeff_C_mul, coeff_mul_X_pow', coeff_mk, coeff_C_mul_X_pow]
-    rcases Nat.lt_or_ge k 4 with h | h
-    · interval_cases k <;> simp [av] <;> norm_num
-    · obtain ⟨m, rfl⟩ : ∃ m, k = m + 4 := ⟨k - 4, by omega⟩
-      simp only [show m + 4 - 1 = m + 3 by omega, show m + 4 - 2 = m + 2 by omega, show m + 4 - 3 = m + 1 by omega, show m + 4 - 4 = m + 0 by omega, show 1 ≤ m + 4 by omega, show 2 ≤ m + 4 by omega, show 3 ≤ m + 4 by omega, show 4 ≤ m + 4 by omega, if_true, show m + 4 ≠ 0 by omega, show m + 4 ≠ 1 by omega, show m + 4 ≠ 2 by omega, show m + 4 ≠ 3 by omega, if_false, av, coeff_C]
-      try simp only [show ∀ i, m + 4 ≠ i → (if m + 4 = i then (1 : ℚ) else 0) = 0 from fun i h => if_neg h]
-      first | (push_cast; ring) | (simp; push_cast; ring) | simp
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-    simp only [show m + 5 - 1 = m + 3 + 1 by omega, show m + 5 - 2 = m + 2 + 1 by omega, show m + 5 - 3 = m + 1 + 1 by omega, show m + 5 - 4 = m + 0 + 1 by omega, show m + 5 = m + 4 + 1 by omega]
-    have : ((a (m + 4 + 1) : ℤ) : ℚ) = 4 * (a (m + 3 + 1) : ℚ) - 6 * (a (m + 2 + 1) : ℚ) + 4 * (a (m + 1 + 1) : ℚ) - 1 * (a (m + 0 + 1) : ℚ) := by
-      push_cast; rw [av, av, av, av, av]; push_cast; ring
-    exact_mod_cast this
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    obtain ⟨h0,h1,h2,h3⟩ := init
+    rcases n with ( _ | _ | _ | _ | _ | n) <;> try omega
+    all_goals try (norm_num [h0,h1,h2,h3])
+    have h := ar n
+    qify at h
+    simp (disch := omega) only [ih] at h
+    push_cast at h ⊢
+    linear_combination h
 
 end OMA.P_oeis_a229446
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a229446.main := OMA.P_oeis_a229446.full
+open PowerSeries OMA.P_oeis_a229446 OMA.S_oeis_a229446 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a229446.main := by
+  refine ⟨fun n hn => by rw [a_closed n hn]; ring, ?_, ?_⟩
+  · ring_nf
+    ext (_|_|_|_|m) <;>
+      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X] <;>
+      norm_num [a_closed]
+    ring
+  · rintro (_|_|_|_|_|m) hn <;> try omega
+    simp [Nat.add_assoc]
+    qify
+    simp [a_closed]
+    ring

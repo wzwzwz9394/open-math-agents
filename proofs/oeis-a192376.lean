@@ -1,33 +1,28 @@
 import OMAStatements.S_oeis_a192376
-import Mathlib
 
 def OMA.w : ℕ → ℤ × ℤ
   | 0 => (0, 0)
   | 1 => (1, 0)
   | n + 2 => (4 * (w (n + 1)).2 - (w n).1, 2 * (w (n + 1)).1 + 2 * (w (n + 1)).2 - (w n).2)
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/58afff8e7c1a4b34aecef17aefbbfba5ddf060a5/proofs/oeis-a192755.lean
 open Polynomial OMA OMA.S_oeis_a192376 in
 theorem OMA.A (n : ℕ) : a n = (w n).1 := by
-  have m : (X ^ 2 - X - 2 : ℤ[X]).Monic := by monicity!
-  have ⟨s, hs⟩ : ∃ s, p n = (X ^ 2 - X - 2) * s + (C (w n).1 + C (w n).2 * X) := by
-    induction n using Nat.strong_induction_on with
-    | _ n ih =>
-    match n with
-    | 0 | 1 => exact ⟨0, by simp [p, w]⟩
-    | n + 2 =>
-      obtain ⟨s, hs⟩ := ih n (by omega)
-      obtain ⟨t, ht⟩ := ih (n + 1) (by omega)
+  have ⟨s, hs⟩ : ∃ s, p n = C (w n).2 * X + C (w n).1 + (X^2-X-2)*s := by
+    induction n using Nat.twoStepInduction with
+    | zero | one => exact ⟨0, by simp [p, w]⟩
+    | more n i j =>
+      obtain ⟨s,hs⟩ := i
+      obtain ⟨t,ht⟩ := j
       exact ⟨2 * X * t + 2 * C (w (n + 1)).2 - p n - s, by simp [p, w, hs, ht]; ring⟩
-  rw [a, reduce, hs, add_modByMonic, self_mul_modByMonic m, (modByMonic_eq_self_iff m).2
-    ((show degree _ ≤ 1 by compute_degree).trans_lt (by
-      rw [show (X ^ 2 - X - 2 : ℤ[X]).degree = 2 by compute_degree!]
-      norm_num))]
+  rw [a, reduce, (div_modByMonic_unique s _ (by monicity!) ⟨hs.symm,
+      degree_linear_lt.trans_eq (Eq.symm (by compute_degree!))⟩).2]
   simp [-eq_intCast, coeff_C]
 
 open PowerSeries OMA in
 theorem OMA.solution : type_of% @OMA.S_oeis_a192376.main := by
-  refine ⟨fun n hn => ?_, ?_⟩
-  · obtain ⟨j, rfl⟩ : ∃ j, n = j + 5 := ⟨n - 5, by omega⟩
+  constructor
+  · rintro (_|_|_|_|_|j) hn <;> try omega
     simp [A, w]
     ring
   rw [S_oeis_a192376.G, eq_mul_inv_iff_mul_eq (by simp)]

@@ -393,28 +393,12 @@ private lemma card_Ico_mod20_avoid_primes (a : ℕ) (S : Finset ℕ)
       have hpdvd : p ∣ 20 * M := dvd_mul_of_dvd_right (Finset.dvd_prod_of_mem _ hp) 20
       exact hm.2.2 p hp ((Nat.dvd_mod_iff hpdvd).mp hpmod)
   · intro m₁ hm₁ m₂ hm₂ heq
-    have h1 := Finset.mem_Ico.mp (Finset.mem_filter.mp hm₁).1
-    have h2 := Finset.mem_Ico.mp (Finset.mem_filter.mp hm₂).1
-    have hq1 : m₁ = 20 * M * (m₁ / (20 * M)) + m₁ % (20 * M) := (Nat.div_add_mod m₁ (20 * M)).symm
-    have hq2 : m₂ = 20 * M * (m₂ / (20 * M)) + m₂ % (20 * M) := (Nat.div_add_mod m₂ (20 * M)).symm
-    by_contra hne
-    rcases lt_or_gt_of_ne hne with hlt | hgt
-    · have hqle : m₁ / (20 * M) + 1 ≤ m₂ / (20 * M) := by
-        have hmono : m₁ / (20 * M) ≤ m₂ / (20 * M) := Nat.div_le_div_right hlt.le
-        by_contra hnot
-        have hqeq : m₁ / (20 * M) = m₂ / (20 * M) := by omega
-        rw [hqeq, heq] at hq1
-        exact hne (hq1.trans hq2.symm)
-      have hdiff : m₁ + 20 * M ≤ m₂ := by nlinarith
-      omega
-    · have hqle : m₂ / (20 * M) + 1 ≤ m₁ / (20 * M) := by
-        have hmono : m₂ / (20 * M) ≤ m₁ / (20 * M) := Nat.div_le_div_right hgt.le
-        by_contra hnot
-        have hqeq : m₂ / (20 * M) = m₁ / (20 * M) := by omega
-        rw [hqeq, ← heq] at hq2
-        exact hne (hq1.trans hq2.symm)
-      have hdiff : m₂ + 20 * M ≤ m₁ := by nlinarith
-      omega
+    obtain ⟨h1, h2⟩ := Finset.mem_Ico.mp (Finset.mem_filter.mp hm₁).1
+    obtain ⟨h3, h4⟩ := Finset.mem_Ico.mp (Finset.mem_filter.mp hm₂).1
+    have hsub : m₁ - a ≡ m₂ - a [MOD 20 * M] :=
+      Nat.ModEq.sub h1 h3 (show m₁ ≡ m₂ [MOD 20 * M] from heq) (Nat.ModEq.refl a)
+    have := hsub.eq_of_lt_of_lt (by omega : m₁ - a < 20 * M) (by omega : m₂ - a < 20 * M)
+    omega
   · intro r hr
     simp only [Finset.mem_filter, Finset.mem_range] at hr
     let b := a % (20 * M)
@@ -444,18 +428,21 @@ private lemma card_Ico_mod20_avoid_primes (a : ℕ) (S : Finset ℕ)
       have : p ∣ r := by rw [← hm_mod]; exact (Nat.dvd_mod_iff hpdvd).mpr hdvd
       exact hr.2.2 p hp this
 
+private lemma pow_len (n : ℕ) (hn : 3 ≤ n) :
+    10 ^ n = 10 ^ (n - 1) + (45 * 10 ^ (n - 3)) * 20 := by
+  have h1 : 10 ^ (n - 1) = 100 * 10 ^ (n - 3) := by
+    conv_lhs => rw [show n - 1 = (n - 3) + 2 by omega]
+    rw [pow_add]
+    ring
+  have h2 : 10 ^ n = 10 * 10 ^ (n - 1) := by
+    conv_lhs => rw [show n = (n - 1) + 1 by omega]
+    rw [pow_succ']
+  linarith
+
 private lemma card_Ico_mod20_sixteen (n : ℕ) (hn : 3 ≤ n) :
     ((Finset.Ico (10 ^ (n - 1)) (10 ^ n)).filter (fun m => m % 20 = 16)).card =
       45 * 10 ^ (n - 3) := by
-  have hlen : 10 ^ n = 10 ^ (n - 1) + (45 * 10 ^ (n - 3)) * 20 := by
-    have h1 : 10 ^ (n - 1) = 100 * 10 ^ (n - 3) := by
-      conv_lhs => rw [show n - 1 = (n - 3) + 2 by omega]
-      rw [pow_add]
-      ring
-    have h2 : 10 ^ n = 10 * 10 ^ (n - 1) := by
-      conv_lhs => rw [show n = (n - 1) + 1 by omega]
-      rw [pow_succ']
-    linarith
+  have hlen := pow_len n hn
   let blocks : ℕ → Finset ℕ := fun j =>
     (Finset.Ico (10 ^ (n - 1) + j * 20) (10 ^ (n - 1) + (j + 1) * 20)).filter
       (fun m => m % 20 = 16)
@@ -502,6 +489,7 @@ private lemma bad_count_le (n : ℕ) (hn : 3 ≤ n) (S : Finset ℕ)
   set M := ∏ p ∈ S, p
   have hM_pos : 0 < M := Finset.prod_pos fun p hp => (hS p hp).1.pos
   have h20M_pos : 0 < 20 * M := by positivity
+  have hM_pos' : (0 : ℝ) < M := by exact_mod_cast hM_pos
   let K := (45 * 10 ^ (n - 3)) / M + 1
   have hcov :
       (Finset.Ico (10 ^ (n - 1)) (10 ^ n)).filter (fun m => m % 20 = 16 ∧ ∀ p ∈ S, ¬ p ∣ m) ⊆
@@ -512,15 +500,7 @@ private lemma bad_count_le (n : ℕ) (hn : 3 ≤ n) (S : Finset ℕ)
     intro m hm
     simp only [Finset.mem_filter, Finset.mem_Ico] at hm
     simp only [Finset.mem_biUnion, Finset.mem_range, Finset.mem_filter, Finset.mem_Ico]
-    have hlen : 10 ^ n - 10 ^ (n - 1) = (45 * 10 ^ (n - 3)) * 20 := by
-      have h1 : 10 ^ (n - 1) = 100 * 10 ^ (n - 3) := by
-        conv_lhs => rw [show n - 1 = (n - 3) + 2 by omega]
-        rw [pow_add]
-        ring
-      have h2 : 10 ^ n = 10 * 10 ^ (n - 1) := by
-        conv_lhs => rw [show n = (n - 1) + 1 by omega]
-        rw [pow_succ']
-      omega
+    have hlen := pow_len n hn
     have hKge : 10 ^ n ≤ 10 ^ (n - 1) + K * (20 * M) := by
       have hdiv : 45 * 10 ^ (n - 3) < K * M := by
         dsimp [K]
@@ -570,11 +550,9 @@ private lemma bad_count_le (n : ℕ) (hn : 3 ≤ n) (S : Finset ℕ)
     dsimp [K]
     push_cast
     have h1 : (((45 * 10 ^ (n - 3)) / M : ℕ) : ℝ) ≤ (45 * (10 : ℝ) ^ (n - 3)) / (M : ℝ) := by
-      have hM_pos' : (0 : ℝ) < M := by exact_mod_cast hM_pos
       rw [le_div_iff₀ hM_pos']
       exact_mod_cast Nat.div_mul_le_self (45 * 10 ^ (n - 3)) M
     linarith
-  have hM_pos' : (0 : ℝ) < M := by exact_mod_cast hM_pos
   calc
     (((Finset.Ico (10 ^ (n - 1)) (10 ^ n)).filter
         (fun m => m % 20 = 16 ∧ ∀ p ∈ S, ¬ p ∣ m)).card : ℝ)
@@ -609,8 +587,9 @@ private lemma mod20_sixteen_of_hasPair4 {m : ℕ} (h : hasPairEndingIn m 4 = tru
     omega
   omega
 
-private lemma hasPair4_of_dvd {m p : ℕ} (hm0 : m ≠ 0) (hm20 : m % 20 = 16)
-    (hp7 : p % 10 = 7) (hdvd : p ∣ m) : hasPairEndingIn m 4 = true := by
+private lemma hasPair_of_dvd {m p : ℕ} (hm0 : m ≠ 0) (hm20 : m % 20 = 16)
+    (hp : p % 10 = 3 ∨ p % 10 = 7) (hdvd : p ∣ m) :
+    hasPairEndingIn m (2 * (p % 10) % 10) = true := by
   have h4m : 4 ∣ m := by omega
   have hcop : Nat.Coprime 4 p := by
     rw [Nat.coprime_iff_gcd_eq_one, Nat.gcd_rec]
@@ -621,7 +600,8 @@ private lemma hasPair4_of_dvd {m p : ℕ} (hm0 : m ≠ 0) (hm20 : m % 20 = 16)
   unfold hasPairEndingIn
   rw [decide_eq_true_eq]
   have hdvd2p : 2 * p ∣ 4 * p * k := ⟨2 * k, by ring⟩
-  refine ⟨2 * p, Finset.mem_filter.mpr ⟨Nat.mem_divisors.mpr ⟨hdvd2p, hm0⟩, by omega, ?_⟩⟩
+  refine ⟨2 * p, Finset.mem_filter.mpr ⟨Nat.mem_divisors.mpr ⟨hdvd2p, hm0⟩, ?_, ?_⟩⟩
+  · simp [Nat.mul_mod]
   have hquot : 4 * p * k / (2 * p) = 2 * k := by
     have h2p_pos : 0 < 2 * p := by omega
     rw [show 4 * p * k = (2 * p) * (2 * k) by ring, Nat.mul_div_right _ h2p_pos]
@@ -630,34 +610,17 @@ private lemma hasPair4_of_dvd {m p : ℕ} (hm0 : m ≠ 0) (hm20 : m % 20 = 16)
   have hm10 : ((2 * p) * (2 * k)) % 10 = 6 := by
     rw [show (2 * p) * (2 * k) = 4 * p * k by ring]
     omega
-  have h2p10 : (2 * p) % 10 = 4 := by omega
-  rw [hm10, h2p10] at hmod
-  omega
-
-private lemma hasPair6_of_dvd {m q : ℕ} (hm0 : m ≠ 0) (hm20 : m % 20 = 16)
-    (hq3 : q % 10 = 3) (hdvd : q ∣ m) : hasPairEndingIn m 6 = true := by
-  have h4m : 4 ∣ m := by omega
-  have hcop : Nat.Coprime 4 q := by
-    rw [Nat.coprime_iff_gcd_eq_one, Nat.gcd_rec]
-    have : q % 4 = 1 ∨ q % 4 = 3 := by omega
-    rcases this with h | h <;> rw [h] <;> decide
-  have h4qm : 4 * q ∣ m := hcop.mul_dvd_of_dvd_of_dvd h4m hdvd
-  obtain ⟨k, rfl⟩ := h4qm
-  unfold hasPairEndingIn
-  rw [decide_eq_true_eq]
-  have hdvd2q : 2 * q ∣ 4 * q * k := ⟨2 * k, by ring⟩
-  refine ⟨2 * q, Finset.mem_filter.mpr ⟨Nat.mem_divisors.mpr ⟨hdvd2q, hm0⟩, by omega, ?_⟩⟩
-  have hquot : 4 * q * k / (2 * q) = 2 * k := by
-    have h2q_pos : 0 < 2 * q := by omega
-    rw [show 4 * q * k = (2 * q) * (2 * k) by ring, Nat.mul_div_right _ h2q_pos]
-  rw [hquot]
-  have hmod : ((2 * q) * (2 * k)) % 10 = (((2 * q) % 10) * ((2 * k) % 10)) % 10 := Nat.mul_mod _ _ _
-  have hm10 : ((2 * q) * (2 * k)) % 10 = 6 := by
-    rw [show (2 * q) * (2 * k) = 4 * q * k by ring]
+  rcases hp with hp | hp
+  · have hdig : 2 * (p % 10) % 10 = 6 := by omega
+    have h2p : (2 * p) % 10 = 6 := by omega
+    rw [hdig]
+    rw [hm10, h2p] at hmod
     omega
-  have h2q10 : (2 * q) % 10 = 6 := by omega
-  rw [hm10, h2q10] at hmod
-  omega
+  · have hdig : 2 * (p % 10) % 10 = 4 := by omega
+    have h2p : (2 * p) % 10 = 4 := by omega
+    rw [hdig]
+    rw [hm10, h2p] at hmod
+    omega
 
 private lemma coprime_20_of_mod10_three_or_seven {p : ℕ} (h : p % 10 = 3 ∨ p % 10 = 7) :
     p.Coprime 20 := by
@@ -720,8 +683,8 @@ private lemma tendsto_scaled :
           have := (Finset.mem_Ico.mp hm.1).1
           have : 0 < 10 ^ (n - 1) := by positivity
           omega
-        exact ⟨hm.1, hasPair4_of_dvd hm0 hm.2 (hS7 p hpS).2 hpm,
-          hasPair6_of_dvd hm0 hm.2 (hS3 q hqS).2 hqm⟩
+        exact ⟨hm.1, by simpa [hS7 p hpS] using hasPair_of_dvd hm0 hm.2 (Or.inr (hS7 p hpS).2) hpm,
+          by simpa [hS3 q hqS] using hasPair_of_dvd hm0 hm.2 (Or.inl (hS3 q hqS).2) hqm⟩
       · apply Finset.mem_union_right
         apply Finset.mem_union_right
         rw [Finset.mem_filter] at hm ⊢
@@ -800,24 +763,19 @@ private lemma upper (n : ℕ) :
   have : m = 4 * (u * v) := by rw [← hmul, hv, hu]; ring
   omega
 
-private lemma my_scaled :
-    Tendsto (fun n : ℕ => (a n : ℝ) / (45 * (10 : ℝ) ^ (n - 3))) atTop (𝓝 1) := by
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_scaled tendsto_const_nhds ?_ ?_
-  · filter_upwards [eventually_ge_atTop 3] with n hn
-    have hD : (0 : ℝ) < 45 * (10 : ℝ) ^ (n - 3) := by positivity
-    exact (div_le_div_iff_of_pos_right hD).mpr (by exact_mod_cast lower n)
-  · filter_upwards [eventually_ge_atTop 3] with n hn
-    have hD : (0 : ℝ) < 45 * (10 : ℝ) ^ (n - 3) := by positivity
-    rw [div_le_one hD]
-    have h := upper n
-    rw [card_Ico_mod20_sixteen n hn] at h
-    exact_mod_cast h
-
 private lemma main_proof_a :
     Filter.Tendsto (fun n : ℕ => (a n : ℝ) / (a (n - 1) : ℝ))
       Filter.atTop (nhds 10) := by
   let g : ℕ → ℝ := fun n => (a n : ℝ) / (45 * (10 : ℝ) ^ (n - 3))
-  have hg : Tendsto g atTop (𝓝 1) := my_scaled
+  have hg : Tendsto g atTop (𝓝 1) := by
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_scaled tendsto_const_nhds ?_ ?_
+    · filter_upwards [eventually_ge_atTop 3] with n hn
+      exact (div_le_div_iff_of_pos_right (by positivity)).mpr (by exact_mod_cast lower n)
+    · filter_upwards [eventually_ge_atTop 3] with n hn
+      rw [div_le_one (by positivity)]
+      have h := upper n
+      rw [card_Ico_mod20_sixteen n hn] at h
+      exact_mod_cast h
   have hsub : Tendsto (fun n : ℕ => n - 1) atTop atTop :=
     tendsto_atTop_atTop.mpr fun b => ⟨b + 1, fun n hn => by omega⟩
   have hg1 : Tendsto (fun n : ℕ => g (n - 1)) atTop (𝓝 1) := hg.comp hsub

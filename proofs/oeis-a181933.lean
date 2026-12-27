@@ -1,15 +1,9 @@
 import OMAStatements.S_oeis_a181933
-import Mathlib
 open PowerSeries OMA.S_oeis_a181933
 
-noncomputable abbrev D := d⁄dX ℚ
-
-lemma d (n : ℕ) [n.AtLeastTwo] : D (no_index (OfNat.ofNat n) : ℚ⟦X⟧) = 0 := by
-  rw [← map_ofNat C n, derivative_C]
-
-lemma o (S V T : ℚ⟦X⟧) (q : T = V * S) :
-    2 * S ^ 2 * V * D T = (2 * S ^ 2 * D V + V * D (S ^ 2)) * T := by
-  rw [q]; simp; ring
+-- Credit: @pattie7703 (first proof, #19736), @czm111111 (shorter proof).
+-- Source: https://oeis.org/A181933, recurrence by R. J. Mathar.
+-- Keep the original binomial-series argument and factor R out of the denominator.
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a181933.main := by
   have u : HasSubst (R - 1) := .of_constantCoeff_zero' (by simp [R])
@@ -20,12 +14,25 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a181933.main := by
   intro n hn
   obtain ⟨k, rfl⟩ := le_iff_exists_add'.1 hn
   unfold a
-  set A := (1 + 5 * X + 4 * X ^ 2 + (-1 + X) * S) * (4 + 20 * X + 18 * X ^ 2 + 8 * X ^ 3)⁻¹ with e
-  have q : -C 8 * D A - C 32 * D A * X + C 4 * D A * X ^ 2 + C 20 * D A * X ^ 3 + C 16 * D A * X ^ 4 - C 32 * A - C 72 * A * X - C 20 * A * X ^ 2 + C 24 * A * X ^ 3 =
-      -C 8 - C 16 * X + C 4 * X ^ 2 := mul_left_cancel₀ (a := (1 + 4 * X : ℚ⟦X⟧)) (fun z => by have := congrArg constantCoeff z; simp [map_ofNat] at this) (by
-    have h := o S (-1 + X) (A * (4 + 20 * X + 18 * X ^ 2 + 8 * X ^ 3) - (1 + 5 * X + 4 * X ^ 2)) (by rw [e, mul_assoc, PowerSeries.inv_mul_cancel]; ring; simp [map_ofNat])
-    simp [s, R, d] at h
-    simp only [map_ofNat, map_one]
-    linear_combination h)
-  have c := congrArg (coeff (k + 3)) q
-  rcases k with _ | k <;> simp [coeff_mul_X_pow', coeff_derivative] at c ⊢ <;> linear_combination -1 / 4 * c
+  set P := (4 + 20 * X + 18 * X ^ 2 + 8 * X ^ 3 : ℚ⟦X⟧)
+  set A := (1 + 5 * X + 4 * X ^ 2 + (-1 + X) * S) * P⁻¹
+  let T := A * (4+4*X+2*X^2) - (1+X)
+  have b : S * T = X-1 := by
+    apply mul_left_cancel₀ (show S ≠ 0 by
+      intro z
+      have := congrArg constantCoeff s
+      simp [R,z] at this)
+    rw [← mul_assoc, ← sq, s]
+    have h := PowerSeries.inv_mul_cancel P (by simp [P,map_ofNat])
+    unfold T R A P
+    unfold P at h
+    linear_combination (1+5*X+4*X^2+(-1+X)*S)*h
+  have q : 2*(X-1)*R*d⁄dX ℚ T + ((X-1)*d⁄dX ℚ R-2*R)*T = 0 := by
+    have h := congrArg (d⁄dX ℚ) b
+    rw [← s]
+    simp at h ⊢
+    linear_combination 2*(X-1)*S*h - 2*S*b
+  have c := congrArg (coeff (k+3)) q
+  cases k <;> simp [R,T, mul_left_comm A, coeff_X, mul_add, mul_sub, ← map_ofNat (C : ℚ →+* ℚ⟦X⟧), add_mul, sub_mul,
+    pow_succ, mul_assoc, coeff_succ_X_mul, coeff_derivative] at c ⊢ <;>
+    linear_combination -c/4

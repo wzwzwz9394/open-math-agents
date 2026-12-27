@@ -4,12 +4,6 @@ namespace OMA.S_oeis_a187301
 
 open Finset
 
-
-
-
-instance (n k : ℕ) : DecidablePred (IsTour n k) := fun p => by unfold IsTour; infer_instance
-
-
 /-! ## Tours as a starting square and a displacement sequence -/
 
 /-- Prefix sums of a displacement sequence. -/
@@ -24,55 +18,37 @@ def disp {n m : ℕ} (p : Fin (m + 1) → Fin n × Fin n) (j : Fin m) : ℤ × �
   toZ (p j.succ) - toZ (p j.castSucc)
 
 lemma toZ_inj {n : ℕ} {q q' : Fin n × Fin n} (h : toZ q = toZ q') : q = q' := by
-  unfold toZ at h
-  simp only [Prod.mk.injEq, Nat.cast_inj] at h
-  exact Prod.ext (Fin.ext h.1) (Fin.ext h.2)
+  simpa [toZ, Prod.ext_iff, Fin.ext_iff] using h
 
-lemma pos_eq {n m : ℕ} (p : Fin (m + 1) → Fin n × Fin n) :
-    ∀ i : Fin (m + 1), toZ (p i) = toZ (p 0) + pre (disp p) i := by
-  intro i
+lemma pre_succ {m : ℕ} (D : Fin m → ℤ × ℤ) (j : Fin m) : pre D j.succ = pre D j.castSucc + D j := by
+  simp [pre, preN]
+
+lemma pos_eq {n m : ℕ} (p : Fin (m + 1) → Fin n × Fin n) (i : Fin (m + 1)) :
+    toZ (p i) = toZ (p 0) + pre (disp p) i := by
   induction i using Fin.induction with
   | zero => simp [pre, preN]
-  | succ j ih =>
-    have e : pre (disp p) j.succ = pre (disp p) j.castSucc + disp p j := by
-      simp only [pre, Fin.val_succ, Fin.coe_castSucc, preN, dif_pos j.isLt]
-    rw [e, ← add_assoc, ← ih]
-    simp only [disp]
-    abel
+  | succ j ih => rw [pre_succ, ← add_assoc, ← ih, disp]; abel
 
 /-- `z` lies on the n X n board. -/
 def InB (n : ℕ) (z : ℤ × ℤ) : Prop := 0 ≤ z.1 ∧ z.1 < n ∧ 0 ≤ z.2 ∧ z.2 < n
 
 instance (n : ℕ) (z : ℤ × ℤ) : Decidable (InB n z) := by unfold InB; infer_instance
 
-lemma toZ_inB {n : ℕ} (q : Fin n × Fin n) : InB n (toZ q) := by
-  unfold InB toZ
-  dsimp only
-  exact ⟨by positivity, by exact_mod_cast q.1.isLt, by positivity, by exact_mod_cast q.2.isLt⟩
+lemma toZ_inB {n : ℕ} (q : Fin n × Fin n) : InB n (toZ q) := by simp [InB, toZ]
 
 /-- The square with integer coordinates `z`, when `z` is on the board. -/
 def sqOf {n : ℕ} (z : ℤ × ℤ) (h : InB n z) : Fin n × Fin n :=
-  (⟨z.1.toNat, by have := h.2.1; have := h.1; omega⟩, ⟨z.2.toNat, by have := h.2.2.2; have := h.2.2.1; omega⟩)
+  (⟨z.1.toNat, by cases h; omega⟩, ⟨z.2.toNat, by cases h; omega⟩)
 
-lemma toZ_sqOf {n : ℕ} (z : ℤ × ℤ) (h : InB n z) : toZ (sqOf z h) = z := by
-  unfold toZ sqOf
-  ext
-  · simp only; exact Int.toNat_of_nonneg h.1
-  · simp only; exact Int.toNat_of_nonneg h.2.2.1
+lemma toZ_sqOf {n : ℕ} (z : ℤ × ℤ) (h : InB n z) : toZ (sqOf z h) = z :=
+  Prod.ext (Int.toNat_of_nonneg h.1) (Int.toNat_of_nonneg h.2.2.1)
 
 lemma isTour_iff {n m : ℕ} (p : Fin (m + 1) → Fin n × Fin n) :
     IsTour n (m + 1) p ↔ Function.Injective p ∧ ∀ j : Fin m, disp p j ∈ moves := by
-  unfold IsTour disp
-  constructor
-  · rintro ⟨hi, hs⟩
-    exact ⟨hi, fun j => hs j.castSucc j.succ (by simp)⟩
-  · rintro ⟨hi, hs⟩
-    refine ⟨hi, fun i j hij => ?_⟩
-    have hi' : i.val < m := by have := j.isLt; omega
-    have e1 : i = (⟨i.val, hi'⟩ : Fin m).castSucc := Fin.ext rfl
-    have e2 : j = (⟨i.val, hi'⟩ : Fin m).succ := Fin.ext (by simp [hij])
-    rw [e1, e2]
-    exact hs ⟨i.val, hi'⟩
+  refine and_congr_right fun _ => ⟨fun hs j => hs j.castSucc j.succ (by simp), fun hs i j hij => ?_⟩
+  have hi : (i : ℕ) < m := by have := j.isLt; omega
+  rw [show j = (⟨i, hi⟩ : Fin m).succ from Fin.ext (by simp [hij])]
+  exact hs _
 
 /-- The starting squares of a walk with displacements `D` that stay on the board. -/
 def starts (n : ℕ) {m : ℕ} (D : Fin m → ℤ × ℤ) : Finset (Fin n × Fin n) :=
@@ -82,63 +58,30 @@ theorem count_eq (n m : ℕ) :
     ((univ : Finset (Fin (m + 1) → Fin n × Fin n)).filter (IsTour n (m + 1))).card =
       ∑ D ∈ Fintype.piFinset (fun _ : Fin m => moves.toFinset),
         if Function.Injective (pre D) then (starts n D).card else 0 := by
-  rw [Finset.card_eq_sum_card_fiberwise (f := disp) (t := Fintype.piFinset
-    (fun _ : Fin m => moves.toFinset))]
-  · refine Finset.sum_congr rfl (fun D hD => ?_)
+  rw [card_eq_sum_card_fiberwise (f := disp) (t := Fintype.piFinset fun _ : Fin m => moves.toFinset)]
+  · refine sum_congr rfl fun D hD => ?_
     rw [Fintype.mem_piFinset] at hD
     split_ifs with hSA
-    · refine Finset.card_bij' (fun p _ => p 0)
-        (fun s hs => fun i => sqOf (toZ s + pre D i) ((Finset.mem_filter.1 hs).2 i)) ?_ ?_ ?_ ?_
+    · refine card_bij' (fun p _ => p 0)
+        (fun s hs i => sqOf (toZ s + pre D i) ((mem_filter.1 hs).2 i)) ?_ ?_ ?_ ?_
       · intro p hp
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp
-        rw [starts, Finset.mem_filter]
-        refine ⟨Finset.mem_univ _, fun i => ?_⟩
-        rw [← hp.2, ← pos_eq]
-        exact toZ_inB _
+        simp only [mem_filter, mem_univ, true_and, starts] at hp ⊢
+        exact fun i => hp.2 ▸ pos_eq p i ▸ toZ_inB _
       · intro s hs
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-        refine ⟨(isTour_iff _).2 ⟨?_, ?_⟩, ?_⟩
-        · intro i i' h
-          have h' := congrArg toZ h
-          rw [toZ_sqOf, toZ_sqOf] at h'
-          exact hSA (add_left_cancel h')
-        · intro j
-          simp only [disp, toZ_sqOf]
-          have e : pre D j.succ = pre D j.castSucc + D j := by
-            simp only [pre, Fin.val_succ, Fin.val_castSucc, preN, dif_pos j.isLt]
-          rw [e]
-          simpa [List.mem_toFinset] using hD j
-        · funext j
-          simp only [disp, toZ_sqOf]
-          have e : pre D j.succ = pre D j.castSucc + D j := by
-            simp only [pre, Fin.val_succ, Fin.val_castSucc, preN, dif_pos j.isLt]
-          rw [e]
-          abel
+        simp only [mem_filter, mem_univ, true_and]
+        refine ⟨(isTour_iff _).2 ⟨fun i i' h => hSA (by simpa [toZ_sqOf] using congrArg toZ h), fun j => ?_⟩, funext fun j => ?_⟩
+        · simpa [disp, toZ_sqOf, pre_succ, List.mem_toFinset] using hD j
+        · simp [disp, toZ_sqOf, pre_succ]
       · intro p hp
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp
+        simp only [mem_filter, mem_univ, true_and] at hp
         funext i
-        apply toZ_inj
-        rw [toZ_sqOf, ← hp.2, ← pos_eq]
-      · intro s hs
-        apply toZ_inj
-        rw [toZ_sqOf]
-        have e : pre D 0 = 0 := rfl
-        rw [e, add_zero]
-    · rw [Finset.card_eq_zero]
-      ext p
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-      rintro ⟨hp, hd⟩
-      apply hSA
-      intro i i' h
-      have hi := ((isTour_iff p).1 hp).1
-      apply hi
-      apply toZ_inj
+        exact toZ_inj (by rw [toZ_sqOf, ← hp.2, ← pos_eq])
+      · exact fun s _ => toZ_inj ((toZ_sqOf _ _).trans (add_zero _))
+    · refine card_eq_zero.2 (filter_eq_empty_iff.2 fun p hp hd => hSA fun i i' h =>
+        ((isTour_iff p).1 (mem_filter.1 hp).2).1 (toZ_inj ?_))
       rw [pos_eq p i, pos_eq p i', hd, h]
   · intro p hp
-    have hp' : IsTour n (m + 1) p := (Finset.mem_filter.1 hp).2
-    rw [Finset.mem_coe, Fintype.mem_piFinset]
-    intro j
-    simpa [List.mem_toFinset] using ((isTour_iff p).1 hp').2 j
+    simpa [List.mem_toFinset] using ((isTour_iff p).1 (mem_filter.1 hp).2).2
 
 /-! ## Counting the starting squares -/
 
@@ -148,15 +91,10 @@ def line (n : ℕ) {m : ℕ} (c : Fin (m + 1) → ℤ) : Finset (Fin n) :=
 
 lemma starts_eq (n : ℕ) {m : ℕ} (D : Fin m → ℤ × ℤ) :
     (starts n D).card = (line n (fun i => (pre D i).1)).card * (line n (fun i => (pre D i).2)).card := by
-  have e : starts n D = line n (fun i => (pre D i).1) ×ˢ line n (fun i => (pre D i).2) := by
-    ext s
-    simp only [starts, line, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_product]
-    constructor
-    · intro h
-      exact ⟨fun i => ⟨(h i).1, (h i).2.1⟩, fun i => ⟨(h i).2.2.1, (h i).2.2.2⟩⟩
-    · rintro ⟨h1, h2⟩ i
-      exact ⟨(h1 i).1, (h1 i).2, (h2 i).1, (h2 i).2⟩
-  rw [e, Finset.card_product]
+  rw [← card_product]
+  congr 1
+  ext s
+  simp [starts, line, InB, toZ, forall_and, and_assoc]
 
 /-- The width of the offsets `c`: largest minus smallest. -/
 def width {m : ℕ} (c : Fin (m + 1) → ℤ) : ℕ :=
@@ -166,42 +104,24 @@ lemma card_line (n : ℕ) {m : ℕ} (c : Fin (m + 1) → ℤ) (h0 : c 0 = 0) :
     (line n c).card = n - width c := by
   set S := univ.sup' univ_nonempty c with hS
   set I := univ.inf' univ_nonempty c with hI
-  have hle : ∀ i, c i ≤ S := fun i => Finset.le_sup' c (Finset.mem_univ i)
-  have hge : ∀ i, I ≤ c i := fun i => Finset.inf'_le c (Finset.mem_univ i)
-  obtain ⟨iS, -, hiS⟩ := Finset.exists_mem_eq_sup' univ_nonempty c
-  obtain ⟨iI, -, hiI⟩ := Finset.exists_mem_eq_inf' univ_nonempty c
-  have hS0 : 0 ≤ S := h0 ▸ hle 0
-  have hI0 : I ≤ 0 := h0 ▸ hge 0
-  have e : line n c = (univ : Finset (Fin n)).filter
-      (fun x => (-I).toNat ≤ x.val ∧ x.val + S.toNat < n) := by
+  have hle : ∀ i, c i ≤ S := fun i => le_sup' c (mem_univ i)
+  have hge : ∀ i, I ≤ c i := fun i => inf'_le c (mem_univ i)
+  obtain ⟨iS, -, hiS⟩ := exists_mem_eq_sup' univ_nonempty c
+  obtain ⟨iI, -, hiI⟩ := exists_mem_eq_inf' univ_nonempty c
+  have := hle 0
+  have := hge 0
+  have e : (line n c).map Fin.valEmbedding = Ico (-I).toNat (n - S.toNat) := by
     ext x
-    simp only [line, Finset.mem_filter, Finset.mem_univ, true_and]
-    constructor
-    · intro h
-      have h1 := (h iI).1
-      have h2 := (h iS).2
-      rw [← hiI] at h1
-      rw [← hiS] at h2
-      constructor <;> omega
-    · rintro ⟨h1, h2⟩ i
-      have := hle i
+    simp only [line, mem_map, mem_filter, mem_univ, true_and, Fin.valEmbedding_apply, mem_Ico]
+    refine ⟨fun ⟨y, h, hy⟩ => ?_, fun h => ⟨⟨x, by omega⟩, fun i => ?_, rfl⟩⟩
+    · have := h iI
+      have := h iS
+      omega
+    · have := hle i
       have := hge i
-      constructor <;> omega
-  rw [e]
-  have e2 : ((univ : Finset (Fin n)).filter
-      (fun x => (-I).toNat ≤ x.val ∧ x.val + S.toNat < n)).map Fin.valEmbedding =
-      Finset.Ico (-I).toNat (n - S.toNat) := by
-    ext x
-    simp only [Finset.mem_map, Finset.mem_filter, Finset.mem_univ, true_and, Fin.valEmbedding_apply,
-      Finset.mem_Ico]
-    constructor
-    · rintro ⟨y, ⟨h1, h2⟩, rfl⟩
-      constructor <;> omega
-    · rintro ⟨h1, h2⟩
-      exact ⟨⟨x, by omega⟩, ⟨h1, by simp; omega⟩, rfl⟩
-  rw [← Finset.card_map Fin.valEmbedding, e2, Nat.card_Ico]
-  unfold width
-  rw [← hS, ← hI]
+      dsimp only
+      omega
+  rw [← card_map Fin.valEmbedding, e, Nat.card_Ico, width, ← hS, ← hI]
   omega
 
 /-- The width and height of the walk with displacements `D`. -/
@@ -227,37 +147,14 @@ def SA : Finset (Fin 5 → ℤ × ℤ) :=
 theorem a_formula' (n : ℕ) : a n = ∑ D ∈ SA, (n - wX D) * (n - wY D) := by
   rw [a_formula, SA, Finset.sum_filter]
 
-/-- A sum over the displacement sequences, one move at a time (so the kernel enumerates the
-sequences as nested sums over the moves). -/
+/-- A sum over the displacement sequences, one move at a time. -/
 lemma sum_pi_succ {β : Type*} [AddCommMonoid β] {m : ℕ} (S : Finset (ℤ × ℤ))
     (F : (Fin (m + 1) → ℤ × ℤ) → β) :
     ∑ D ∈ Fintype.piFinset (fun _ : Fin (m + 1) => S), F D =
       ∑ v ∈ S, ∑ D ∈ Fintype.piFinset (fun _ : Fin m => S), F (Fin.cons v D) := by
-  rw [← Finset.sum_product' (f := fun v D => F (Fin.cons v D))]
-  refine Finset.sum_bij' (fun D _ => (D 0, Fin.tail D)) (fun p _ => Fin.cons p.1 p.2) ?_ ?_ ?_ ?_ ?_
-  · intro D hD
-    simp only [Finset.mem_product, Fintype.mem_piFinset] at hD ⊢
-    exact ⟨hD 0, fun i => hD i.succ⟩
-  · intro p hp
-    simp only [Finset.mem_product, Fintype.mem_piFinset] at hp ⊢
-    intro i
-    exact Fin.cases (by simpa using hp.1) (fun j => by simpa using hp.2 j) i
-  · intro D _
-    simp
-  · intro p _
-    simp
-  · intro D _
-    simp
-
-lemma sum_pi_zero {β : Type*} [AddCommMonoid β] (S : Finset (ℤ × ℤ)) (F : (Fin 0 → ℤ × ℤ) → β) :
-    ∑ D ∈ Fintype.piFinset (fun _ : Fin 0 => S), F D = F Fin.elim0 := by
-  have e : Fintype.piFinset (fun _ : Fin 0 => S) = {Fin.elim0} := by
-    ext D
-    simp only [Fintype.mem_piFinset, Finset.mem_singleton]
-    constructor
-    · intro _; funext i; exact i.elim0
-    · intro _ i; exact i.elim0
-  rw [e, Finset.sum_singleton]
+  rw [← sum_product' (f := fun v D => F (Fin.cons v D))]
+  refine sum_bij' (fun D _ => (D 0, Fin.tail D)) (fun p _ => Fin.cons p.1 p.2) ?_ ?_ ?_ ?_ ?_ <;>
+    simp [Fin.forall_fin_succ, Fin.tail]
 
 /-! ## Enumerating the move sequences as lists (cheap for the kernel) -/
 
@@ -285,104 +182,38 @@ lemma walkFrom_shift (p : ℤ × ℤ) (L : List (ℤ × ℤ)) :
   | nil => simp [walkFrom]
   | cons v L ih =>
     rw [walkFrom, walkFrom, ih (p + v), ih (0 + v)]
-    simp [List.map_map, Function.comp_def, add_assoc]
+    simp [Function.comp_def, add_assoc]
 
-lemma preN_cons {m : ℕ} (v : ℤ × ℤ) (D : Fin m → ℤ × ℤ) (i : ℕ) (hi : i ≤ m) :
-    preN (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) (i + 1) = v + preN D i := by
-  induction i with
-  | zero =>
-    have e : preN (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) (0 + 1) =
-        preN (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) 0 +
-          (if h : 0 < m + 1 then (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) ⟨0, h⟩ else 0) := rfl
-    rw [e, dif_pos (by omega)]
-    have e2 : (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) ⟨0, by omega⟩ = v :=
-      Fin.cons_zero (α := fun _ => ℤ × ℤ) v D
-    rw [e2]
-    simp [preN]
-  | succ i ih =>
-    have e1 : preN (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) (i + 1 + 1) =
-        preN (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) (i + 1) +
-          (if h : i + 1 < m + 1 then (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) ⟨i + 1, h⟩ else 0) := rfl
-    have e2 : preN D (i + 1) = preN D i + (if h : i < m then D ⟨i, h⟩ else 0) := rfl
-    rw [e1, e2, ih (by omega), dif_pos (by omega), dif_pos (by omega)]
-    have e3 : (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) ⟨i + 1, by omega⟩ = D ⟨i, by omega⟩ :=
-      Fin.cons_succ (α := fun _ => ℤ × ℤ) v D ⟨i, by omega⟩
-    rw [e3, add_assoc]
+lemma preN_cons {m : ℕ} (v : ℤ × ℤ) (D : Fin m → ℤ × ℤ) :
+    ∀ i ≤ m, preN (Fin.cons v D : Fin (m + 1) → ℤ × ℤ) (i + 1) = v + preN D i
+  | 0, _ => by simp [preN]
+  | i + 1, h => by
+    rw [preN, preN_cons v D i (by omega), preN, dif_pos (by omega), dif_pos (by omega), add_assoc]
+    rfl
 
 lemma ofFn_pre : ∀ {m : ℕ} (D : Fin m → ℤ × ℤ), List.ofFn (pre D) = walkFrom 0 (List.ofFn D)
   | 0, D => by simp [pre, preN, walkFrom]
   | m + 1, D => by
-    have hD : D = Fin.cons (D 0) (Fin.tail D) := (Fin.cons_self_tail D).symm
-    have key : ∀ i : Fin (m + 1), pre D i.succ = D 0 + pre (Fin.tail D) i := by
-      intro i
-      show preN D (i.val + 1) = D 0 + preN (Fin.tail D) i.val
-      conv_lhs => rw [hD]
-      exact preN_cons (D 0) (Fin.tail D) i.val (by omega)
+    have key (i : Fin (m + 1)) : pre D i.succ = D 0 + pre (Fin.tail D) i :=
+      (congrArg (preN · (i + 1)) (Fin.cons_self_tail D)).symm.trans (preN_cons _ _ i i.is_le)
     rw [List.ofFn_succ (f := pre D)]
     simp only [key]
-    rw [show (List.ofFn fun i => D 0 + pre (Fin.tail D) i) =
-        (List.ofFn (pre (Fin.tail D))).map (D 0 + ·) from List.map_ofFn.symm,
-      ofFn_pre (Fin.tail D), ← walkFrom_shift, List.ofFn_succ (f := D), walkFrom, zero_add]
+    rw [show (List.ofFn fun i => D 0 + pre (Fin.tail D) i) = (List.ofFn (pre (Fin.tail D))).map (D 0 + ·)
+      from List.map_ofFn.symm, ofFn_pre (Fin.tail D), ← walkFrom_shift,
+      List.ofFn_succ (f := D), walkFrom, zero_add]
     rfl
 
-lemma le_foldr_max (l : List ℤ) (b : ℤ) : ∀ x ∈ l, x ≤ l.foldr max b := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    intro x hx
-    simp only [List.foldr_cons, le_max_iff]
-    rcases List.mem_cons.1 hx with rfl | hx
-    · left; exact le_rfl
-    · right; exact ih x hx
+lemma foldr_max_le {l : List ℤ} {b M : ℤ} : l.foldr max b ≤ M ↔ b ≤ M ∧ ∀ x ∈ l, x ≤ M := by
+  induction l <;> simp_all [and_left_comm]
 
-lemma foldr_max_le (l : List ℤ) (b M : ℤ) (hb : b ≤ M) (h : ∀ x ∈ l, x ≤ M) :
-    l.foldr max b ≤ M := by
-  induction l with
-  | nil => simpa using hb
-  | cons a l ih =>
-    simp only [List.foldr_cons, max_le_iff]
-    exact ⟨h a (by simp), ih (fun x hx => h x (by simp [hx]))⟩
-
-lemma foldr_min_le (l : List ℤ) (b : ℤ) : ∀ x ∈ l, l.foldr min b ≤ x := by
-  induction l with
-  | nil => simp
-  | cons a l ih =>
-    intro x hx
-    simp only [List.foldr_cons, min_le_iff]
-    rcases List.mem_cons.1 hx with rfl | hx
-    · left; exact le_rfl
-    · right; exact ih x hx
-
-lemma le_foldr_min (l : List ℤ) (b M : ℤ) (hb : M ≤ b) (h : ∀ x ∈ l, M ≤ x) :
-    M ≤ l.foldr min b := by
-  induction l with
-  | nil => simpa using hb
-  | cons a l ih =>
-    simp only [List.foldr_cons, le_min_iff]
-    exact ⟨h a (by simp), ih (fun x hx => h x (by simp [hx]))⟩
+lemma le_foldr_min {l : List ℤ} {b M : ℤ} : M ≤ l.foldr min b ↔ M ≤ b ∧ ∀ x ∈ l, M ≤ x := by
+  induction l <;> simp_all [and_left_comm]
 
 lemma width_eq {m : ℕ} (c : Fin (m + 1) → ℤ) (h0 : c 0 = 0) : width c = lw (List.ofFn c) := by
-  unfold width lw
-  have hmem : ∀ i, c i ∈ List.ofFn c := fun i => by rw [List.mem_ofFn]; exact ⟨i, rfl⟩
-  have hmax : univ.sup' univ_nonempty c = (List.ofFn c).foldr max 0 := by
-    apply le_antisymm
-    · exact Finset.sup'_le _ _ (fun i _ => le_foldr_max _ _ (c i) (hmem i))
-    · apply foldr_max_le
-      · rw [← h0]; exact Finset.le_sup' c (Finset.mem_univ 0)
-      · intro x hx
-        rw [List.mem_ofFn] at hx
-        obtain ⟨i, rfl⟩ := hx
-        exact Finset.le_sup' c (Finset.mem_univ i)
-  have hmin : univ.inf' univ_nonempty c = (List.ofFn c).foldr min 0 := by
-    apply le_antisymm
-    · apply le_foldr_min
-      · rw [← h0]; exact Finset.inf'_le c (Finset.mem_univ 0)
-      · intro x hx
-        rw [List.mem_ofFn] at hx
-        obtain ⟨i, rfl⟩ := hx
-        exact Finset.inf'_le c (Finset.mem_univ i)
-    · exact Finset.le_inf' _ _ (fun i _ => foldr_min_le _ _ (c i) (hmem i))
-  rw [hmax, hmin]
+  rw [width, lw, le_antisymm ((sup'_le_iff _ _).2 fun i _ => (foldr_max_le.1 le_rfl).2 _ (List.mem_ofFn.2 ⟨i, rfl⟩))
+      (foldr_max_le.2 ⟨h0 ▸ le_sup' c (mem_univ 0), List.forall_mem_ofFn_iff.2 fun i => le_sup' c (mem_univ i)⟩),
+    le_antisymm (le_foldr_min.2 ⟨h0 ▸ inf'_le c (mem_univ 0), List.forall_mem_ofFn_iff.2 fun i => inf'_le c (mem_univ i)⟩)
+      ((le_inf'_iff _ _).2 fun i _ => (le_foldr_min.1 le_rfl).2 _ (List.mem_ofFn.2 ⟨i, rfl⟩))]
 
 lemma term_eq {M : Type*} [AddCommMonoid M] (φ : ℕ → ℕ → M) {m : ℕ} (D : Fin m → ℤ × ℤ) :
     term φ (List.ofFn D) = if Function.Injective (pre D) then φ (wX D) (wY D) else 0 := by
@@ -400,26 +231,15 @@ lemma moves_nodup : moves.Nodup := by decide
 lemma sum_flatMap_map {M : Type*} [AddCommMonoid M] (l : List (ℤ × ℤ))
     (g : ℤ × ℤ → List (List (ℤ × ℤ))) (F : List (ℤ × ℤ) → M) :
     ((l.flatMap g).map F).sum = (l.map (fun v => ((g v).map F).sum)).sum := by
-  induction l with
-  | nil => simp
-  | cons a l ih => simp [List.flatMap_cons, ih]
+  induction l <;> simp [*]
 
 lemma sum_allL {M : Type*} [AddCommMonoid M] : ∀ (m : ℕ) (F : List (ℤ × ℤ) → M),
     ∑ D ∈ Fintype.piFinset (fun _ : Fin m => moves.toFinset), F (List.ofFn D) =
       ((allL m).map F).sum
-  | 0, F => by rw [sum_pi_zero]; simp [allL]
+  | 0, F => by simp [allL]
   | m + 1, F => by
-    rw [sum_pi_succ]
-    have e : ∀ v, ∑ D ∈ Fintype.piFinset (fun _ : Fin m => moves.toFinset),
-        F (List.ofFn (Fin.cons v D : Fin (m + 1) → ℤ × ℤ)) =
-          ((allL m).map (fun L => F (v :: L))).sum := by
-      intro v
-      rw [← sum_allL m (fun L => F (v :: L))]
-      refine Finset.sum_congr rfl (fun D _ => ?_)
-      simp [List.ofFn_succ]
-    simp only [e]
-    rw [List.sum_toFinset _ moves_nodup, allL, sum_flatMap_map]
-    simp [List.map_map, Function.comp_def]
+    rw [sum_pi_succ, List.sum_toFinset _ moves_nodup, allL, sum_flatMap_map]
+    simp [← sum_allL m, Function.comp_def]
 
 /-- A statistic summed over the self-avoiding sequences, as a list computation. -/
 lemma sa_sum_list {M : Type*} [AddCommMonoid M] (φ : ℕ → ℕ → M) :
@@ -453,7 +273,7 @@ lemma stats2 : ∑ D ∈ SA, stat2 (wX D) (wY D) =
 
 lemma sa_card : SA.card = 788 := by
   have h := congrArg (fun p => p.1) stats0
-  simp only [Prod.fst_sum, Prod.snd_sum, stat0] at h
+  simp only [Prod.fst_sum, stat0] at h
   rw [Finset.card_eq_sum_ones]
   exact h
 
@@ -507,7 +327,7 @@ lemma small1 : a 1 = 0 := by
 
 lemma small2 : a 2 = 0 := by
   have h := congrArg (fun p => p.1) stats1
-  simp only [Prod.fst_sum, Prod.snd_sum, stat1] at h
+  simp only [Prod.fst_sum, stat1] at h
   rw [a_formula']
   exact h
 
@@ -586,53 +406,23 @@ theorem quadratic' (n : ℕ) (hn : 9 < n) : (a n : ℤ) = 788 * n ^ 2 - 4736 * n
 /-- Barker's recurrence, for n > 12. -/
 theorem recurrence (n : ℕ) (hn : 12 < n) :
     (a n : ℤ) = 3 * a (n - 1) - 3 * a (n - 2) + a (n - 3) := by
-  rcases Nat.lt_or_ge n 13 with h | h
-  · omega
-  rw [quadratic n (by omega), quadratic (n - 1) (by omega), quadratic (n - 2) (by omega),
-    quadratic (n - 3) (by omega)]
-  push_cast [Nat.cast_sub (show 1 ≤ n by omega), Nat.cast_sub (show 2 ≤ n by omega),
-    Nat.cast_sub (show 3 ≤ n by omega)]
+  simp (disch := omega) [quadratic, Nat.cast_sub]
   ring
 
 open PowerSeries in
-/-- Barker's g.f., with a(0) = 0 for the empty board. -/
+set_option maxHeartbeats 1500000 in
 theorem gf : mk (fun n => (a n : ℤ)) * (1 - X) ^ 3 = 2 * X ^ 3 * (72 + 226 * X + 393 * X ^ 2 + 5 * X ^ 3 + 235 * X ^ 4 - 151 * X ^ 5 + 75 * X ^ 6 - 69 * X ^ 7 + 11 * X ^ 8 - 9 * X ^ 9) := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13⟩ := vals
-  set A : PowerSeries ℤ := mk (fun n => (a n : ℤ)) with hA
-  have h3 : (C (3 : ℤ) : PowerSeries ℤ) = 3 := map_ofNat C 3
-  have hD : A * (1 - X) ^ 3 = A - C 3 * (A * X ^ 1) + C 3 * (A * X ^ 2) - A * X ^ 3 := by
-    rw [h3]; ring
-  have hN : (2 * X ^ 3 * (72 + 226 * X + 393 * X ^ 2 + 5 * X ^ 3 + 235 * X ^ 4 - 151 * X ^ 5 + 75 * X ^ 6 - 69 * X ^ 7 + 11 * X ^ 8 - 9 * X ^ 9) : PowerSeries ℤ) =
-      C 144 * X ^ 3 + C 452 * X ^ 4 + C 786 * X ^ 5 + C 10 * X ^ 6 + C 470 * X ^ 7 - C 302 * X ^ 8 + C 150 * X ^ 9 - C 138 * X ^ 10 + C 22 * X ^ 11 - C 18 * X ^ 12 := by
-    simp only [map_ofNat]; ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, map_neg, coeff_C_mul, coeff_mul_X_pow', hA, coeff_mk, coeff_X_pow]
-  rcases Nat.lt_or_ge n 14 with h | h
-  · interval_cases n <;>
-      simp only [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, coeff_C, pow_zero, Nat.zero_le, Nat.sub_zero, Nat.sub_self, if_true, if_false] <;> norm_num
-  · have hq : (a n : ℤ) = 3 * a (n - 1) - 3 * a (n - 2) + a (n - 3) := by
-      rw [quadratic n (by omega), quadratic (n - 1) (by omega), quadratic (n - 2) (by omega),
-        quadratic (n - 3) (by omega)]
-      push_cast [Nat.cast_sub (show 1 ≤ n by omega), Nat.cast_sub (show 2 ≤ n by omega),
-        Nat.cast_sub (show 3 ≤ n by omega)]
-      ring
-    simp only [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega, show n ≠ 3 by omega, show 3 ≤ n by omega, show n - 3 ≠ 0 by omega, show n ≠ 4 by omega, show 4 ≤ n by omega, show n - 4 ≠ 0 by omega, show n ≠ 5 by omega, show 5 ≤ n by omega, show n - 5 ≠ 0 by omega, show n ≠ 6 by omega, show 6 ≤ n by omega, show n - 6 ≠ 0 by omega, show n ≠ 7 by omega, show 7 ≤ n by omega, show n - 7 ≠ 0 by omega, show n ≠ 8 by omega, show 8 ≤ n by omega, show n - 8 ≠ 0 by omega, show n ≠ 9 by omega, show 9 ≤ n by omega, show n - 9 ≠ 0 by omega, show n ≠ 10 by omega, show 10 ≤ n by omega, show n - 10 ≠ 0 by omega, show n ≠ 11 by omega, show 11 ≤ n by omega, show n - 11 ≠ 0 by omega, show n ≠ 12 by omega, show 12 ≤ n by omega, show n - 12 ≠ 0 by omega, coeff_C, if_true, if_false]
-    linear_combination hq
-
-/-- Controls: the entry's terms a(1..13). -/
-theorem controls : a 1 = 0 ∧ a 2 = 0 ∧ a 3 = 144 ∧ a 4 = 884 ∧ a 5 = 3006 ∧ a 6 = 6520 ∧ a 7 = 11896 ∧ a 8 = 18832 ∧ a 9 = 27478 ∧ a 10 = 37696 ∧ a 11 = 49508 ∧ a 12 = 62896 ∧ a 13 = 77860 := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13⟩ := vals
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
-
-/-- Hardin's quadratic and Barker's conjectures. -/
-theorem conjecture :
-    (∀ n : ℕ, 9 < n → (a n : ℤ) = 788 * n ^ 2 - 4736 * n + 6256) ∧
-    PowerSeries.mk (fun n => (a n : ℤ)) * (1 - PowerSeries.X) ^ 3 = 2 * PowerSeries.X ^ 3 * (72 + 226 * PowerSeries.X + 393 * PowerSeries.X ^ 2 + 5 * PowerSeries.X ^ 3 + 235 * PowerSeries.X ^ 4 - 151 * PowerSeries.X ^ 5 + 75 * PowerSeries.X ^ 6 - 69 * PowerSeries.X ^ 7 + 11 * PowerSeries.X ^ 8 - 9 * PowerSeries.X ^ 9) ∧
-    (∀ n : ℕ, 12 < n → (a n : ℤ) = 3 * a (n - 1) - 3 * a (n - 2) + a (n - 3)) :=
-  ⟨quadratic', gf, recurrence⟩
+  have v := vals
+  have t := quadratic
+  generalize a = f at v t ⊢
+  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13⟩ := v
+  ext (_|_|_|_|_|_|_|_|_|_|_|_|_|n) <;>
+    simp (disch := omega) [v0,v1,v2,v3,v4,v5,v6,v7,v8,v9,v10,v11,v12,t,pow_succ,mul_sub,sub_mul,add_mul,mul_add,← mul_assoc,
+        coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℤ →+* _),-eq_intCast]
+  ring
 
 end OMA.S_oeis_a187301
 
+open OMA.S_oeis_a187301 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a187301.main :=
-  OMA.S_oeis_a187301.conjecture
+  ⟨quadratic', gf, recurrence⟩

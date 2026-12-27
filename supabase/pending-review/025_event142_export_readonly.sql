@@ -1,4 +1,6 @@
--- READ-ONLY export for the Erdős #142 event payout (sponsor's $10,000 split by work done).
+-- READ-ONLY export of the work done during the Erdős #142 event.
+-- Correction, 26 Dec 2026: this header used to mention a sponsor's $10,000. There was no sponsor; that text was a mistake
+-- (see "payout" in content/events/erdos142-2026-11-28.json).
 -- Run at the end of the event (2026-11-29 17:00 UTC) in the Supabase SQL editor and download the results as CSV.
 -- SELECT statements only: nothing is written.
 

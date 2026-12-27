@@ -32,34 +32,29 @@ lemma summable_reciprocal : Summable reciprocal := by
   apply Summable.of_nonneg_of_le (fun k => by unfold reciprocal; positivity) _ (hs.mul_left 4)
   intro k
   have hk : ((k:ℝ)+1)^2 ≤ 4*(Nat.fib (k+2):ℝ) := by exact_mod_cast fib_square_bound k
-  have hf := fib_positive k
   unfold reciprocal
-  rw [← mul_div_assoc, mul_one, div_le_div_iff₀ hf (by positivity)]
+  rw [← mul_div_assoc, mul_one, div_le_div_iff₀ (fib_positive k) (by positivity)]
   simpa only [one_mul] using hk
 
 lemma scaled_bounds (n k : ℕ) (hn : 0 < n) :
     reciprocal k - 1/(n:ℝ) ≤ scaled n k ∧ scaled n k ≤ reciprocal k := by
   let d := Nat.fib (k+2)
   have hd : 0 < d := Nat.fib_pos.mpr (by omega)
-  have hd' : 0 < (d:ℝ) := by exact_mod_cast hd
-  have hn' : 0 < (n:ℝ) := by exact_mod_cast hn
-  have qr : ((n%d:ℕ):ℝ)+(d:ℝ)*((n/d:ℕ):ℝ) = (n:ℝ) := by
-    exact_mod_cast Nat.mod_add_div n d
-  have small : ((n%d:ℕ):ℝ) < (d:ℝ) := by exact_mod_cast Nat.mod_lt n hd
-  have pos : 0 ≤ ((n%d:ℕ):ℝ) := by positivity
-  change 1/(d:ℝ)-1/(n:ℝ) ≤ ((n/d:ℕ):ℝ)/(n:ℝ) ∧ ((n/d:ℕ):ℝ)/(n:ℝ) ≤ 1/(d:ℝ)
-  constructor
-  · rw [sub_le_iff_le_add, ← add_div, div_le_div_iff₀ hd' hn']
-    nlinarith
-  · rw [div_le_div_iff₀ hn' hd']
-    nlinarith
+  have hf := fib_positive k
+  have h := congrArg (Nat.cast : ℕ → ℝ) (Nat.mod_add_div n d)
+  push_cast only [Nat.cast_add,Nat.cast_mul] at h
+  have l : (↑(n%d):ℝ) < d := by exact_mod_cast Nat.mod_lt n hd
+  have u : (0:ℝ) ≤ ↑(n%d) := by positivity
+  have hn' : (0:ℝ) < n := by positivity
+  unfold reciprocal scaled
+  dsimp only [d] at *
+  constructor <;> field_simp <;> nlinarith
 
 lemma pointwise (k : ℕ) : Tendsto (fun n => scaled n k) atTop (𝓝 (reciprocal k)) := by
-  have lo : Tendsto (fun n : ℕ => reciprocal k - 1/(n:ℝ)) atTop (𝓝 (reciprocal k)) := by
-    simpa using (tendsto_const_nhds (x := reciprocal k)).sub (tendsto_const_div_atTop_nhds_zero_nat 1)
+  have lo := (tendsto_const_nhds (x := reciprocal k)).sub (tendsto_const_div_atTop_nhds_zero_nat 1)
+  rw [sub_zero] at lo
   apply tendsto_of_tendsto_of_tendsto_of_le_of_le' lo tendsto_const_nhds
-  · filter_upwards [eventually_gt_atTop 0] with n hn using (scaled_bounds n k hn).1
-  · filter_upwards [eventually_gt_atTop 0] with n hn using (scaled_bounds n k hn).2
+  all_goals filter_upwards [eventually_gt_atTop 0] with n hn; exact (by have := scaled_bounds n k hn; tauto)
 
 lemma summed_limit : Tendsto (fun n : ℕ => value n / (n:ℝ)) atTop (𝓝 (∑' k, reciprocal k)) := by
   have ht := tendsto_tsum_of_dominated_convergence (f := scaled) (g := reciprocal)

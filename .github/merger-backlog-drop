@@ -1,0 +1,2 @@
+The backlog pass's full copy of main (about 11 GB) is deleted once its pass has ended, never while one runs:
+tools/merger_loop.sh backlog_copy_drop. Delete this file to undo.

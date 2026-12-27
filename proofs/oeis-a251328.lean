@@ -56,27 +56,16 @@ theorem a_vals : a 1 = 39 ∧ a 2 = 171 ∧ a 3 = 753 := by
 
 theorem part1 : ∀ n : Nat, linearDenominator (quadraticDenominator seriesCoeff) n = polynomialNumerator n := by
   obtain ⟨h1, h2, h3⟩ := a_vals
-  intro n
-  rcases n with _ | _ | _ | _ | j
-  · simp [linearDenominator, quadraticDenominator, shift, seriesCoeff, polynomialNumerator, constantSeries]
-  · simp [linearDenominator, quadraticDenominator, shift, seriesCoeff, polynomialNumerator, constantSeries, h1]
-  · simp [linearDenominator, quadraticDenominator, shift, seriesCoeff, polynomialNumerator, constantSeries, h1, h2]
-  · simp [linearDenominator, quadraticDenominator, shift, seriesCoeff, polynomialNumerator, constantSeries, h1, h2, h3]
-  · have h := a_rec j
-    zify at h
-    simp [linearDenominator, quadraticDenominator, shift, seriesCoeff, polynomialNumerator, constantSeries]
-    linarith
+  rintro (_|_|_|_|j) <;>
+    simp [linearDenominator,quadraticDenominator,shift,seriesCoeff,polynomialNumerator,
+      constantSeries,h1,h2,h3,Nat.add_assoc]
+  have h := a_rec j
+  omega
 
 theorem cnum_rec (n : ℕ) :
     closedNumerator (n + 3) = (8 * (closedNumerator (n + 2)).1 - 13 * (closedNumerator (n + 1)).1 - 12 * (closedNumerator n).1,
       8 * (closedNumerator (n + 2)).2 - 13 * (closedNumerator (n + 1)).2 - 12 * (closedNumerator n).2) := by
-  apply Prod.ext
-  · simp only [closedNumerator, qAdd, qMul, qPow]
-    push_cast
-    ring_nf
-  · simp only [closedNumerator, qAdd, qMul, qPow]
-    push_cast
-    ring_nf
+  apply Prod.ext <;> simp only [closedNumerator,qAdd,qMul,qPow] <;> push_cast <;> ring_nf
 
 theorem part2 : ∀ n : ℕ, 1 ≤ n → closedNumerator n = (14 * (a n : Int), 0) := by
   obtain ⟨h1, h2, h3⟩ := a_vals
@@ -85,22 +74,14 @@ theorem part2 : ∀ n : ℕ, 1 ≤ n → closedNumerator n = (14 * (a n : Int), 
   | _ n ih =>
     intro hn
     by_cases h : n ≤ 3
-    · interval_cases n
-      · rw [h1]; decide +kernel
-      · rw [h2]; decide +kernel
-      · rw [h3]; decide +kernel
-    · obtain ⟨i, rfl⟩ : ∃ i, n = i + 4 := ⟨n - 4, by omega⟩
-      have h : closedNumerator (i + 4) = (8 * (closedNumerator (i + 3)).1 - 13 * (closedNumerator (i + 2)).1
-          - 12 * (closedNumerator (i + 1)).1, 8 * (closedNumerator (i + 3)).2
-          - 13 * (closedNumerator (i + 2)).2 - 12 * (closedNumerator (i + 1)).2) := cnum_rec (i + 1)
+    · interval_cases n <;> simp only [h1,h2,h3] <;> decide +kernel
+    · obtain ⟨i,rfl⟩ : ∃ i,n=i+4 := ⟨n-4,by omega⟩
+      have h := cnum_rec (i+1)
       rw [h, ih (i + 3) (by omega) (by omega), ih (i + 2) (by omega) (by omega),
         ih (i + 1) (by omega) (by omega)]
       have ha := a_rec i
-      zify at ha
-      apply Prod.ext
-      · simp only
-        linarith
-      · simp
+      apply Prod.ext <;> simp
+      omega
 
 theorem solution_aux : type_of% @OMA.S_oeis_a251328.main := ⟨part1, part2⟩
 

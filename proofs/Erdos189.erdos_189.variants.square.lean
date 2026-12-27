@@ -1,47 +1,23 @@
 import FormalConjectures.ErdosProblems.«189»
 
-/-! The first formal solution used the rectangle colouring of Vjekoslav Kovač,
-formalized by Alexeev and Kovač with Aristotle. This direct proof for squares
-colours half-unit cells periodically in each coordinate. -/
-namespace OMA
-
-noncomputable def stripe (x : ℝ) : Fin 3 :=
-  ⟨(⌊2 * x⌋ % 3).toNat, by omega⟩
-
-lemma stripe_close {x y : ℝ} (same : stripe x = stripe y)
-    (unit : (x - y)^2 ≤ 1) : (x - y)^2 < 1/4 := by
-  have residue := congrArg Fin.val same
-  simp only [stripe] at residue
-  have bound (a b : ℝ) (h : a - b ≤ 1) : ⌊2 * a⌋ < ⌊2 * b⌋ + 3 := by
-    rw [Int.floor_lt, Int.cast_add]
-    norm_num
-    linarith [Int.lt_floor_add_one (2 * b)]
-  obtain ⟨lo, hi⟩ := abs_le.mp ((sq_le_one_iff_abs_le_one _).mp unit)
-  have eq : ⌊2 * x⌋ = ⌊2 * y⌋ := by
-    have := bound x y hi
-    have := bound y x (by linarith)
-    omega
-  have close (a b : ℝ) (h : ⌊2 * a⌋ = ⌊2 * b⌋) : a - b < 1/2 := by
-    linarith [Int.lt_floor_add_one (2 * a), Int.floor_le (2 * b), congrArg (Int.cast : ℤ → ℝ) h]
-  calc
-    (x - y)^2 < (1/2 : ℝ)^2 := sq_lt_sq' (by linarith [close y x eq.symm]) (close x y eq)
-    _ = 1/4 := by norm_num
-
-end OMA
+/-! 9-coloring of ℝ² by unit grid cells modulo 3 in each coordinate:
+two same-color points at distance √2 must share the same unit cell in both
+coordinates, forcing squared distance < 1 + 1 = 2. -/
 
 theorem OMA.solution : type_of% @Erdos189.erdos_189.variants.square := by
-  classical
   intro h
-  let encode := Fintype.equivFin (Fin 2 → Fin 3)
-  obtain ⟨k, hk⟩ := h _ (by decide) (fun x => encode (fun i => stripe (x i)))
-  obtain ⟨a,b,c,d,mono,_,area,shape⟩ := hk 1 zero_lt_one
-  have ha := mono (show a ∈ _ by simp)
-  have hb := mono (show b ∈ _ by simp)
-  have colors := encode.injective (ha.trans hb.symm)
-  change dist a b * dist b c = 1 at area
-  rw [← shape.2.2.2, ← sq, EuclideanSpace.dist_sq_eq] at area
-  simp only [Fin.sum_univ_two, Real.dist_eq, sq_abs] at area
-  have small (i : Fin 2) (hi : (a i-b i)^2 ≤ 1) :=
-    stripe_close (congrFun colors i) hi
-  linarith [small 0 (by nlinarith [sq_nonneg (a 1-b 1)]),
-    small 1 (by nlinarith [sq_nonneg (a 0-b 0)])]
+  let f (x : EuclideanSpace ℝ (Fin 2)) : ℕ := ((⌊x 0⌋ % 3) * 3 + ⌊x 1⌋ % 3).toNat
+  obtain ⟨_, hk⟩ := h 9 (by omega) fun x => ⟨f x, by dsimp [f]; omega⟩
+  obtain ⟨a, b, _, _, hm, _, ha, hs⟩ := hk 2 two_pos
+  have hc : f a = f b := congrArg Fin.val ((hm (by simp)).trans (hm (by simp)).symm)
+  dsimp [f] at hc; dsimp at ha
+  rw [← hs.2.2.2, ← sq, EuclideanSpace.dist_sq_eq] at ha
+  simp [Fin.sum_univ_two, Real.dist_eq] at ha
+  have bd : ∀ i, ⌊a i⌋ % 3 = ⌊b i⌋ % 3 → (a i - b i) ^ 2 ≤ 2 → (a i - b i) ^ 2 < 1 := fun i e u => by
+    have := Int.floor_le (a i); have := Int.lt_floor_add_one (a i)
+    have := Int.floor_le (b i); have := Int.lt_floor_add_one (b i)
+    have : ⌊a i⌋ < ⌊b i⌋ + 3 := by exact_mod_cast (by nlinarith : (⌊a i⌋ : ℝ) < ⌊b i⌋ + 3)
+    have : ⌊b i⌋ < ⌊a i⌋ + 3 := by exact_mod_cast (by nlinarith : (⌊b i⌋ : ℝ) < ⌊a i⌋ + 3)
+    have : (⌊a i⌋ : ℝ) = ⌊b i⌋ := by exact_mod_cast (by omega : ⌊a i⌋ = ⌊b i⌋)
+    nlinarith
+  linarith [bd 0 (by omega) (by nlinarith), bd 1 (by omega) (by nlinarith)]

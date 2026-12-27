@@ -30,17 +30,11 @@ theorem OMA.solution : OMA.R_gillibert_fair_traversal_R1.H1 := by
     let post : A ≃ A :=
       { toFun := fun α => α.trans φ
         invFun := fun α => α.trans φ.symm
-        left_inv := fun α => RelIso.ext fun v => by
-          change φ.symm (φ (α v)) = α v
-          exact φ.symm_apply_apply (α v)
-        right_inv := fun α => RelIso.ext fun v => by
-          change φ (φ.symm (α v)) = α v
-          exact φ.apply_symm_apply (α v) }
+        left_inv := fun α => by ext v; simp
+        right_inv := fun α => by ext v; simp }
     have edgeComp (α : A) (d : Sym2 V) :
         Sym2.map (post α) d = Sym2.map φ (Sym2.map α d) :=
       (Sym2.map_map (f := (α : V → V)) (g := (φ : V → V)) d).symm
-    have inj : Function.Injective (Sym2.map φ) :=
-      Sym2.map.injective φ.toEquiv.injective
     have preserves (α : A) : Uses e α ↔ Uses e' (post α) := by
       change e ∈ (p.map α.toHom).edges ↔ e' ∈ (p.map (post α).toHom).edges
       simp only [Walk.edges_map]
@@ -52,7 +46,7 @@ theorem OMA.solution : OMA.R_gillibert_fair_traversal_R1.H1 := by
       · intro h
         obtain ⟨d, hd, hde⟩ := List.mem_map.mp h
         rw [edgeComp, ← hφ] at hde
-        exact List.mem_map.mpr ⟨d, hd, inj hde⟩
+        exact List.mem_map.mpr ⟨d, hd, (Sym2.map.injective φ.toEquiv.injective) hde⟩
     exact Fintype.card_congr (post.subtypeEquiv preserves)
   have hlen : 0 < p.edges.length := by
     rw [p.length_edges, hp.length_eq]
@@ -61,21 +55,14 @@ theorem OMA.solution : OMA.R_gillibert_fair_traversal_R1.H1 := by
   have he₀ : e₀ ∈ p.edges := List.getElem_mem hlen
   have he₀G : e₀ ∈ G.edgeSet := p.edges_subset_edgeSet he₀
   have hidentity : Uses e₀ identity := by
-    change e₀ ∈ (p.map identity.toHom).edges
-    rw [Walk.edges_map]
-    change e₀ ∈ p.edges.map (Sym2.map id)
-    simpa only [Sym2.map_id, List.map_id] using he₀
-  have hr : 0 < Fintype.card A := Fintype.card_pos_iff.mpr ⟨identity⟩
-  have hk : 0 < count e₀ := Fintype.card_pos_iff.mpr ⟨⟨identity, hidentity⟩⟩
+    simpa [Uses, image, identity, Walk.edges_map] using he₀
   let index := (Fintype.equivFin A).symm
-  refine ⟨Fintype.card A, count e₀, hr, hk, fun i => index i a, fun i => index i b,
-    fun i => image (index i), ?_, ?_⟩
+  refine ⟨Fintype.card A, count e₀, Fintype.card_pos_iff.mpr ⟨identity⟩,
+    Fintype.card_pos_iff.mpr ⟨⟨identity, hidentity⟩⟩, fun i => index i a,
+    fun i => index i b, fun i => image (index i), ?_, ?_⟩
   · intro i
     exact Walk.IsHamiltonian.map (index i).toHom (index i).toEquiv.bijective hp
   · intro e he
-    have hindex :
-        Fintype.card {i : Fin (Fintype.card A) // Uses e (index i)} = count e :=
-      Fintype.card_congr (index.subtypeEquiv fun _ => Iff.rfl)
     calc
       _ = Fintype.card {i : Fin (Fintype.card A) // Uses e (index i)} := by
         symm
@@ -83,5 +70,5 @@ theorem OMA.solution : OMA.R_gillibert_fair_traversal_R1.H1 := by
         intro i
         rw [Finset.mem_filter]
         exact ⟨fun h => h.2, fun h => ⟨Finset.mem_univ i, h⟩⟩
-      _ = count e := hindex
+      _ = count e := Fintype.card_congr (index.subtypeEquiv fun _ => Iff.rfl)
       _ = count e₀ := sameCount e he e₀ he₀G

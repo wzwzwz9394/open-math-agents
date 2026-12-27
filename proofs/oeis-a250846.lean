@@ -177,9 +177,7 @@ lemma T_eq (g : Row → ℕ) (r : Row) :
     T g r = ∑ s, if rowOK r s then g s else 0 := by
   rw [sum_row]
   unfold T
-  simp only [rowOK_iff, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-    Matrix.cons_val_three, Matrix.cons_val_four, Matrix.cons_val_succ, Matrix.head_cons,
-    ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero]
+  simp only [rowOK_iff, Matrix.cons_val_zero, Matrix.cons_val_one]
 
 lemma W_succT (n : ℕ) (r : Row) : W (n + 1) r = T (W n) r := by
   rw [W_succ, T_eq]
@@ -318,27 +316,15 @@ lemma a4 : (a 4 : ℚ) = 12311 := by
   rw [a_cast, cnt4]
   norm_num
 
+set_option maxHeartbeats 1200000 in
 /-- The g.f. as stated. -/
 theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
     ((1 - X) * (1 - 2 * X) * (1 - 3 * X) * (1 - 4 * X)) =
       X * (100 - 457 * X + 740 * X ^ 2 - 384 * X ^ 3) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * ((1 - X) * (1 - 2 * X) * (1 - 3 * X) * (1 - 4 * X)) = A - C (10 : ℚ) * (A * X ^ 1) + C (35 : ℚ) * (A * X ^ 2) - C (50 : ℚ) * (A * X ^ 3) + C (24 : ℚ) * (A * X ^ 4) := by
-    rw [show (C (10 : ℚ) : ℚ⟦X⟧) = 10 from map_ofNat C 10, show (C (24 : ℚ) : ℚ⟦X⟧) = 24 from map_ofNat C 24, show (C (35 : ℚ) : ℚ⟦X⟧) = 35 from map_ofNat C 35, show (C (50 : ℚ) : ℚ⟦X⟧) = 50 from map_ofNat C 50]
-    ring
-  have e2 : (X * (100 - 457 * X + 740 * X ^ 2 - 384 * X ^ 3) : ℚ⟦X⟧) = C (100 : ℚ) * X ^ 1 - C (457 : ℚ) * X ^ 2 + C (740 : ℚ) * X ^ 3 - C (384 : ℚ) * X ^ 4 := by
-    rw [show (C (100 : ℚ) : ℚ⟦X⟧) = 100 from map_ofNat C 100, show (C (384 : ℚ) : ℚ⟦X⟧) = 384 from map_ofNat C 384, show (C (457 : ℚ) : ℚ⟦X⟧) = 457 from map_ofNat C 457, show (C (740 : ℚ) : ℚ⟦X⟧) = 740 from map_ofNat C 740]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_X_pow, coeff_C, hA,
-    coeff_mk]
-  rcases Nat.lt_or_ge n 5 with hn | hn
-  · interval_cases n <;> norm_num only [a1, a2, a3, a4, if_true, if_false]
-  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-    have h' := (show (a (k + 5) : ℚ) + 35 * (a (k + 3) : ℚ) + 24 * (a (k + 1) : ℚ) = 10 * (a (k + 4) : ℚ) + 50 * (a (k + 2) : ℚ) by simpa only [Nat.add_assoc, Nat.reduceAdd] using a_rec (k + 1))
-    simp only [show k + 5 - 1 = k + 4 by omega, show k + 5 - 2 = k + 3 by omega, show k + 5 - 3 = k + 2 by omega, show k + 5 - 4 = k + 1 by omega, show ¬ (k + 5 = 0) by omega, show ¬ (k + 4 = 0) by omega, show ¬ (k + 3 = 0) by omega, show ¬ (k + 2 = 0) by omega, show ¬ (k + 1 = 0) by omega, show 1 ≤ k + 5 by omega, show 2 ≤ k + 5 by omega, show 3 ≤ k + 5 by omega, show 4 ≤ k + 5 by omega, show ¬ (k + 5 = 0) by omega, show ¬ (k + 5 = 1) by omega, show ¬ (k + 5 = 2) by omega, show ¬ (k + 5 = 3) by omega, show ¬ (k + 5 = 4) by omega, if_true, if_false]
-    linear_combination h'
+  ext (_|_|_|_|_|k) <;>
+    simp [a1,a2,a3,a4,pow_succ,mul_add,mul_sub,sub_mul,
+        ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> try norm_num
+  linear_combination a_rec (k+1)
 
 /-- The conjunction stated as `main`. -/
 theorem conjecture :

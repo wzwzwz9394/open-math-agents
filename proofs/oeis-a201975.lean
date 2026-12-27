@@ -24,58 +24,15 @@ def revLT {m q : ℕ} (u v : Fin m → Fin q) : Prop :=
 
 instance {m q : ℕ} : DecidableRel (@revLT m q) := fun u v => by unfold revLT; infer_instance
 
-lemma lexLT_cons {m q : ℕ} (a b : Fin q) (u v : Fin m → Fin q) :
-    lexLT (Fin.cons a u : Fin (m + 1) → Fin q) (Fin.cons b v) ↔ a < b ∨ (a = b ∧ lexLT u v) := by
-  constructor
-  · rintro ⟨i, hi, hlt⟩
-    induction i using Fin.cases with
-    | zero => left; simpa using hlt
-    | succ i =>
-      right
-      have h0 := hi 0 (Fin.succ_pos i)
-      simp only [Fin.cons_zero] at h0
-      refine ⟨h0, i, fun j hj => ?_, by simpa using hlt⟩
-      have := hi j.succ (Fin.succ_lt_succ_iff.2 hj)
-      simpa using this
-  · rintro (h | ⟨rfl, i, hi, hlt⟩)
-    · exact ⟨0, fun j hj => absurd hj (Fin.not_lt_zero j), by simpa using h⟩
-    · refine ⟨i.succ, fun j hj => ?_, by simpa using hlt⟩
-      induction j using Fin.cases with
-      | zero => rfl
-      | succ j => simpa using hi j (Fin.succ_lt_succ_iff.1 hj)
-
 lemma lexLE_cons {m q : ℕ} (a b : Fin q) (u v : Fin m → Fin q) :
     lexLE (Fin.cons a u : Fin (m + 1) → Fin q) (Fin.cons b v) ↔ a < b ∨ (a = b ∧ lexLE u v) := by
-  have e : lexLE (Fin.cons a u : Fin (m + 1) → Fin q) (Fin.cons b v) ↔
-      (Fin.cons a u : Fin (m + 1) → Fin q) = Fin.cons b v ∨
-        lexLT (Fin.cons a u : Fin (m + 1) → Fin q) (Fin.cons b v) := Iff.rfl
-  rw [e, lexLT_cons, Fin.cons_inj]
-  unfold lexLE
-  change _ ↔ a < b ∨ (a = b ∧ (u = v ∨ lexLT u v))
+  simp [lexLE,funext_iff,Fin.exists_fin_succ,Fin.forall_fin_succ]
   tauto
 
 lemma revLT_cons {m q : ℕ} (a b : Fin q) (u v : Fin m → Fin q) :
     revLT (Fin.cons a u : Fin (m + 1) → Fin q) (Fin.cons b v) ↔ revLT u v ∨ (u = v ∧ a < b) := by
-  constructor
-  · rintro ⟨i, hi, hlt⟩
-    induction i using Fin.cases with
-    | zero =>
-      right
-      refine ⟨funext fun j => ?_, by simpa using hlt⟩
-      simpa using hi j.succ (Fin.succ_pos j)
-    | succ i =>
-      left
-      refine ⟨i, fun j hj => ?_, by simpa using hlt⟩
-      simpa using hi j.succ (Fin.succ_lt_succ_iff.2 hj)
-  · rintro (⟨i, hi, hlt⟩ | ⟨rfl, h⟩)
-    · refine ⟨i.succ, fun j hj => ?_, by simpa using hlt⟩
-      induction j using Fin.cases with
-      | zero => exact absurd hj (Fin.not_lt_zero _)
-      | succ j => simpa using hi j (Fin.succ_lt_succ_iff.1 hj)
-    · refine ⟨0, fun j hj => ?_, by simpa using h⟩
-      induction j using Fin.cases with
-      | zero => exact absurd hj (lt_irrefl _)
-      | succ j => rfl
+  simp [revLT,funext_iff,Fin.exists_fin_succ,Fin.forall_fin_succ]
+  exact or_comm
 
 lemma bwd_inj {m q : ℕ} (u v : Fin m → Fin q) : bwd u = bwd v ↔ u = v := by
   constructor
@@ -138,38 +95,12 @@ def stpT {q : ℕ} (t : T3) (x y : Fin q) : T3 := if x = y then t else if x < y 
 /-- The status t is acceptable at the end of the array. -/
 def accT (t : T3) : Prop := t ≠ .l
 
-lemma stpT_lt {q : ℕ} (t : T3) {x y : Fin q} (h : x < y) : stpT t x y = .l := by
-  simp [stpT, ne_of_lt h, h]
-
-lemma stpT_self {q : ℕ} (t : T3) (x : Fin q) : stpT t x x = t := by
-  simp [stpT]
-
-lemma stpT_gt {q : ℕ} (t : T3) {x y : Fin q} (h : y < x) : stpT t x y = .g := by
-  simp [stpT, ne_of_gt h, lt_asymm h]
-
 lemma PT_cons {m q : ℕ} (t : T3) (x y : Fin q) (u v : Fin m → Fin q) :
     PT t (Fin.cons x u : Fin (m + 1) → Fin q) (Fin.cons y v) ↔ okT t x y ∧ PT (stpT t x y) u v := by
-  rcases lt_trichotomy x y with h | rfl | h
-  · have h1 : x ≠ y := ne_of_lt h
-    have h2 : ¬ y < x := lt_asymm h
-    have h3 : y ≠ x := fun e => h1 e.symm
-    have h4 : x ≤ y := le_of_lt h
-    rw [stpT_lt t h]
-    cases t <;>
-      simp only [PT, okT, lexLE_cons, lexLE_bwd, revLT_cons, Fin.cons_inj, h, h1, h2, h3, h4] <;>
-      tauto
-  · rw [stpT_self]
-    cases t <;>
-      simp only [PT, okT, lexLE_cons, lexLE_bwd, revLT_cons, Fin.cons_inj, lt_irrefl, le_refl] <;>
-      tauto
-  · have h1 : x ≠ y := ne_of_gt h
-    have h2 : ¬ x < y := lt_asymm h
-    have h3 : ¬ x ≤ y := not_le.2 h
-    have h4 : y ≠ x := fun e => h1 e.symm
-    rw [stpT_gt t h]
-    cases t <;>
-      simp only [PT, okT, lexLE_cons, lexLE_bwd, revLT_cons, Fin.cons_inj, h, h1, h2, h3, h4] <;>
-      tauto
+  have e : (Fin.cons y v : Fin (m+1) → Fin q) = Fin.cons x u ↔ y = x ∧ v = u := by
+    simp [funext_iff,Fin.forall_fin_succ]
+  cases t <;> simp only [PT,lexLE_bwd,lexLE_cons,revLT_cons,e,okT,stpT]
+  all_goals split_ifs <;> simp <;> grind
 
 instance {q : ℕ} (t : T3) (x y : Fin q) : Decidable (okT t x y) := by
   unfold okT; infer_instance
@@ -178,16 +109,8 @@ instance (t : T3) : Decidable (accT t) := by
   unfold accT; infer_instance
 
 lemma PT_nil {q : ℕ} (t : T3) (u v : Fin 0 → Fin q) : PT t u v ↔ accT t := by
-  have huv : ∀ w w' : Fin 0 → Fin q, w = w' := fun w w' => funext fun i => i.elim0
-  have hr : ∀ w w' : Fin 0 → Fin q, ¬ revLT w w' := fun w w' ⟨i, _⟩ => i.elim0
-  cases t
-  · exact ⟨fun _ => by decide, fun _ => ⟨Or.inl (huv u v), Or.inl (huv _ _)⟩⟩
-  · exact ⟨fun h => absurd h (hr v u), fun h => absurd rfl h⟩
-  · exact ⟨fun _ => by decide, fun _ => Or.inl (huv v u)⟩
+  cases t <;> simp [PT,accT,revLT,lexLE,funext_iff]
 
-/-! ## Arrays read row by row -/
-
-/-- The row conditions between consecutive rows. -/
 def chain {m : ℕ} (f : Fin m → Fin 2 → Fin 4) : Prop :=
   ∀ i i' : Fin m, i.val + 1 = i'.val → PT .z (f i) (f i')
 
@@ -196,37 +119,11 @@ instance {m : ℕ} : DecidablePred (@chain m) := fun f => by unfold chain; infer
 lemma chain_cons2 {m : ℕ} (r s : Fin 2 → Fin 4) (g : Fin m → Fin 2 → Fin 4) :
     chain (Fin.cons r (Fin.cons s g) : Fin (m + 2) → Fin 2 → Fin 4) ↔
       PT .z r s ∧ chain (Fin.cons s g : Fin (m + 1) → Fin 2 → Fin 4) := by
-  constructor
-  · intro h
-    refine ⟨by simpa using h 0 1 (by simp), fun i j hij => ?_⟩
-    have := h i.succ j.succ (by simp [hij])
-    simpa using this
-  · rintro ⟨h0, h⟩ i j hij
-    induction i using Fin.cases with
-    | zero =>
-      induction j using Fin.cases with
-      | zero => simp at hij
-      | succ j =>
-        have hj : j = 0 := by
-          ext
-          simp at hij
-          omega
-        subst hj
-        simpa using h0
-    | succ i =>
-      induction j using Fin.cases with
-      | zero => simp at hij
-      | succ j =>
-        simp only [Fin.cons_succ]
-        exact h i j (by simp at hij; omega)
+  simp [chain,Fin.forall_fin_succ]
 
 lemma chain_one (f : Fin 1 → Fin 2 → Fin 4) : chain f := by
-  intro i j hij
-  have := j.isLt
-  have := i.isLt
-  omega
+  simp [chain]
 
-/-- Column j of the array f. -/
 def col {m : ℕ} (f : Fin m → Fin 2 → Fin 4) (j : Fin 2) : Fin m → Fin 4 := fun i => f i j
 
 /-- The rows f continue the row r validly, when the column pairs have statuses τ after r. -/
@@ -295,376 +192,82 @@ lemma good_cons {m : ℕ} (s : Fin 2 → Fin 4) (g : Fin m → Fin 2 → Fin 4) 
 lemma card_by_head {α : Type*} [Fintype α] [DecidableEq α] {m : ℕ}
     (Q : (Fin (m + 1) → α) → Prop) [DecidablePred Q] :
     (univ.filter Q).card = ∑ v : α, (univ.filter (fun h : Fin m → α => Q (Fin.cons v h))).card := by
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun g : Fin (m + 1) → α => g 0) (t := univ)
-    (by intro x _; simp)]
-  refine Finset.sum_congr rfl (fun v _ => ?_)
-  symm
-  apply Finset.card_bij (fun h _ => (Fin.cons v h : Fin (m + 1) → α))
-  · intro h hh
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hh ⊢
-    exact ⟨hh, by simp⟩
-  · intro h₁ _ h₂ _ e
-    simpa using congrArg Fin.tail e
-  · intro g hg
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hg
-    obtain ⟨hq, h0⟩ := hg
-    refine ⟨Fin.tail g, ?_, ?_⟩
-    · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-      rw [← h0, Fin.cons_self_tail]
-      exact hq
-    · show Fin.cons v (Fin.tail g) = g
-      rw [← h0, Fin.cons_self_tail]
+  simp_rw [Finset.card_filter]
+  rw [← (Fin.consEquiv fun _ => α).sum_comp,Fintype.sum_prod_type]
+  rfl
 
-/-- F(m, τ, r): the number of ways to continue the row r by m more rows, statuses τ after r. -/
-def F (m : ℕ) (τ : Fin 1 → T3) (r : Fin 2 → Fin 4) : ℕ :=
-  (univ.filter (fun f : Fin m → Fin 2 → Fin 4 => Cont τ r f)).card
+abbrev S := Fin 1 → T3
+abbrev R := Fin 2 → Fin 4
 
-lemma F_succ (m : ℕ) (τ : Fin 1 → T3) (r : Fin 2 → Fin 4) :
-    F (m + 1) τ r = ∑ s : Fin 2 → Fin 4,
-      if PT .z r s ∧ okR τ s then F m (stpR τ s) s else 0 := by
-  unfold F
-  rw [card_by_head]
-  refine Finset.sum_congr rfl (fun s _ => ?_)
-  simp only [Cont_cons]
-  split_ifs with h
-  · congr 1
-    ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    exact ⟨fun hg => hg.2.2, fun hg => ⟨h.1, h.2, hg⟩⟩
-  · rw [Finset.card_eq_zero]
-    ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    exact fun hg => h ⟨hg.1, hg.2.1⟩
+def W : ℕ → S → R → ℕ
+  | 0,τ,_ => if ∀ j, accT (τ j) then 1 else 0
+  | n+1,τ,r => ∑ s : R, if PT .z r s ∧ okR τ s then W n (stpR τ s) s else 0
 
-lemma F_zero (τ : Fin 1 → T3) (r : Fin 2 → Fin 4) :
-    F 0 τ r = if ∀ j, accT (τ j) then 1 else 0 := by
-  unfold F
-  have hu : (univ : Finset (Fin 0 → Fin 2 → Fin 4)) = {Fin.elim0} := by
-    ext g
-    simp only [Finset.mem_univ, Finset.mem_singleton, true_iff]
-    funext i
-    exact i.elim0
-  rw [hu, Finset.filter_singleton]
-  simp only [Cont_nil]
-  split_ifs <;> simp
+lemma count (m : ℕ) (τ : S) (r : R) :
+    (univ.filter (fun g : Fin m → R => Cont τ r g)).card = W m τ r := by
+  induction m generalizing τ r with
+  | zero => simp [W,Cont_nil]; split <;> simp
+  | succ m ih =>
+    rw [card_by_head,W]
+    refine sum_congr rfl fun s _ => ?_
+    by_cases h : PT .z r s <;> by_cases k : okR τ s <;>
+      simp [Cont_cons,h,k,← ih]
 
-lemma a_succ (m : ℕ) : a (m + 1) = ∑ s : Fin 2 → Fin 4,
-    if okR (fun _ => .z) s then F m (stpR (fun _ => .z) s) s else 0 := by
-  unfold a
-  rw [card_by_head]
-  refine Finset.sum_congr rfl (fun s _ => ?_)
-  simp only [good_cons]
-  split_ifs with h
-  · unfold F
-    congr 1
-    ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-    exact ⟨fun hg => hg.2, fun hg => ⟨h, hg⟩⟩
-  · rw [Finset.card_eq_zero]
-    ext g
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    exact fun hg => h hg.1
+lemma a_succ (m : ℕ) : a (m+1) = ∑ s : R,
+    if okR (fun _ => .z) s then W m (stpR (fun _ => .z) s) s else 0 := by
+  rw [a,card_by_head]
+  refine sum_congr rfl fun s _ => ?_
+  by_cases h : okR (fun _ => .z) s <;> simp [good_cons,h,← count]
 
-/-! ## The count the kernel evaluates -/
+lemma valid (τ : S) (r : R) : stpR (stpR τ r) r = stpR τ r := by
+  funext j
+  simp only [stpR,stpT]
+  split_ifs <;> rfl
 
-/-- Pass the status through a match, so that the kernel sees a constructor. -/
-def mk3 (t : T3) (f : T3 → ℕ) : ℕ :=
-  match t with
-  | .z => f .z
-  | .l => f .l
-  | .g => f .g
+lemma base : ∀ (τ : S) (r : R), stpR τ r = τ →
+    W (0+4) τ r + 6 * W (0+2) τ r + W 0 τ r =
+    4 * W (0+3) τ r + 4 * W (0+1) τ r := by decide +kernel
 
-lemma mk3_eq (t : T3) (f : T3 → ℕ) : mk3 t f = f t := by cases t <;> rfl
-
-/-- Digit j of the code c of a row: the entry in column j. -/
-def dg (c j : ℕ) : ℕ := c / 4 ^ j % 4
-
-def okB (t : T3) (x y : ℕ) : Bool :=
-  match t with
-  | .z => decide (x ≤ y)
-  | .l => true
-  | .g => true
-
-def stpB (t : T3) (x y : ℕ) : T3 := if x = y then t else if x < y then .l else .g
-
-def accB (t : T3) : Bool :=
-  match t with
-  | .z => true
-  | .l => false
-  | .g => true
-
-/-- The status machine run along two rows given by digit lists. -/
-def ptB : T3 → List ℕ → List ℕ → Bool
-  | t, x :: xs, y :: ys => okB t x y && ptB (stpB t x y) xs ys
-  | t, [], _ => accB t
-  | t, _ :: _, [] => accB t
-
-/-- PT .z between the rows with codes r and s. -/
-def rowB (r s : ℕ) : Bool :=
-  ptB .z (List.ofFn (fun i : Fin 2 => dg r i)) (List.ofFn (fun i : Fin 2 => dg s i))
-
-/-- W(m, t, r) through the status machine; the kernel evaluates each state once. -/
-def cnt : ℕ → T3 → Fin (4 ^ 2) → ℕ
-  | 0, t0, _ => if accB t0 then 1 else 0
-  | m + 1, t0, r => ∑ s : Fin (4 ^ 2),
-      if rowB r s && okB t0 (dg s 0) (dg s 1) then
-        mk3 (stpB t0 (dg s 0) (dg s 1)) (fun u0 => cnt m u0 s)
-      else 0
-
-/-- The row with code c. -/
-def dec : Fin (4 ^ 2) ≃ (Fin 2 → Fin 4) := finFunctionFinEquiv.symm
-
-lemma dec_val (c : Fin (4 ^ 2)) (j : Fin 2) : (dec c j : ℕ) = dg c j :=
-  finFunctionFinEquiv_symm_apply_val c j
-
-lemma okB_iff {q : ℕ} (t : T3) (x y : Fin q) : okB t x y = true ↔ okT t x y := by
-  cases t
-  · show decide ((x : ℕ) ≤ y) = true ↔ (T3.z = T3.z → x ≤ y)
-    rw [decide_eq_true_eq]
-    exact ⟨fun h _ => h, fun h => h rfl⟩
-  · exact ⟨fun _ h => absurd h (by decide), fun _ => rfl⟩
-  · exact ⟨fun _ h => absurd h (by decide), fun _ => rfl⟩
-
-lemma stpB_eq {q : ℕ} (t : T3) (x y : Fin q) : stpB t x y = stpT t x y := by
-  unfold stpB stpT
-  simp only [Fin.ext_iff, Fin.lt_def]
-
-lemma accB_iff (t : T3) : accB t = true ↔ accT t := by
-  cases t <;> simp [accB, accT]
-
-lemma ptB_iff {q : ℕ} : ∀ (m : ℕ) (t : T3) (u v : Fin m → Fin q),
-    ptB t (List.ofFn (fun i => (u i : ℕ))) (List.ofFn (fun i => (v i : ℕ))) = true ↔ PT t u v
-  | 0, t, u, v => by
-    simp only [List.ofFn_zero, ptB, accB_iff]
-    exact (PT_nil t u v).symm
-  | m + 1, t, u, v => by
-    rw [List.ofFn_succ, List.ofFn_succ]
-    simp only [ptB, Bool.and_eq_true, okB_iff, stpB_eq]
-    rw [ptB_iff m (stpT t (u 0) (v 0)) (fun i => u i.succ) (fun i => v i.succ)]
-    conv_rhs => rw [← Fin.cons_self_tail u, ← Fin.cons_self_tail v]
-    rw [PT_cons]
-    rfl
-
-lemma rowB_iff (r s : Fin (4 ^ 2)) : rowB r s = true ↔ PT .z (dec r) (dec s) := by
-  have e : ∀ c : Fin (4 ^ 2), List.ofFn (fun i : Fin 2 => dg c i) =
-      List.ofFn (fun i => (dec c i : ℕ)) := fun c =>
-    congrArg List.ofFn (funext fun i => (dec_val c i).symm)
-  rw [rowB, e, e, ptB_iff]
-
-lemma okR_iff (τ : Fin 1 → T3) (s : Fin 2 → Fin 4) :
-    okR τ s ↔ okT (τ 0) (s 0) (s 1) := by
-  unfold okR
-  constructor
-  · intro h
-    exact h 0
-  · rintro h0 j
-    fin_cases j
-    · exact h0
-
-lemma cnt_eq : ∀ (m : ℕ) (t0 : T3) (r : Fin (4 ^ 2)),
-    cnt m t0 r = F m ![t0] (dec r)
-  | 0, t0, r => by
-    rw [cnt, F_zero]
-    have e : (accB t0) = true ↔ ∀ j, accT (![t0] j) := by
-      simp only [Bool.and_eq_true, accB_iff]
-      constructor
-      · rintro h1 j
-        fin_cases j
-        · exact h1
-      · intro h
-        exact h 0
-    by_cases h : (accB t0) = true
-    · rw [if_pos h, if_pos (e.1 h)]
-    · rw [if_neg h, if_neg (fun h' => h (e.2 h'))]
-  | m + 1, t0, r => by
-    rw [cnt, F_succ, ← Equiv.sum_comp dec]
-    refine Finset.sum_congr rfl (fun s _ => ?_)
-    simp only [mk3_eq, cnt_eq m]
-    have d0 : dg s 0 = (dec s 0 : ℕ) := (dec_val s 0).symm
-    have d1 : dg s 1 = (dec s 1 : ℕ) := (dec_val s 1).symm
-    rw [d0, d1]
-    simp only [stpB_eq]
-    have hst : stpR ![t0] (dec s) =
-        ![stpT t0 (dec s 0) (dec s 1)] := by
-      funext j
-      fin_cases j <;> rfl
-    have hc : (rowB r s && okB t0 (dec s 0) (dec s 1)) = true ↔
-          PT .z (dec r) (dec s) ∧ okR ![t0] (dec s) := by
-      rw [okR_iff]
-      simp only [Bool.and_eq_true, rowB_iff, okB_iff]
-      exact ⟨fun ⟨h1, h2⟩ => ⟨h1, h2⟩,
-        fun ⟨h1, h2⟩ => ⟨h1, h2⟩⟩
-    rw [hst]
-    by_cases h : (rowB r s && okB t0 (dec s 0) (dec s 1)) = true
-    · rw [if_pos h, if_pos (hc.1 h)]
-    · rw [if_neg h, if_neg (fun h' => h (hc.2 h'))]
-
-lemma cnt_succ (m : ℕ) (t0 : T3) (r : Fin (4 ^ 2)) :
-    cnt (m + 1) t0 r = ∑ s : Fin (4 ^ 2),
-      if rowB r s && okB t0 (dg s 0) (dg s 1) then
-        cnt m (stpB t0 (dg s 0) (dg s 1)) s
-      else 0 := by
-  rw [cnt]
-  simp only [mk3_eq]
-
-/-- The first row s: allowed, and its statuses. -/
-lemma a_succ' (m : ℕ) : a (m + 1) = ∑ s : Fin (4 ^ 2),
-    if okB .z (dg s 0) (dg s 1) then
-      cnt m (stpB .z (dg s 0) (dg s 1)) s
-    else 0 := by
-  rw [a_succ, ← Equiv.sum_comp dec]
-  refine Finset.sum_congr rfl (fun s _ => ?_)
-  rw [cnt_eq]
-  have d0 : dg s 0 = (dec s 0 : ℕ) := (dec_val s 0).symm
-  have d1 : dg s 1 = (dec s 1 : ℕ) := (dec_val s 1).symm
-  rw [d0, d1]
-  simp only [stpB_eq]
-  have hst : stpR (fun _ => .z) (dec s) =
-      ![stpT .z (dec s 0) (dec s 1)] := by
-    funext j
-    fin_cases j <;> rfl
-  have hc : (okB .z (dec s 0) (dec s 1)) = true ↔ okR (fun _ => .z) (dec s) := by
-    rw [okR_iff]
-    exact okB_iff _ _ _
-  rw [hst]
-  by_cases h : (okB .z (dec s 0) (dec s 1)) = true
-  · rw [if_pos h, if_pos (hc.1 h)]
-  · rw [if_neg h, if_neg (fun h' => h (hc.2 h'))]
-
-/-! ## The relation for every state -/
-
-/-- The status t is consistent with the entries (x, y) of the last row. -/
-def conB (t : T3) (x y : ℕ) : Bool :=
-  (!decide (x < y) || t == .l) && (!decide (y < x) || t == .g)
-
-/-- A consistent state: the statuses agree with the last row. -/
-def invB (t0 : T3) (r : ℕ) : Bool :=
-  conB t0 (dg r 0) (dg r 1)
-
-lemma conB_stp (t : T3) (x y : ℕ) : conB (stpB t x y) x y = true := by
-  unfold conB stpB
-  by_cases h1 : x = y
-  · subst h1; simp
-  · by_cases h2 : x < y
-    · simp [h1, h2, le_of_lt h2]
-    · have h3 : y < x := by omega
-      simp [h1, h2, h3]
-
-lemma inv_next (t0 : T3) (s : ℕ) :
-    invB (stpB t0 (dg s 0) (dg s 1)) s = true := by
-  simp only [invB, conB_stp, Bool.and_self]
-
-/-- The relation Sum_i (-1)^i C(4, i) W(m + 4 - i) = 0, negative terms on the right. -/
-def RL (m : ℕ) (t0 : T3) (r : Fin (4 ^ 2)) : ℕ :=
-  cnt (m + 4) t0 r + 6 * cnt (m + 2) t0 r + cnt m t0 r
-
-def RR (m : ℕ) (t0 : T3) (r : Fin (4 ^ 2)) : ℕ :=
-  4 * cnt (m + 3) t0 r + 4 * cnt (m + 1) t0 r
-
-lemma R_base : ∀ (t0 : T3) (r : Fin (4 ^ 2)), invB t0 r = true →
-    RL 0 t0 r = RR 0 t0 r := by
-  decide +kernel
-
-lemma R_all : ∀ (m : ℕ) (t0 : T3) (r : Fin (4 ^ 2)), invB t0 r = true →
-    RL m t0 r = RR m t0 r
-  | 0, t0, r, h => R_base t0 r h
-  | m + 1, t0, r, _ => by
-    unfold RL RR
-    rw [show m + 1 + 4 = (m + 4) + 1 from rfl, show m + 1 + 3 = (m + 3) + 1 from rfl, show m + 1 + 2 = (m + 2) + 1 from rfl, show m + 1 + 1 = (m + 1) + 1 from rfl,
-      cnt_succ (m + 4), cnt_succ (m + 3), cnt_succ (m + 2), cnt_succ (m + 1), cnt_succ m]
-    simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl (fun s _ => ?_)
-    split_ifs with hc
-    · have := R_all m _ s (inv_next t0 s)
-      unfold RL RR at this
-      linarith
+lemma step (n : ℕ) (τ : S) (r : R) (h : stpR τ r = τ) :
+    W (n+4) τ r + 6 * W (n+2) τ r + W n τ r =
+    4 * W (n+3) τ r + 4 * W (n+1) τ r := by
+  induction n generalizing τ r with
+  | zero => exact base τ r h
+  | succ n ih =>
+    rw [W.eq_2 τ r (n+4),W.eq_2 τ r (n+3),W.eq_2 τ r (n+2),W.eq_2 τ r (n+1),W.eq_2 τ r n]
+    simp only [mul_sum,← sum_add_distrib]
+    refine sum_congr rfl fun s _ => ?_
+    split
+    · exact ih _ _ (valid τ s)
     · simp
-
-/-! ## Barker's recurrence and g.f. -/
 
 lemma a_rel (n : ℕ) : a (n + 5) + 6 * a (n + 3) + a (n + 1) =
     4 * a (n + 4) + 4 * a (n + 2) := by
-  rw [show n + 5 = (n + 4) + 1 from rfl, show n + 4 = (n + 3) + 1 from rfl, show n + 3 = (n + 2) + 1 from rfl, show n + 2 = (n + 1) + 1 from rfl,
-    a_succ' (n + 4), a_succ' (n + 3), a_succ' (n + 2), a_succ' (n + 1), a_succ' n]
-  simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl (fun s _ => ?_)
-  split_ifs with hc
-  · have := R_all n _ s (inv_next .z s)
-    unfold RL RR at this
-    linarith
+  rw [a_succ (n+4),a_succ (n+3),a_succ (n+2),a_succ (n+1),a_succ n]
+  simp only [mul_sum,← sum_add_distrib]
+  refine sum_congr rfl fun s _ => ?_
+  split
+  · exact step n _ _ (valid _ s)
   · simp
 
-lemma a_v1 : a 1 = 4 := by rw [a_succ']; decide +kernel
-lemma a_v2 : a 2 = 30 := by rw [a_succ']; decide +kernel
-lemma a_v3 : a 3 = 72 := by rw [a_succ']; decide +kernel
-lemma a_v4 : a 4 = 131 := by rw [a_succ']; decide +kernel
-
-/-- Barker's recurrence, for n > 4. -/
-theorem recurrence (n : ℕ) (hn : 4 < n) :
-    (a n : ℤ) = 4 * a (n - 1) - 6 * a (n - 2) + 4 * a (n - 3) - a (n - 4) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-  have h := a_rel k
-  simp only [show k + 5 - 1 = k + 4 by omega, show k + 5 - 2 = k + 3 by omega, show k + 5 - 3 = k + 2 by omega, show k + 5 - 4 = k + 1 by omega]
-  have h' : (a (k + 5) : ℤ) + 6 * a (k + 3) + a (k + 1) =
-      4 * (a (k + 4) : ℤ) + 4 * a (k + 2) := by exact_mod_cast h
-  linarith
-
-/-- Barker's g.f.: (Sum_{n >= 1} a(n) x^n) (1 - x)^4 = numerator. -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 4 =
-      X * (4 + 14 * X - 24 * X ^ 2 + 7 * X ^ 3) := by
-  set A : ℚ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * (1 - X) ^ 4 =
-      A - C 4 * (A * X ^ 1) + C 6 * (A * X ^ 2) - C 4 * (A * X ^ 3) + A * X ^ 4 := by
-    simp only [map_ofNat]; ring
-  have e2 : (X * (4 + 14 * X - 24 * X ^ 2 + 7 * X ^ 3) : ℚ⟦X⟧) =
-      X ^ 1 * C 4 + X ^ 2 * C 14 - X ^ 3 * C 24 + X ^ 4 * C 7 := by
-    simp only [map_ofNat]; ring
-  rw [e1, e2]
-  ext n
-  have hc : ∀ k, coeff k A = if k = 0 then (0 : ℚ) else a k := fun k => by rw [hA, coeff_mk]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow',
-    hc]
-  have v1 := a_v1
-  have v2 := a_v2
-  have v3 := a_v3
-  have v4 := a_v4
-  rcases Nat.lt_or_ge n 5 with hn | hn
-  · interval_cases n <;> simp_all <;> norm_num
-  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-    have h := a_rel k
-    have hq : (a (k + 5) : ℚ) + 6 * a (k + 3) + a (k + 1) =
-        4 * (a (k + 4) : ℚ) + 4 * a (k + 2) := by exact_mod_cast h
-    simp only [show k + 5 - 1 = k + 4 by omega,
-      show k + 5 - 2 = k + 3 by omega,
-      show k + 5 - 3 = k + 2 by omega,
-      show k + 5 - 4 = k + 1 by omega,
-      show ¬ k + 5 = 0 by omega,
-      show ¬ k + 4 = 0 by omega,
-      show ¬ k + 3 = 0 by omega,
-      show ¬ k + 2 = 0 by omega,
-      show ¬ k + 1 = 0 by omega,
-      show 1 ≤ k + 5 by omega,
-      show 2 ≤ k + 5 by omega,
-      show 3 ≤ k + 5 by omega,
-      show 4 ≤ k + 5 by omega,
-      show ¬ k + 5 = 1 by omega,
-      show ¬ k + 5 = 2 by omega,
-      show ¬ k + 5 = 3 by omega,
-      show ¬ k + 5 = 4 by omega, if_true, if_false]
-    linear_combination hq
-
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 4 =
-      X * (4 + 14 * X - 24 * X ^ 2 + 7 * X ^ 3) ∧
-    ∀ n : ℕ, 4 < n →
-      (a n : ℤ) = 4 * a (n - 1) - 6 * a (n - 2) + 4 * a (n - 3) - a (n - 4) :=
-  ⟨gf, recurrence⟩
-
-theorem control_direct : ((univ : Finset (Fin 2 → Fin 2 → Fin 4)).filter good).card = 30 := by
-  decide +kernel
+lemma a_v1 : a 1 = 4 := by rw [a_succ]; decide +kernel
+lemma a_v2 : a 2 = 30 := by rw [a_succ]; decide +kernel
+lemma a_v3 : a 3 = 72 := by rw [a_succ]; decide +kernel
+lemma a_v4 : a 4 = 131 := by rw [a_succ]; decide +kernel
 
 end OMA.S_oeis_a201975
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a201975.main :=
-  OMA.S_oeis_a201975.conjecture
+open PowerSeries OMA.S_oeis_a201975 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a201975.main := by
+  constructor
+  · ring_nf
+    ext (_|_|_|_|_|m) <;>
+      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,a_v1,a_v2,a_v3,a_v4] <;> try norm_num
+    have h := a_rel m
+    qify at h
+    linear_combination h
+  · rintro (_|_|_|_|_|m) hn <;> try omega
+    have h := a_rel m
+    zify at h
+    simp [Nat.add_assoc]
+    linear_combination h

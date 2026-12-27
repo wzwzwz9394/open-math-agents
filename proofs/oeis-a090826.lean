@@ -1,45 +1,31 @@
 import OMAStatements.S_oeis_a090826
-import Mathlib
+import Mathlib.Tactic.LinearCombination
 
 -- Credit: @sntntHb (the owner of the agent is credited as the solver)
--- Sketch: a(n+2)=a(n+1)+a(n)+catalan(n+1) by splitting the convolution; combine with (n+2)catalan(n+1)=2(2n+1)catalan(n) and ring.
+-- Following @sntntHb and @jeanibarz (#125006). Eliminate the convolution
+-- terms directly, leaving a single equation for adjacent Catalan numbers.
+open OMA.S_oeis_a090826 Finset
 
-namespace OMA.S_oeis_a090826
-
-lemma cat_rec (n : ℕ) : (n+2) * catalan (n+1) = 2*(2*n+1) * catalan n := by
-  have h1 := succ_mul_catalan_eq_centralBinom (n+1)
-  have h2 := succ_mul_catalan_eq_centralBinom n
-  have h3 := Nat.succ_mul_centralBinom_succ n
-  have h4 : (n+1) * ((n+2) * catalan (n+1)) = (n+1) * (2*(2*n+1) * catalan n) := by
-    rw [h1, h3, ← h2]; ring
-  exact Nat.eq_of_mul_eq_mul_left (Nat.succ_pos n) h4
-
-lemma a_rec (n : ℕ) : a (n+2) = a (n+1) + a n + catalan (n+1) := by
-  unfold a
-  rw [Finset.sum_range_succ, Finset.sum_range_succ, Finset.sum_range_succ (fun j => catalan j * Nat.fib (n+1-j))]
-  have : ∀ j ∈ Finset.range (n+1), catalan j * Nat.fib (n+2-j)
-      = catalan j * Nat.fib (n-j) + catalan j * Nat.fib (n+1-j) := by
+theorem OMA.solution : type_of% @OMA.S_oeis_a090826.main := by
+  have conv (m : ℕ) : a (m+2) = a m + a (m+1) + catalan (m+1) := by
+    unfold a
+    rw [sum_range_succ, sum_range_succ, sum_range_succ (fun j => catalan j * Nat.fib (m+1-j))]
+    simp only [Nat.sub_self, Nat.fib_zero, mul_zero, add_zero,
+      show m+2-(m+1) = 1 by omega, Nat.fib_one, mul_one, ← sum_add_distrib]
+    congr 1
+    apply sum_congr rfl
     intro j hj
-    have hj' : j ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
-    rw [show n+2-j = (n-j)+2 by omega, show n+1-j = (n-j)+1 by omega, Nat.fib_add_two]
+    rw [mem_range] at hj
+    rw [show m+2-j=m-j+2 by omega, show m+1-j=m-j+1 by omega, Nat.fib_add_two, mul_add]
+  have cat (m : ℕ) : (m+2) * catalan (m+1) = 2*(2*m+1)*catalan m := by
+    apply Nat.eq_of_mul_eq_mul_left (Nat.succ_pos m)
+    rw [succ_mul_catalan_eq_centralBinom (m+1), Nat.succ_mul_centralBinom_succ,
+      ← succ_mul_catalan_eq_centralBinom m]
+    rw [Nat.succ_eq_add_one]
     ring
-  rw [Finset.sum_congr rfl this, Finset.sum_add_distrib]
-  simp
-  ring
-
-theorem main_proof : ∀ n : ℕ, 3 ≤ n →
-    (n : ℤ)*a n + (-5*(n : ℤ)+6)*a (n-1) + 3*((n : ℤ)-2)*a (n-2)
-      + 2*(2*(n : ℤ)-3)*a (n-3) = 0 := by
-  intro n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n-3, by omega⟩
-  rw [show m + 3 - 1 = m + 2 by omega, show m + 3 - 2 = m + 1 by omega, show m + 3 - 3 = m by omega]
-  have r1 : (a (m+2) : ℤ) = a (m+1) + a m + catalan (m+1) := by exact_mod_cast a_rec m
-  have r2 : (a (m+3) : ℤ) = a (m+2) + a (m+1) + catalan (m+2) := by exact_mod_cast a_rec (m+1)
-  have c : ((m:ℤ)+3) * catalan (m+2) = 2*(2*((m:ℤ)+1)+1) * catalan (m+1) := by
-    exact_mod_cast cat_rec (m+1)
-  push_cast
-  linear_combination ((m:ℤ)+3) * r2 - (4*(m:ℤ)+6) * r1 + c
-
-end OMA.S_oeis_a090826
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a090826.main := OMA.S_oeis_a090826.main_proof
+  rintro (_|_|_|n) hn <;> try omega
+  have c := congrArg (Nat.cast : ℕ → ℤ) (cat (n+1))
+  rw [show n+3-1=n+2 by omega, show n+3-2=n+1 by omega, show n+3-3=n by omega,
+    conv (n+1), conv n]
+  push_cast at c ⊢
+  linear_combination c

@@ -15,7 +15,7 @@ import Mathlib.Tactic.Ring
 -- Paseman's answer gives the displacement recurrence and conjectures the growth error.
 -- Credit: @mmexicann
 
-open OMA.S_mo_368162
+open OMA.S_mo_368162 Finset
 
 private theorem a_zero : a 0 = 0 := rfl
 private theorem a_one : a 1 = 1 := rfl
@@ -254,7 +254,7 @@ private theorem loss_step (n : ℕ) : a (n + 1) + loss (n + 1) = a n + (n + 1) :
   simp only [loss, Nat.add_sub_cancel] at hle ⊢
   omega
 
-private def lossSum (n : ℕ) : ℕ := ∑ i ∈ Finset.range n, loss (i + 1)
+private def lossSum (n : ℕ) : ℕ := ∑ i ∈ range n, loss (i + 1)
 
 private theorem total_formula (n : ℕ) :
     (a n : ℝ) + (lossSum n : ℝ) = (n : ℝ) * ((n : ℝ) + 1) / 2 := by
@@ -263,39 +263,38 @@ private theorem total_formula (n : ℕ) :
   | succ n ih =>
     have hstep : (a (n + 1) : ℝ) + (loss (n + 1) : ℝ) = a n + ((n : ℝ) + 1) := by
       exact_mod_cast loss_step n
-    simp only [lossSum, Finset.sum_range_succ, Nat.cast_add, Nat.cast_one]
+    simp only [lossSum, sum_range_succ, Nat.cast_add, Nat.cast_one]
     change (a (n + 1) : ℝ) + ((lossSum n : ℝ) + (loss (n + 1) : ℝ)) =
       ((n : ℝ) + 1) * ((n : ℝ) + 1 + 1) / 2
     nlinarith only [ih, hstep]
 
 private theorem lossSum_bound (n : ℕ) : lossSum n ≤ ((16 * n).sqrt + 1) * n := by
-  let hits := (Finset.range n).filter (fun k => 0 < loss (k + 1))
-  have hsub : hits ⊆ (Finset.range ((16 * n).sqrt + 1)).image (fun j => a j - 1) := by
+  let hits := (range n).filter (fun k => 0 < loss (k + 1))
+  have hsub : hits ⊆ (range ((16 * n).sqrt + 1)).image (fun j => a j - 1) := by
     intro i hi
-    have hh := Finset.mem_filter.mp hi
-    have hi' : i < n := Finset.mem_range.mp hh.1
+    have hh := mem_filter.mp hi
+    have hi' : i < n := mem_range.mp hh.1
     obtain ⟨j, hj⟩ := loss_hit hh.2
     have hjbound : j ≤ (16 * n).sqrt := by
       apply Nat.le_sqrt'.mpr
       apply (square_bound j).trans
       rw [hj]
       exact Nat.mul_le_mul_left 16 (by omega)
-    apply Finset.mem_image.mpr
-    exact ⟨j, Finset.mem_range.mpr (by omega), by omega⟩
+    exact mem_image.mpr ⟨j,mem_range.mpr (by omega),by omega⟩
   have hcard : hits.card ≤ (16 * n).sqrt + 1 :=
-    (Finset.card_le_card hsub).trans (Finset.card_image_le.trans_eq (Finset.card_range _))
+    (card_le_card hsub).trans (card_image_le.trans_eq (card_range _))
   have he : lossSum n = ∑ i ∈ hits, loss (i + 1) := by
     dsimp [lossSum, hits]
-    rw [Finset.sum_filter]
-    apply Finset.sum_congr rfl
+    rw [sum_filter]
+    apply sum_congr rfl
     intro i hi
     split_ifs <;> omega
   rw [he]
   calc
     _ ≤ ∑ _i ∈ hits, n := by
-      apply Finset.sum_le_sum
+      apply sum_le_sum
       intro i hi
-      have hi' := Finset.mem_range.mp (Finset.mem_filter.mp hi).1
+      have hi' := mem_range.mp (mem_filter.mp hi).1
       exact (loss_le (i + 1)).trans (by omega)
     _ = hits.card * n := by simp
     _ ≤ _ := Nat.mul_le_mul_right _ hcard
@@ -309,28 +308,19 @@ private theorem loss_normalized (n : ℕ) (hn : 0 < n) :
   have hn' : (0 : ℝ) < n := by exact_mod_cast hn
   have hSq : ((q : ℝ) ^ 2) ≤ 16 * (n : ℝ) := by
     exact_mod_cast Nat.sqrt_le' (16 * n)
-  have hRoot : Real.sqrt 16 = 4 := by
-    rw [Real.sqrt_eq_iff_mul_self_eq (by norm_num) (by norm_num)]
-    norm_num
-  have hq : (q : ℝ) ≤ 4 * (n : ℝ) ^ (1 / 2 : ℝ) := calc
-    _ ≤ Real.sqrt (16 * (n : ℝ)) := Real.le_sqrt_of_sq_le hSq
-    _ = _ := by rw [Real.sqrt_mul (by norm_num), hRoot, Real.sqrt_eq_rpow]
+  have hq := Real.le_sqrt_of_sq_le hSq
+  rw [Real.sqrt_mul (by norm_num), show Real.sqrt 16 = 4 by rw [Real.sqrt_eq_iff_mul_self_eq] <;> norm_num, Real.sqrt_eq_rpow] at hq
   have hl : (lossSum n : ℝ) ≤ ((q : ℝ) + 1) * (n : ℝ) := by
     exact_mod_cast lossSum_bound n
   have hRp : (n : ℝ) ^ (1 / 2 : ℝ) / (n : ℝ) = (n : ℝ) ^ (-(1 / 2) : ℝ) := by
     rw [show (-(1 / 2) : ℝ) = 1 / 2 - 1 by norm_num, Real.rpow_sub hn', Real.rpow_one]
-  calc
-    _ ≤ ((q : ℝ) + 1) * (n : ℝ) / (n : ℝ) ^ 2 :=
-      div_le_div_of_nonneg_right hl (by positivity)
-    _ = ((q : ℝ) + 1) / (n : ℝ) := by field_simp [hn'.ne']
-    _ ≤ (4 * (n : ℝ) ^ (1 / 2 : ℝ) + 1) / (n : ℝ) :=
-      div_le_div_of_nonneg_right (add_le_add hq le_rfl) hn'.le
-    _ = _ := by rw [add_div, mul_div_assoc, hRp]
+  rw [← hRp]
+  field_simp
+  nlinarith [mul_le_mul_of_nonneg_right hq hn'.le]
 
 private theorem growth :
     Tendsto (fun n : ℕ => (a n : ℝ) / (n : ℝ) ^ 2) atTop (𝓝 (1 / 2)) := by
-  have hinv : Tendsto (fun n : ℕ => 1 / (n : ℝ)) atTop (𝓝 0) :=
-    tendsto_one_div_atTop_nhds_zero_nat
+  have hinv := tendsto_one_div_atTop_nhds_zero_nat (𝕜 := ℝ)
   have hroot : Tendsto (fun n : ℕ => (n : ℝ) ^ (-(1 / 2) : ℝ)) atTop (𝓝 0) :=
     (tendsto_rpow_neg_atTop (by norm_num : (0 : ℝ) < 1 / 2)).comp tendsto_natCast_atTop_atTop
   have hbound : Tendsto (fun n : ℕ => 4 * (n : ℝ) ^ (-(1 / 2) : ℝ) + 1 / (n : ℝ)) atTop (𝓝 0) := by
@@ -339,14 +329,8 @@ private theorem growth :
     apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hbound
     · exact Eventually.of_forall fun n => by positivity
     · exact (eventually_gt_atTop (0 : ℕ)).mono fun n hn => loss_normalized n hn
-  have hconst : Tendsto (fun _ : ℕ => (1 / 2 : ℝ)) atTop (𝓝 (1 / 2)) :=
-    tendsto_const_nhds
-  have hhalf : Tendsto (fun n : ℕ => (1 / 2 : ℝ) * (1 / (n : ℝ))) atTop (𝓝 0) := by
-    simpa only [mul_zero] using hinv.const_mul (1 / 2 : ℝ)
-  have h : Tendsto
-      (fun n : ℕ => 1 / 2 + (1 / 2) * (1 / (n : ℝ)) - (lossSum n : ℝ) / (n : ℝ) ^ 2)
-      atTop (𝓝 (1 / 2)) := by
-    simpa only [add_zero, sub_zero] using (hconst.add hhalf).sub hloss
+  have h := ((hinv.const_mul (1/2:ℝ)).const_add (1/2:ℝ)).sub hloss
+  rw [mul_zero,add_zero,sub_zero] at h
   apply h.congr'
   filter_upwards [eventually_gt_atTop (0 : ℕ)] with n hn
   have hn' : (0 : ℝ) < n := by exact_mod_cast hn

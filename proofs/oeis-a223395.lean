@@ -37,9 +37,7 @@ theorem cardStart (n : ℕ) (s : S) :
         invFun := fun p => ⟨⟨Fin.cons s p.2.1.1, by
           intro i
           refine Fin.cases ?_ (fun j => ?_) i
-          · have h2 := p.2.2.2
-            rw [← p.2.2.1] at h2
-            simpa using h2
+          · aesop
           · simpa using p.2.1.2 j⟩, rfl⟩
         left_inv := by
           rintro ⟨⟨y, hy⟩, h0⟩
@@ -51,9 +49,7 @@ theorem cardStart (n : ℕ) (s : S) :
         right_inv := by
           rintro ⟨t, ⟨⟨z, hz⟩, h1, h2⟩⟩
           simp only [Fin.cons_succ]
-          have : (Fin.cons s z : Fin (n + 2) → S) 1 = t := by
-            have : (1 : Fin (n + 2)) = Fin.succ 0 := rfl
-            rw [this, Fin.cons_succ]; exact h1
+          have : (Fin.cons s z : Fin (n + 2) → S) 1 = t := by tauto
           subst this
           rfl }
     rw [Fintype.card_congr e, Fintype.card_sigma]
@@ -89,9 +85,7 @@ theorem rec_gen (m : ℕ) (c : ℕ → ℤ)
     apply Finset.sum_eq_zero
     intro t _
     by_cases h : R s t
-    · have := ih t
-      simp only [h, if_true]
-      simpa [← Finset.mul_sum] using this
+    · simp_all
     · simp [h]
 
 theorem rec_total (m : ℕ) (c : ℕ → ℤ)
@@ -127,11 +121,9 @@ theorem gf_gen (b : ℕ → ℚ) (m q : ℕ) (d p : ℕ → ℚ) (D N : PowerSer
   rw [Finset.sum_congr rfl this, hb n]
   simp only [coeff_C_mul, coeff_X_pow]
   rw [Finset.sum_eq_single n]
-  · by_cases h : n ≤ q
-    · simp [h]
-    · simp [h, hp n (by omega)]
+  · grind
   · intro j _ hj; simp [Ne.symm hj]
-  · intro h; simp at h; simp [hp n (by omega)]
+  · grind
 
 
 def Rel : Fin 16 → Fin 16 → Prop := Adj
@@ -176,8 +168,7 @@ theorem v3 : a 3 = 152 := by rw [a_eq]; decide +kernel
 
 theorem root (t : ℝ) (h : t ^ 2 = 2 * t + 4) (n : ℕ) :
     t ^ (n + 4) = 3 * t ^ (n + 3) + 2 * t ^ (n + 2) - 4 * t ^ (n + 1) := by
-  have : t ^ (n + 4) - (3 * t ^ (n + 3) + 2 * t ^ (n + 2) - 4 * t ^ (n + 1)) = 0 := by
-    linear_combination (t ^ (n + 1) * (t - 1)) * h
+  have : t ^ (n + 4) - (3 * t ^ (n + 3) + 2 * t ^ (n + 2) - 4 * t ^ (n + 1)) = 0 := by grind
   linarith
 
 noncomputable def rhs (n : ℕ) : ℝ :=
@@ -220,9 +211,7 @@ theorem gfq : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ))
   · simp [Finset.sum_range_succ, map_ofNat PowerSeries.C]
     ring
   · norm_num
-  · intro n hn
-    simp only [List.getD_eq_getElem?_getD]
-    rcases n with _ | _ | _ | _ | k <;> simp_all
+  · grind
   · intro n
     rcases n with _ | _ | _ | _ | k
     · simp [Finset.sum_range_succ]
@@ -241,7 +230,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a223395.main := by
   · intro n hn
     obtain ⟨k, rfl⟩ : ∃ k, n = k + 4 := ⟨n - 4, by omega⟩
     have := OMA.S_oeis_a223395.hrec k
-    simpa [show k + 4 - 1 = k + 3 by omega, show k + 4 - 2 = k + 2 by omega,
-      show k + 4 - 3 = k + 1 by omega] using this
+    grind
   · intro n hn
     exact OMA.S_oeis_a223395.closed n hn

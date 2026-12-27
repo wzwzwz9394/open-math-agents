@@ -25,9 +25,8 @@ private lemma L_left (a b : ℤ) (n : ℕ) : L a b (n + 1) = a * L (a + b) b n :
   congr 1; exact prod_congr rfl fun i _ => by ring
 
 private lemma L_add (a b : ℤ) (n m : ℕ) : L a b (n + m) = L a b n * L (a + b * n) b m := by
-  induction m with
-  | zero => simp [L]
-  | succ m ih => rw [show n + (m + 1) = n + m + 1 by omega, L_succ, ih, L_succ, Nat.cast_add]; ring
+  unfold L; rw [prod_range_add]
+  congr 1; exact prod_congr rfl fun i _ => by push_cast; ring
 
 private lemma L_reflect (a b : ℤ) (n : ℕ) : L a b n = L (a + b * ((n : ℤ) - 1)) (-b) n := by
   unfold L; rw [← prod_range_reflect (fun i : ℕ => a + b * (i : ℤ)) n]
@@ -36,9 +35,8 @@ private lemma L_reflect (a b : ℤ) (n : ℕ) : L a b n = L (a + b * ((n : ℤ) 
     rw [Nat.cast_sub (by omega : i ≤ n - 1), Nat.cast_sub (by omega : 1 ≤ n), Nat.cast_one]; ring
 
 private lemma L_neg (a b : ℤ) (n : ℕ) : L (-a) (-b) n = (-1) ^ n * L a b n := by
-  induction n with
-  | zero => simp [L]
-  | succ n ih => rw [L_succ, L_succ, ih, pow_succ]; ring
+  simpa [L, neg_add, neg_mul, add_comm] using
+    (Finset.prod_neg (s := range n) (fun i : ℕ => a + b * i))
 
 private def fac (n : ℕ) : ℤ := n.factorial
 
@@ -104,12 +102,9 @@ private lemma sum_G (m k : ℕ) (hk : k < m) :
       push_cast; congr 2
     apply mul_left_cancel₀ (show (2 * (j : ℤ) + 1) ≠ 0 by positivity)
     unfold G
-    calc _ = 2 * (8 * (2 * (j : ℤ) + 1) ^ 3 * base m j) * (-1) ^ k * P j k *
-            ((2 * (j : ℤ) + 2 * k + 1) * Q j k) * O m (k + 1) ^ 2 := by ring
-      _ = -2 * ((j : ℤ) + 1) * base m (j + 1) * (-1) ^ k *
-            ((4 * (j : ℤ) + 5) * (4 * j + 3) * P j k) * ((2 * (j : ℤ) + 1) * Q (j + 1) k) * O m (k + 1) ^ 2 := by
-            rw [hbase hj, hQ]; ring
-      _ = _ := by rw [hP]; ring
+    linear_combination 2 * (2 * (j : ℤ) + 2 * k + 1) * P j k * Q j k * ((-1 : ℤ) ^ k * O m (k + 1) ^ 2) * hbase hj -
+      2 * (j + 1 : ℤ) * (4 * (j : ℤ) + 5) * (4 * (j : ℤ) + 3) * base m (j + 1) * P j k * ((-1 : ℤ) ^ k * O m (k + 1) ^ 2) * hQ -
+      2 * (j + 1 : ℤ) * (2 * (j : ℤ) + 1) * base m (j + 1) * Q (j + 1) k * ((-1 : ℤ) ^ k * O m (k + 1) ^ 2) * hP
   rw [← sum_sub_distrib]
   suffices ∀ n ≤ m, (∑ j ∈ range (n + 1), (F m j (k + 1) - F m j k)) = -G m n k from this m le_rfl
   intro n hn; induction n with
@@ -120,18 +115,9 @@ private lemma sum_G (m k : ℕ) (hk : k < m) :
       rw [hG (by omega)]; simp only [F, U, G, P, Q, L_succ, O_step hk, pow_succ (-1 : ℤ) k]; push_cast; ring
     linarith
 
-private lemma prod_mod {s : Finset ℕ} {a b : ℕ → ℤ} {d : ℤ}
-    (h : ∀ i ∈ s, a i ≡ b i [ZMOD d]) : (∏ i ∈ s, a i) ≡ (∏ i ∈ s, b i) [ZMOD d] := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert i s hi ih =>
-    rw [prod_insert hi, prod_insert hi]
-    exact (h i (mem_insert_self _ _)).mul (ih fun j hj => h j (mem_insert_of_mem hj))
-
 private lemma L_mod {a b a' b' d : ℤ} (ha : a ≡ a' [ZMOD d]) (hb : b ≡ b' [ZMOD d]) (n : ℕ) :
     L a b n ≡ L a' b' n [ZMOD d] :=
-  prod_mod fun i _ => ha.add (hb.mul_right i)
+  Int.ModEq.prod fun i _ => ha.add (hb.mul_right i)
 
 private def d (p : ℕ) : ℤ := fac (p - 1) * L ((p : ℤ) + 1) 1 (p - 1)
 private def D (p m : ℕ) : ℤ := d p * fac m ^ 4 * O m 0 ^ 2
@@ -144,9 +130,7 @@ private lemma L_dvd (a b : ℤ) {n i : ℕ} (h : i < n) : a + b * i ∣ L a b n 
 private lemma d_fac {p : ℕ} (hp : 0 < p) : (p : ℤ) * d p = fac (2 * p - 1) := by
   unfold d
   have h1 : (p : ℤ) * fac (p - 1) = fac p := by
-    have : p * (p - 1).factorial = p.factorial := by
-      conv_rhs => rw [show p = p - 1 + 1 by omega, Nat.factorial_succ]; simp [Nat.sub_add_cancel hp]
-    unfold fac; exact_mod_cast this
+    unfold fac; exact_mod_cast Nat.mul_factorial_pred hp.ne'
   rw [← mul_assoc, h1, fac_mul_L]; congr 1; omega
 
 private lemma compare_U {p m j : ℕ} (hp : p = 2 * m + 1) (hj : j ≤ m) :
@@ -157,13 +141,12 @@ private lemma compare_U {p m j : ℕ} (hp : p = 2 * m + 1) (hj : j ≤ m) :
         L_left, L_reflect ((p : ℤ) - 2 * j) 1 (2 * j), show (p : ℤ) - 2 * j + 1 * ((2 * j : ℕ) - 1) = p - 1 by push_cast; ring]
       simp only [L]; rw [← mul_assoc, mul_comm (∏ i ∈ range (2 * j), ((p : ℤ) - 1 + -1 * i)), mul_assoc, ← prod_mul_distrib]
       congr 1; exact prod_congr rfl fun i _ => by ring
-    have hmod := prod_mod (s := range (2 * j)) (d := (p : ℤ) ^ 2)
-      (a := fun i => ((p : ℤ) - 1 - i) * ((p : ℤ) + 1 + i)) (b := fun i => -((i : ℤ) + 1) ^ 2)
+    have hmod := Int.ModEq.prod (s := range (2 * j)) (n := (p : ℤ) ^ 2)
+      (f := fun i : ℕ => ((p : ℤ) - 1 - i) * ((p : ℤ) + 1 + i)) (g := fun i => -((i : ℤ) + 1) ^ 2)
       fun i _ => by convert ((dvd_refl ((p : ℤ) ^ 2)).modEq_zero_int).add (Int.ModEq.refl (-((i : ℤ) + 1) ^ 2)) using 1 <;> ring
-    have hfac : ∀ t : ℕ, (∏ i ∈ range t, -((i : ℤ) + 1) ^ 2) = (-1) ^ t * fac t ^ 2 := fun t => by
-      induction t with
-      | zero => simp [fac]
-      | succ t ih => rw [prod_range_succ, ih, pow_succ]; simp only [fac, Nat.factorial_succ]; push_cast; ring
+    have hfac (t : ℕ) : (∏ i ∈ range t, -((i : ℤ) + 1) ^ 2) = (-1) ^ t * fac t ^ 2 := by
+      rw [prod_neg, card_range, prod_pow, fac, Nat.factorial_eq_prod_range_add_one]
+      push_cast; rfl
     rw [hfac, show (-1 : ℤ) ^ (2 * j) = 1 by rw [pow_mul]; norm_num, one_mul] at hmod
     rw [he]; simpa only [mul_comm ((p : ℤ) ^ 2) (p : ℤ)] using hmod.mul_left' (c := (p : ℤ))
   have hh : L ((p : ℤ) - 2 * j) 1 (4 * j + 1) = fac (4 * j + 1) * ((p + 2 * j).choose (4 * j + 1) : ℤ) := by
@@ -203,6 +186,15 @@ private lemma C_sign {p m : ℕ} [Fact p.Prime] (he : p = 2 * m + 1) : (C m : ZM
   have hsq : ((-1 : ZMod p) ^ m) ^ 2 = 1 := by rw [← pow_mul, Nat.mul_comm, pow_mul]; norm_num
   unfold C; push_cast; rw [hchoose, hsq, mul_one, neg_pow, h4, mul_one]
 
+private lemma unitCast {p k : ℕ} (hp : p.Prime) (h0 : 0 < k) (h : k < p) :
+    IsUnit (k : Z p) :=
+  (ZMod.isUnit_natCast_iff_not_dvd_pow hp (by decide : 0 < 2)).mpr (Nat.not_dvd_of_pos_of_lt h0 h)
+
+private lemma cancelUnit {p c : ℕ} {a b : ℤ} (u : IsUnit (c : Z p))
+    (h : c * a ≡ c * b [ZMOD (p : ℤ) ^ 2]) : a ≡ b [ZMOD (p : ℤ) ^ 2] := by
+  rw [← Nat.cast_pow, ← ZMod.intCast_eq_intCast_iff] at h ⊢
+  exact u.mul_left_cancel (by simpa only [Int.cast_mul, Int.cast_natCast] using h)
+
 private lemma weighted_V {p m : ℕ} [Fact p.Prime] (he : p = 2 * m + 1) (hm : 0 < m) :
     (∑ j ∈ range (m + 1), (20 * (j : ℤ) + 7) * V p j) ≡ 7 * (p : ℤ) [ZMOD (p : ℤ) ^ 2] := by
   have hp : p.Prime := Fact.out
@@ -233,17 +225,15 @@ private lemma weighted_V {p m : ℕ} [Fact p.Prime] (he : p = 2 * m + 1) (hm : 0
       have h0 : tail 0 m = fac m := by simpa [show fac 0 = 1 by rfl] using tail_fac (a := 0) (b := m) (by omega)
       simp only [base, pow_zero, Nat.mul_zero, Nat.zero_add, one_mul, show fac 0 = 1 by rfl, one_pow, h0, h1, ← hd]; ring
     have hP0 : (-1 : ℤ) ^ m * P 0 m = -L 1 2 (m - 1) := by
-      have h1 : P 0 m = (-1) ^ (m - 1) * L 1 2 (m - 1) := by
-        unfold P; simp only [Nat.cast_zero, mul_zero, zero_add]
-        rw [show L 1 (-2) m = L 1 (-2) ((m - 1) + 1) by rw [Nat.sub_add_cancel hm], L_left, one_mul]
-        exact L_neg 1 2 (m - 1)
-      rw [h1, ← mul_assoc, show (-1 : ℤ) ^ m = (-1) ^ (m - 1) * (-1) by rw [← pow_succ, Nat.sub_add_cancel hm],
-        show (-1 : ℤ) ^ (m - 1) * (-1) * (-1) ^ (m - 1) = -(((-1 : ℤ) ^ (m - 1)) ^ 2) by ring,
-        show ((-1 : ℤ) ^ (m - 1)) ^ 2 = 1 by rw [← pow_mul, Nat.mul_comm, pow_mul]; norm_num, neg_one_mul]
+      obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hm.ne'
+      simp only [P, Nat.cast_zero, mul_zero, zero_add, Nat.succ_sub_one]
+      rw [L_left, one_mul, show (1 : ℤ) + -2 = -1 by decide, L_neg 1 2 n, pow_succ]
+      have h : ((-1 : ℤ) ^ n) ^ 2 = 1 := by rw [sq, ← mul_pow]; simp
+      linear_combination -(L 1 2 n) * h
     have hF : F m 0 m = (p : ℤ) * (-(2 * (m : ℤ) + 7) * (d p * fac m ^ 4) * L 1 2 (m - 1) * L 1 2 m) := by
       unfold F U; rw [show O m m = 1 by simp [O, L], hbase, show Q 0 m = L 1 2 m by simp [Q]]
-      calc _ = (p : ℤ) * ((2 * (m : ℤ) + 7) * (d p * fac m ^ 4) * ((-1 : ℤ) ^ m * P 0 m) * L 1 2 m) := by simp; ring
-        _ = _ := by rw [hP0]; ring
+      simp only [Nat.cast_zero, mul_zero, zero_add, one_pow, mul_one]
+      linear_combination (p : ℤ) * (2 * (m : ℤ) + 7) * d p * fac m ^ 4 * L 1 2 m * hP0
     rw [hF]; apply hmodp; apply (ZMod.intCast_eq_intCast_iff _ _ p).mp
     have hO : L 1 2 m = L 1 2 (m - 1) * (2 * (m : ℤ) - 1) := by
       nth_rw 1 [show m = (m - 1) + 1 by omega]; rw [L_succ, Nat.cast_sub hm, Nat.cast_one]; ring
@@ -296,20 +286,20 @@ private lemma weighted_V {p m : ℕ} [Fact p.Prime] (he : p = 2 * m + 1) (hm : 0
       simpa only [Q, Nat.cast_sub hlt.le, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one,
         show 2 * (j : ℤ) + 1 + 2 * ((m : ℤ) - j) = 2 * m + 1 by ring] using
         L_dvd (2 * (j : ℤ) + 1) 2 (show m - j < m by omega)
-    obtain ⟨b, hb⟩ := hQ
-    by_cases h : 2 * j < m
-    · have hB : ((2 * m + 1 : ℕ) : ℤ) ∣ base m j := by
+    have hBP : ((2 * m + 1 : ℕ) : ℤ) ∣ base m j * P j m := by
+      by_cases h : 2 * j < m
+      · apply dvd_mul_of_dvd_left _ _
         have hd := L_dvd (((4 * j + 1 : ℕ) : ℤ) + 1) 1 (show 2 * m - (4 * j + 1) < (4 * m + 1) - (4 * j + 1) by omega)
         rw [Nat.cast_sub (by omega : 4 * j + 1 ≤ 2 * m),
           show ((4 * j + 1 : ℕ) : ℤ) + 1 + 1 * (((2 * m : ℕ) : ℤ) - ((4 * j + 1 : ℕ) : ℤ)) = ((2 * m + 1 : ℕ) : ℤ) by push_cast; ring] at hd
         exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_right hd _) _
-      obtain ⟨c, hc⟩ := hB
-      exact ⟨(20 * (j : ℤ) + 2 * m + 7) * c * (-1) ^ m * P j m * b * O m m ^ 2, by rw [F, U, hc, hb]; ring⟩
-    · have hP : ((2 * m + 1 : ℕ) : ℤ) ∣ P j m := by
+      · apply dvd_mul_of_dvd_right _ _
         have hd := L_dvd (4 * (j : ℤ) + 1) (-2) (show 2 * j - m < m by omega)
-        unfold P; convert hd using 1; rw [Nat.cast_sub (by omega : m ≤ 2 * j)]; push_cast; ring
-      obtain ⟨c, hc⟩ := hP
-      exact ⟨(20 * (j : ℤ) + 2 * m + 7) * base m j * (-1) ^ m * c * b * O m m ^ 2, by rw [F, U, hc, hb]; ring⟩
+        rw [Nat.cast_sub (by omega : m ≤ 2 * j)] at hd
+        convert hd using 1 <;> first | rfl | push_cast; ring
+    rw [pow_two, F, U]
+    convert dvd_mul_of_dvd_left (mul_dvd_mul hBP hQ)
+      ((20 * (j : ℤ) + 2 * m + 7) * (-1) ^ m * O m m ^ 2) using 1 <;> first | rfl | ring
   have hlast : (∑ j ∈ range (m + 1), F m j m) ≡ (p : ℤ) * (3 * D p m) + (p : ℤ) * (4 * D p m) [ZMOD (p : ℤ) ^ 2] := by
     rw [sum_range_succ, ← sum_range_add_sum_Ico _ (show 1 ≤ m by omega), sum_range_one]
     simpa using (hF0.add hmid).add hFm
@@ -320,9 +310,7 @@ private lemma weighted_V {p m : ℕ} [Fact p.Prime] (he : p = 2 * m + 1) (hm : 0
       rw [show O m 0 = L 1 2 m by simp [O]]
       simp only [L, Int.cast_prod, Int.cast_add, Int.cast_mul, Int.cast_one, Int.cast_ofNat, Int.cast_natCast]
       refine Finset.prod_induction _ IsUnit (fun _ _ => IsUnit.mul) isUnit_one fun i hi => ?_
-      have h : IsUnit ((1 + 2 * i : ℕ) : Z p) := (ZMod.isUnit_iff_coprime _ _).mpr
-        ((hp.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt (by omega) (by rw [mem_range] at hi; omega))).symm.pow_right 2)
-      push_cast at h; exact h
+      simpa using unitCast (k := 1 + 2 * i) hp (by omega) (by rw [mem_range] at hi; omega)
     have hd : IsUnit (d p : Z p) := by
       unfold d; rw [Int.cast_mul]; refine (hfacSq (by have := hp.pos; omega)).mul ?_
       simp only [L, Int.cast_prod, Int.cast_add, Int.cast_one, Int.cast_natCast, one_mul]
@@ -347,10 +335,8 @@ private lemma sum_choose_sq {p j : ℕ} (hp : p.Prime) (h2 : p ≠ 2) (hj : 2 * 
   have hconv : (∑ i ∈ range (n + 1), f i * f (n - i)) = ((p + 2 * j).choose (4 * j + 1) : ℤ) := by
     have h := congrArg (fun u : (PowerSeries ℤ)ˣ => PowerSeries.coeff n u.val)
       (PowerSeries.invOneSubPow_add ℤ (d := m + 1) (m + 1))
-    change PowerSeries.coeff n (PowerSeries.invOneSubPow ℤ (m + 1 + (m + 1))).val =
-      PowerSeries.coeff n ((PowerSeries.invOneSubPow ℤ (m + 1)).val * (PowerSeries.invOneSubPow ℤ (m + 1)).val) at h
-    rw [show m + 1 + (m + 1) = (m + m + 1) + 1 by omega,
-      PowerSeries.invOneSubPow_val_succ_eq_mk_add_choose, PowerSeries.invOneSubPow_val_succ_eq_mk_add_choose,
+    rw [show m + 1 + (m + 1) = (m + m + 1) + 1 by omega] at h
+    simp only [Units.val_mul, PowerSeries.invOneSubPow_val_succ_eq_mk_add_choose,
       PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk] at h
     simpa [f, show m + m + 1 = 4 * j + 1 by dsimp [m]; omega, show 4 * j + 1 + n = p + 2 * j by dsimp [m, n]; omega] using h.symm
   have hd : ∀ i ∈ range (n + 1), (p : ℤ) ∣ f i - f (n - i) := fun i hi => by
@@ -377,13 +363,7 @@ private lemma sum_choose_sq {p j : ℕ} (hp : p.Prime) (h2 : p ≠ 2) (hj : 2 * 
   rw [← hsum] at hmod
   have htwice := hmod.add (Int.ModEq.refl (2 * ∑ i ∈ range (n + 1), f i * f (n - i)))
   rw [sub_add_cancel, zero_add, ← hs, hconv] at htwice
-  have hu2 : IsUnit (2 : Z p) := by
-    simpa using (ZMod.isUnit_iff_coprime 2 (p ^ 2)).mpr
-      (((hp.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt (by decide) (by have := hp.two_le; omega))).symm).pow_right 2)
-  rw [← Nat.cast_pow, ← ZMod.intCast_eq_intCast_iff]
-  apply hu2.mul_left_cancel
-  have hh := (ZMod.intCast_eq_intCast_iff _ _ (p ^ 2)).mpr (by simpa only [Nat.cast_pow] using htwice)
-  push_cast at hh ⊢; exact hh
+  exact cancelUnit (c := 2) (unitCast (k := 2) hp (by decide) (by have := hp.two_le; omega)) htwice
 
 private def moment (p m : ℕ) : ℤ := ∑ n ∈ range p, (2 * (n : ℤ) + 1 - m) * (n.choose m : ℤ) ^ 2
 
@@ -399,9 +379,7 @@ private lemma weighted_tel (p m : ℕ) :
       · simp [Nat.choose_eq_zero_of_lt (by omega : n + 1 < m), Nat.choose_eq_zero_of_lt (by omega : n < m)]
     dsimp [g]; linear_combination -congrArg (fun x : ℤ => x ^ 2) h
   rw [moment, mul_sum, sum_congr rfl fun n _ => hs n, sum_range_sub]
-  rcases eq_or_ne m 0 with rfl | hm
-  · simp [g]
-  · simp [g, Nat.choose_eq_zero_of_lt (Nat.pos_of_ne_zero hm)]
+  cases m <;> simp [g]
 
 theorem main : type_of% @OeisA179524.conjecture5 := by
   intro p inst hp2
@@ -419,13 +397,12 @@ theorem main : type_of% @OeisA179524.conjecture5 := by
         exact_mod_cast (by simpa only [show 2 * j - j = j by omega] using (Nat.choose_mul (n := n) (k := 2 * j) (s := j) (by omega)).symm)
       unfold C; linear_combination (-4 : ℤ) ^ j * congrArg (fun x : ℤ => x ^ 2) h
     simp_rw [h1]
-    calc (∑ j ∈ range (n + 1), C j * (n.choose (2 * j) : ℤ) ^ 2)
-        = ∑ j ∈ range p, C j * (n.choose (2 * j) : ℤ) ^ 2 :=
-          sum_subset (range_mono (by omega)) fun j hj hnj => by
-            rw [mem_range] at hj hnj; simp [Nat.choose_eq_zero_of_lt (by omega : n < 2 * j)]
-      _ = ∑ j ∈ range (m + 1), C j * (n.choose (2 * j) : ℤ) ^ 2 :=
-          (sum_subset (range_mono (by omega)) fun j hj hnj => by
-            rw [mem_range] at hj hnj; simp [Nat.choose_eq_zero_of_lt (by omega : n < 2 * j)]).symm
+    have extend (k : ℕ) (hk : k ≤ p) (hk' : n < 2 * k) :
+        (∑ j ∈ range k, C j * (n.choose (2 * j) : ℤ) ^ 2) =
+        ∑ j ∈ range p, C j * (n.choose (2 * j) : ℤ) ^ 2 :=
+      sum_subset (range_mono hk) fun j _ hj => by
+        rw [mem_range, not_lt] at hj; simp [Nat.choose_eq_zero_of_lt (by omega : n < 2 * j)]
+    exact (extend _ (by omega) (by omega)).trans (extend _ (by omega) (by omega)).symm
   have hsplit : (∑ n ∈ range p, (20 * (n : ℤ) + 17) * OeisA179524.a n) =
       10 * (∑ j ∈ range (m + 1), C j * moment p (2 * j)) +
       ∑ j ∈ range (m + 1), (20 * (j : ℤ) + 7) * C j * (∑ n ∈ range p, (n.choose (2 * j) : ℤ) ^ 2) := by
@@ -454,13 +431,9 @@ theorem main : type_of% @OeisA179524.conjecture5 := by
           · simp
           · obtain ⟨q, hq⟩ := hp.dvd_choose_self (by omega) (by omega : 2 * j < p)
             exact ⟨((p : ℤ) - (2 * j : ℕ)) ^ 2 * (q : ℤ) ^ 2, by rw [hq]; push_cast; ring⟩
-        have h := hd.modEq_zero_int; rw [← weighted_tel] at h
-        rw [← Nat.cast_pow, ← ZMod.intCast_eq_intCast_iff]
-        have hu : IsUnit ((2 * j + 1 : ℕ) : Z p) := (ZMod.isUnit_iff_coprime _ _).mpr
-          (((hp.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt (by omega) (by omega))).symm).pow_right 2)
-        apply hu.mul_left_cancel
-        have hh := (ZMod.intCast_eq_intCast_iff _ _ (p ^ 2)).mpr (by simpa only [Nat.cast_pow] using h)
-        push_cast at hh ⊢; simpa using hh
+        have h := hd.modEq_zero_int; rw [← weighted_tel] at h; push_cast at h
+        exact cancelUnit (c := 2 * j + 1) (unitCast (k := 2 * j + 1) hp (by omega) (by omega))
+          (by push_cast; simpa only [mul_zero] using h)
       simpa only [mul_zero] using hmz.mul_left (C j)
     have hc : C m ≡ (-1) ^ m [ZMOD (p : ℤ)] := (ZMod.intCast_eq_intCast_iff _ _ p).mp
       (by simpa only [Int.cast_pow, Int.cast_neg, Int.cast_one] using C_sign he)

@@ -1,4 +1,7 @@
 import OMAStatements.S_oeis_a249986
+open Matrix (cons_val_one)
+open Nat (Ico_zero_eq_range card_Ico cast_sub)
+open Finset (Ico Ico_self card_bij card_eq_zero card_filter card_singleton filter_eq_empty_iff mem_Ico mem_filter mem_product mem_range mem_sigma mem_singleton mem_univ range sum_Ico_succ_top sum_add_distrib sum_bij sum_comm sum_congr sum_empty sum_eq_zero sum_product)
 
 /-!
 # Proof of A249986
@@ -39,21 +42,21 @@ private lemma adiff_cast_int (x y : ℕ) : (adiff x y : ℤ) = |(x : ℤ) - (y :
 
 private lemma nat_div2_cast (k : ℕ) : ((k / 2 : ℕ) : ℚ) = ((k : ℚ) - (k % 2 : ℕ)) / 2 := by
   have h := Nat.div_add_mod k 2
-  have hq : ((2 * (k / 2) + k % 2 : ℕ) : ℚ) = (k : ℚ) := by exact_mod_cast h
+  have hq : ((2 * (k / 2) + k % 2 : ℕ) : ℚ) = (k : ℚ) := mod_cast h
   push_cast at hq
   linarith
 
 private lemma sum_Ico_telescope {a b : ℕ} (h : a ≤ b) (f F : ℕ → ℚ)
     (hstep : ∀ k, f k = F (k + 1) - F k) :
-    ∑ k ∈ Finset.Ico a b, f k = F b - F a := by
+    ∑ k ∈ Ico a b, f k = F b - F a := by
   induction b, h using Nat.le_induction with
   | base => simp
   | succ b h ih =>
-    rw [Finset.sum_Ico_succ_top h, ih, hstep b]
+    rw [sum_Ico_succ_top h, ih, hstep b]
     ring
 
 private lemma sum_Ico_lin (c0 c1 : ℚ) {a b : ℕ} (h : a ≤ b) :
-    ∑ k ∈ Finset.Ico a b, (c0 + c1 * (k : ℚ)) =
+    ∑ k ∈ Ico a b, (c0 + c1 * (k : ℚ)) =
       c0 * ((b : ℚ) - a) + c1 * ((b : ℚ) * (b - 1) - a * (a - 1)) / 2 := by
   have ht := sum_Ico_telescope h (fun k => c0 + c1 * (k : ℚ))
     (fun k => c0 * (k : ℚ) + c1 * (k : ℚ) * ((k : ℚ) - 1) / 2)
@@ -62,70 +65,70 @@ private lemma sum_Ico_lin (c0 c1 : ℚ) {a b : ℕ} (h : a ≤ b) :
   ring
 
 private lemma sum_Ico_even_odd (f : ℕ → ℚ) {lo hi : ℕ} (h : lo ≤ hi) :
-    ∑ v ∈ Finset.Ico lo hi, f v =
-      (∑ k ∈ Finset.Ico ((lo + 1) / 2) ((hi + 1) / 2), f (2 * k)) +
-      (∑ k ∈ Finset.Ico (lo / 2) (hi / 2), f (2 * k + 1)) := by
+    ∑ v ∈ Ico lo hi, f v =
+      (∑ k ∈ Ico ((lo + 1) / 2) ((hi + 1) / 2), f (2 * k)) +
+      (∑ k ∈ Ico (lo / 2) (hi / 2), f (2 * k + 1)) := by
   induction hi, h using Nat.le_induction with
   | base => simp
   | succ b h ih =>
-    rw [Finset.sum_Ico_succ_top h, ih]
+    rw [sum_Ico_succ_top h, ih]
     rcases Nat.even_or_odd' b with ⟨k, rfl | rfl⟩
     · have h1 : (2 * k + 1) / 2 = k := by omega
       have h2 : (2 * k) / 2 = k := by omega
       have h3 : (2 * k + 1 + 1) / 2 = k + 1 := by omega
       have h4 : (lo + 1) / 2 ≤ k := by omega
-      rw [h3, h1, h2, Finset.sum_Ico_succ_top h4]
+      rw [h3, h1, h2, sum_Ico_succ_top h4]
       ring
     · have h1 : (2 * k + 1 + 1 + 1) / 2 = k + 1 := by omega
       have h2 : (2 * k + 1 + 1) / 2 = k + 1 := by omega
       have h3 : (2 * k + 1) / 2 = k := by omega
       have h4 : lo / 2 ≤ k := by omega
-      rw [h1, h2, h3, Finset.sum_Ico_succ_top h4]
+      rw [h1, h2, h3, sum_Ico_succ_top h4]
       ring
 
 private lemma sum_Ico_split {α : Type*} [AddCommMonoid α] (f : ℕ → α) {a b c : ℕ}
     (hab : a ≤ b) (hbc : b ≤ c) :
-    ∑ k ∈ Finset.Ico a c, f k = (∑ k ∈ Finset.Ico a b, f k) + ∑ k ∈ Finset.Ico b c, f k := by
+    ∑ k ∈ Ico a c, f k = (∑ k ∈ Ico a b, f k) + ∑ k ∈ Ico b c, f k := by
   rw [Finset.sum_Ico_consecutive f hab hbc]
 
 /-! ### Walk counts and center-split bijection -/
 
 private def G (n x d : ℕ) : ℕ :=
-  ((Finset.range (2 * n + 1)).filter fun y => adiff y x = d).card
+  ((range (2 * n + 1)).filter fun y => adiff y x = d).card
 
 private def K (n x u : ℕ) : ℕ :=
-  ∑ y ∈ Finset.range (2 * n + 1), if adiff y x ≤ u then G n y (u - adiff y x) else 0
+  ∑ y ∈ range (2 * n + 1), if adiff y x ≤ u then G n y (u - adiff y x) else 0
 
 private def H (n m v : ℕ) : ℕ :=
-  ∑ x ∈ Finset.range (2 * n + 1), if adiff x m ≤ v then K n x (v - adiff x m) else 0
+  ∑ x ∈ range (2 * n + 1), if adiff x m ≤ v then K n x (v - adiff x m) else 0
 
 private def halfSet (n m v : ℕ) : Finset (ℕ × ℕ × ℕ) :=
-  ((Finset.range (2 * n + 1)) ×ˢ ((Finset.range (2 * n + 1)) ×ˢ (Finset.range (2 * n + 1)))).filter
+  ((range (2 * n + 1)) ×ˢ ((range (2 * n + 1)) ×ˢ (range (2 * n + 1)))).filter
     fun p => adiff p.1 p.2.1 + adiff p.2.1 p.2.2 + adiff p.2.2 m = v
 
 private lemma halfSet_card (n m v : ℕ) : (halfSet n m v).card = H n m v := by
   unfold halfSet H K G
-  rw [Finset.card_filter, Finset.sum_product]
-  simp_rw [Finset.sum_product]
-  rw [Finset.sum_comm]
-  conv_lhs => arg 2; ext y; rw [Finset.sum_comm]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun x _ => ?_
+  rw [card_filter, sum_product]
+  simp_rw [sum_product]
+  rw [sum_comm]
+  conv_lhs => arg 2; ext y; rw [sum_comm]
+  rw [sum_comm]
+  refine sum_congr rfl fun x _ => ?_
   by_cases hxm : adiff x m ≤ v
   · rw [if_pos hxm]
-    refine Finset.sum_congr rfl fun y _ => ?_
+    refine sum_congr rfl fun y _ => ?_
     by_cases hyx : adiff y x ≤ v - adiff x m
-    · rw [if_pos hyx, Finset.card_filter]
-      refine Finset.sum_congr rfl fun z _ => ?_
+    · rw [if_pos hyx, card_filter]
+      refine sum_congr rfl fun z _ => ?_
       have hiff : (adiff z y + adiff y x + adiff x m = v) ↔ (adiff z y = v - adiff x m - adiff y x) := by
         omega
       simp only [hiff]
     · rw [if_neg hyx]
-      refine Finset.sum_eq_zero fun z _ => ?_
+      refine sum_eq_zero fun z _ => ?_
       rw [if_neg]
       omega
   · rw [if_neg hxm]
-    refine Finset.sum_eq_zero fun y _ => Finset.sum_eq_zero fun z _ => ?_
+    refine sum_eq_zero fun y _ => sum_eq_zero fun z _ => ?_
     rw [if_neg]
     omega
 
@@ -154,26 +157,26 @@ private lemma variation_eq_adiff {n : ℕ} (x : Fin 7 → Fin (2 * n + 1)) :
   ring
 
 private lemma a_eq_sum_H (n : ℕ) :
-    a n = ∑ m ∈ Finset.range (2 * n + 1), ∑ v ∈ Finset.range (6 * n + 1), H n m v * H n m (6 * n - v) := by
+    a n = ∑ m ∈ range (2 * n + 1), ∑ v ∈ range (6 * n + 1), H n m v * H n m (6 * n - v) := by
   unfold a
-  let T := (Finset.range (2 * n + 1)).sigma fun m =>
-    (Finset.range (6 * n + 1)).sigma fun v =>
+  let T := (range (2 * n + 1)).sigma fun m =>
+    (range (6 * n + 1)).sigma fun v =>
       (halfSet n m v) ×ˢ (halfSet n m (6 * n - v))
-  have hT : T.card = ∑ m ∈ Finset.range (2 * n + 1), ∑ v ∈ Finset.range (6 * n + 1),
+  have hT : T.card = ∑ m ∈ range (2 * n + 1), ∑ v ∈ range (6 * n + 1),
       H n m v * H n m (6 * n - v) := by
     simp only [T, Finset.card_sigma, Finset.card_product, halfSet_card]
   rw [← hT]
-  refine Finset.card_bij
+  refine card_bij
     (fun x _ => ⟨(x 3).val, ⟨adiff (x 0).val (x 1).val + adiff (x 1).val (x 2).val + adiff (x 2).val (x 3).val,
       (((x 0).val, (x 1).val, (x 2).val), ((x 6).val, (x 5).val, (x 4).val))⟩⟩)
     ?_ ?_ ?_
   · intro x hx
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx
+    simp only [mem_filter, mem_univ, true_and] at hx
     rw [variation_eq_adiff] at hx
     have hx' : adiff (x 0).val (x 1).val + adiff (x 1).val (x 2).val + adiff (x 2).val (x 3).val +
         adiff (x 6).val (x 5).val + adiff (x 5).val (x 4).val + adiff (x 4).val (x 3).val = 6 * n := by
       omega
-    simp only [T, Finset.mem_sigma, Finset.mem_range, Finset.mem_product, halfSet, Finset.mem_filter]
+    simp only [T, mem_sigma, mem_range, mem_product, halfSet, mem_filter]
     refine ⟨(x 3).isLt, by omega, ⟨⟨(x 0).isLt, (x 1).isLt, (x 2).isLt⟩, trivial⟩,
       ⟨⟨(x 6).isLt, (x 5).isLt, (x 4).isLt⟩, by omega⟩⟩
   · intro x _ y _ hxy
@@ -183,48 +186,48 @@ private lemma a_eq_sum_H (n : ℕ) :
     fin_cases i <;> exact Fin.ext (by assumption)
   · intro t ht
     rcases t with ⟨m, ⟨v, ⟨⟨x0, x1, x2⟩, ⟨x6, x5, x4⟩⟩⟩⟩
-    simp only [T, Finset.mem_sigma, Finset.mem_range, Finset.mem_product, halfSet, Finset.mem_filter] at ht
+    simp only [T, mem_sigma, mem_range, mem_product, halfSet, mem_filter] at ht
     rcases ht with ⟨hm, hv, ⟨⟨hx0, hx1, hx2⟩, hl⟩, ⟨⟨hx6, hx5, hx4⟩, hr⟩⟩
     let x : Fin 7 → Fin (2 * n + 1) := ![⟨x0, hx0⟩, ⟨x1, hx1⟩, ⟨x2, hx2⟩, ⟨m, hm⟩, ⟨x4, hx4⟩, ⟨x5, hx5⟩, ⟨x6, hx6⟩]
     refine ⟨x, ?_, ?_⟩
-    · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+    · simp only [mem_filter, mem_univ, true_and]
       rw [variation_eq_adiff]
-      simp only [x, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+      simp only [x, Matrix.cons_val_zero, cons_val_one, Matrix.cons_val]
       omega
     · refine Sigma.ext rfl (heq_of_eq (Sigma.ext ?_ (heq_of_eq rfl)))
-      simpa only [x, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val] using hl
+      simpa only [x, Matrix.cons_val_zero, cons_val_one, Matrix.cons_val] using hl
 
 /-! ### Reflection symmetries -/
 
 private lemma G_reflect {n x : ℕ} (hx : x ≤ 2 * n) (d : ℕ) : G n (2 * n - x) d = G n x d := by
   unfold G
-  refine Finset.card_bij (fun y _ => 2 * n - y) ?_ ?_ ?_
+  refine card_bij (fun y _ => 2 * n - y) ?_ ?_ ?_
   · intro y hy
-    simp only [Finset.mem_filter, Finset.mem_range] at hy ⊢
+    simp only [mem_filter, mem_range] at hy ⊢
     refine ⟨by omega, ?_⟩
     have h1 := adiff_reflect (n := n) (x := y) (y := 2 * n - x) (by omega) (by omega)
     rw [show 2 * n - (2 * n - x) = x by omega] at h1
     rw [h1]
     exact hy.2
   · intro y1 hy1 y2 hy2 h
-    simp only [Finset.mem_filter, Finset.mem_range] at hy1 hy2
+    simp only [mem_filter, mem_range] at hy1 hy2
     omega
   · intro y hy
-    simp only [Finset.mem_filter, Finset.mem_range] at hy
+    simp only [mem_filter, mem_range] at hy
     refine ⟨2 * n - y, ?_, by omega⟩
-    simp only [Finset.mem_filter, Finset.mem_range]
+    simp only [mem_filter, mem_range]
     refine ⟨by omega, ?_⟩
     rw [adiff_reflect (by omega : y ≤ 2 * n) hx]
     exact hy.2
 
 private lemma K_reflect {n x : ℕ} (hx : x ≤ 2 * n) (u : ℕ) : K n (2 * n - x) u = K n x u := by
   unfold K
-  refine Finset.sum_bij (fun y _ => 2 * n - y) ?_ ?_ ?_ ?_
-  · intro y hy; simp only [Finset.mem_range] at hy ⊢; omega
-  · intro y1 hy1 y2 hy2 h; simp only [Finset.mem_range] at hy1 hy2; omega
-  · intro y hy; simp only [Finset.mem_range] at hy; exact ⟨2 * n - y, by simp only [Finset.mem_range]; omega, by omega⟩
+  refine sum_bij (fun y _ => 2 * n - y) ?_ ?_ ?_ ?_
+  · intro y hy; simp only [mem_range] at hy ⊢; omega
+  · intro y1 hy1 y2 hy2 h; simp only [mem_range] at hy1 hy2; omega
+  · intro y hy; simp only [mem_range] at hy; exact ⟨2 * n - y, by simp only [mem_range]; omega, by omega⟩
   · intro y hy
-    simp only [Finset.mem_range] at hy
+    simp only [mem_range] at hy
     have hy' : y ≤ 2 * n := by omega
     have had : adiff y (2 * n - x) = adiff (2 * n - y) x := by
       have h1 := adiff_reflect (n := n) (x := y) (y := 2 * n - x) hy' (by omega)
@@ -235,12 +238,12 @@ private lemma K_reflect {n x : ℕ} (hx : x ≤ 2 * n) (u : ℕ) : K n (2 * n - 
 
 private lemma H_reflect {n m : ℕ} (hm : m ≤ 2 * n) (v : ℕ) : H n (2 * n - m) v = H n m v := by
   unfold H
-  refine Finset.sum_bij (fun x _ => 2 * n - x) ?_ ?_ ?_ ?_
-  · intro x hx; simp only [Finset.mem_range] at hx ⊢; omega
-  · intro x1 hx1 x2 hx2 h; simp only [Finset.mem_range] at hx1 hx2; omega
-  · intro x hx; simp only [Finset.mem_range] at hx; exact ⟨2 * n - x, by simp only [Finset.mem_range]; omega, by omega⟩
+  refine sum_bij (fun x _ => 2 * n - x) ?_ ?_ ?_ ?_
+  · intro x hx; simp only [mem_range] at hx ⊢; omega
+  · intro x1 hx1 x2 hx2 h; simp only [mem_range] at hx1 hx2; omega
+  · intro x hx; simp only [mem_range] at hx; exact ⟨2 * n - x, by simp only [mem_range]; omega, by omega⟩
   · intro x hx
-    simp only [Finset.mem_range] at hx
+    simp only [mem_range] at hx
     have hx' : x ≤ 2 * n := by omega
     have had : adiff x (2 * n - m) = adiff (2 * n - x) m := by
       have h1 := adiff_reflect (n := n) (x := x) (y := 2 * n - m) hx' (by omega)
@@ -257,38 +260,38 @@ private lemma G_eq {n x : ℕ} (hx : x ≤ 2 * n) (d : ℕ) :
   by_cases hd : d = 0
   · subst hd
     rw [if_pos rfl]
-    have hset : (Finset.range (2 * n + 1)).filter (fun y => adiff y x = 0) = {x} := by
+    have hset : (range (2 * n + 1)).filter (fun y => adiff y x = 0) = {x} := by
       ext y
-      simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_singleton]
+      simp only [mem_filter, mem_range, mem_singleton]
       unfold adiff; split_ifs <;> omega
-    rw [hset, Finset.card_singleton]
+    rw [hset, card_singleton]
   · rw [if_neg hd]
-    have hsplit : (Finset.range (2 * n + 1)).filter (fun y => adiff y x = d) =
-        ((Finset.range (2 * n + 1)).filter (fun y => y + d = x)) ∪
-        ((Finset.range (2 * n + 1)).filter (fun y => y = x + d)) := by
+    have hsplit : (range (2 * n + 1)).filter (fun y => adiff y x = d) =
+        ((range (2 * n + 1)).filter (fun y => y + d = x)) ∪
+        ((range (2 * n + 1)).filter (fun y => y = x + d)) := by
       ext y
-      simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_union]
+      simp only [mem_filter, mem_range, Finset.mem_union]
       unfold adiff; split_ifs <;> omega
     have hdisj : Disjoint
-        ((Finset.range (2 * n + 1)).filter (fun y => y + d = x))
-        ((Finset.range (2 * n + 1)).filter (fun y => y = x + d)) := by
+        ((range (2 * n + 1)).filter (fun y => y + d = x))
+        ((range (2 * n + 1)).filter (fun y => y = x + d)) := by
       rw [Finset.disjoint_filter]
       intro y _ h1 h2; omega
     rw [hsplit, Finset.card_union_of_disjoint hdisj]
-    have h1 : ((Finset.range (2 * n + 1)).filter (fun y => y + d = x)).card = if d ≤ x then 1 else 0 := by
+    have h1 : ((range (2 * n + 1)).filter (fun y => y + d = x)).card = if d ≤ x then 1 else 0 := by
       split_ifs with hdx
-      · have hs : (Finset.range (2 * n + 1)).filter (fun y => y + d = x) = {x - d} := by
-          ext y; simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_singleton]; omega
-        rw [hs, Finset.card_singleton]
-      · rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+      · have hs : (range (2 * n + 1)).filter (fun y => y + d = x) = {x - d} := by
+          ext y; simp only [mem_filter, mem_range, mem_singleton]; omega
+        rw [hs, card_singleton]
+      · rw [card_eq_zero, filter_eq_empty_iff]
         intro y _; omega
-    have h2 : ((Finset.range (2 * n + 1)).filter (fun y => y = x + d)).card = if x + d ≤ 2 * n then 1 else 0 := by
+    have h2 : ((range (2 * n + 1)).filter (fun y => y = x + d)).card = if x + d ≤ 2 * n then 1 else 0 := by
       split_ifs with hxd
-      · have hs : (Finset.range (2 * n + 1)).filter (fun y => y = x + d) = {x + d} := by
-          ext y; simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_singleton]; omega
-        rw [hs, Finset.card_singleton]
-      · rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-        intro y hy; simp only [Finset.mem_range] at hy; omega
+      · have hs : (range (2 * n + 1)).filter (fun y => y = x + d) = {x + d} := by
+          ext y; simp only [mem_filter, mem_range, mem_singleton]; omega
+        rw [hs, card_singleton]
+      · rw [card_eq_zero, filter_eq_empty_iff]
+        intro y hy; simp only [mem_range] at hy; omega
     rw [h1, h2]
 
 private lemma K_zero {n x : ℕ} (hx : x ≤ 2 * n) : K n x 0 = 1 := by
@@ -299,7 +302,7 @@ private lemma K_zero {n x : ℕ} (hx : x ≤ 2 * n) : K n x 0 = 1 := by
   · intro y _ hyx
     rw [if_neg]
     unfold adiff; split_ifs <;> omega
-  · intro hx'; simp only [Finset.mem_range] at hx'; omega
+  · intro hx'; simp only [mem_range] at hx'; omega
 
 private lemma K_pos_eq_6terms {n x u : ℕ} (hx : x ≤ 2 * n) (hu : 1 ≤ u) :
     K n x u =
@@ -311,26 +314,26 @@ private lemma K_pos_eq_6terms {n x u : ℕ} (hx : x ≤ 2 * n) (hu : 1 ≤ u) :
       (if x + u ≤ 2 * n then u - 1 else 0) +
       ((min (2 * n + 1) (x + u)) - (max (x + 1) ((x + u + 1) / 2))) := by
   unfold K
-  rw [← Nat.Ico_zero_eq_range]
+  rw [← Ico_zero_eq_range]
   rw [sum_Ico_split _ (Nat.zero_le x) (by omega : x ≤ 2 * n + 1)]
   rw [sum_Ico_split _ (by omega : x ≤ x + 1) (by omega : x + 1 ≤ 2 * n + 1)]
   -- Middle term y = x
-  have hmid : ∑ y ∈ Finset.Ico x (x + 1), (if adiff y x ≤ u then G n y (u - adiff y x) else 0) =
+  have hmid : ∑ y ∈ Ico x (x + 1), (if adiff y x ≤ u then G n y (u - adiff y x) else 0) =
       (if u ≤ x then 1 else 0) + (if x + u ≤ 2 * n then 1 else 0) := by
-    rw [Finset.sum_Ico_succ_top (le_refl x), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl x), Ico_self, sum_empty, zero_add]
     have had : adiff x x = 0 := by unfold adiff; simp
     rw [had, if_pos (Nat.zero_le u), Nat.sub_zero, G_eq hx u, if_neg (by omega)]
   -- Left sum y ∈ Ico 0 x
-  have hlt : ∑ y ∈ Finset.Ico 0 x, (if adiff y x ≤ u then G n y (u - adiff y x) else 0) =
+  have hlt : ∑ y ∈ Ico 0 x, (if adiff y x ≤ u then G n y (u - adiff y x) else 0) =
       (if u ≤ x then 1 else 0) + (if u ≤ x then u - 1 else 0) +
       (if u ≤ 2 * n + x then (min x ((2 * n + x - u) / 2 + 1)) - (x + 1 - u) else 0) := by
-    have hrew : ∀ y ∈ Finset.Ico 0 x,
+    have hrew : ∀ y ∈ Ico 0 x,
         (if adiff y x ≤ u then G n y (u - adiff y x) else 0) =
         (if y + u = x then 1 else 0) +
         (if x < y + u ∧ u ≤ x then 1 else 0) +
         (if x < y + u ∧ 2 * y + u ≤ 2 * n + x then 1 else 0) := by
       intro y hy
-      simp only [Finset.mem_Ico] at hy
+      simp only [mem_Ico] at hy
       have had : adiff y x = x - y := by unfold adiff; rw [if_pos (by omega)]
       rw [had]
       by_cases hle : x - y ≤ u
@@ -338,42 +341,42 @@ private lemma K_pos_eq_6terms {n x u : ℕ} (hx : x ≤ 2 * n) (hu : 1 ≤ u) :
         split_ifs <;> omega
       · rw [if_neg hle]
         split_ifs <;> omega
-    rw [Finset.sum_congr rfl hrew, Finset.sum_add_distrib, Finset.sum_add_distrib]
-    have s1 : ∑ y ∈ Finset.Ico 0 x, (if y + u = x then 1 else 0) = if u ≤ x then 1 else 0 := by
-      rw [← Finset.card_filter]
+    rw [sum_congr rfl hrew, sum_add_distrib, sum_add_distrib]
+    have s1 : ∑ y ∈ Ico 0 x, (if y + u = x then 1 else 0) = if u ≤ x then 1 else 0 := by
+      rw [← card_filter]
       split_ifs with hux
-      · have hs : (Finset.Ico 0 x).filter (fun y => y + u = x) = {x - u} := by
-          ext y; simp only [Finset.mem_filter, Finset.mem_Ico, Finset.mem_singleton]; omega
-        rw [hs, Finset.card_singleton]
-      · rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]; intro y hy; simp at hy; omega
-    have s2 : ∑ y ∈ Finset.Ico 0 x, (if x < y + u ∧ u ≤ x then 1 else 0) = if u ≤ x then u - 1 else 0 := by
-      rw [← Finset.card_filter]
+      · have hs : (Ico 0 x).filter (fun y => y + u = x) = {x - u} := by
+          ext y; simp only [mem_filter, mem_Ico, mem_singleton]; omega
+        rw [hs, card_singleton]
+      · rw [card_eq_zero, filter_eq_empty_iff]; intro y hy; simp at hy; omega
+    have s2 : ∑ y ∈ Ico 0 x, (if x < y + u ∧ u ≤ x then 1 else 0) = if u ≤ x then u - 1 else 0 := by
+      rw [← card_filter]
       split_ifs with hux
-      · have hs : (Finset.Ico 0 x).filter (fun y => x < y + u ∧ u ≤ x) = Finset.Ico (x + 1 - u) x := by
-          ext y; simp only [Finset.mem_filter, Finset.mem_Ico]; omega
-        rw [hs, Nat.card_Ico]; omega
-      · rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]; intro y _; omega
-    have s3 : ∑ y ∈ Finset.Ico 0 x, (if x < y + u ∧ 2 * y + u ≤ 2 * n + x then 1 else 0) =
+      · have hs : (Ico 0 x).filter (fun y => x < y + u ∧ u ≤ x) = Ico (x + 1 - u) x := by
+          ext y; simp only [mem_filter, mem_Ico]; omega
+        rw [hs, card_Ico]; omega
+      · rw [card_eq_zero, filter_eq_empty_iff]; intro y _; omega
+    have s3 : ∑ y ∈ Ico 0 x, (if x < y + u ∧ 2 * y + u ≤ 2 * n + x then 1 else 0) =
         if u ≤ 2 * n + x then (min x ((2 * n + x - u) / 2 + 1)) - (x + 1 - u) else 0 := by
-      rw [← Finset.card_filter]
+      rw [← card_filter]
       split_ifs with hux
-      · have hs : (Finset.Ico 0 x).filter (fun y => x < y + u ∧ 2 * y + u ≤ 2 * n + x) =
-            Finset.Ico (x + 1 - u) (min x ((2 * n + x - u) / 2 + 1)) := by
-          ext y; simp only [Finset.mem_filter, Finset.mem_Ico]; omega
-        rw [hs, Nat.card_Ico]
-      · rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]; intro y _; omega
+      · have hs : (Ico 0 x).filter (fun y => x < y + u ∧ 2 * y + u ≤ 2 * n + x) =
+            Ico (x + 1 - u) (min x ((2 * n + x - u) / 2 + 1)) := by
+          ext y; simp only [mem_filter, mem_Ico]; omega
+        rw [hs, card_Ico]
+      · rw [card_eq_zero, filter_eq_empty_iff]; intro y _; omega
     rw [s1, s2, s3]
   -- Right sum y ∈ Ico (x + 1) (2 * n + 1)
-  have hgt : ∑ y ∈ Finset.Ico (x + 1) (2 * n + 1), (if adiff y x ≤ u then G n y (u - adiff y x) else 0) =
+  have hgt : ∑ y ∈ Ico (x + 1) (2 * n + 1), (if adiff y x ≤ u then G n y (u - adiff y x) else 0) =
       (if x + u ≤ 2 * n then 1 else 0) + (if x + u ≤ 2 * n then u - 1 else 0) +
       ((min (2 * n + 1) (x + u)) - (max (x + 1) ((x + u + 1) / 2))) := by
-    have hrew : ∀ y ∈ Finset.Ico (x + 1) (2 * n + 1),
+    have hrew : ∀ y ∈ Ico (x + 1) (2 * n + 1),
         (if adiff y x ≤ u then G n y (u - adiff y x) else 0) =
         (if y = x + u then 1 else 0) +
         (if y < x + u ∧ x + u ≤ 2 * n then 1 else 0) +
         (if y < x + u ∧ x + u ≤ 2 * y then 1 else 0) := by
       intro y hy
-      simp only [Finset.mem_Ico] at hy
+      simp only [mem_Ico] at hy
       have had : adiff y x = y - x := by unfold adiff; rw [if_neg (by omega)]
       rw [had]
       by_cases hle : y - x ≤ u
@@ -381,31 +384,31 @@ private lemma K_pos_eq_6terms {n x u : ℕ} (hx : x ≤ 2 * n) (hu : 1 ≤ u) :
         split_ifs <;> omega
       · rw [if_neg hle]
         split_ifs <;> omega
-    rw [Finset.sum_congr rfl hrew, Finset.sum_add_distrib, Finset.sum_add_distrib]
-    have s1 : ∑ y ∈ Finset.Ico (x + 1) (2 * n + 1), (if y = x + u then 1 else 0) =
+    rw [sum_congr rfl hrew, sum_add_distrib, sum_add_distrib]
+    have s1 : ∑ y ∈ Ico (x + 1) (2 * n + 1), (if y = x + u then 1 else 0) =
         if x + u ≤ 2 * n then 1 else 0 := by
-      rw [← Finset.card_filter]
+      rw [← card_filter]
       split_ifs with hxu
-      · have hs : (Finset.Ico (x + 1) (2 * n + 1)).filter (fun y => y = x + u) = {x + u} := by
-          ext y; simp only [Finset.mem_filter, Finset.mem_Ico, Finset.mem_singleton]; omega
-        rw [hs, Finset.card_singleton]
-      · rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]; intro y hy; simp at hy; omega
-    have s2 : ∑ y ∈ Finset.Ico (x + 1) (2 * n + 1), (if y < x + u ∧ x + u ≤ 2 * n then 1 else 0) =
+      · have hs : (Ico (x + 1) (2 * n + 1)).filter (fun y => y = x + u) = {x + u} := by
+          ext y; simp only [mem_filter, mem_Ico, mem_singleton]; omega
+        rw [hs, card_singleton]
+      · rw [card_eq_zero, filter_eq_empty_iff]; intro y hy; simp at hy; omega
+    have s2 : ∑ y ∈ Ico (x + 1) (2 * n + 1), (if y < x + u ∧ x + u ≤ 2 * n then 1 else 0) =
         if x + u ≤ 2 * n then u - 1 else 0 := by
-      rw [← Finset.card_filter]
+      rw [← card_filter]
       split_ifs with hxu
-      · have hs : (Finset.Ico (x + 1) (2 * n + 1)).filter (fun y => y < x + u ∧ x + u ≤ 2 * n) =
-            Finset.Ico (x + 1) (x + u) := by
-          ext y; simp only [Finset.mem_filter, Finset.mem_Ico]; omega
-        rw [hs, Nat.card_Ico]; omega
-      · rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]; intro y _; omega
-    have s3 : ∑ y ∈ Finset.Ico (x + 1) (2 * n + 1), (if y < x + u ∧ x + u ≤ 2 * y then 1 else 0) =
+      · have hs : (Ico (x + 1) (2 * n + 1)).filter (fun y => y < x + u ∧ x + u ≤ 2 * n) =
+            Ico (x + 1) (x + u) := by
+          ext y; simp only [mem_filter, mem_Ico]; omega
+        rw [hs, card_Ico]; omega
+      · rw [card_eq_zero, filter_eq_empty_iff]; intro y _; omega
+    have s3 : ∑ y ∈ Ico (x + 1) (2 * n + 1), (if y < x + u ∧ x + u ≤ 2 * y then 1 else 0) =
         (min (2 * n + 1) (x + u)) - (max (x + 1) ((x + u + 1) / 2)) := by
-      rw [← Finset.card_filter]
-      have hs : (Finset.Ico (x + 1) (2 * n + 1)).filter (fun y => y < x + u ∧ x + u ≤ 2 * y) =
-          Finset.Ico (max (x + 1) ((x + u + 1) / 2)) (min (2 * n + 1) (x + u)) := by
-        ext y; simp only [Finset.mem_filter, Finset.mem_Ico]; omega
-      rw [hs, Nat.card_Ico]
+      rw [← card_filter]
+      have hs : (Ico (x + 1) (2 * n + 1)).filter (fun y => y < x + u ∧ x + u ≤ 2 * y) =
+          Ico (max (x + 1) ((x + u + 1) / 2)) (min (2 * n + 1) (x + u)) := by
+        ext y; simp only [mem_filter, mem_Ico]; omega
+      rw [hs, card_Ico]
     rw [s1, s2, s3]
   rw [hlt, hmid, hgt]
   omega
@@ -428,9 +431,9 @@ private lemma K_R2 {n x u : ℕ} (hx : x ≤ n) (h1 : x < u) (h2 : u ≤ 2 * n -
       min_eq_right (by omega : x + u ≤ 2 * n + 1),
       max_eq_right (by omega : x + 1 ≤ (x + u + 1) / 2)] at hk
   have h2k : 2 * K n x u = 3 * u + 3 * x + 2 - (x + u) % 2 := by omega
-  have hq : ((2 * K n x u : ℕ) : ℚ) = ((3 * u + 3 * x + 2 - (x + u) % 2 : ℕ) : ℚ) := by
-    exact_mod_cast h2k
-  rw [Nat.cast_sub (by omega)] at hq
+  have hq : ((2 * K n x u : ℕ) : ℚ) = ((3 * u + 3 * x + 2 - (x + u) % 2 : ℕ) : ℚ) :=
+    mod_cast h2k
+  rw [cast_sub (by omega)] at hq
   push_cast at hq
   linarith
 
@@ -442,8 +445,8 @@ private lemma K_R3 {n x u : ℕ} (hx : x ≤ n) (h1 : 2 * n - x < u) (h2 : u ≤
       min_eq_left (by omega : 2 * n + 1 ≤ x + u),
       max_eq_right (by omega : x + 1 ≤ (x + u + 1) / 2)] at hk
   have hnat : K n x u + u + (x + u) % 2 = 3 * n + 2 := by omega
-  have hq : ((K n x u + u + (x + u) % 2 : ℕ) : ℚ) = ((3 * n + 2 : ℕ) : ℚ) := by
-    exact_mod_cast hnat
+  have hq : ((K n x u + u + (x + u) % 2 : ℕ) : ℚ) = ((3 * n + 2 : ℕ) : ℚ) :=
+    mod_cast hnat
   push_cast at hq
   linarith
 
@@ -454,8 +457,8 @@ private lemma K_R4 {n x u : ℕ} (hx : x ≤ n) (h1 : 2 * n + x < u) (h2 : u ≤
       min_eq_left (by omega : 2 * n + 1 ≤ x + u),
       max_eq_right (by omega : x + 1 ≤ (x + u + 1) / 2)] at hk
   have h2k : 2 * K n x u + x + u + (x + u) % 2 = 4 * n + 2 := by omega
-  have hq : ((2 * K n x u + x + u + (x + u) % 2 : ℕ) : ℚ) = ((4 * n + 2 : ℕ) : ℚ) := by
-    exact_mod_cast h2k
+  have hq : ((2 * K n x u + x + u + (x + u) % 2 : ℕ) : ℚ) = ((4 * n + 2 : ℕ) : ℚ) :=
+    mod_cast h2k
   push_cast at hq
   linarith
 
@@ -478,46 +481,46 @@ private lemma H_zero {n m : ℕ} (hm : m ≤ 2 * n) : (H n m 0 : ℚ) = 1 := by
       rw [had, if_pos (le_refl 0), Nat.sub_zero, K_zero hm]
     · intro x _ hxm
       rw [if_neg]; unfold adiff; split_ifs <;> omega
-    · intro hm'; simp only [Finset.mem_range] at hm'; omega
+    · intro hm'; simp only [mem_range] at hm'; omega
   exact_mod_cast hnat
 
 private lemma H_split_4 {n m v : ℕ} (hm : m ≤ n) :
     (H n m v : ℚ) =
-      (∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0)) +
+      (∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0)) +
       (K n m v : ℚ) +
-      (∑ x ∈ Finset.Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0)) +
-      (∑ y ∈ Finset.Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0)) := by
+      (∑ x ∈ Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0)) +
+      (∑ y ∈ Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0)) := by
   unfold H
-  rw [← Nat.Ico_zero_eq_range]
+  rw [← Ico_zero_eq_range]
   rw [sum_Ico_split _ (Nat.zero_le m) (by omega : m ≤ 2 * n + 1)]
   rw [sum_Ico_split _ (by omega : m ≤ m + 1) (by omega : m + 1 ≤ 2 * n + 1)]
   rw [sum_Ico_split _ (by omega : m + 1 ≤ n + 1) (by omega : n + 1 ≤ 2 * n + 1)]
   push_cast
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
-      ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) := by
-    refine Finset.sum_congr rfl fun x hx => ?_
-    simp only [Finset.mem_Ico] at hx
+  have hA : ∑ x ∈ Ico 0 m, (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
+      ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) := by
+    refine sum_congr rfl fun x hx => ?_
+    simp only [mem_Ico] at hx
     have had : adiff x m = m - x := by unfold adiff; rw [if_pos (by omega)]
     rw [had]
-  have hB : ∑ x ∈ Finset.Ico m (m + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
+  have hB : ∑ x ∈ Ico m (m + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
       (K n m v : ℚ) := by
-    rw [Finset.sum_Ico_succ_top (le_refl m), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl m), Ico_self, sum_empty, zero_add]
     have had : adiff m m = 0 := by unfold adiff; simp
     rw [had, if_pos (Nat.zero_le v), Nat.sub_zero]
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (n + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
-      ∑ x ∈ Finset.Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) := by
-    refine Finset.sum_congr rfl fun x hx => ?_
-    simp only [Finset.mem_Ico] at hx
+  have hC : ∑ x ∈ Ico (m + 1) (n + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
+      ∑ x ∈ Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) := by
+    refine sum_congr rfl fun x hx => ?_
+    simp only [mem_Ico] at hx
     have had : adiff x m = x - m := by unfold adiff; rw [if_neg (by omega)]
     rw [had]
-  have hD : ∑ x ∈ Finset.Ico (n + 1) (2 * n + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
-      ∑ y ∈ Finset.Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) := by
-    refine Finset.sum_bij (fun x _ => 2 * n - x) ?_ ?_ ?_ ?_
-    · intro x hx; simp only [Finset.mem_Ico] at hx ⊢; omega
-    · intro x1 hx1 x2 hx2 h; simp only [Finset.mem_Ico] at hx1 hx2; omega
-    · intro y hy; simp only [Finset.mem_Ico] at hy; exact ⟨2 * n - y, by simp only [Finset.mem_Ico]; omega, by omega⟩
+  have hD : ∑ x ∈ Ico (n + 1) (2 * n + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
+      ∑ y ∈ Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) := by
+    refine sum_bij (fun x _ => 2 * n - x) ?_ ?_ ?_ ?_
+    · intro x hx; simp only [mem_Ico] at hx ⊢; omega
+    · intro x1 hx1 x2 hx2 h; simp only [mem_Ico] at hx1 hx2; omega
+    · intro y hy; simp only [mem_Ico] at hy; exact ⟨2 * n - y, by simp only [mem_Ico]; omega, by omega⟩
     · intro x hx
-      simp only [Finset.mem_Ico] at hx
+      simp only [mem_Ico] at hx
       have had : adiff x m = 2 * n - m - (2 * n - x) := by unfold adiff; rw [if_neg (by omega)]; omega
       rw [had]
       have hkr : K n x (v - (2 * n - m - (2 * n - x))) = K n (2 * n - x) (v - (2 * n - m - (2 * n - x))) := by
@@ -531,29 +534,29 @@ private lemma H_split_4 {n m v : ℕ} (hm : m ≤ n) :
 
 private lemma H_split_3 {n m v : ℕ} (hm : m ≤ n) :
     (H n m v : ℚ) =
-      (∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0)) +
+      (∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0)) +
       (K n m v : ℚ) +
-      (∑ x ∈ Finset.Ico (m + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0)) := by
+      (∑ x ∈ Ico (m + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0)) := by
   unfold H
-  rw [← Nat.Ico_zero_eq_range]
+  rw [← Ico_zero_eq_range]
   rw [sum_Ico_split _ (Nat.zero_le m) (by omega : m ≤ 2 * n + 1)]
   rw [sum_Ico_split _ (by omega : m ≤ m + 1) (by omega : m + 1 ≤ 2 * n + 1)]
   push_cast
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
-      ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) := by
-    refine Finset.sum_congr rfl fun x hx => ?_
-    simp only [Finset.mem_Ico] at hx
+  have hA : ∑ x ∈ Ico 0 m, (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
+      ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) := by
+    refine sum_congr rfl fun x hx => ?_
+    simp only [mem_Ico] at hx
     have had : adiff x m = m - x := by unfold adiff; rw [if_pos (by omega)]
     rw [had]
-  have hB : ∑ x ∈ Finset.Ico m (m + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
+  have hB : ∑ x ∈ Ico m (m + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
       (K n m v : ℚ) := by
-    rw [Finset.sum_Ico_succ_top (le_refl m), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl m), Ico_self, sum_empty, zero_add]
     have had : adiff m m = 0 := by unfold adiff; simp
     rw [had, if_pos (Nat.zero_le v), Nat.sub_zero]
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (2 * n + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
-      ∑ x ∈ Finset.Ico (m + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) := by
-    refine Finset.sum_congr rfl fun x hx => ?_
-    simp only [Finset.mem_Ico] at hx
+  have hC : ∑ x ∈ Ico (m + 1) (2 * n + 1), (if adiff x m ≤ v then (K n x (v - adiff x m) : ℚ) else 0) =
+      ∑ x ∈ Ico (m + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) := by
+    refine sum_congr rfl fun x hx => ?_
+    simp only [mem_Ico] at hx
     have had : adiff x m = x - m := by unfold adiff; rw [if_neg (by omega)]
     rw [had]
   rw [hA, hB, hC]
@@ -583,44 +586,44 @@ private lemma H_V1 {n m v : ℕ} (hm : m ≤ n) (h1 : 1 ≤ v) (h2 : v ≤ m) :
     (H n m v : ℚ) = H1p v := by
   rw [H_split_3 hm]
   -- Left sum [0, m) splits at m - v and m - v + 1
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
-      1 + ∑ x ∈ Finset.Ico (m - v + 1) m, (4 * ((v : ℚ) - m) + 4 * (x : ℚ)) := by
+  have hA : ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
+      1 + ∑ x ∈ Ico (m - v + 1) m, (4 * ((v : ℚ) - m) + 4 * (x : ℚ)) := by
     rw [sum_Ico_split _ (Nat.zero_le (m - v)) (by omega : m - v ≤ m)]
     rw [sum_Ico_split _ (by omega : m - v ≤ m - v + 1) (by omega : m - v + 1 ≤ m)]
-    have h0 : ∑ x ∈ Finset.Ico 0 (m - v), (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 0 :=
-      Finset.sum_eq_zero fun x hx => by simp only [Finset.mem_Ico] at hx; rw [if_neg (by omega)]
-    have h1' : ∑ x ∈ Finset.Ico (m - v) (m - v + 1), (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 1 := by
-      rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    have h0 : ∑ x ∈ Ico 0 (m - v), (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 0 :=
+      sum_eq_zero fun x hx => by simp only [mem_Ico] at hx; rw [if_neg (by omega)]
+    have h1' : ∑ x ∈ Ico (m - v) (m - v + 1), (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 1 := by
+      rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
       rw [if_pos (by omega), show v - (m - (m - v)) = 0 by omega, K_zero (by omega)]
       simp
-    have h2' : ∑ x ∈ Finset.Ico (m - v + 1) m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
-        ∑ x ∈ Finset.Ico (m - v + 1) m, (4 * ((v : ℚ) - m) + 4 * (x : ℚ)) := by
-      refine Finset.sum_congr rfl fun x hx => ?_
-      simp only [Finset.mem_Ico] at hx
+    have h2' : ∑ x ∈ Ico (m - v + 1) m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
+        ∑ x ∈ Ico (m - v + 1) m, (4 * ((v : ℚ) - m) + 4 * (x : ℚ)) := by
+      refine sum_congr rfl fun x hx => ?_
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R1 (by omega) (by omega) (by omega) (by omega)]
-      rw [Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
+      rw [cast_sub (by omega), cast_sub (by omega)]; ring
     rw [h0, h1', h2', zero_add]
   have hB : (K n m v : ℚ) = 4 * (v : ℚ) := K_R1 (by omega) h1 h2 (by omega)
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
-      (∑ x ∈ Finset.Ico (m + 1) (m + v), (4 * ((v : ℚ) + m) + (-4) * (x : ℚ))) + 1 := by
+  have hC : ∑ x ∈ Ico (m + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
+      (∑ x ∈ Ico (m + 1) (m + v), (4 * ((v : ℚ) + m) + (-4) * (x : ℚ))) + 1 := by
     rw [sum_Ico_split _ (by omega : m + 1 ≤ m + v) (by omega : m + v ≤ 2 * n + 1)]
     rw [sum_Ico_split _ (by omega : m + v ≤ m + v + 1) (by omega : m + v + 1 ≤ 2 * n + 1)]
-    have h1' : ∑ x ∈ Finset.Ico (m + 1) (m + v), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
-        ∑ x ∈ Finset.Ico (m + 1) (m + v), (4 * ((v : ℚ) + m) + (-4) * (x : ℚ)) := by
-      refine Finset.sum_congr rfl fun x hx => ?_
-      simp only [Finset.mem_Ico] at hx
+    have h1' : ∑ x ∈ Ico (m + 1) (m + v), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
+        ∑ x ∈ Ico (m + 1) (m + v), (4 * ((v : ℚ) + m) + (-4) * (x : ℚ)) := by
+      refine sum_congr rfl fun x hx => ?_
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R1 (by omega) (by omega) (by omega) (by omega)]
-      rw [Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
-    have h2' : ∑ x ∈ Finset.Ico (m + v) (m + v + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 1 := by
-      rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+      rw [cast_sub (by omega), cast_sub (by omega)]; ring
+    have h2' : ∑ x ∈ Ico (m + v) (m + v + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 1 := by
+      rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
       rw [if_pos (by omega), show v - (m + v - m) = 0 by omega, K_zero (by omega)]
       simp
-    have h3' : ∑ x ∈ Finset.Ico (m + v + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
-      Finset.sum_eq_zero fun x hx => by simp only [Finset.mem_Ico] at hx; rw [if_neg (by omega)]
+    have h3' : ∑ x ∈ Ico (m + v + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
+      sum_eq_zero fun x hx => by simp only [mem_Ico] at hx; rw [if_neg (by omega)]
     rw [h1', h2', h3', add_zero]
   rw [hA, hB, hC, sum_Ico_lin _ _ (by omega), sum_Ico_lin _ _ (by omega)]
   unfold H1p
-  rw [Nat.cast_add, Nat.cast_sub h2]
+  rw [Nat.cast_add, cast_sub h2]
   push_cast
   ring
 
@@ -631,46 +634,46 @@ private lemma H_V2 {n m v : ℕ} (hm : m ≤ n) (h1 : m < v) (h2 : v ≤ 2 * n -
   set mid := (m + v + 1) / 2
   have hmid_lo : m + 1 ≤ mid := by omega
   have hmid_hi : mid ≤ m + v := by omega
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
-      ∑ x ∈ Finset.Ico 0 m, ((3 * (v : ℚ) - 3 * m + 2 - (p : ℕ)) / 2 + 3 * (x : ℚ)) := by
-    refine Finset.sum_congr rfl fun x hx => ?_
-    simp only [Finset.mem_Ico] at hx
+  have hA : ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
+      ∑ x ∈ Ico 0 m, ((3 * (v : ℚ) - 3 * m + 2 - (p : ℕ)) / 2 + 3 * (x : ℚ)) := by
+    refine sum_congr rfl fun x hx => ?_
+    simp only [mem_Ico] at hx
     rw [if_pos (by omega), K_R2 (by omega) (by omega) (by omega)]
     have hp : (x + (v - (m - x))) % 2 = p := by omega
-    rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
+    rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
   have hB : (K n m v : ℚ) = (3 * (v : ℚ) + 3 * m + 2 - (p : ℕ)) / 2 := K_R2 hm h1 h2
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
-      (∑ x ∈ Finset.Ico (m + 1) mid, ((3 * (v : ℚ) + 3 * m + 2 - (p : ℕ)) / 2 + 0 * (x : ℚ))) +
-      (∑ x ∈ Finset.Ico mid (m + v), (4 * ((v : ℚ) + m) + (-4) * (x : ℚ))) + 1 := by
+  have hC : ∑ x ∈ Ico (m + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
+      (∑ x ∈ Ico (m + 1) mid, ((3 * (v : ℚ) + 3 * m + 2 - (p : ℕ)) / 2 + 0 * (x : ℚ))) +
+      (∑ x ∈ Ico mid (m + v), (4 * ((v : ℚ) + m) + (-4) * (x : ℚ))) + 1 := by
     rw [sum_Ico_split _ hmid_lo (by omega : mid ≤ 2 * n + 1)]
     rw [sum_Ico_split _ hmid_hi (by omega : m + v ≤ 2 * n + 1)]
     rw [sum_Ico_split _ (by omega : m + v ≤ m + v + 1) (by omega : m + v + 1 ≤ 2 * n + 1)]
-    have hc1 : ∑ x ∈ Finset.Ico (m + 1) mid, (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
-        ∑ x ∈ Finset.Ico (m + 1) mid, ((3 * (v : ℚ) + 3 * m + 2 - (p : ℕ)) / 2 + 0 * (x : ℚ)) := by
-      refine Finset.sum_congr rfl fun x hx => ?_
-      simp only [Finset.mem_Ico] at hx
+    have hc1 : ∑ x ∈ Ico (m + 1) mid, (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
+        ∑ x ∈ Ico (m + 1) mid, ((3 * (v : ℚ) + 3 * m + 2 - (p : ℕ)) / 2 + 0 * (x : ℚ)) := by
+      refine sum_congr rfl fun x hx => ?_
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R2 (by omega) (by omega) (by omega)]
       have hp : (x + (v - (x - m))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
-    have hc2 : ∑ x ∈ Finset.Ico mid (m + v), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
-        ∑ x ∈ Finset.Ico mid (m + v), (4 * ((v : ℚ) + m) + (-4) * (x : ℚ)) := by
-      refine Finset.sum_congr rfl fun x hx => ?_
-      simp only [Finset.mem_Ico] at hx
+      rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
+    have hc2 : ∑ x ∈ Ico mid (m + v), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
+        ∑ x ∈ Ico mid (m + v), (4 * ((v : ℚ) + m) + (-4) * (x : ℚ)) := by
+      refine sum_congr rfl fun x hx => ?_
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R1 (by omega) (by omega) (by omega) (by omega)]
-      rw [Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
-    have hc3 : ∑ x ∈ Finset.Ico (m + v) (m + v + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 1 := by
-      rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+      rw [cast_sub (by omega), cast_sub (by omega)]; ring
+    have hc3 : ∑ x ∈ Ico (m + v) (m + v + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 1 := by
+      rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
       rw [if_pos (by omega), show v - (m + v - m) = 0 by omega, K_zero (by omega)]
       simp
-    have hc4 : ∑ x ∈ Finset.Ico (m + v + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
-      Finset.sum_eq_zero fun x hx => by simp only [Finset.mem_Ico] at hx; rw [if_neg (by omega)]
+    have hc4 : ∑ x ∈ Ico (m + v + 1) (2 * n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
+      sum_eq_zero fun x hx => by simp only [mem_Ico] at hx; rw [if_neg (by omega)]
     rw [hc1, hc2, hc3, hc4]
     ring
   rw [hA, hB, hC, sum_Ico_lin _ _ (Nat.zero_le m), sum_Ico_lin _ _ hmid_lo, sum_Ico_lin _ _ hmid_hi]
   have hmid_cast : (mid : ℚ) = ((m : ℚ) + v + (p : ℕ)) / 2 := by
     have hq := nat_div2_cast (m + v + 1)
     have hmod : (m + v + 1) % 2 = 1 - p := by omega
-    rw [hmod, Nat.cast_sub (by omega : p ≤ 1)] at hq
+    rw [hmod, cast_sub (by omega : p ≤ 1)] at hq
     push_cast at hq
     linarith
   rw [hmid_cast]
@@ -685,45 +688,45 @@ private lemma H_V3 {n m v : ℕ} (hm : m ≤ n) (h1 : 2 * n - m < v) (h2 : v ≤
   set midD := (4 * n - m - v) / 2 + 1
   have hmidA_le : midA ≤ m := by omega
   have hmidD_le : midD ≤ n := by omega
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
-      (∑ x ∈ Finset.Ico 0 midA, ((3 * (v : ℚ) - 3 * m + 2 - (p : ℕ)) / 2 + 3 * (x : ℚ))) +
-      (∑ x ∈ Finset.Ico midA m, ((3 * (n : ℚ) - v + m + 2 - (p : ℕ)) + (-1) * (x : ℚ))) := by
+  have hA : ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
+      (∑ x ∈ Ico 0 midA, ((3 * (v : ℚ) - 3 * m + 2 - (p : ℕ)) / 2 + 3 * (x : ℚ))) +
+      (∑ x ∈ Ico midA m, ((3 * (n : ℚ) - v + m + 2 - (p : ℕ)) + (-1) * (x : ℚ))) := by
     rw [sum_Ico_split _ (Nat.zero_le midA) hmidA_le]
     congr 1
-    · refine Finset.sum_congr rfl fun x hx => ?_
-      simp only [Finset.mem_Ico] at hx
+    · refine sum_congr rfl fun x hx => ?_
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R2 (by omega) (by omega) (by omega)]
       have hp : (x + (v - (m - x))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
-    · refine Finset.sum_congr rfl fun x hx => ?_
-      simp only [Finset.mem_Ico] at hx
+      rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
+    · refine sum_congr rfl fun x hx => ?_
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R3 (by omega) (by omega) (by omega)]
       have hp : (x + (v - (m - x))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
+      rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
   have hB : (K n m v : ℚ) = 3 * (n : ℚ) - v + 2 - (p : ℕ) := K_R3 hm h1 h2
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
-      ∑ x ∈ Finset.Ico (m + 1) (n + 1), ((3 * (n : ℚ) - v - m + 2 - (p : ℕ)) + 1 * (x : ℚ)) := by
-    refine Finset.sum_congr rfl fun x hx => ?_
-    simp only [Finset.mem_Ico] at hx
+  have hC : ∑ x ∈ Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
+      ∑ x ∈ Ico (m + 1) (n + 1), ((3 * (n : ℚ) - v - m + 2 - (p : ℕ)) + 1 * (x : ℚ)) := by
+    refine sum_congr rfl fun x hx => ?_
+    simp only [mem_Ico] at hx
     rw [if_pos (by omega), K_R3 (by omega) (by omega) (by omega)]
     have hp : (x + (v - (x - m))) % 2 = p := by omega
-    rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
-  have hD : ∑ y ∈ Finset.Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) =
-      (∑ y ∈ Finset.Ico 0 midD, ((3 * (v : ℚ) + 3 * m - 6 * n + 2 - (p : ℕ)) / 2 + 3 * (y : ℚ))) +
-      (∑ y ∈ Finset.Ico midD n, ((5 * (n : ℚ) - v - m + 2 - (p : ℕ)) + (-1) * (y : ℚ))) := by
+    rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
+  have hD : ∑ y ∈ Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) =
+      (∑ y ∈ Ico 0 midD, ((3 * (v : ℚ) + 3 * m - 6 * n + 2 - (p : ℕ)) / 2 + 3 * (y : ℚ))) +
+      (∑ y ∈ Ico midD n, ((5 * (n : ℚ) - v - m + 2 - (p : ℕ)) + (-1) * (y : ℚ))) := by
     rw [sum_Ico_split _ (Nat.zero_le midD) hmidD_le]
     congr 1
-    · refine Finset.sum_congr rfl fun y hy => ?_
-      simp only [Finset.mem_Ico] at hy
+    · refine sum_congr rfl fun y hy => ?_
+      simp only [mem_Ico] at hy
       rw [if_pos (by omega), K_R2 (by omega) (by omega) (by omega)]
       have hp : (y + (v - (2 * n - m - y))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega), Nat.cast_sub (by omega)]
+      rw [hp, cast_sub (by omega), cast_sub (by omega), cast_sub (by omega)]
       push_cast; ring
-    · refine Finset.sum_congr rfl fun y hy => ?_
-      simp only [Finset.mem_Ico] at hy
+    · refine sum_congr rfl fun y hy => ?_
+      simp only [mem_Ico] at hy
       rw [if_pos (by omega), K_R3 (by omega) (by omega) (by omega)]
       have hp : (y + (v - (2 * n - m - y))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega), Nat.cast_sub (by omega)]
+      rw [hp, cast_sub (by omega), cast_sub (by omega), cast_sub (by omega)]
       push_cast; ring
   rw [hA, hB, hC, hD, sum_Ico_lin _ _ (Nat.zero_le midA), sum_Ico_lin _ _ hmidA_le,
       sum_Ico_lin _ _ (by omega : m + 1 ≤ n + 1),
@@ -731,14 +734,14 @@ private lemma H_V3 {n m v : ℕ} (hm : m ≤ n) (h1 : 2 * n - m < v) (h2 : v ≤
   have hmidA_cast : (midA : ℚ) = (2 * (n : ℚ) + m - v - (p : ℕ)) / 2 + 1 := by
     have hq := nat_div2_cast (2 * n + m - v)
     have hmod : (2 * n + m - v) % 2 = p := by omega
-    rw [hmod, Nat.cast_sub (by omega)] at hq
+    rw [hmod, cast_sub (by omega)] at hq
     dsimp only [midA]
     push_cast at hq ⊢
     linarith
   have hmidD_cast : (midD : ℚ) = (4 * (n : ℚ) - m - v - (p : ℕ)) / 2 + 1 := by
     have hq := nat_div2_cast (4 * n - m - v)
     have hmod : (4 * n - m - v) % 2 = p := by omega
-    rw [hmod, Nat.cast_sub (by omega), Nat.cast_sub (by omega)] at hq
+    rw [hmod, cast_sub (by omega), cast_sub (by omega)] at hq
     dsimp only [midD]
     push_cast at hq ⊢
     linarith
@@ -755,59 +758,59 @@ private lemma H_V4 {n m v : ℕ} (hm : m ≤ n) (h1 : 2 * n + m < v) (h2 : v ≤
   have hmidC_lo : m + 1 ≤ midC := by omega
   have hmidC_hi : midC ≤ n + 1 := by omega
   have hmidD_le : midD ≤ n := by omega
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
-      ∑ x ∈ Finset.Ico 0 m, ((4 * (n : ℚ) + m - v + 2 - (p : ℕ)) / 2 + (-1) * (x : ℚ)) := by
-    refine Finset.sum_congr rfl fun x hx => ?_
-    simp only [Finset.mem_Ico] at hx
+  have hA : ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
+      ∑ x ∈ Ico 0 m, ((4 * (n : ℚ) + m - v + 2 - (p : ℕ)) / 2 + (-1) * (x : ℚ)) := by
+    refine sum_congr rfl fun x hx => ?_
+    simp only [mem_Ico] at hx
     rw [if_pos (by omega), K_R4 (by omega) (by omega) (by omega)]
     have hp : (x + (v - (m - x))) % 2 = p := by omega
-    rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
+    rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
   have hB : (K n m v : ℚ) = (4 * (n : ℚ) - m - v + 2 - (p : ℕ)) / 2 := K_R4 hm h1 h2
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
-      (∑ x ∈ Finset.Ico (m + 1) midC, ((4 * (n : ℚ) - m - v + 2 - (p : ℕ)) / 2 + 0 * (x : ℚ))) +
-      (∑ x ∈ Finset.Ico midC (n + 1), ((3 * (n : ℚ) - v - m + 2 - (p : ℕ)) + 1 * (x : ℚ))) := by
+  have hC : ∑ x ∈ Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) =
+      (∑ x ∈ Ico (m + 1) midC, ((4 * (n : ℚ) - m - v + 2 - (p : ℕ)) / 2 + 0 * (x : ℚ))) +
+      (∑ x ∈ Ico midC (n + 1), ((3 * (n : ℚ) - v - m + 2 - (p : ℕ)) + 1 * (x : ℚ))) := by
     rw [sum_Ico_split _ hmidC_lo hmidC_hi]
     congr 1
-    · refine Finset.sum_congr rfl fun x hx => ?_
-      simp only [Finset.mem_Ico] at hx
+    · refine sum_congr rfl fun x hx => ?_
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R4 (by omega) (by omega) (by omega)]
       have hp : (x + (v - (x - m))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
-    · refine Finset.sum_congr rfl fun x hx => ?_
-      simp only [Finset.mem_Ico] at hx
+      rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
+    · refine sum_congr rfl fun x hx => ?_
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R3 (by omega) (by omega) (by omega)]
       have hp : (x + (v - (x - m))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
-  have hD : ∑ y ∈ Finset.Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) =
-      (∑ y ∈ Finset.Ico 0 midD, ((3 * (v : ℚ) + 3 * m - 6 * n + 2 - (p : ℕ)) / 2 + 3 * (y : ℚ))) +
-      (∑ y ∈ Finset.Ico midD n, ((5 * (n : ℚ) - v - m + 2 - (p : ℕ)) + (-1) * (y : ℚ))) := by
+      rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
+  have hD : ∑ y ∈ Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) =
+      (∑ y ∈ Ico 0 midD, ((3 * (v : ℚ) + 3 * m - 6 * n + 2 - (p : ℕ)) / 2 + 3 * (y : ℚ))) +
+      (∑ y ∈ Ico midD n, ((5 * (n : ℚ) - v - m + 2 - (p : ℕ)) + (-1) * (y : ℚ))) := by
     rw [sum_Ico_split _ (Nat.zero_le midD) hmidD_le]
     congr 1
-    · refine Finset.sum_congr rfl fun y hy => ?_
-      simp only [Finset.mem_Ico] at hy
+    · refine sum_congr rfl fun y hy => ?_
+      simp only [mem_Ico] at hy
       rw [if_pos (by omega), K_R2 (by omega) (by omega) (by omega)]
       have hp : (y + (v - (2 * n - m - y))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega), Nat.cast_sub (by omega)]
+      rw [hp, cast_sub (by omega), cast_sub (by omega), cast_sub (by omega)]
       push_cast; ring
-    · refine Finset.sum_congr rfl fun y hy => ?_
-      simp only [Finset.mem_Ico] at hy
+    · refine sum_congr rfl fun y hy => ?_
+      simp only [mem_Ico] at hy
       rw [if_pos (by omega), K_R3 (by omega) (by omega) (by omega)]
       have hp : (y + (v - (2 * n - m - y))) % 2 = p := by omega
-      rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega), Nat.cast_sub (by omega)]
+      rw [hp, cast_sub (by omega), cast_sub (by omega), cast_sub (by omega)]
       push_cast; ring
   rw [hA, hB, hC, hD, sum_Ico_lin _ _ (Nat.zero_le m), sum_Ico_lin _ _ hmidC_lo,
       sum_Ico_lin _ _ hmidC_hi, sum_Ico_lin _ _ (Nat.zero_le midD), sum_Ico_lin _ _ hmidD_le]
   have hmidC_cast : (midC : ℚ) = ((v : ℚ) + m - 2 * n + (p : ℕ)) / 2 := by
     have hq := nat_div2_cast (v + m - 2 * n + 1)
     have hmod : (v + m - 2 * n + 1) % 2 = 1 - p := by omega
-    rw [hmod, Nat.cast_sub (by omega : p ≤ 1), Nat.cast_add, Nat.cast_sub (by omega)] at hq
+    rw [hmod, cast_sub (by omega : p ≤ 1), Nat.cast_add, cast_sub (by omega)] at hq
     dsimp only [midC]
     push_cast at hq ⊢
     linarith
   have hmidD_cast : (midD : ℚ) = (4 * (n : ℚ) - m - v - (p : ℕ)) / 2 + 1 := by
     have hq := nat_div2_cast (4 * n - m - v)
     have hmod : (4 * n - m - v) % 2 = p := by omega
-    rw [hmod, Nat.cast_sub (by omega), Nat.cast_sub (by omega)] at hq
+    rw [hmod, cast_sub (by omega), cast_sub (by omega)] at hq
     dsimp only [midD]
     push_cast at hq ⊢
     linarith
@@ -823,50 +826,50 @@ private lemma H_V5 {n m v : ℕ} (hm : m ≤ n) (h1 : 4 * n - m < v) (h2 : v ≤
   set midD := (6 * n - m - v) / 2 + 1
   have hmidA_le : midA ≤ m := by omega
   have hmidD_le : midD ≤ n := by omega
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
-      ∑ x ∈ Finset.Ico 0 midA, ((4 * (n : ℚ) + m - v + 2 - (p : ℕ)) / 2 + (-1) * (x : ℚ)) := by
+  have hA : ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) =
+      ∑ x ∈ Ico 0 midA, ((4 * (n : ℚ) + m - v + 2 - (p : ℕ)) / 2 + (-1) * (x : ℚ)) := by
     rw [sum_Ico_split _ (Nat.zero_le midA) hmidA_le]
-    have h0 : ∑ x ∈ Finset.Ico midA m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 0 :=
-      Finset.sum_eq_zero fun x hx => by
-        simp only [Finset.mem_Ico] at hx
+    have h0 : ∑ x ∈ Ico midA m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 0 :=
+      sum_eq_zero fun x hx => by
+        simp only [mem_Ico] at hx
         rw [if_pos (by omega), K_R5 (by omega) (by omega)]
     rw [h0, add_zero]
-    refine Finset.sum_congr rfl fun x hx => ?_
-    simp only [Finset.mem_Ico] at hx
+    refine sum_congr rfl fun x hx => ?_
+    simp only [mem_Ico] at hx
     rw [if_pos (by omega), K_R4 (by omega) (by omega) (by omega)]
     have hp : (x + (v - (m - x))) % 2 = p := by omega
-    rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; ring
+    rw [hp, cast_sub (by omega), cast_sub (by omega)]; ring
   have hB : (K n m v : ℚ) = 0 := K_R5 hm h1
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
-    Finset.sum_eq_zero fun x hx => by
-      simp only [Finset.mem_Ico] at hx
+  have hC : ∑ x ∈ Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
+    sum_eq_zero fun x hx => by
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R5 (by omega) (by omega)]
-  have hD : ∑ y ∈ Finset.Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) =
-      ∑ y ∈ Finset.Ico 0 midD, ((6 * (n : ℚ) - m - v + 2 - (p : ℕ)) / 2 + (-1) * (y : ℚ)) := by
+  have hD : ∑ y ∈ Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) =
+      ∑ y ∈ Ico 0 midD, ((6 * (n : ℚ) - m - v + 2 - (p : ℕ)) / 2 + (-1) * (y : ℚ)) := by
     rw [sum_Ico_split _ (Nat.zero_le midD) hmidD_le]
-    have h0 : ∑ y ∈ Finset.Ico midD n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) = 0 :=
-      Finset.sum_eq_zero fun y hy => by
-        simp only [Finset.mem_Ico] at hy
+    have h0 : ∑ y ∈ Ico midD n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) = 0 :=
+      sum_eq_zero fun y hy => by
+        simp only [mem_Ico] at hy
         rw [if_pos (by omega), K_R5 (by omega) (by omega)]
     rw [h0, add_zero]
-    refine Finset.sum_congr rfl fun y hy => ?_
-    simp only [Finset.mem_Ico] at hy
+    refine sum_congr rfl fun y hy => ?_
+    simp only [mem_Ico] at hy
     rw [if_pos (by omega), K_R4 (by omega) (by omega) (by omega)]
     have hp : (y + (v - (2 * n - m - y))) % 2 = p := by omega
-    rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega), Nat.cast_sub (by omega)]
+    rw [hp, cast_sub (by omega), cast_sub (by omega), cast_sub (by omega)]
     push_cast; ring
   rw [hA, hB, hC, hD, sum_Ico_lin _ _ (Nat.zero_le midA), sum_Ico_lin _ _ (Nat.zero_le midD)]
   have hmidA_cast : (midA : ℚ) = (4 * (n : ℚ) + m - v - (p : ℕ)) / 2 + 1 := by
     have hq := nat_div2_cast (4 * n + m - v)
     have hmod : (4 * n + m - v) % 2 = p := by omega
-    rw [hmod, Nat.cast_sub (by omega)] at hq
+    rw [hmod, cast_sub (by omega)] at hq
     dsimp only [midA]
     push_cast at hq ⊢
     linarith
   have hmidD_cast : (midD : ℚ) = (6 * (n : ℚ) - m - v - (p : ℕ)) / 2 + 1 := by
     have hq := nat_div2_cast (6 * n - m - v)
     have hmod : (6 * n - m - v) % 2 = p := by omega
-    rw [hmod, Nat.cast_sub (by omega), Nat.cast_sub (by omega)] at hq
+    rw [hmod, cast_sub (by omega), cast_sub (by omega)] at hq
     dsimp only [midD]
     push_cast at hq ⊢
     linarith
@@ -880,34 +883,34 @@ private lemma H_V6 {n m v : ℕ} (hm : m ≤ n) (h1 : 4 * n + m < v) (h2 : v ≤
   set p := (m + v) % 2
   set midD := (6 * n - m - v) / 2 + 1
   have hmidD_le : midD ≤ n := by omega
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 0 :=
-    Finset.sum_eq_zero fun x hx => by
-      simp only [Finset.mem_Ico] at hx
+  have hA : ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 0 :=
+    sum_eq_zero fun x hx => by
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R5 (by omega) (by omega)]
   have hB : (K n m v : ℚ) = 0 := K_R5 hm (by omega)
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
-    Finset.sum_eq_zero fun x hx => by
-      simp only [Finset.mem_Ico] at hx
+  have hC : ∑ x ∈ Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
+    sum_eq_zero fun x hx => by
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R5 (by omega) (by omega)]
-  have hD : ∑ y ∈ Finset.Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) =
-      ∑ y ∈ Finset.Ico 0 midD, ((6 * (n : ℚ) - m - v + 2 - (p : ℕ)) / 2 + (-1) * (y : ℚ)) := by
+  have hD : ∑ y ∈ Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) =
+      ∑ y ∈ Ico 0 midD, ((6 * (n : ℚ) - m - v + 2 - (p : ℕ)) / 2 + (-1) * (y : ℚ)) := by
     rw [sum_Ico_split _ (Nat.zero_le midD) hmidD_le]
-    have h0 : ∑ y ∈ Finset.Ico midD n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) = 0 :=
-      Finset.sum_eq_zero fun y hy => by
-        simp only [Finset.mem_Ico] at hy
+    have h0 : ∑ y ∈ Ico midD n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) = 0 :=
+      sum_eq_zero fun y hy => by
+        simp only [mem_Ico] at hy
         rw [if_pos (by omega), K_R5 (by omega) (by omega)]
     rw [h0, add_zero]
-    refine Finset.sum_congr rfl fun y hy => ?_
-    simp only [Finset.mem_Ico] at hy
+    refine sum_congr rfl fun y hy => ?_
+    simp only [mem_Ico] at hy
     rw [if_pos (by omega), K_R4 (by omega) (by omega) (by omega)]
     have hp : (y + (v - (2 * n - m - y))) % 2 = p := by omega
-    rw [hp, Nat.cast_sub (by omega), Nat.cast_sub (by omega), Nat.cast_sub (by omega)]
+    rw [hp, cast_sub (by omega), cast_sub (by omega), cast_sub (by omega)]
     push_cast; ring
   rw [hA, hB, hC, hD, sum_Ico_lin _ _ (Nat.zero_le midD)]
   have hmidD_cast : (midD : ℚ) = (6 * (n : ℚ) - m - v - (p : ℕ)) / 2 + 1 := by
     have hq := nat_div2_cast (6 * n - m - v)
     have hmod : (6 * n - m - v) % 2 = p := by omega
-    rw [hmod, Nat.cast_sub (by omega), Nat.cast_sub (by omega)] at hq
+    rw [hmod, cast_sub (by omega), cast_sub (by omega)] at hq
     dsimp only [midD]
     push_cast at hq ⊢
     linarith
@@ -917,18 +920,18 @@ private lemma H_V6 {n m v : ℕ} (hm : m ≤ n) (h1 : 4 * n + m < v) (h2 : v ≤
 
 private lemma H_V7 {n m v : ℕ} (hm : m ≤ n) (h1 : 6 * n - m < v) : (H n m v : ℚ) = 0 := by
   rw [H_split_4 hm]
-  have hA : ∑ x ∈ Finset.Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 0 :=
-    Finset.sum_eq_zero fun x hx => by
-      simp only [Finset.mem_Ico] at hx
+  have hA : ∑ x ∈ Ico 0 m, (if m - x ≤ v then (K n x (v - (m - x)) : ℚ) else 0) = 0 :=
+    sum_eq_zero fun x hx => by
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R5 (by omega) (by omega)]
   have hB : (K n m v : ℚ) = 0 := K_R5 hm (by omega)
-  have hC : ∑ x ∈ Finset.Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
-    Finset.sum_eq_zero fun x hx => by
-      simp only [Finset.mem_Ico] at hx
+  have hC : ∑ x ∈ Ico (m + 1) (n + 1), (if x - m ≤ v then (K n x (v - (x - m)) : ℚ) else 0) = 0 :=
+    sum_eq_zero fun x hx => by
+      simp only [mem_Ico] at hx
       rw [if_pos (by omega), K_R5 (by omega) (by omega)]
-  have hD : ∑ y ∈ Finset.Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) = 0 :=
-    Finset.sum_eq_zero fun y hy => by
-      simp only [Finset.mem_Ico] at hy
+  have hD : ∑ y ∈ Ico 0 n, (if 2 * n - m - y ≤ v then (K n y (v - (2 * n - m - y)) : ℚ) else 0) = 0 :=
+    sum_eq_zero fun y hy => by
+      simp only [mem_Ico] at hy
       rw [if_pos (by omega), K_R5 (by omega) (by omega)]
   rw [hA, hB, hC, hD]
   ring
@@ -947,7 +950,7 @@ private def F26 (m p r k : ℚ) : ℚ :=
       36 * p * r ^ 3 - 42 * p * r ^ 2 + 48 * p * r - 4 * p + 15 * r ^ 4 + 48 * r ^ 3 - 24 * r ^ 2 - 48 * r + 32) * k) / 96
 
 private lemma sum_Ico_P26 (n m p r : ℚ) {a b : ℕ} (h : a ≤ b) :
-    ∑ k ∈ Finset.Ico a b, H2p m (2 * (k : ℚ) + r) p * H6p n m (6 * n - (2 * (k : ℚ) + r)) p =
+    ∑ k ∈ Ico a b, H2p m (2 * (k : ℚ) + r) p * H6p n m (6 * n - (2 * (k : ℚ) + r)) p =
       F26 m p r b - F26 m p r a := by
   exact sum_Ico_telescope h _ (fun k => F26 m p r k) (fun k => by
     unfold H2p H6p F26; push_cast; ring)
@@ -970,7 +973,7 @@ private def F35 (n m p r k : ℚ) : ℚ :=
       330 * p * r ^ 2 - 360 * p * r + 560 * p - 45 * r ^ 4 + 540 * r ^ 2 - 576) * k) / 120
 
 private lemma sum_Ico_P35 (n m p r : ℚ) {a b : ℕ} (h : a ≤ b) :
-    ∑ k ∈ Finset.Ico a b, H3p n m (2 * (k : ℚ) + r) p * H5p n m (6 * n - (2 * (k : ℚ) + r)) p =
+    ∑ k ∈ Ico a b, H3p n m (2 * (k : ℚ) + r) p * H5p n m (6 * n - (2 * (k : ℚ) + r)) p =
       F35 n m p r b - F35 n m p r a := by
   exact sum_Ico_telescope h _ (fun k => F35 n m p r k) (fun k => by
     unfold H3p H5p F35; push_cast; ring)
@@ -995,7 +998,7 @@ private def F44 (n m p r k : ℚ) : ℚ :=
       696 * r - 80) * k) / 192
 
 private lemma sum_Ico_P44 (n m p r : ℚ) {a b : ℕ} (h : a ≤ b) :
-    ∑ k ∈ Finset.Ico a b, H4p n m (2 * (k : ℚ) + r) p * H4p n m (6 * n - (2 * (k : ℚ) + r)) p =
+    ∑ k ∈ Ico a b, H4p n m (2 * (k : ℚ) + r) p * H4p n m (6 * n - (2 * (k : ℚ) + r)) p =
       F44 n m p r b - F44 n m p r a := by
   exact sum_Ico_telescope h _ (fun k => F44 n m p r k) (fun k => by
     unfold H4p F44; push_cast; ring)
@@ -1003,29 +1006,29 @@ private lemma sum_Ico_P44 (n m p r : ℚ) {a b : ℕ} (h : a ≤ b) :
 /-! ### Inner sum S(n, m) = ∑_{v=0}^{6n} H(n, m, v) * H(n, m, 6n - v) -/
 
 private def S (n m : ℕ) : ℚ :=
-  ∑ v ∈ Finset.range (6 * n + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ)
+  ∑ v ∈ range (6 * n + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ)
 
 private lemma S_reflect {n m : ℕ} (hm : m ≤ 2 * n) : S n (2 * n - m) = S n m := by
   unfold S
-  refine Finset.sum_congr rfl fun v _ => ?_
+  refine sum_congr rfl fun v _ => ?_
   rw [H_reflect hm, H_reflect hm]
 
 private lemma sum_Ico_sym_H (n m lo hi : ℕ) (h1 : lo ≤ hi) (h2 : hi ≤ 6 * n + 1) :
-    ∑ v ∈ Finset.Ico (6 * n + 1 - hi) (6 * n + 1 - lo), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
-      ∑ v ∈ Finset.Ico lo hi, (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) := by
-  refine Finset.sum_bij (fun v _ => 6 * n - v) ?_ ?_ ?_ ?_
-  · intro v hv; simp only [Finset.mem_Ico] at hv ⊢; omega
-  · intro v1 hv1 v2 hv2 h; simp only [Finset.mem_Ico] at hv1 hv2; omega
-  · intro v hv; simp only [Finset.mem_Ico] at hv; exact ⟨6 * n - v, by simp; omega, by omega⟩
+    ∑ v ∈ Ico (6 * n + 1 - hi) (6 * n + 1 - lo), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
+      ∑ v ∈ Ico lo hi, (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) := by
+  refine sum_bij (fun v _ => 6 * n - v) ?_ ?_ ?_ ?_
+  · intro v hv; simp only [mem_Ico] at hv ⊢; omega
+  · intro v1 hv1 v2 hv2 h; simp only [mem_Ico] at hv1 hv2; omega
+  · intro v hv; simp only [mem_Ico] at hv; exact ⟨6 * n - v, by simp; omega, by omega⟩
   · intro v hv
-    simp only [Finset.mem_Ico] at hv
+    simp only [mem_Ico] at hv
     rw [show 6 * n - (6 * n - v) = v by omega, mul_comm]
 
 private lemma S_zero {n : ℕ} (hn : 1 ≤ n) :
     S n 0 = 125 * (n : ℚ) ^ 5 / 12 + 983 * (n : ℚ) ^ 4 / 24 + 73 * (n : ℚ) ^ 3 +
       613 * (n : ℚ) ^ 2 / 24 + 97 * (n : ℚ) / 12 + 1 := by
   unfold S
-  rw [← Nat.Ico_zero_eq_range]
+  rw [← Ico_zero_eq_range]
   rw [sum_Ico_split _ (by omega : 0 ≤ 1) (by omega : 1 ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : 1 ≤ 2 * n) (by omega : 2 * n ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : 2 * n ≤ 2 * n + 1) (by omega : 2 * n + 1 ≤ 6 * n + 1)]
@@ -1036,76 +1039,76 @@ private lemma S_zero {n : ℕ} (hn : 1 ≤ n) :
   have hsym1' : 6 * n + 1 - 2 * n = 4 * n + 1 ∧ 6 * n + 1 - 1 = 6 * n := by omega
   rw [hsym1'.1, hsym1'.2] at hsym1
   rw [hsym1]
-  have hpt0 : ∑ v ∈ Finset.Ico 0 1, (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) = 1 := by
-    rw [Finset.sum_Ico_succ_top (le_refl 0), Finset.Ico_self, Finset.sum_empty, zero_add]
+  have hpt0 : ∑ v ∈ Ico 0 1, (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) = 1 := by
+    rw [sum_Ico_succ_top (le_refl 0), Ico_self, sum_empty, zero_add]
     rw [H_zero (Nat.zero_le _), Nat.sub_zero, H_V6 (Nat.zero_le n) (by omega) (by omega)]
     have hmod : (0 + 6 * n) % 2 = 0 := by omega
     rw [hmod]; unfold H6p; push_cast; ring
-  have hpt6 : ∑ v ∈ Finset.Ico (6 * n) (6 * n + 1), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) = 1 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+  have hpt6 : ∑ v ∈ Ico (6 * n) (6 * n + 1), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) = 1 := by
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [Nat.sub_self, H_zero (Nat.zero_le _), H_V6 (Nat.zero_le n) (by omega) (by omega)]
     have hmod : (0 + 6 * n) % 2 = 0 := by omega
     rw [hmod]; unfold H6p; push_cast; ring
-  have hpt2 : ∑ v ∈ Finset.Ico (2 * n) (2 * n + 1), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) =
+  have hpt2 : ∑ v ∈ Ico (2 * n) (2 * n + 1), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) =
       H2p 0 (2 * (n : ℚ)) 0 * H4p n 0 (4 * (n : ℚ)) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V2 (Nat.zero_le n) (by omega) (by omega), H_V4 (Nat.zero_le n) (by omega) (by omega)]
     have hm1 : (0 + 2 * n) % 2 = 0 := by omega
     have hm2 : (0 + (6 * n - 2 * n)) % 2 = 0 := by omega
     have hsub : 6 * n - 2 * n = 4 * n := by omega
     rw [hm1, hm2, hsub]; push_cast; rfl
-  have hpt4 : ∑ v ∈ Finset.Ico (4 * n) (4 * n + 1), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) =
+  have hpt4 : ∑ v ∈ Ico (4 * n) (4 * n + 1), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) =
       H2p 0 (2 * (n : ℚ)) 0 * H4p n 0 (4 * (n : ℚ)) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V4 (Nat.zero_le n) (by omega) (by omega), H_V2 (Nat.zero_le n) (by omega) (by omega)]
     have hm1 : (0 + 4 * n) % 2 = 0 := by omega
     have hm2 : (0 + (6 * n - 4 * n)) % 2 = 0 := by omega
     have hsub : 6 * n - 4 * n = 2 * n := by omega
     rw [hm1, hm2, hsub]; push_cast; exact mul_comm _ _
-  have hI26 : ∑ v ∈ Finset.Ico 1 (2 * n), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) =
+  have hI26 : ∑ v ∈ Ico 1 (2 * n), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) =
       (F26 0 0 0 n - F26 0 0 0 1) + (F26 0 1 1 n - F26 0 1 1 0) := by
     rw [sum_Ico_even_odd _ (by omega)]
     have hb1 : (1 + 1) / 2 = 1 ∧ (2 * n + 1) / 2 = n ∧ 1 / 2 = 0 ∧ (2 * n) / 2 = n := by omega
     rw [hb1.1, hb1.2.1, hb1.2.2.1, hb1.2.2.2]
     congr 1
-    · trans ∑ k ∈ Finset.Ico 1 n, H2p 0 (2 * (k : ℚ) + 0) 0 * H6p n 0 (6 * n - (2 * (k : ℚ) + 0)) 0
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+    · trans ∑ k ∈ Ico 1 n, H2p 0 (2 * (k : ℚ) + 0) 0 * H6p n 0 (6 * n - (2 * (k : ℚ) + 0)) 0
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V2 (Nat.zero_le n) (by omega) (by omega), H_V6 (Nat.zero_le n) (by omega) (by omega)]
         have hp1 : (0 + 2 * k) % 2 = 0 := by omega
         have hp2 : (0 + (6 * n - 2 * k)) % 2 = 0 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
       · rw [sum_Ico_P26 n 0 0 0 (by omega : 1 ≤ n)]; push_cast; rfl
-    · trans ∑ k ∈ Finset.Ico 0 n, H2p 0 (2 * (k : ℚ) + 1) 1 * H6p n 0 (6 * n - (2 * (k : ℚ) + 1)) 1
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+    · trans ∑ k ∈ Ico 0 n, H2p 0 (2 * (k : ℚ) + 1) 1 * H6p n 0 (6 * n - (2 * (k : ℚ) + 1)) 1
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V2 (Nat.zero_le n) (by omega) (by omega), H_V6 (Nat.zero_le n) (by omega) (by omega)]
         have hp1 : (0 + (2 * k + 1)) % 2 = 1 := by omega
         have hp2 : (0 + (6 * n - (2 * k + 1))) % 2 = 1 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
       · rw [sum_Ico_P26 n 0 1 1 (Nat.zero_le n)]; push_cast; rfl
-  have hI44 : ∑ v ∈ Finset.Ico (2 * n + 1) (4 * n), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) =
+  have hI44 : ∑ v ∈ Ico (2 * n + 1) (4 * n), (H n 0 v : ℚ) * (H n 0 (6 * n - v) : ℚ) =
       (F44 n 0 0 0 (2 * n) - F44 n 0 0 0 (n + 1)) + (F44 n 0 1 1 (2 * n) - F44 n 0 1 1 n) := by
     rw [sum_Ico_even_odd _ (by omega)]
     have hb : (2 * n + 1 + 1) / 2 = n + 1 ∧ (4 * n + 1) / 2 = 2 * n ∧
         (2 * n + 1) / 2 = n ∧ (4 * n) / 2 = 2 * n := by omega
     rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
     congr 1
-    · trans ∑ k ∈ Finset.Ico (n + 1) (2 * n), H4p n 0 (2 * (k : ℚ) + 0) 0 * H4p n 0 (6 * n - (2 * (k : ℚ) + 0)) 0
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+    · trans ∑ k ∈ Ico (n + 1) (2 * n), H4p n 0 (2 * (k : ℚ) + 0) 0 * H4p n 0 (6 * n - (2 * (k : ℚ) + 0)) 0
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V4 (Nat.zero_le n) (by omega) (by omega), H_V4 (Nat.zero_le n) (by omega) (by omega)]
         have hp1 : (0 + 2 * k) % 2 = 0 := by omega
         have hp2 : (0 + (6 * n - 2 * k)) % 2 = 0 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
       · rw [sum_Ico_P44 n 0 0 0 (by omega : n + 1 ≤ 2 * n)]; push_cast; rfl
-    · trans ∑ k ∈ Finset.Ico n (2 * n), H4p n 0 (2 * (k : ℚ) + 1) 1 * H4p n 0 (6 * n - (2 * (k : ℚ) + 1)) 1
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+    · trans ∑ k ∈ Ico n (2 * n), H4p n 0 (2 * (k : ℚ) + 1) 1 * H4p n 0 (6 * n - (2 * (k : ℚ) + 1)) 1
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V4 (Nat.zero_le n) (by omega) (by omega), H_V4 (Nat.zero_le n) (by omega) (by omega)]
         have hp1 : (0 + (2 * k + 1)) % 2 = 1 := by omega
         have hp2 : (0 + (6 * n - (2 * k + 1))) % 2 = 1 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
       · rw [sum_Ico_P44 n 0 1 1 (by omega : n ≤ 2 * n)]; push_cast; rfl
   rw [hpt0, hpt6, hpt2, hpt4, hI26, hI44]
   unfold H2p H4p F26 F44
@@ -1115,43 +1118,43 @@ private lemma S_diag {n : ℕ} (hn : 1 ≤ n) :
     S n n = 16 * (n : ℚ) ^ 5 / 5 + 21 * (n : ℚ) ^ 4 + 50 * (n : ℚ) ^ 3 +
       89 * (n : ℚ) ^ 2 - 116 * (n : ℚ) / 5 + 8 := by
   unfold S
-  rw [← Nat.Ico_zero_eq_range]
+  rw [← Ico_zero_eq_range]
   rw [sum_Ico_split _ (by omega : 0 ≤ n) (by omega : n ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : n ≤ n + 1) (by omega : n + 1 ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : n + 1 ≤ 3 * n) (by omega : 3 * n ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : 3 * n ≤ 3 * n + 1) (by omega : 3 * n + 1 ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : 3 * n + 1 ≤ 5 * n) (by omega : 5 * n ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : 5 * n ≤ 5 * n + 1) (by omega : 5 * n + 1 ≤ 6 * n + 1)]
-  have hlo0 : ∑ v ∈ Finset.Ico 0 n, (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) = 0 :=
-    Finset.sum_eq_zero fun v hv => by
-      simp only [Finset.mem_Ico] at hv
+  have hlo0 : ∑ v ∈ Ico 0 n, (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) = 0 :=
+    sum_eq_zero fun v hv => by
+      simp only [mem_Ico] at hv
       rw [H_V7 (v := 6 * n - v) (le_refl n) (by omega), mul_zero]
-  have hhi0 : ∑ v ∈ Finset.Ico (5 * n + 1) (6 * n + 1), (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) = 0 :=
-    Finset.sum_eq_zero fun v hv => by
-      simp only [Finset.mem_Ico] at hv
+  have hhi0 : ∑ v ∈ Ico (5 * n + 1) (6 * n + 1), (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) = 0 :=
+    sum_eq_zero fun v hv => by
+      simp only [mem_Ico] at hv
       rw [H_V7 (v := v) (le_refl n) (by omega), zero_mul]
   have hsym := sum_Ico_sym_H n n (n + 1) (3 * n) (by omega) (by omega)
   have hsym' : 6 * n + 1 - 3 * n = 3 * n + 1 ∧ 6 * n + 1 - (n + 1) = 5 * n := by omega
   rw [hsym'.1, hsym'.2] at hsym
   rw [hlo0, hhi0, hsym]
-  have hpt1 : ∑ v ∈ Finset.Ico n (n + 1), (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) =
+  have hpt1 : ∑ v ∈ Ico n (n + 1), (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) =
       H1p n * H5p n n (5 * (n : ℚ)) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V1 (le_refl n) hn (le_refl n), H_V5 (le_refl n) (by omega) (by omega)]
     have hm : (n + (6 * n - n)) % 2 = 0 := by omega
     have hsub : 6 * n - n = 5 * n := by omega
     rw [hm, hsub]; push_cast; rfl
-  have hpt5 : ∑ v ∈ Finset.Ico (5 * n) (5 * n + 1), (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) =
+  have hpt5 : ∑ v ∈ Ico (5 * n) (5 * n + 1), (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) =
       H1p n * H5p n n (5 * (n : ℚ)) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V5 (v := 5 * n) (le_refl n) (by omega) (by omega),
         H_V1 (v := 6 * n - 5 * n) (le_refl n) (by omega) (by omega)]
     have hm : (n + 5 * n) % 2 = 0 := by omega
     have hsub : 6 * n - 5 * n = n := by omega
     rw [hm, hsub]; push_cast; exact mul_comm _ _
-  have hpt3 : ∑ v ∈ Finset.Ico (3 * n) (3 * n + 1), (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) =
+  have hpt3 : ∑ v ∈ Ico (3 * n) (3 * n + 1), (H n n v : ℚ) * (H n n (6 * n - v) : ℚ) =
       H3p n n (3 * (n : ℚ)) 0 * H3p n n (3 * (n : ℚ)) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V3 (v := 3 * n) (le_refl n) (by omega) (by omega),
         H_V3 (v := 6 * n - 3 * n) (le_refl n) (by omega) (by omega)]
     have hm1 : (n + 3 * n) % 2 = 0 := by omega
@@ -1160,7 +1163,7 @@ private lemma S_diag {n : ℕ} (hn : 1 ≤ n) :
     rw [hm1, hm2, hsub]; push_cast; rfl
   rw [hpt1, hpt5, hpt3]
   rcases Nat.even_or_odd' n with ⟨q, rfl | rfl⟩
-  · have hI35 : ∑ v ∈ Finset.Ico (2 * q + 1) (3 * (2 * q)), (H (2 * q) (2 * q) v : ℚ) *
+  · have hI35 : ∑ v ∈ Ico (2 * q + 1) (3 * (2 * q)), (H (2 * q) (2 * q) v : ℚ) *
         (H (2 * q) (2 * q) (6 * (2 * q) - v) : ℚ) =
         (F35 (2 * q) (2 * q) 0 0 (3 * q) - F35 (2 * q) (2 * q) 0 0 (q + 1)) +
         (F35 (2 * q) (2 * q) 1 1 (3 * q) - F35 (2 * q) (2 * q) 1 1 q) := by
@@ -1169,28 +1172,28 @@ private lemma S_diag {n : ℕ} (hn : 1 ≤ n) :
           (2 * q + 1) / 2 = q ∧ (3 * (2 * q)) / 2 = 3 * q := by omega
       rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
       congr 1
-      · trans ∑ k ∈ Finset.Ico (q + 1) (3 * q),
+      · trans ∑ k ∈ Ico (q + 1) (3 * q),
             H3p (2 * q) (2 * q) (2 * (k : ℚ) + 0) 0 * H5p (2 * q) (2 * q) (6 * (2 * q) - (2 * (k : ℚ) + 0)) 0
-        · refine Finset.sum_congr rfl fun k hk => ?_
-          simp only [Finset.mem_Ico] at hk
+        · refine sum_congr rfl fun k hk => ?_
+          simp only [mem_Ico] at hk
           rw [H_V3 (v := 2 * k) (le_refl _) (by omega) (by omega),
               H_V5 (v := 6 * (2 * q) - 2 * k) (le_refl _) (by omega) (by omega)]
           have hp1 : (2 * q + 2 * k) % 2 = 0 := by omega
           have hp2 : (2 * q + (6 * (2 * q) - 2 * k)) % 2 = 0 := by omega
-          rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
+          rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
         · rw [sum_Ico_P35 (2 * q) (2 * q) 0 0 (by omega : q + 1 ≤ 3 * q)]; push_cast; rfl
-      · trans ∑ k ∈ Finset.Ico q (3 * q),
+      · trans ∑ k ∈ Ico q (3 * q),
             H3p (2 * q) (2 * q) (2 * (k : ℚ) + 1) 1 * H5p (2 * q) (2 * q) (6 * (2 * q) - (2 * (k : ℚ) + 1)) 1
-        · refine Finset.sum_congr rfl fun k hk => ?_
-          simp only [Finset.mem_Ico] at hk
+        · refine sum_congr rfl fun k hk => ?_
+          simp only [mem_Ico] at hk
           rw [H_V3 (v := 2 * k + 1) (le_refl _) (by omega) (by omega),
               H_V5 (v := 6 * (2 * q) - (2 * k + 1)) (le_refl _) (by omega) (by omega)]
           have hp1 : (2 * q + (2 * k + 1)) % 2 = 1 := by omega
           have hp2 : (2 * q + (6 * (2 * q) - (2 * k + 1))) % 2 = 1 := by omega
-          rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
+          rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
         · rw [sum_Ico_P35 (2 * q) (2 * q) 1 1 (by omega : q ≤ 3 * q)]; push_cast; rfl
     rw [hI35]; unfold H1p H3p H5p F35; push_cast; ring
-  · have hI35 : ∑ v ∈ Finset.Ico (2 * q + 1 + 1) (3 * (2 * q + 1)), (H (2 * q + 1) (2 * q + 1) v : ℚ) *
+  · have hI35 : ∑ v ∈ Ico (2 * q + 1 + 1) (3 * (2 * q + 1)), (H (2 * q + 1) (2 * q + 1) v : ℚ) *
         (H (2 * q + 1) (2 * q + 1) (6 * (2 * q + 1) - v) : ℚ) =
         (F35 (2 * q + 1) (2 * q + 1) 1 0 (3 * q + 2) - F35 (2 * q + 1) (2 * q + 1) 1 0 (q + 1)) +
         (F35 (2 * q + 1) (2 * q + 1) 0 1 (3 * q + 1) - F35 (2 * q + 1) (2 * q + 1) 0 1 (q + 1)) := by
@@ -1199,25 +1202,25 @@ private lemma S_diag {n : ℕ} (hn : 1 ≤ n) :
           (2 * q + 1 + 1) / 2 = q + 1 ∧ (3 * (2 * q + 1)) / 2 = 3 * q + 1 := by omega
       rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
       congr 1
-      · trans ∑ k ∈ Finset.Ico (q + 1) (3 * q + 2),
+      · trans ∑ k ∈ Ico (q + 1) (3 * q + 2),
             H3p (2 * q + 1) (2 * q + 1) (2 * (k : ℚ) + 0) 1 * H5p (2 * q + 1) (2 * q + 1) (6 * (2 * q + 1) - (2 * (k : ℚ) + 0)) 1
-        · refine Finset.sum_congr rfl fun k hk => ?_
-          simp only [Finset.mem_Ico] at hk
+        · refine sum_congr rfl fun k hk => ?_
+          simp only [mem_Ico] at hk
           rw [H_V3 (v := 2 * k) (le_refl _) (by omega) (by omega),
               H_V5 (v := 6 * (2 * q + 1) - 2 * k) (le_refl _) (by omega) (by omega)]
           have hp1 : (2 * q + 1 + 2 * k) % 2 = 1 := by omega
           have hp2 : (2 * q + 1 + (6 * (2 * q + 1) - 2 * k)) % 2 = 1 := by omega
-          rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
+          rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
         · rw [sum_Ico_P35 (2 * q + 1) (2 * q + 1) 1 0 (by omega : q + 1 ≤ 3 * q + 2)]; push_cast; rfl
-      · trans ∑ k ∈ Finset.Ico (q + 1) (3 * q + 1),
+      · trans ∑ k ∈ Ico (q + 1) (3 * q + 1),
             H3p (2 * q + 1) (2 * q + 1) (2 * (k : ℚ) + 1) 0 * H5p (2 * q + 1) (2 * q + 1) (6 * (2 * q + 1) - (2 * (k : ℚ) + 1)) 0
-        · refine Finset.sum_congr rfl fun k hk => ?_
-          simp only [Finset.mem_Ico] at hk
+        · refine sum_congr rfl fun k hk => ?_
+          simp only [mem_Ico] at hk
           rw [H_V3 (v := 2 * k + 1) (le_refl _) (by omega) (by omega),
               H_V5 (v := 6 * (2 * q + 1) - (2 * k + 1)) (le_refl _) (by omega) (by omega)]
           have hp1 : (2 * q + 1 + (2 * k + 1)) % 2 = 0 := by omega
           have hp2 : (2 * q + 1 + (6 * (2 * q + 1) - (2 * k + 1))) % 2 = 0 := by omega
-          rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
+          rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
         · rw [sum_Ico_P35 (2 * q + 1) (2 * q + 1) 0 1 (by omega : q + 1 ≤ 3 * q + 1)]; push_cast; rfl
     rw [hI35]; unfold H1p H3p H5p F35; push_cast; ring
 
@@ -1226,11 +1229,11 @@ private lemma S_interior_split {n m : ℕ} (h1 : 1 ≤ m) (h2 : m < n) :
       2 * (H1p m * H6p n m (6 * (n : ℚ) - m) 0 +
            H2p m (2 * (n : ℚ) - m) 0 * H5p n m (4 * (n : ℚ) + m) 0 +
            H3p n m (2 * (n : ℚ) + m) 0 * H4p n m (4 * (n : ℚ) - m) 0 +
-           (∑ v ∈ Finset.Ico (m + 1) (2 * n - m), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ)) +
-           (∑ v ∈ Finset.Ico (2 * n - m + 1) (2 * n + m), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ))) +
-      ∑ v ∈ Finset.Ico (2 * n + m + 1) (4 * n - m), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) := by
+           (∑ v ∈ Ico (m + 1) (2 * n - m), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ)) +
+           (∑ v ∈ Ico (2 * n - m + 1) (2 * n + m), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ))) +
+      ∑ v ∈ Ico (2 * n + m + 1) (4 * n - m), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) := by
   unfold S
-  rw [← Nat.Ico_zero_eq_range]
+  rw [← Ico_zero_eq_range]
   rw [sum_Ico_split _ (by omega : 0 ≤ m) (by omega : m ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : m ≤ m + 1) (by omega : m + 1 ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : m + 1 ≤ 2 * n - m) (by omega : 2 * n - m ≤ 6 * n + 1)]
@@ -1243,68 +1246,68 @@ private lemma S_interior_split {n m : ℕ} (h1 : 1 ≤ m) (h2 : m < n) :
   rw [sum_Ico_split _ (by omega : 4 * n + m ≤ 4 * n + m + 1) (by omega : 4 * n + m + 1 ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : 4 * n + m + 1 ≤ 6 * n - m) (by omega : 6 * n - m ≤ 6 * n + 1)]
   rw [sum_Ico_split _ (by omega : 6 * n - m ≤ 6 * n - m + 1) (by omega : 6 * n - m + 1 ≤ 6 * n + 1)]
-  have hlo0 : ∑ v ∈ Finset.Ico 0 m, (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) = 0 :=
-    Finset.sum_eq_zero fun v hv => by
-      simp only [Finset.mem_Ico] at hv; rw [H_V7 (v := 6 * n - v) (by omega) (by omega), mul_zero]
-  have hhi0 : ∑ v ∈ Finset.Ico (6 * n - m + 1) (6 * n + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) = 0 :=
-    Finset.sum_eq_zero fun v hv => by
-      simp only [Finset.mem_Ico] at hv; rw [H_V7 (v := v) (by omega) (by omega), zero_mul]
+  have hlo0 : ∑ v ∈ Ico 0 m, (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) = 0 :=
+    sum_eq_zero fun v hv => by
+      simp only [mem_Ico] at hv; rw [H_V7 (v := 6 * n - v) (by omega) (by omega), mul_zero]
+  have hhi0 : ∑ v ∈ Ico (6 * n - m + 1) (6 * n + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) = 0 :=
+    sum_eq_zero fun v hv => by
+      simp only [mem_Ico] at hv; rw [H_V7 (v := v) (by omega) (by omega), zero_mul]
   have hs1 := sum_Ico_sym_H n m (m + 1) (2 * n - m) (by omega) (by omega)
   have hs1' : 6 * n + 1 - (2 * n - m) = 4 * n + m + 1 ∧ 6 * n + 1 - (m + 1) = 6 * n - m := by omega
   rw [hs1'.1, hs1'.2] at hs1
   have hs2 := sum_Ico_sym_H n m (2 * n - m + 1) (2 * n + m) (by omega) (by omega)
   have hs2' : 6 * n + 1 - (2 * n + m) = 4 * n - m + 1 ∧ 6 * n + 1 - (2 * n - m + 1) = 4 * n + m := by omega
   rw [hs2'.1, hs2'.2] at hs2
-  have hb1 : ∑ v ∈ Finset.Ico m (m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
+  have hb1 : ∑ v ∈ Ico m (m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
       H1p m * H6p n m (6 * (n : ℚ) - m) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V1 (v := m) (by omega) h1 (le_refl m), H_V6 (v := 6 * n - m) (by omega) (by omega) (by omega)]
     have hm : (m + (6 * n - m)) % 2 = 0 := by omega
-    rw [hm, Nat.cast_sub (by omega)]; push_cast; rfl
-  have hb1' : ∑ v ∈ Finset.Ico (6 * n - m) (6 * n - m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
+    rw [hm, cast_sub (by omega)]; push_cast; rfl
+  have hb1' : ∑ v ∈ Ico (6 * n - m) (6 * n - m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
       H1p m * H6p n m (6 * (n : ℚ) - m) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V6 (v := 6 * n - m) (by omega) (by omega) (by omega),
         H_V1 (v := 6 * n - (6 * n - m)) (by omega) (by omega) (by omega)]
     have hm : (m + (6 * n - m)) % 2 = 0 := by omega
     have hsub : 6 * n - (6 * n - m) = m := by omega
-    rw [hm, hsub, Nat.cast_sub (by omega)]; push_cast; exact mul_comm _ _
-  have hb2 : ∑ v ∈ Finset.Ico (2 * n - m) (2 * n - m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
+    rw [hm, hsub, cast_sub (by omega)]; push_cast; exact mul_comm _ _
+  have hb2 : ∑ v ∈ Ico (2 * n - m) (2 * n - m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
       H2p m (2 * (n : ℚ) - m) 0 * H5p n m (4 * (n : ℚ) + m) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V2 (v := 2 * n - m) (by omega) (by omega) (by omega),
         H_V5 (v := 6 * n - (2 * n - m)) (by omega) (by omega) (by omega)]
     have hm1 : (m + (2 * n - m)) % 2 = 0 := by omega
     have hm2 : (m + (6 * n - (2 * n - m))) % 2 = 0 := by omega
     have hsub : 6 * n - (2 * n - m) = 4 * n + m := by omega
-    rw [hm1, hm2, hsub, Nat.cast_sub (by omega)]; push_cast; rfl
-  have hb2' : ∑ v ∈ Finset.Ico (4 * n + m) (4 * n + m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
+    rw [hm1, hm2, hsub, cast_sub (by omega)]; push_cast; rfl
+  have hb2' : ∑ v ∈ Ico (4 * n + m) (4 * n + m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
       H2p m (2 * (n : ℚ) - m) 0 * H5p n m (4 * (n : ℚ) + m) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V5 (v := 4 * n + m) (by omega) (by omega) (by omega),
         H_V2 (v := 6 * n - (4 * n + m)) (by omega) (by omega) (by omega)]
     have hm1 : (m + (4 * n + m)) % 2 = 0 := by omega
     have hm2 : (m + (6 * n - (4 * n + m))) % 2 = 0 := by omega
     have hsub : 6 * n - (4 * n + m) = 2 * n - m := by omega
-    rw [hm1, hm2, hsub, Nat.cast_sub (by omega)]; push_cast; exact mul_comm _ _
-  have hb3 : ∑ v ∈ Finset.Ico (2 * n + m) (2 * n + m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
+    rw [hm1, hm2, hsub, cast_sub (by omega)]; push_cast; exact mul_comm _ _
+  have hb3 : ∑ v ∈ Ico (2 * n + m) (2 * n + m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
       H3p n m (2 * (n : ℚ) + m) 0 * H4p n m (4 * (n : ℚ) - m) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V3 (v := 2 * n + m) (by omega) (by omega) (by omega),
         H_V4 (v := 6 * n - (2 * n + m)) (by omega) (by omega) (by omega)]
     have hm1 : (m + (2 * n + m)) % 2 = 0 := by omega
     have hm2 : (m + (6 * n - (2 * n + m))) % 2 = 0 := by omega
     have hsub : 6 * n - (2 * n + m) = 4 * n - m := by omega
-    rw [hm1, hm2, hsub, Nat.cast_sub (by omega)]; push_cast; rfl
-  have hb3' : ∑ v ∈ Finset.Ico (4 * n - m) (4 * n - m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
+    rw [hm1, hm2, hsub, cast_sub (by omega)]; push_cast; rfl
+  have hb3' : ∑ v ∈ Ico (4 * n - m) (4 * n - m + 1), (H n m v : ℚ) * (H n m (6 * n - v) : ℚ) =
       H3p n m (2 * (n : ℚ) + m) 0 * H4p n m (4 * (n : ℚ) - m) 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl _), Finset.Ico_self, Finset.sum_empty, zero_add]
+    rw [sum_Ico_succ_top (le_refl _), Ico_self, sum_empty, zero_add]
     rw [H_V4 (v := 4 * n - m) (by omega) (by omega) (by omega),
         H_V3 (v := 6 * n - (4 * n - m)) (by omega) (by omega) (by omega)]
     have hm1 : (m + (4 * n - m)) % 2 = 0 := by omega
     have hm2 : (m + (6 * n - (4 * n - m))) % 2 = 0 := by omega
     have hsub : 6 * n - (4 * n - m) = 2 * n + m := by omega
-    rw [hm1, hm2, hsub, Nat.cast_sub (by omega)]; push_cast; exact mul_comm _ _
+    rw [hm1, hm2, hsub, cast_sub (by omega)]; push_cast; exact mul_comm _ _
   rw [hlo0, hhi0, hs1, hs2, hb1, hb1', hb2, hb2', hb3, hb3']
   ring
 
@@ -1323,7 +1326,7 @@ private def SoddPoly (n a : ℚ) : ℚ :=
 private lemma S_even_eq {n a : ℕ} (ha1 : 1 ≤ a) (ha2 : 2 * a < n) :
     S n (2 * a) = SevenPoly n a := by
   rw [S_interior_split (by omega) ha2]
-  have hI26 : ∑ v ∈ Finset.Ico (2 * a + 1) (2 * n - 2 * a), (H n (2 * a) v : ℚ) * (H n (2 * a) (6 * n - v) : ℚ) =
+  have hI26 : ∑ v ∈ Ico (2 * a + 1) (2 * n - 2 * a), (H n (2 * a) v : ℚ) * (H n (2 * a) (6 * n - v) : ℚ) =
       (F26 (2 * a) 0 0 (n - a) - F26 (2 * a) 0 0 (a + 1)) +
       (F26 (2 * a) 1 1 (n - a) - F26 (2 * a) 1 1 a) := by
     rw [sum_Ico_even_odd _ (by omega)]
@@ -1331,27 +1334,27 @@ private lemma S_even_eq {n a : ℕ} (ha1 : 1 ≤ a) (ha2 : 2 * a < n) :
         (2 * a + 1) / 2 = a ∧ (2 * n - 2 * a) / 2 = n - a := by omega
     rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
     congr 1
-    · trans ∑ k ∈ Finset.Ico (a + 1) (n - a),
+    · trans ∑ k ∈ Ico (a + 1) (n - a),
           H2p (2 * a) (2 * (k : ℚ) + 0) 0 * H6p n (2 * a) (6 * n - (2 * (k : ℚ) + 0)) 0
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V2 (v := 2 * k) (by omega) (by omega) (by omega),
             H_V6 (v := 6 * n - 2 * k) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 2 * k) % 2 = 0 := by omega
         have hp2 : (2 * a + (6 * n - 2 * k)) % 2 = 0 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
-      · rw [sum_Ico_P26 n (2 * a) 0 0 (by omega : a + 1 ≤ n - a), Nat.cast_sub (by omega)]; push_cast; rfl
-    · trans ∑ k ∈ Finset.Ico a (n - a),
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
+      · rw [sum_Ico_P26 n (2 * a) 0 0 (by omega : a + 1 ≤ n - a), cast_sub (by omega)]; push_cast; rfl
+    · trans ∑ k ∈ Ico a (n - a),
           H2p (2 * a) (2 * (k : ℚ) + 1) 1 * H6p n (2 * a) (6 * n - (2 * (k : ℚ) + 1)) 1
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V2 (v := 2 * k + 1) (by omega) (by omega) (by omega),
             H_V6 (v := 6 * n - (2 * k + 1)) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + (2 * k + 1)) % 2 = 1 := by omega
         have hp2 : (2 * a + (6 * n - (2 * k + 1))) % 2 = 1 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
-      · rw [sum_Ico_P26 n (2 * a) 1 1 (by omega : a ≤ n - a), Nat.cast_sub (by omega)]
-  have hI35 : ∑ v ∈ Finset.Ico (2 * n - 2 * a + 1) (2 * n + 2 * a), (H n (2 * a) v : ℚ) * (H n (2 * a) (6 * n - v) : ℚ) =
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
+      · rw [sum_Ico_P26 n (2 * a) 1 1 (by omega : a ≤ n - a), cast_sub (by omega)]
+  have hI35 : ∑ v ∈ Ico (2 * n - 2 * a + 1) (2 * n + 2 * a), (H n (2 * a) v : ℚ) * (H n (2 * a) (6 * n - v) : ℚ) =
       (F35 n (2 * a) 0 0 (n + a) - F35 n (2 * a) 0 0 (n - a + 1)) +
       (F35 n (2 * a) 1 1 (n + a) - F35 n (2 * a) 1 1 (n - a)) := by
     rw [sum_Ico_even_odd _ (by omega)]
@@ -1359,28 +1362,28 @@ private lemma S_even_eq {n a : ℕ} (ha1 : 1 ≤ a) (ha2 : 2 * a < n) :
         (2 * n - 2 * a + 1) / 2 = n - a ∧ (2 * n + 2 * a) / 2 = n + a := by omega
     rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
     congr 1
-    · trans ∑ k ∈ Finset.Ico (n - a + 1) (n + a),
+    · trans ∑ k ∈ Ico (n - a + 1) (n + a),
           H3p n (2 * a) (2 * (k : ℚ) + 0) 0 * H5p n (2 * a) (6 * n - (2 * (k : ℚ) + 0)) 0
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V3 (v := 2 * k) (by omega) (by omega) (by omega),
             H_V5 (v := 6 * n - 2 * k) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 2 * k) % 2 = 0 := by omega
         have hp2 : (2 * a + (6 * n - 2 * k)) % 2 = 0 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
       · rw [sum_Ico_P35 n (2 * a) 0 0 (by omega : n - a + 1 ≤ n + a)]
-        push_cast [Nat.cast_sub (by omega : a ≤ n)]; rfl
-    · trans ∑ k ∈ Finset.Ico (n - a) (n + a),
+        push_cast [cast_sub (by omega : a ≤ n)]; rfl
+    · trans ∑ k ∈ Ico (n - a) (n + a),
           H3p n (2 * a) (2 * (k : ℚ) + 1) 1 * H5p n (2 * a) (6 * n - (2 * (k : ℚ) + 1)) 1
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V3 (v := 2 * k + 1) (by omega) (by omega) (by omega),
             H_V5 (v := 6 * n - (2 * k + 1)) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + (2 * k + 1)) % 2 = 1 := by omega
         have hp2 : (2 * a + (6 * n - (2 * k + 1))) % 2 = 1 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
-      · rw [sum_Ico_P35 n (2 * a) 1 1 (by omega : n - a ≤ n + a), Nat.cast_sub (by omega)]; push_cast; rfl
-  have hI44 : ∑ v ∈ Finset.Ico (2 * n + 2 * a + 1) (4 * n - 2 * a), (H n (2 * a) v : ℚ) * (H n (2 * a) (6 * n - v) : ℚ) =
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
+      · rw [sum_Ico_P35 n (2 * a) 1 1 (by omega : n - a ≤ n + a), cast_sub (by omega)]; push_cast; rfl
+  have hI44 : ∑ v ∈ Ico (2 * n + 2 * a + 1) (4 * n - 2 * a), (H n (2 * a) v : ℚ) * (H n (2 * a) (6 * n - v) : ℚ) =
       (F44 n (2 * a) 0 0 (2 * n - a) - F44 n (2 * a) 0 0 (n + a + 1)) +
       (F44 n (2 * a) 1 1 (2 * n - a) - F44 n (2 * a) 1 1 (n + a)) := by
     rw [sum_Ico_even_odd _ (by omega)]
@@ -1388,26 +1391,26 @@ private lemma S_even_eq {n a : ℕ} (ha1 : 1 ≤ a) (ha2 : 2 * a < n) :
         (2 * n + 2 * a + 1) / 2 = n + a ∧ (4 * n - 2 * a) / 2 = 2 * n - a := by omega
     rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
     congr 1
-    · trans ∑ k ∈ Finset.Ico (n + a + 1) (2 * n - a),
+    · trans ∑ k ∈ Ico (n + a + 1) (2 * n - a),
           H4p n (2 * a) (2 * (k : ℚ) + 0) 0 * H4p n (2 * a) (6 * n - (2 * (k : ℚ) + 0)) 0
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V4 (v := 2 * k) (by omega) (by omega) (by omega),
             H_V4 (v := 6 * n - 2 * k) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 2 * k) % 2 = 0 := by omega
         have hp2 : (2 * a + (6 * n - 2 * k)) % 2 = 0 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
-      · rw [sum_Ico_P44 n (2 * a) 0 0 (by omega : n + a + 1 ≤ 2 * n - a), Nat.cast_sub (by omega)]; push_cast; rfl
-    · trans ∑ k ∈ Finset.Ico (n + a) (2 * n - a),
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
+      · rw [sum_Ico_P44 n (2 * a) 0 0 (by omega : n + a + 1 ≤ 2 * n - a), cast_sub (by omega)]; push_cast; rfl
+    · trans ∑ k ∈ Ico (n + a) (2 * n - a),
           H4p n (2 * a) (2 * (k : ℚ) + 1) 1 * H4p n (2 * a) (6 * n - (2 * (k : ℚ) + 1)) 1
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V4 (v := 2 * k + 1) (by omega) (by omega) (by omega),
             H_V4 (v := 6 * n - (2 * k + 1)) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + (2 * k + 1)) % 2 = 1 := by omega
         have hp2 : (2 * a + (6 * n - (2 * k + 1))) % 2 = 1 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
-      · rw [sum_Ico_P44 n (2 * a) 1 1 (by omega : n + a ≤ 2 * n - a), Nat.cast_sub (by omega)]; push_cast; rfl
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
+      · rw [sum_Ico_P44 n (2 * a) 1 1 (by omega : n + a ≤ 2 * n - a), cast_sub (by omega)]; push_cast; rfl
   rw [hI26, hI35, hI44]
   unfold H1p H2p H3p H4p H5p H6p F26 F35 F44 SevenPoly
   push_cast
@@ -1416,7 +1419,7 @@ private lemma S_even_eq {n a : ℕ} (ha1 : 1 ≤ a) (ha2 : 2 * a < n) :
 private lemma S_odd_eq {n a : ℕ} (ha2 : 2 * a + 1 < n) :
     S n (2 * a + 1) = SoddPoly n a := by
   rw [S_interior_split (by omega) ha2]
-  have hI26 : ∑ v ∈ Finset.Ico (2 * a + 1 + 1) (2 * n - (2 * a + 1)),
+  have hI26 : ∑ v ∈ Ico (2 * a + 1 + 1) (2 * n - (2 * a + 1)),
         (H n (2 * a + 1) v : ℚ) * (H n (2 * a + 1) (6 * n - v) : ℚ) =
       (F26 (2 * a + 1) 1 0 (n - a) - F26 (2 * a + 1) 1 0 (a + 1)) +
       (F26 (2 * a + 1) 0 1 (n - a - 1) - F26 (2 * a + 1) 0 1 (a + 1)) := by
@@ -1425,28 +1428,28 @@ private lemma S_odd_eq {n a : ℕ} (ha2 : 2 * a + 1 < n) :
         (2 * a + 1 + 1) / 2 = a + 1 ∧ (2 * n - (2 * a + 1)) / 2 = n - a - 1 := by omega
     rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
     congr 1
-    · trans ∑ k ∈ Finset.Ico (a + 1) (n - a),
+    · trans ∑ k ∈ Ico (a + 1) (n - a),
           H2p (2 * a + 1) (2 * (k : ℚ) + 0) 1 * H6p n (2 * a + 1) (6 * n - (2 * (k : ℚ) + 0)) 1
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V2 (v := 2 * k) (by omega) (by omega) (by omega),
             H_V6 (v := 6 * n - 2 * k) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 1 + 2 * k) % 2 = 1 := by omega
         have hp2 : (2 * a + 1 + (6 * n - 2 * k)) % 2 = 1 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
-      · rw [sum_Ico_P26 n (2 * a + 1) 1 0 (by omega : a + 1 ≤ n - a), Nat.cast_sub (by omega)]; push_cast; rfl
-    · trans ∑ k ∈ Finset.Ico (a + 1) (n - a - 1),
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
+      · rw [sum_Ico_P26 n (2 * a + 1) 1 0 (by omega : a + 1 ≤ n - a), cast_sub (by omega)]; push_cast; rfl
+    · trans ∑ k ∈ Ico (a + 1) (n - a - 1),
           H2p (2 * a + 1) (2 * (k : ℚ) + 1) 0 * H6p n (2 * a + 1) (6 * n - (2 * (k : ℚ) + 1)) 0
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V2 (v := 2 * k + 1) (by omega) (by omega) (by omega),
             H_V6 (v := 6 * n - (2 * k + 1)) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 1 + (2 * k + 1)) % 2 = 0 := by omega
         have hp2 : (2 * a + 1 + (6 * n - (2 * k + 1))) % 2 = 0 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
       · rw [sum_Ico_P26 n (2 * a + 1) 0 1 (by omega : a + 1 ≤ n - a - 1),
-            Nat.cast_sub (by omega : 1 ≤ n - a), Nat.cast_sub (by omega : a ≤ n)]; push_cast; rfl
-  have hI35 : ∑ v ∈ Finset.Ico (2 * n - (2 * a + 1) + 1) (2 * n + (2 * a + 1)),
+            cast_sub (by omega : 1 ≤ n - a), cast_sub (by omega : a ≤ n)]; push_cast; rfl
+  have hI35 : ∑ v ∈ Ico (2 * n - (2 * a + 1) + 1) (2 * n + (2 * a + 1)),
         (H n (2 * a + 1) v : ℚ) * (H n (2 * a + 1) (6 * n - v) : ℚ) =
       (F35 n (2 * a + 1) 1 0 (n + a + 1) - F35 n (2 * a + 1) 1 0 (n - a)) +
       (F35 n (2 * a + 1) 0 1 (n + a) - F35 n (2 * a + 1) 0 1 (n - a)) := by
@@ -1455,27 +1458,27 @@ private lemma S_odd_eq {n a : ℕ} (ha2 : 2 * a + 1 < n) :
         (2 * n - (2 * a + 1) + 1) / 2 = n - a ∧ (2 * n + (2 * a + 1)) / 2 = n + a := by omega
     rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
     congr 1
-    · trans ∑ k ∈ Finset.Ico (n - a) (n + a + 1),
+    · trans ∑ k ∈ Ico (n - a) (n + a + 1),
           H3p n (2 * a + 1) (2 * (k : ℚ) + 0) 1 * H5p n (2 * a + 1) (6 * n - (2 * (k : ℚ) + 0)) 1
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V3 (v := 2 * k) (by omega) (by omega) (by omega),
             H_V5 (v := 6 * n - 2 * k) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 1 + 2 * k) % 2 = 1 := by omega
         have hp2 : (2 * a + 1 + (6 * n - 2 * k)) % 2 = 1 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
-      · rw [sum_Ico_P35 n (2 * a + 1) 1 0 (by omega : n - a ≤ n + a + 1), Nat.cast_sub (by omega)]; push_cast; rfl
-    · trans ∑ k ∈ Finset.Ico (n - a) (n + a),
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
+      · rw [sum_Ico_P35 n (2 * a + 1) 1 0 (by omega : n - a ≤ n + a + 1), cast_sub (by omega)]; push_cast; rfl
+    · trans ∑ k ∈ Ico (n - a) (n + a),
           H3p n (2 * a + 1) (2 * (k : ℚ) + 1) 0 * H5p n (2 * a + 1) (6 * n - (2 * (k : ℚ) + 1)) 0
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V3 (v := 2 * k + 1) (by omega) (by omega) (by omega),
             H_V5 (v := 6 * n - (2 * k + 1)) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 1 + (2 * k + 1)) % 2 = 0 := by omega
         have hp2 : (2 * a + 1 + (6 * n - (2 * k + 1))) % 2 = 0 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
-      · rw [sum_Ico_P35 n (2 * a + 1) 0 1 (by omega : n - a ≤ n + a), Nat.cast_sub (by omega)]; push_cast; rfl
-  have hI44 : ∑ v ∈ Finset.Ico (2 * n + (2 * a + 1) + 1) (4 * n - (2 * a + 1)),
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
+      · rw [sum_Ico_P35 n (2 * a + 1) 0 1 (by omega : n - a ≤ n + a), cast_sub (by omega)]; push_cast; rfl
+  have hI44 : ∑ v ∈ Ico (2 * n + (2 * a + 1) + 1) (4 * n - (2 * a + 1)),
         (H n (2 * a + 1) v : ℚ) * (H n (2 * a + 1) (6 * n - v) : ℚ) =
       (F44 n (2 * a + 1) 1 0 (2 * n - a) - F44 n (2 * a + 1) 1 0 (n + a + 1)) +
       (F44 n (2 * a + 1) 0 1 (2 * n - a - 1) - F44 n (2 * a + 1) 0 1 (n + a + 1)) := by
@@ -1484,27 +1487,27 @@ private lemma S_odd_eq {n a : ℕ} (ha2 : 2 * a + 1 < n) :
         (2 * n + (2 * a + 1) + 1) / 2 = n + a + 1 ∧ (4 * n - (2 * a + 1)) / 2 = 2 * n - a - 1 := by omega
     rw [hb.1, hb.2.1, hb.2.2.1, hb.2.2.2]
     congr 1
-    · trans ∑ k ∈ Finset.Ico (n + a + 1) (2 * n - a),
+    · trans ∑ k ∈ Ico (n + a + 1) (2 * n - a),
           H4p n (2 * a + 1) (2 * (k : ℚ) + 0) 1 * H4p n (2 * a + 1) (6 * n - (2 * (k : ℚ) + 0)) 1
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V4 (v := 2 * k) (by omega) (by omega) (by omega),
             H_V4 (v := 6 * n - 2 * k) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 1 + 2 * k) % 2 = 1 := by omega
         have hp2 : (2 * a + 1 + (6 * n - 2 * k)) % 2 = 1 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; simp only [add_zero]
-      · rw [sum_Ico_P44 n (2 * a + 1) 1 0 (by omega : n + a + 1 ≤ 2 * n - a), Nat.cast_sub (by omega)]; push_cast; rfl
-    · trans ∑ k ∈ Finset.Ico (n + a + 1) (2 * n - a - 1),
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; simp only [add_zero]
+      · rw [sum_Ico_P44 n (2 * a + 1) 1 0 (by omega : n + a + 1 ≤ 2 * n - a), cast_sub (by omega)]; push_cast; rfl
+    · trans ∑ k ∈ Ico (n + a + 1) (2 * n - a - 1),
           H4p n (2 * a + 1) (2 * (k : ℚ) + 1) 0 * H4p n (2 * a + 1) (6 * n - (2 * (k : ℚ) + 1)) 0
-      · refine Finset.sum_congr rfl fun k hk => ?_
-        simp only [Finset.mem_Ico] at hk
+      · refine sum_congr rfl fun k hk => ?_
+        simp only [mem_Ico] at hk
         rw [H_V4 (v := 2 * k + 1) (by omega) (by omega) (by omega),
             H_V4 (v := 6 * n - (2 * k + 1)) (by omega) (by omega) (by omega)]
         have hp1 : (2 * a + 1 + (2 * k + 1)) % 2 = 0 := by omega
         have hp2 : (2 * a + 1 + (6 * n - (2 * k + 1))) % 2 = 0 := by omega
-        rw [hp1, hp2, Nat.cast_sub (by omega)]; push_cast; rfl
+        rw [hp1, hp2, cast_sub (by omega)]; push_cast; rfl
       · rw [sum_Ico_P44 n (2 * a + 1) 0 1 (by omega : n + a + 1 ≤ 2 * n - a - 1),
-            Nat.cast_sub (by omega : 1 ≤ 2 * n - a), Nat.cast_sub (by omega : a ≤ 2 * n)]; push_cast; rfl
+            cast_sub (by omega : 1 ≤ 2 * n - a), cast_sub (by omega : a ≤ 2 * n)]; push_cast; rfl
   rw [hI26, hI35, hI44]
   unfold H1p H2p H3p H4p H5p H6p F26 F35 F44 SoddPoly
   push_cast
@@ -1525,58 +1528,58 @@ private def Fodd (n a : ℚ) : ℚ :=
     (3750 * n ^ 5 + 14745 * n ^ 4 + 19700 * n ^ 3 + 19905 * n ^ 2 - 1460 * n + 1692) * a) / 360
 
 private lemma sum_Ico_Seven (n : ℚ) {a b : ℕ} (h : a ≤ b) :
-    ∑ k ∈ Finset.Ico a b, SevenPoly n k = Feven n b - Feven n a :=
+    ∑ k ∈ Ico a b, SevenPoly n k = Feven n b - Feven n a :=
   sum_Ico_telescope h _ (fun k => Feven n k) (fun k => by unfold SevenPoly Feven; push_cast; ring)
 
 private lemma sum_Ico_Sodd (n : ℚ) {a b : ℕ} (h : a ≤ b) :
-    ∑ k ∈ Finset.Ico a b, SoddPoly n k = Fodd n b - Fodd n a :=
+    ∑ k ∈ Ico a b, SoddPoly n k = Fodd n b - Fodd n a :=
   sum_Ico_telescope h _ (fun k => Fodd n k) (fun k => by unfold SoddPoly Fodd; push_cast; ring)
 
 private def aPoly (n : ℚ) : ℚ :=
   n * (1987 * n ^ 5 + 12198 * n ^ 4 + 27850 * n ^ 3 + 40680 * n ^ 2 - 3017 * n + 4182) / 180
 
 private lemma a_closed_form {n : ℕ} (hn : 1 ≤ n) : (a n : ℚ) = aPoly n := by
-  have ha : (a n : ℚ) = ∑ m ∈ Finset.range (2 * n + 1), S n m := by
+  have ha : (a n : ℚ) = ∑ m ∈ range (2 * n + 1), S n m := by
     rw [a_eq_sum_H]
     push_cast
     rfl
-  rw [ha, ← Nat.Ico_zero_eq_range]
+  rw [ha, ← Ico_zero_eq_range]
   rw [sum_Ico_split _ (Nat.zero_le n) (by omega : n ≤ 2 * n + 1)]
   rw [sum_Ico_split _ (by omega : n ≤ n + 1) (by omega : n + 1 ≤ 2 * n + 1)]
-  have hsym : ∑ m ∈ Finset.Ico (n + 1) (2 * n + 1), S n m = ∑ m ∈ Finset.Ico 0 n, S n m := by
-    refine Finset.sum_bij (fun m _ => 2 * n - m) ?_ ?_ ?_ ?_
-    · intro m hm; simp only [Finset.mem_Ico] at hm ⊢; omega
-    · intro m1 hm1 m2 hm2 h; simp only [Finset.mem_Ico] at hm1 hm2; omega
-    · intro m hm; simp only [Finset.mem_Ico] at hm; exact ⟨2 * n - m, by simp; omega, by omega⟩
+  have hsym : ∑ m ∈ Ico (n + 1) (2 * n + 1), S n m = ∑ m ∈ Ico 0 n, S n m := by
+    refine sum_bij (fun m _ => 2 * n - m) ?_ ?_ ?_ ?_
+    · intro m hm; simp only [mem_Ico] at hm ⊢; omega
+    · intro m1 hm1 m2 hm2 h; simp only [mem_Ico] at hm1 hm2; omega
+    · intro m hm; simp only [mem_Ico] at hm; exact ⟨2 * n - m, by simp; omega, by omega⟩
     · intro m hm
-      simp only [Finset.mem_Ico] at hm
+      simp only [mem_Ico] at hm
       have h1 := S_reflect (n := n) (m := 2 * n - m) (by omega)
       have h2 : 2 * n - (2 * n - m) = m := by omega
       rw [h2] at h1
       exact h1
-  have hmid : ∑ m ∈ Finset.Ico n (n + 1), S n m = S n n := by
-    rw [Finset.sum_Ico_succ_top (le_refl n), Finset.Ico_self, Finset.sum_empty, zero_add]
+  have hmid : ∑ m ∈ Ico n (n + 1), S n m = S n n := by
+    rw [sum_Ico_succ_top (le_refl n), Ico_self, sum_empty, zero_add]
   rw [hsym, hmid]
   rw [sum_Ico_split _ (by omega : 0 ≤ 1) hn]
-  have h0 : ∑ m ∈ Finset.Ico 0 1, S n m = S n 0 := by
-    rw [Finset.sum_Ico_succ_top (le_refl 0), Finset.Ico_self, Finset.sum_empty, zero_add]
+  have h0 : ∑ m ∈ Ico 0 1, S n m = S n 0 := by
+    rw [sum_Ico_succ_top (le_refl 0), Ico_self, sum_empty, zero_add]
   rw [h0, S_zero hn, S_diag hn]
   rw [sum_Ico_even_odd (S n) hn]
   have hlo1 : (1 + 1) / 2 = 1 := rfl
   have hlo2 : 1 / 2 = 0 := rfl
   rw [hlo1, hlo2]
-  have hev : ∑ k ∈ Finset.Ico 1 ((n + 1) / 2), S n (2 * k) =
+  have hev : ∑ k ∈ Ico 1 ((n + 1) / 2), S n (2 * k) =
       Feven n ((n + 1) / 2 : ℕ) - Feven n 1 := by
-    trans ∑ k ∈ Finset.Ico 1 ((n + 1) / 2), SevenPoly n k
-    · refine Finset.sum_congr rfl fun k hk => ?_
-      simp only [Finset.mem_Ico] at hk
+    trans ∑ k ∈ Ico 1 ((n + 1) / 2), SevenPoly n k
+    · refine sum_congr rfl fun k hk => ?_
+      simp only [mem_Ico] at hk
       exact S_even_eq hk.1 (by omega)
     · rw [sum_Ico_Seven n (by omega : 1 ≤ (n + 1) / 2)]; push_cast; ring
-  have hod : ∑ k ∈ Finset.Ico 0 (n / 2), S n (2 * k + 1) =
+  have hod : ∑ k ∈ Ico 0 (n / 2), S n (2 * k + 1) =
       Fodd n (n / 2 : ℕ) - Fodd n 0 := by
-    trans ∑ k ∈ Finset.Ico 0 (n / 2), SoddPoly n k
-    · refine Finset.sum_congr rfl fun k hk => ?_
-      simp only [Finset.mem_Ico] at hk
+    trans ∑ k ∈ Ico 0 (n / 2), SoddPoly n k
+    · refine sum_congr rfl fun k hk => ?_
+      simp only [mem_Ico] at hk
       exact S_odd_eq (by omega)
     · rw [sum_Ico_Sodd n (Nat.zero_le _)]; push_cast; ring
   rw [hev, hod]
@@ -1602,14 +1605,14 @@ private lemma coeff_eq_aPoly (n : ℕ) : (if n = 0 then (0 : ℚ) else (a n : �
   · rw [if_neg hn]; exact a_closed_form (by omega)
 
 private lemma main_proof :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 7 =
+    mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 7 =
       2 * X * (233 + 1938 * X + 1444 * X ^ 2 + 309 * X ^ 3 + 134 * X ^ 4 - 84 * X ^ 5) ∧
     ∀ n : ℕ, 7 < n →
       (a n : ℤ) = 7 * a (n - 1) - 21 * a (n - 2) + 35 * a (n - 3) - 35 * a (n - 4)
         + 21 * a (n - 5) - 7 * a (n - 6) + a (n - 7) := by
   constructor
-  · have hmk : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) =
-        PowerSeries.mk (fun n => aPoly n) := by
+  · have hmk : mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) =
+        mk (fun n => aPoly n) := by
       congr 1; funext n; exact coeff_eq_aPoly n
     rw [hmk]
     have hlhs : (1 - (X : PowerSeries ℚ)) ^ 7 =
@@ -1633,8 +1636,8 @@ private lemma main_proof :
       intro F; simp only [map_neg, map_ofNat, map_one]; ring
     rw [hmul]
     ext k
-    simp only [map_add, PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow_mul',
-      PowerSeries.coeff_mk, PowerSeries.coeff_X, PowerSeries.coeff_X_pow]
+    simp only [map_add, coeff_C_mul, coeff_X_pow_mul',
+      coeff_mk, coeff_X, coeff_X_pow]
     rcases k with _ | _ | _ | _ | _ | _ | _ | k
     · simp [aPoly]
     · simp [aPoly]; norm_num
@@ -1677,10 +1680,10 @@ private lemma main_proof :
       rw [a_closed_form (by omega), a_closed_form (by omega), a_closed_form (by omega),
           a_closed_form (by omega), a_closed_form (by omega), a_closed_form (by omega),
           a_closed_form (by omega), a_closed_form (by omega)]
-      rw [Nat.cast_sub (by omega : 1 ≤ n), Nat.cast_sub (by omega : 2 ≤ n),
-          Nat.cast_sub (by omega : 3 ≤ n), Nat.cast_sub (by omega : 4 ≤ n),
-          Nat.cast_sub (by omega : 5 ≤ n), Nat.cast_sub (by omega : 6 ≤ n),
-          Nat.cast_sub (by omega : 7 ≤ n)]
+      rw [cast_sub (by omega : 1 ≤ n), cast_sub (by omega : 2 ≤ n),
+          cast_sub (by omega : 3 ≤ n), cast_sub (by omega : 4 ≤ n),
+          cast_sub (by omega : 5 ≤ n), cast_sub (by omega : 6 ≤ n),
+          cast_sub (by omega : 7 ≤ n)]
       unfold aPoly
       push_cast
       ring

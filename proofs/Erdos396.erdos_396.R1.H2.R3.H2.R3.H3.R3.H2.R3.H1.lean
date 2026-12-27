@@ -13,21 +13,15 @@ open Finset
 
 private lemma carry_indicator {d n : ℕ} (hd : 0 < d) :
     (2 * n) / d - 2 * (n / d) = if d ≤ 2 * (n % d) then 1 else 0 := by
-  have hmod : n % d < d := Nat.mod_lt n hd
-  have hdiv : n = d * (n / d) + n % d := (Nat.div_add_mod n d).symm
+  have := Nat.mod_lt n hd
+  have h2 : 2 * n = d * (2 * (n / d)) + 2 * (n % d) := by
+    have := Nat.div_add_mod n d
+    rw [Nat.mul_left_comm]
+    omega
+  rw [h2, Nat.mul_add_div hd, Nat.add_sub_cancel_left]
   split_ifs with h
-  · have hmul : d * (2 * (n / d) + 1) = 2 * (d * (n / d)) + d := by ring
-    have h2 : 2 * n = d * (2 * (n / d) + 1) + (2 * (n % d) - d) := by omega
-    have hlt : 2 * (n % d) - d < d := by omega
-    have hq : (2 * n) / d = 2 * (n / d) + 1 := by
-      rw [h2, Nat.mul_add_div hd, Nat.div_eq_of_lt hlt, add_zero]
-    omega
-  · have hmul : d * (2 * (n / d)) = 2 * (d * (n / d)) := by ring
-    have h2 : 2 * n = d * (2 * (n / d)) + 2 * (n % d) := by omega
-    have hlt : 2 * (n % d) < d := by omega
-    have hq : (2 * n) / d = 2 * (n / d) := by
-      rw [h2, Nat.mul_add_div hd, Nat.div_eq_of_lt hlt, add_zero]
-    omega
+  · exact Nat.div_eq_of_lt_le (by omega) (by omega)
+  · exact Nat.div_eq_of_lt (by omega)
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R3_H2_R3_H3_R3_H2_R3.H1 := by
   intro p n hp

@@ -6,33 +6,14 @@ import FormalConjectures.OEIS.«261876»
 Witness: `t = (42, 98, 14) ∈ triples` and `n = 56271`. Since `56271 ≡ 7 (mod 8)`,
 every 4-square representation has one coordinate `e ≡ 2 (mod 4)` and three odd
 coordinates `u ≤ v ≤ s`. A two-pointer `(v, s)` scan for each `(e, u)` checks all
-24 ordered triples via `decide +kernel`, with concise modular and binary-sqrt soundness.
+24 ordered triples via `decide +kernel`, using Mathlib's natural square root.
 -/
 
 namespace OeisA261876Disproof
 
 def Q (x y z : Nat) : Nat := x * y * (42 * x * x + 98 * y * y + 14 * z * z)
 
-def isqrtBin (v : Nat) : Nat → Nat → Nat → Nat
-  | 0, lo, _ => lo
-  | fuel + 1, lo, hi =>
-    let mid := (lo + hi) / 2
-    if mid * mid ≤ v then isqrtBin v fuel mid hi else isqrtBin v fuel lo mid
-
-def notSq (v : Nat) : Bool :=
-  if v % 7 == 0 && v % 49 != 0 then true
-  else
-    let m16 := v % 16
-    if m16 != 0 && m16 != 1 && m16 != 4 && m16 != 9 then true
-    else
-      let m9 := v % 9
-      if m9 == 2 || m9 == 3 || m9 == 5 || m9 == 6 || m9 == 8 then true
-      else
-        let m5 := v % 5
-        if m5 == 2 || m5 == 3 then true
-        else
-          let r := isqrtBin v 20 0 1048576
-          r * r < v && v < (r + 1) * (r + 1)
+def notSq (v : Nat) : Bool := v.sqrt ^ 2 != v
 
 def check6 (a b c : Nat) : Bool :=
   notSq (Q a b c) && notSq (Q a c b) && notSq (Q b a c) &&
@@ -42,7 +23,7 @@ def check24 (a b c d : Nat) : Bool :=
   check6 a b c && check6 a b d && check6 a c d && check6 b c d
 
 def sStart (rem : Nat) : Nat :=
-  let r := isqrtBin rem 8 0 256
+  let r := rem.sqrt
   if r % 2 == 1 then r else r + 1
 
 def checkVS (e u rem : Nat) : Nat → Nat → Nat → Bool
@@ -82,22 +63,7 @@ lemma sw24_34 {a b c d : Nat} (h : NoSq24 a b c d) : NoSq24 a b d c := ⟨h.2.1,
 
 lemma notSq_sound (v : Nat) (h : notSq v = true) : ¬ IsSquare v := by
   rintro ⟨r, rfl⟩
-  have h49 : ((r * r % 7 == 0) && (r * r % 49 != 0)) = false := by
-    have hm : r * r % 49 = (r % 49) * (r % 49) % 49 := Nat.mul_mod r r 49
-    have hm7 : r * r % 7 = (r % 49) * (r % 49) % 49 % 7 := by omega
-    rw [hm, hm7]; exact (by decide : ∀ m < 49, ((m * m % 49 % 7 == 0) && (m * m % 49 != 0)) = false) _ (Nat.mod_lt r (by decide))
-  have h16 : ((r * r % 16 != 0) && (r * r % 16 != 1) && (r * r % 16 != 4) && (r * r % 16 != 9)) = false := by
-    rw [Nat.mul_mod r r 16]; exact (by decide : ∀ m < 16, ((m * m % 16 != 0) && (m * m % 16 != 1) && (m * m % 16 != 4) && (m * m % 16 != 9)) = false) _ (Nat.mod_lt r (by decide))
-  have h9 : ((r * r % 9 == 2) || (r * r % 9 == 3) || (r * r % 9 == 5) || (r * r % 9 == 6) || (r * r % 9 == 8)) = false := by
-    rw [Nat.mul_mod r r 9]; exact (by decide : ∀ m < 9, ((m * m % 9 == 2) || (m * m % 9 == 3) || (m * m % 9 == 5) || (m * m % 9 == 6) || (m * m % 9 == 8)) = false) _ (Nat.mod_lt r (by decide))
-  have h5 : ((r * r % 5 == 2) || (r * r % 5 == 3)) = false := by
-    rw [Nat.mul_mod r r 5]; exact (by decide : ∀ m < 5, ((m * m % 5 == 2) || (m * m % 5 == 3)) = false) _ (Nat.mod_lt r (by decide))
-  simp only [notSq, h49, h16, h9, h5, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at h
-  set s := isqrtBin (r * r) 20 0 1048576
-  by_cases hr : r ≤ s
-  · nlinarith
-  · have : s + 1 ≤ r := by omega
-    nlinarith
+  simp [notSq, Nat.sqrt_eq, pow_two] at h
 
 lemma check24_sound {a b c d : Nat} (h : check24 a b c d = true) : NoSq24 a b c d := by
   have c6 {x y z : Nat} (h : check6 x y z = true) : NoSq6 x y z := by

@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos1050_erdos_1050_variants_transcendental_R2_H1_R1
+
+theorem OMA.solution : OMA.R_Erdos1050_erdos_1050_variants_transcendental_R2_H1_R1.H1 := by
+  exact OMA.R_Erdos1050_erdos_1050_variants_transcendental_R2_H1_R1.tail_bound

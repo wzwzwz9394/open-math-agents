@@ -1,8 +1,6 @@
 import OMAStatements.S_oeis_a152661
-import Mathlib
 
-open OMA.S_oeis_a152661 in
+open OMA.S_oeis_a152661 Nat
 theorem OMA.solution : type_of% @OMA.S_oeis_a152661.main := by
-  constructor <;> intro t <;> obtain ⟨i, rfl | rfl⟩ := Nat.even_or_odd' t <;>
-  simp [sameParity, evenOddPairs, add_assoc, show ∀ c, (2*i+c)/2 = i+c/2 by omega,
-    Nat.factorial_succ] <;> ring
+  and_intros <;> intro t <;> obtain ⟨i,rfl|rfl⟩ : ∃i,t=2*i∨t=2*i+1 := ⟨t/2,by omega⟩ <;>
+  simp +arith [sameParity,evenOddPairs,mul_add_div,factorial_succ] <;> grind

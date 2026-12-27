@@ -80,13 +80,12 @@ theorem complete (Y : ℕ) : ∀ X : ℕ, X ^ 2 + 119 = 8 * Y ^ 2 → ∃ j, XY 
         | (exfalso; revert h; decide)
     · have h1 : 8 * Y < 3 * X := by
         by_contra hc
-        push_neg at hc
+        push Not at hc
         nlinarith [Nat.mul_le_mul hc hc]
       have h2 : 2 * Y < X := by nlinarith
       have h3 : X < 3 * Y := by nlinarith
       have hp : (3 * X - 8 * Y) ^ 2 + 119 = 8 * (3 * Y - X) ^ 2 := by
         zify [h1.le, h3.le]
-        push_cast
         nlinarith [h]
       obtain ⟨j, hj⟩ := ih (3 * Y - X) (by omega) (3 * X - 8 * Y) hp
       refine ⟨j + 4, ?_⟩
@@ -160,7 +159,7 @@ theorem nth_eq (j : ℕ) : Nat.nth P j = f j := by
   · intro i _ j _ hij
     exact f_strictMono hij
 
-theorem a_eq (n : ℕ) (hn : 1 ≤ n) : a n = f (n - 1) := by
+theorem a_eq (n : ℕ) (_hn : 1 ≤ n) : a n = f (n - 1) := by
   rw [a, nth_eq]
 
 /-- X_(j+8) = 6 X_(j+4) - X_j. -/
@@ -202,45 +201,20 @@ theorem gfD : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ))
     ((1 - X) * (X ^ 4 - 2 * X ^ 2 - 1) * (X ^ 4 + 2 * X ^ 2 - 1)) =
       X + 3 * X ^ 2 + 2 * X ^ 3 + 5 * X ^ 4 + 3 * X ^ 5 - 5 * X ^ 6 - 2 * X ^ 7 - 3 * X ^ 8 -
         2 * X ^ 9 := by
-  set A : PowerSeries ℚ := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have c2 : (C (2 : ℚ) : PowerSeries ℚ) = 2 := map_ofNat C 2
-  have c3 : (C (3 : ℚ) : PowerSeries ℚ) = 3 := map_ofNat C 3
-  have c5 : (C (5 : ℚ) : PowerSeries ℚ) = 5 := map_ofNat C 5
-  have c6 : (C (6 : ℚ) : PowerSeries ℚ) = 6 := map_ofNat C 6
-  have hD : A * ((1 - X) * (X ^ 4 - 2 * X ^ 2 - 1) * (X ^ 4 + 2 * X ^ 2 - 1)) =
-      A - A * X ^ 1 - C 6 * (A * X ^ 4) + C 6 * (A * X ^ 5) + A * X ^ 8 - A * X ^ 9 := by
-    rw [c6]; ring
-  have hN : (X + 3 * X ^ 2 + 2 * X ^ 3 + 5 * X ^ 4 + 3 * X ^ 5 - 5 * X ^ 6 - 2 * X ^ 7 -
-      3 * X ^ 8 - 2 * X ^ 9 : PowerSeries ℚ) = X ^ 1 + X ^ 2 * C 3 + X ^ 3 * C 2 + X ^ 4 * C 5 +
-      X ^ 5 * C 3 - X ^ 6 * C 5 - X ^ 7 * C 2 - X ^ 8 * C 3 - X ^ 9 * C 2 := by
-    rw [c2, c3, c5]; ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_C, coeff_mul_X_pow', hA, coeff_mk,
-    coeff_X_pow]
-  obtain ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, -⟩ := controls
-  rcases Nat.lt_or_ge n 10 with h | h
-  · interval_cases n <;> simp [v1, v2, v3, v4, v5, v6, v7, v8, v9] <;> norm_num
-  · have r := recurrence n (by omega)
-    have rq : (a n : ℚ) = a (n - 1) + 6 * a (n - 4) - 6 * a (n - 5) - a (n - 8) + a (n - 9) := by
-      exact_mod_cast r
-    simp only [show 1 ≤ n by omega, show 4 ≤ n by omega, show 5 ≤ n by omega,
-      show 8 ≤ n by omega, show 9 ≤ n by omega, if_true, show n ≠ 0 by omega,
-      show n - 1 ≠ 0 by omega, show n - 4 ≠ 0 by omega, show n - 5 ≠ 0 by omega,
-      show n - 8 ≠ 0 by omega, show n - 9 ≠ 0 by omega, show n ≠ 1 by omega,
-      show n ≠ 2 by omega, show n ≠ 3 by omega, show n ≠ 4 by omega, show n ≠ 5 by omega,
-      show n ≠ 6 by omega, show n ≠ 7 by omega, show n ≠ 8 by omega, show n ≠ 9 by omega,
-      if_false]
-    linear_combination rq
+  ring_nf
+  ext (_|_|_|_|_|_|_|_|_|_|m) <;>
+    simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,controls] <;> try norm_num
+  have h := recurrence (m+10) (by omega)
+  qify at h
+  simp at h
+  linear_combination h
 
 /-- The first conjectured g.f., with its denominator as written cleared. -/
 theorem gf1 : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
     ((X - 1) * (X ^ 4 + 2 * X ^ 2 - 1) * (X ^ 4 - 2 * X ^ 2 - 1)) =
       X * (-1 - 3 * X - 2 * X ^ 2 - 5 * X ^ 3 - 3 * X ^ 4 + 5 * X ^ 5 + 2 * X ^ 6 + 3 * X ^ 7 +
         2 * X ^ 8) := by
-  rw [show ((X - 1) * (X ^ 4 + 2 * X ^ 2 - 1) * (X ^ 4 - 2 * X ^ 2 - 1) : PowerSeries ℚ) =
-      -((1 - X) * (X ^ 4 - 2 * X ^ 2 - 1) * (X ^ 4 + 2 * X ^ 2 - 1)) by ring, mul_neg, gfD]
-  ring
+  linear_combination -gfD
 
 /-- The second conjectured g.f., the partial fraction form. -/
 theorem gf2 : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) =
@@ -261,20 +235,13 @@ theorem gf2 : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ))
     norm_num
   apply mul_right_cancel₀ hD0
   rw [gfD]
-  calc X + 3 * X ^ 2 + 2 * X ^ 3 + 5 * X ^ 4 + 3 * X ^ 5 - 5 * X ^ 6 - 2 * X ^ 7 - 3 * X ^ 8 -
-        2 * X ^ 9
-      = (C (1 / 2 : ℚ) * 2) * (X + 3 * X ^ 2 + 2 * X ^ 3 + 5 * X ^ 4 + 3 * X ^ 5 - 5 * X ^ 6 -
-          2 * X ^ 7 - 3 * X ^ 8 - 2 * X ^ 9) := by
-        rw [half, one_mul]
-    _ = C (1 / 2 : ℚ) * (4 * D + (7 + 4 * X + 16 * X ^ 2 + 11 * X ^ 3) *
-          ((X ^ 4 - 2 * X ^ 2 - 1)⁻¹ * (X ^ 4 - 2 * X ^ 2 - 1)) * ((1 - X) * (X ^ 4 + 2 * X ^ 2 - 1)) +
-          ((X - 1)⁻¹ * (X - 1)) * (-(X ^ 4 - 2 * X ^ 2 - 1) * (X ^ 4 + 2 * X ^ 2 - 1)) +
-          (-4 - 7 * X - 3 * X ^ 2 - 2 * X ^ 3) * ((X ^ 4 + 2 * X ^ 2 - 1)⁻¹ *
-            (X ^ 4 + 2 * X ^ 2 - 1)) * ((1 - X) * (X ^ 4 - 2 * X ^ 2 - 1))) := by
-        rw [i1, i2, i3, hD]; ring
-    _ = C (1 / 2 : ℚ) * (4 + (7 + 4 * X + 16 * X ^ 2 + 11 * X ^ 3) * (X ^ 4 - 2 * X ^ 2 - 1)⁻¹ +
-          (X - 1)⁻¹ + (-4 - 7 * X - 3 * X ^ 2 - 2 * X ^ 3) * (X ^ 4 + 2 * X ^ 2 - 1)⁻¹) * D := by
-        rw [hD]; ring
+  rw [hD]
+  let t : PowerSeries ℚ := C (1 / 2 : ℚ)
+  linear_combination
+    -(X + 3 * X ^ 2 + 2 * X ^ 3 + 5 * X ^ 4 + 3 * X ^ 5 - 5 * X ^ 6 - 2 * X ^ 7 - 3 * X ^ 8 - 2 * X ^ 9) * half +
+    t * (X ^ 4 - 2 * X ^ 2 - 1) * (X ^ 4 + 2 * X ^ 2 - 1) * i1 -
+    t * (-4 - 7 * X - 3 * X ^ 2 - 2 * X ^ 3) * (1 - X) * (X ^ 4 - 2 * X ^ 2 - 1) * i2 -
+    t * (7 + 4 * X + 16 * X ^ 2 + 11 * X ^ 3) * (1 - X) * (X ^ 4 + 2 * X ^ 2 - 1) * i3
 
 /-- The three conjectures. -/
 theorem conjecture :

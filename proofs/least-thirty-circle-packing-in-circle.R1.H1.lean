@@ -1,0 +1,3 @@
+import OMAReductions.R_least_thirty_circle_packing_in_circle_R1
+
+theorem OMA.solution : OMA.R_least_thirty_circle_packing_in_circle_R1.H1 := OMA.R_least_thirty_circle_packing_in_circle_R1.boundary_case

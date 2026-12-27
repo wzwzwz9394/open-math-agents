@@ -39,8 +39,7 @@ theorem key : ∀ c a e b : ℕ, 1 ≤ b → 2 ^ a ≠ c ^ 2 + 2 ^ e * 5 ^ b := 
         simpa using (Nat.dvd_add_right h3).mp this
     · -- e = 1
       rcases a with _ | _ | a
-      · have := hP 1; simp only [pow_zero, pow_one, zero_add] at h; omega
-      · have := hP 1; simp only [pow_zero, pow_one, zero_add] at h; omega
+      iterate 2 · have := hP 1; simp only [pow_zero, pow_one, zero_add] at h; omega
       · have h4 : 4 ∣ (c' + c') ^ 2 + 2 ^ 1 * 5 ^ b := by
           rw [← h, pow_succ, pow_succ, mul_assoc]; exact Dvd.intro_left _ rfl
         have h3 : 4 ∣ (c' + c') ^ 2 := ⟨c' ^ 2, by ring⟩
@@ -50,8 +49,7 @@ theorem key : ∀ c a e b : ℕ, 1 ≤ b → 2 ^ a ≠ c ^ 2 + 2 ^ e * 5 ^ b := 
         omega
     · -- e ≥ 2
       rcases a with _ | _ | a
-      · have := hP (e+1+1); simp only [pow_zero, pow_one, zero_add] at h; omega
-      · have := hP (e+1+1); simp only [pow_zero, pow_one, zero_add] at h; omega
+      iterate 2 · have := hP (e+1+1); simp only [pow_zero, pow_one, zero_add] at h; omega
       · apply ih c' (by omega) a e b hb
         have : 2 ^ (a + 1 + 1) = 4 * 2 ^ a := by ring
         have : 2 ^ (e + 1 + 1) = 4 * 2 ^ e := by ring
@@ -73,9 +71,7 @@ theorem key : ∀ c a e b : ℕ, 1 ≤ b → 2 ^ a ≠ c ^ 2 + 2 ^ e * 5 ^ b := 
         | zero => simp
         | succ n ihn => rw [pow_succ, Nat.mul_mod]; rcases ihn with h | h <;> simp [h]
       rcases a with _ | _ | _ | a
-      · simp only [pow_zero, pow_one, zero_add] at h; omega
-      · simp only [pow_zero, pow_one, zero_add] at h; omega
-      · simp only [pow_zero, pow_one, zero_add] at h; omega
+      iterate 3 · simp only [pow_zero, pow_one, zero_add] at h; omega
       · have : 2 ^ (a + 3) % 8 = 0 := by
           rw [pow_add]; simp [Nat.mul_mod_left]
         simp only [pow_zero, pow_one, zero_add] at h; omega

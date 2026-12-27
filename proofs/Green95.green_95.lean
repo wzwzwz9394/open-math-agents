@@ -1,9 +1,15 @@
 import FormalConjectures.GreensOpenProblems.«95»
 
+-- Credit: @marcusbuffett
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/a70ee3a3972bd546835c11235ba63f2c004c86bd/proofs/Green95.green_95.lean (via LTS Wiki)
+
 /-!
-Zakharov (arXiv:2402.10808): sums of two base-`g` palindromes have density `0` (in fact
-`O(X / (log X)^(1/32))`). Peeling outer blocks of `d + 2` digits from palindromes of lengths
-`m + d` and `m` yields a collision, giving a factor `U / (U + t)` after `t` blocks.
+The digit-block collision and the associated counting argument are adapted from
+the previous Lean proof by @marcusbuffett, following Zakharov (arXiv:2402.10808).
+For any fixed j, split off the palindromes at least 2j digits shorter than the
+cutoff. For the remaining pairs, the length gap is bounded independently of the
+cutoff. Thus, once the cutoff is large, every such pair of lengths admits a
+saving of g^j from repeated collisions. Letting j grow gives density zero.
 -/
 
 namespace Z95
@@ -54,18 +60,17 @@ private lemma pal_split {g L m p : ℕ} (hp : p ∈ pal g (L + m + L)) :
   simp only [Nat.ofDigits_append, List.length_append, ha, hb, edge]; ring
 
 private lemma pal_card (g n : ℕ) : (pal g n).card ≤ g ^ ((n + 1) / 2) := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    rcases n with _ | _ | m
-    · exact (card_image_le.trans (card_filter_le ..)).trans (words_card g 0)
-    · exact (card_image_le.trans (card_filter_le ..)).trans (words_card g 1)
-    · have sub : pal g (m + 2) ⊆ image₂ (fun a q => edge g 1 m a + g ^ 1 * q) (words g 1) (pal g m) := fun p hp => by
-        obtain ⟨a, ha, q, hq, he⟩ := pal_split (L := 1) (m := m)
-          (by simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hp : p ∈ pal g (1 + m + 1))
-        exact mem_image₂.2 ⟨a, ha, q, hq, he.symm⟩
-      refine (card_le_card sub).trans ((card_image₂_le ..).trans ?_)
-      rw [show (m + 2 + 1) / 2 = (m + 1) / 2 + 1 by omega, pow_succ, mul_comm]
-      exact Nat.mul_le_mul (ih m (by omega)) (by simpa using words_card g 1)
+  -- Peel both halves in one step. The center has zero or one free digit.
+  let L := n / 2
+  let m := n % 2
+  have sub : pal g n ⊆ image₂ (fun a q => edge g L m a + g ^ L * q) (words g L) (pal g m) := by
+    intro p hp
+    obtain ⟨a, ha, q, hq, he⟩ := pal_split (L := L) (m := m)
+      (by rwa [show L + m + L = n by dsimp [L, m]; omega] : p ∈ pal g (L + m + L))
+    exact mem_image₂.2 ⟨a, ha, q, hq, he.symm⟩
+  rw [show (n + 1) / 2 = L + m by dsimp [L, m]; omega, pow_add]
+  exact (card_le_card sub).trans ((card_image₂_le ..).trans
+    (Nat.mul_le_mul (words_card g L) ((card_image_le.trans (card_filter_le ..)).trans (words_card g m))))
 
 private def edgeSum (g d m : ℕ) (p : List ℕ × List ℕ) :=
   edge g (d + 2) (m + d) p.1 + edge g (d + 2) m p.2
@@ -121,11 +126,9 @@ private lemma saved {g : ℕ} (hg : 2 ≤ g) (d m : ℕ) :
         dsimp [U]; rw [← pow_add]; congr 1; dsimp [T]; omega
       rw [he, Nat.add_div_right _ hT, hF]
       have hineq : (U - 1) * (U + (r / T + 1)) ≤ (U + r / T) * U := by
-        obtain ⟨a, ha⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : U ≠ 0)
-        rw [ha]; simp only [Nat.succ_sub_one, Nat.succ_eq_add_one]
-        generalize r / T = z
-        calc a * (a + 1 + (z + 1)) ≤ a * (a + 1 + (z + 1)) + (z + 1) := Nat.le_add_right ..
-          _ = (a + 1 + z) * (a + 1) := by ring
+        obtain ⟨a, ha⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hU)
+        rw [ha, Nat.succ_sub_one, Nat.succ_eq_add_one]
+        exact (Nat.le_add_right _ (r / T + 1)).trans_eq (by ring)
       calc (pal g (r + T + d) + pal g (r + T)).card * (U + (r / T + 1))
         _ ≤ (U - 1) * (pal g (r + d) + pal g r).card * (U + (r / T + 1)) := Nat.mul_le_mul_right _ (hstep r)
         _ ≤ ((pal g (r + d) + pal g r).card * (U + r / T)) * U := by
@@ -133,8 +136,11 @@ private lemma saved {g : ℕ} (hg : 2 ≤ g) (d m : ℕ) :
               Nat.mul_le_mul_left (pal g (r + d) + pal g r).card hineq
         _ ≤ _ := Nat.mul_le_mul_right _ (ih r (by omega))
 
-private lemma count {g k j X : ℕ} (hg : 2 ≤ g) (hj : 8 ≤ j) (hk : g ^ (16 * j) ≤ k) (hX : X ≤ g ^ k) :
+private def cutoff (g j : ℕ) := g ^ (4 * j + 4) * g ^ j * (4 * j + 4) + 2 * j
+
+private lemma count {g k j X : ℕ} (hg : 2 ≤ g) (hk : cutoff g j ≤ k) (hX : X ≤ g ^ k) :
     (Green95.sumsOfTwo g ∩ Set.Iio X).ncard * g ^ j ≤ 32 * g ^ (k + 1) := by
+  unfold cutoff at hk
   let wt (n : ℕ) := g ^ ((n + 1) / 2)
   let mass (K : ℕ) := ∑ n ∈ range (K + 1), wt n
   have hmass : ∀ K, mass K ≤ 4 * wt K := fun K => by
@@ -148,10 +154,6 @@ private lemma count {g k j X : ℕ} (hg : 2 ≤ g) (hj : 8 ≤ j) (hk : g ^ (16 
         have h := ih K (by omega)
         dsimp only [mass] at h ⊢; rw [sum_range_succ, sum_range_succ]; rw [he] at h1 ⊢
         nlinarith [Nat.mul_le_mul_left (wt K) hg]
-  have hexp : 16 * j + 16 ≤ g ^ j := (show ∀ n, 8 ≤ n → 16 * n + 16 ≤ g ^ n from fun n hn => by
-    induction n, hn using Nat.le_induction with
-    | base => exact le_trans (by decide : 16 * 8 + 16 ≤ 2 ^ 8) (Nat.pow_le_pow_left hg _)
-    | succ m _ ih => rw [pow_succ]; nlinarith [Nat.mul_le_mul_right (g ^ m) hg]) j hj
   let allP (K : ℕ) := (range (K + 1)).biUnion (pal g)
   let I := Icc (k - 2 * j) k
   let far := allP k + allP (k - 2 * j)
@@ -175,7 +177,7 @@ private lemma count {g k j X : ℕ} (hg : 2 ≤ g) (hj : 8 ≤ j) (hk : g ^ (16 
     have := Set.ncard_le_ncard hsub (far ∪ near).finite_toSet
     rw [Set.ncard_coe_finset] at this; exact this.trans (card_union_le ..)
   have hall (K : ℕ) : (allP K).card ≤ mass K := card_biUnion_le.trans (sum_le_sum fun _ _ => pal_card g _)
-  have hkj : 2 * j ≤ k := by have : g ^ j ≤ g ^ (16 * j) := Nat.pow_le_pow_right (by omega) (by omega); omega
+  have hkj : 2 * j ≤ k := by omega
   have hfar' : far.card * g ^ j ≤ 16 * (wt k) ^ 2 := by
     have hpow : wt (k - 2 * j) * g ^ j = wt k := by dsimp [wt]; rw [← pow_add]; congr 1; omega
     calc far.card * g ^ j
@@ -188,14 +190,10 @@ private lemma count {g k j X : ℕ} (hg : 2 ≤ g) (hj : 8 ≤ j) (hk : g ^ (16 
         (pal g n + pal g m).card * g ^ j ≤ wt n * wt m := by
       let d := n - m; let T := 2 * (d + 2); let U := g ^ (2 * (d + 2))
       have hU : U ≤ g ^ (4 * j + 4) := Nat.pow_le_pow_right (by omega) (by dsimp [d]; omega)
-      have hsm : U * g ^ j * T ≤ g ^ (6 * j + 4) :=
-        (Nat.mul_le_mul (Nat.mul_le_mul_right _ hU) (by dsimp [T, d]; omega : T ≤ g ^ j)).trans
-          (by rw [← pow_add, ← pow_add]; exact Nat.pow_le_pow_right (by omega) (by omega))
-      have hrest : g ^ (6 * j + 4) + 2 * j ≤ k := by
-        have h1 : g ^ j ≤ g ^ (6 * j + 4) := Nat.pow_le_pow_right (by omega) (by omega)
-        have h2 : g ^ (6 * j + 4 + 1) ≤ g ^ (16 * j) := Nat.pow_le_pow_right (by omega) (by omega)
-        rw [pow_succ] at h2; have := Nat.mul_le_mul_left (g ^ (6 * j + 4)) hg; omega
-      have hdiv : U * g ^ j ≤ m / T := (Nat.le_div_iff_mul_le (by dsimp [T]; omega)).2 (by omega)
+      have hdiv : U * g ^ j ≤ m / T := by
+        refine (Nat.le_div_iff_mul_le (by dsimp [T]; omega)).2 ?_
+        exact (Nat.mul_le_mul (Nat.mul_le_mul_right _ hU)
+          (show T ≤ 4 * j + 4 by dsimp [T, d]; omega)).trans (by omega)
       have h' : (pal g (m + d) + pal g m).card * g ^ j * U ≤ g ^ ((m + d + 1) / 2 + (m + 1) / 2) * U := by
         rw [mul_assoc, mul_comm (g ^ j)]
         exact (Nat.mul_le_mul_left _ (hdiv.trans (Nat.le_add_left ..))).trans (saved hg d m)
@@ -221,51 +219,27 @@ private lemma count {g k j X : ℕ} (hg : 2 ≤ g) (hj : 8 ≤ j) (hk : g ^ (16 
 theorem main : type_of% @Green95.green_95 := by
   intro g hg
   let S := Green95.sumsOfTwo g
-  have hinv : Tendsto (fun n : ℕ => (Real.log n ^ (1 / 32 : ℝ))⁻¹) atTop (𝓝 0) :=
-    ((tendsto_rpow_atTop (by norm_num : (0 : ℝ) < 1 / 32)).comp
-      (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop)).inv_tendsto_atTop
   have ht : Tendsto (S.partialDensity Set.univ) atTop (𝓝 0) := by
-    refine squeeze_zero' (Eventually.of_forall fun n => by unfold Set.partialDensity; positivity) ?_ hinv
-    let b := g ^ 16
-    have hb : 1 < b := one_lt_pow₀ (by omega : 1 < g) (by decide)
-    filter_upwards [eventually_ge_atTop (max 2 (g ^ (b ^ 32)))] with X hX
-    have hX2 := (le_max_left 2 (g ^ (b ^ 32))).trans hX
-    let k := Nat.log g X + 1; let j := Nat.log b k
-    have hx : X ≤ g ^ k := (Nat.lt_pow_succ_log_self hg X).le
-    have hx' : g ^ (Nat.log g X) ≤ X := Nat.pow_log_le_self _ (by omega)
-    have hj : 32 ≤ j := Nat.le_log_of_pow_le hb
-      (Nat.le_trans (Nat.le_log_of_pow_le hg ((le_max_right 2 _).trans hX)) (Nat.le_succ _))
-    have hk : g ^ (16 * j) ≤ k := by rw [pow_mul]; exact Nat.pow_log_le_self _ (Nat.succ_ne_zero _)
-    have hk' : k ≤ g ^ (16 * (j + 1)) := by rw [pow_mul]; exact (Nat.lt_pow_succ_log_self hb k).le
-    let C := 32 * g ^ 2
-    have hbound : (S ∩ Set.Iio X).ncard * g ^ j ≤ C * X := by
-      apply (count hg (by omega) hk hx).trans
-      dsimp only [k, C]; rw [pow_succ, pow_succ]; nlinarith [Nat.mul_le_mul_right (32 * g * g) hx']
-    have hC : C ≤ g ^ 7 := by
-      have : 32 ≤ g ^ 5 := (show 32 = 2 ^ 5 by decide) ▸ Nat.pow_le_pow_left hg 5
-      dsimp [C]; exact (Nat.mul_le_mul_right (g ^ 2) this).trans_eq (by rw [← pow_add])
-    have hpow : C ^ 32 * (k * g) ≤ (g ^ j) ^ 32 := calc
-      _ ≤ (g ^ 7) ^ 32 * (g ^ (16 * (j + 1)) * g) :=
-          Nat.mul_le_mul (Nat.pow_le_pow_left hC 32) (Nat.mul_le_mul_right _ hk')
-      _ = g ^ (7 * 32 + 16 * (j + 1) + 1) := by simp only [pow_add, pow_mul, pow_one]; ring
-      _ ≤ _ := by rw [← pow_mul]; exact Nat.pow_le_pow_right (by omega) (by omega)
-    have hX0 : (0 : ℝ) < X := by exact_mod_cast (show 0 < X by omega)
-    have hl0 : 0 < Real.log X := Real.log_pos (by exact_mod_cast (show 1 < X by omega))
-    have hlog : Real.log X ≤ (k : ℝ) * g := by
-      have hh := Real.log_le_log hX0 (show (X : ℝ) ≤ (g : ℝ) ^ k by exact_mod_cast hx)
-      rw [Real.log_pow] at hh
-      exact hh.trans (mul_le_mul_of_nonneg_left (Real.log_le_self (by positivity)) (by positivity))
-    have hscale : (C : ℝ) * Real.log X ^ (1 / 32 : ℝ) ≤ (g ^ j : ℕ) := by
-      refine le_of_pow_le_pow_left₀ (n := 32) (by decide) (by positivity) ?_
-      rw [mul_pow, ← Real.rpow_mul_natCast hl0.le, show (1 / 32 : ℝ) * (32 : ℕ) = 1 by norm_num, Real.rpow_one]
-      exact (mul_le_mul_of_nonneg_left hlog (by positivity)).trans (by exact_mod_cast hpow)
+    refine tendsto_order.2 ⟨fun b hb => Eventually.of_forall fun X =>
+      hb.trans_le (by unfold Set.partialDensity; positivity), ?_⟩
+    intro ε hε
+    obtain ⟨j, hj⟩ := pow_unbounded_of_one_lt (32 * (g : ℝ) ^ 2 / ε)
+      (show (1 : ℝ) < g by exact_mod_cast (show 1 < g by omega))
+    filter_upwards [eventually_ge_atTop (g ^ cutoff g j)] with X hX
+    have hX0 : 0 < X := (pow_pos (by omega : 0 < g) _).trans_le hX
+    have hx := (Nat.lt_pow_succ_log_self hg X).le
+    have hk := (Nat.le_log_of_pow_le hg hX).trans (Nat.le_succ _)
+    have hbound : (S ∩ Set.Iio X).ncard * g ^ j ≤ 32 * g ^ 2 * X := by
+      refine (count hg hk hx).trans ?_
+      rw [pow_succ, pow_succ]
+      nlinarith [Nat.mul_le_mul_right (32 * g * g) (Nat.pow_log_le_self g hX0.ne')]
     simp only [Set.partialDensity, Set.inter_univ, Set.univ_inter, Nat.ncard_Iio]
-    rw [div_le_iff₀ hX0, mul_comm, ← div_eq_mul_inv, le_div_iff₀ (Real.rpow_pos_of_pos hl0 _)]
-    refine le_of_mul_le_mul_left (a := (C : ℝ)) ?_ (by dsimp [C]; positivity)
-    calc (C : ℝ) * (((S ∩ Set.Iio X).ncard : ℝ) * Real.log X ^ (1 / 32 : ℝ))
-      _ = ((S ∩ Set.Iio X).ncard : ℝ) * ((C : ℝ) * Real.log X ^ (1 / 32 : ℝ)) := by ring
-      _ ≤ ((S ∩ Set.Iio X).ncard : ℝ) * (g ^ j : ℕ) := mul_le_mul_of_nonneg_left hscale (by positivity)
-      _ ≤ _ := by exact_mod_cast hbound
+    rw [div_lt_iff₀ (by positivity : (0 : ℝ) < X)]
+    apply lt_of_mul_lt_mul_right _ (by positivity : (0 : ℝ) ≤ (g : ℝ) ^ j)
+    calc
+      _ ≤ 32 * (g : ℝ) ^ 2 * X := by exact_mod_cast hbound
+      _ < (g : ℝ) ^ j * ε * X := mul_lt_mul_of_pos_right ((div_lt_iff₀ hε).1 hj) (by positivity)
+      _ = _ := by ring
   rw [Set.lowerDensity, ht.liminf_eq]; exact lt_irrefl _
 
 end Z95

@@ -1,9 +1,11 @@
 import OMAStatements.S_mo_354736
-import Mathlib
+import Mathlib.Analysis.Real.Sqrt
+import Mathlib.Tactic.Ring
 
+-- Credit: @AmitPinchasi and @weizj99 for the upstream proofs.
 namespace MO354736
 open OMA.S_mo_354736
-open scoped BigOperators
+open Finset Real
 
 abbrev I := Fin 13
 
@@ -18,52 +20,44 @@ theorem cp_swap : ∀ i j : I, cp (j, i) = (cp (i, j)).swap := by decide +kernel
 
 def mn (x y : Vectors 13) (p : I × I) : ℝ := x p.1 * y p.2 - x p.2 * y p.1
 
-noncomputable def B : BilinearProduct 13 :=
-  LinearMap.mk₂ ℝ (fun x y => Matrix.of fun i j => (Real.sqrt 2)⁻¹ * mn x y (cp (i, j)))
-    (fun _ _ _ => by ext; simp [mn]; ring)
-    (fun _ _ _ => by ext; simp [mn]; ring)
-    (fun _ _ _ => by ext; simp [mn]; ring)
-    (fun _ _ _ => by ext; simp [mn]; ring)
+noncomputable def B : BilinearProduct 13 := by
+  refine LinearMap.mk₂ ℝ (fun x y => Matrix.of fun i j => (sqrt 2)⁻¹ * mn x y (cp (i, j)))
+    ?_ ?_ ?_ ?_ <;> intros <;> ext <;> simp [mn] <;> ring
+
+lemma contraction (x y : Vectors 13) : (B x y).mulVec x = 0 := by
+  funext i
+  change (∑ j : I, (sqrt 2)⁻¹ * mn x y (cp (i, j)) * x j) = 0
+  simp_rw [mul_assoc, ← mul_sum]
+  rw [← Equiv.sum_comp (Equiv.addRight i) fun j => mn x y (cp (i, j)) * x j]
+  have h0 (u v : Vectors 13) : (∑ d : I, mn u v (off d) * u d) = 0 := by
+    simp [Fin.sum_univ_succ, mn, off]; ring
+  apply mul_eq_zero_of_right
+  simpa [cp, mn] using h0 (x <| · + i) (y <| · + i)
 
 end MO354736
 
-open OMA.S_mo_354736 MO354736 BigOperators in
+open OMA.S_mo_354736 MO354736 Finset Real in
 theorem OMA.solution : type_of% @OMA.S_mo_354736.main := by
   refine ⟨13, by decide, B, fun x y => ⟨?_, ?_, ?_, ?_⟩⟩
   · ext i j
-    change (Real.sqrt 2)⁻¹ * mn x y (cp (j, i)) = -((Real.sqrt 2)⁻¹ * mn x y (cp (i, j)))
+    change (sqrt 2)⁻¹ * mn x y (cp (j, i)) = -((sqrt 2)⁻¹ * mn x y (cp (i, j)))
     rw [cp_swap]; simp [mn]; ring
-  · funext i
-    change (∑ j : I, (Real.sqrt 2)⁻¹ * mn x y (cp (i, j)) * x j) = 0
-    simp_rw [mul_assoc, ← Finset.mul_sum]
-    rw [← Equiv.sum_comp (Equiv.addRight i) fun j => mn x y (cp (i, j)) * x j]
-    have h0 (u v : Vectors 13) : (∑ d : I, mn u v (off d) * u d) = 0 := by
-      simp [Fin.sum_univ_succ, mn, off]; ring
-    have hs : (∑ d : I, (fun j => mn x y (cp (i, j)) * x j) ((Equiv.addRight i) d)) = 0 := by
-      simpa [cp, mn] using h0 (x <| · + i) (y <| · + i)
-    rw [hs, mul_zero]
-  · funext i
-    change (∑ j : I, (Real.sqrt 2)⁻¹ * mn x y (cp (i, j)) * y j) = 0
-    simp_rw [mul_assoc, ← Finset.mul_sum]
-    rw [← Equiv.sum_comp (Equiv.addRight i) fun j => mn x y (cp (i, j)) * y j]
-    have h0 (u v : Vectors 13) : (∑ d : I, mn u v (off d) * v d) = 0 := by
-      simp [Fin.sum_univ_succ, mn, off]; ring
-    have hs : (∑ d : I, (fun j => mn x y (cp (i, j)) * y j) ((Equiv.addRight i) d)) = 0 := by
-      simpa [cp, mn] using h0 (x <| · + i) (y <| · + i)
-    rw [hs, mul_zero]
+  · exact contraction x y
+  · have h : B x y = -(B y x) := by ext i j; change _ * mn x y _ = -(_ * mn y x _); unfold mn; ring
+    rw [h, Matrix.neg_mulVec, contraction, neg_zero]
   · let e : I × I ≃ I × I := ⟨cp, cp, cp_inv, cp_inv⟩
     have h := e.sum_comp fun p => mn x y p ^ 2
     simp only [Fintype.sum_prod_type] at h
-    change (∑ i : I, ∑ j : I, ((Real.sqrt 2)⁻¹ * mn x y (cp (i, j))) ^ 2) = _
-    simp_rw [mul_pow, ← Finset.mul_sum]
+    change (∑ i : I, ∑ j : I, ((sqrt 2)⁻¹ * mn x y (cp (i, j))) ^ 2) = _
+    simp_rw [mul_pow, ← mul_sum]
     rw [show (∑ i : I, ∑ j : I, mn x y (cp (i, j)) ^ 2) = _ from h, inv_pow,
-      Real.sq_sqrt (by norm_num)]
+      sq_sqrt (by norm_num)]
     have hm : (∑ i : I, ∑ j : I, mn x y (i, j) ^ 2) =
         2 * (dotProduct x x * dotProduct y y - dotProduct x y ^ 2) := by
       have h1 : ∀ i j : I, mn x y (i, j) ^ 2 =
           (x i * x i) * (y j * y j) + (y i * y i) * (x j * x j) -
             2 * ((x i * y i) * (x j * y j)) := fun _ _ => by unfold mn; ring
-      simp only [h1, Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum,
-        ← Finset.sum_mul, dotProduct]
+      simp only [h1, sum_sub_distrib, sum_add_distrib, ← mul_sum,
+        ← sum_mul, dotProduct]
       ring
     rw [hm]; ring

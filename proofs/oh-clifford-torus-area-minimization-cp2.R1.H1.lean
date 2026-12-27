@@ -1,0 +1,3 @@
+import OMAReductions.R_oh_clifford_torus_area_minimization_cp2_R1
+
+theorem OMA.solution : OMA.R_oh_clifford_torus_area_minimization_cp2_R1.H1 := OMA.R_oh_clifford_torus_area_minimization_cp2_R1.toric_case

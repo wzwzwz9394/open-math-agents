@@ -1,1955 +1,580 @@
 import FormalConjectures.ErdosProblems.«1032»
 
-/-! Explicit linear-minimum-degree family of 5-critical graphs on 12t + 6 vertices (t ≥ 3). -/
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/14f366a717e3724ac2eb828c41014e0ed382561e/proofs/Erdos1032.erdos_1032.variants.five.lean
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/353444
 
-namespace OMA.Five1032
+/-
+Five-critical graphs via a partition of the grid into stars.
+The outer graph with two odd cycles and four roots comes from the
+four-block construction in Left to Solve #66159. We use two blocks on
+each cycle and one middle vertex per row and column. See also the
+three-block approach in #353444. The grid uses the strip pattern in Figure 3
+of Bucić, Lidický, Long and Wagner (arXiv:1805.11278) with odd side lengths.
+The last step transports the graph to Fin (8 * (t+1)).
+-/
 
-open Filter SimpleGraph
+namespace TwoBlock
+
+abbrev I (t : Nat) := Fin (2*t+1)
+abbrev W (t : Nat) := I t ⊕ I t
+abbrev C := Fin 4
+variable {t : Nat}
+
+-- Each cycle is traversed in steps of t modulo 2t+1.
+def step (i j : I t) : Prop := i.val + t = j.val ∨ j.val + t + 1 = i.val
+def big (i : I t) : Bool := decide (t ≤ i.val)
+
+def L (i : I t) : W t → Prop
+  | .inl x => i = x
+  | .inr y => big i ≠ big y
+
+def R (j : I t) : W t → Prop
+  | .inl x => big j = big x
+  | .inr y => j = y
+
+theorem covers (i j : I t) : ∃ w, L i w ∧ R j w := by
+  by_cases h : big j = big i
+  · exact ⟨.inl i, rfl, h⟩
+  · exact ⟨.inr j, Ne.symm h, rfl⟩
+
+theorem unique {x y : I t} {v w : W t} (a : L x v) (b : R y v) (c : L x w) (d : R y w) :
+    v = w := by
+  cases v <;> cases w <;> simp only [L, R, Sum.inl.injEq, Sum.inr.injEq] at * <;> grind
+
+def pick (t : Nat) (b : Bool) (i : Fin t) : I t :=
+  ⟨if b then t+i.val else i.val, by split <;> omega⟩
+
+theorem big_pick (b : Bool) (i : Fin t) : big (pick t b i) = b := by
+  cases b <;> simp [big, pick]
+
+theorem inj_pick (b : Bool) {i j : Fin t} (h : pick t b i = pick t b j) : i = j := by
+  cases b <;> simp [pick] at h <;> omega
+
+theorem inhabitedSides (ht : 0 < t) (w : W t) : (∃ x, L x w) ∧ (∃ y, R y w) := by
+  let z : Fin t := ⟨0,ht⟩
+  cases w with
+  | inl x => exact ⟨⟨x,rfl⟩, ⟨pick t (big x) z, big_pick _ _⟩⟩
+  | inr y => exact ⟨⟨pick t (!big y) z, by simp [L, big_pick]⟩, ⟨y,rfl⟩⟩
+
+theorem need (f : I t → C) (ok : ∀ x y, step x y → f x ≠ f y)
+    (a b : C) (ab : a ≠ b) (avoid : ∀ x, f x ≠ a) : ∃ x, f x = b := by
+  apply Classical.byContradiction
+  intro hn
+  have miss (x) : f x ≠ b := fun e => hn ⟨x,e⟩
+  have small : ∀ i j k l m : Fin 4, i ≠ j →
+      k ≠ i → k ≠ j → l ≠ i → l ≠ j → m ≠ i → m ≠ j → k ≠ m → m ≠ l → k = l := by
+    decide
+  have same (x y : I t) (eq : y.val = x.val + 1) : f x = f y := by
+    let z : I t := ⟨if x.val < t then x.val+t+1 else x.val-t, by split <;> omega⟩
+    have e : step z x := by unfold step; simp only [z]; split <;> omega
+    have d : step y z := by unfold step; simp only [z]; split <;> omega
+    exact small a b (f x) (f y) (f z) ab (avoid x) (miss x) (avoid y) (miss y)
+      (avoid z) (miss z) (Ne.symm (ok z x e)) (Ne.symm (ok y z d))
+  let o : I t := ⟨0,by omega⟩
+  have all (n : Nat) : ∀ y : I t, y.val = n → f o = f y := by
+    induction n with
+    | zero => intro y hy; exact congrArg f (Fin.ext hy.symm)
+    | succ n ih =>
+      intro y hy
+      let x : I t := ⟨n,by omega⟩
+      exact (ih x rfl).trans (same x y hy)
+  let z : I t := ⟨t,by omega⟩
+  exact ok o z (.inl (Nat.zero_add _)) (all _ z rfl)
+
+def cut (z x : I t) : C :=
+  if (z.val ≤ x.val ∧ x.val ≤ z.val+t) ∨ x.val+t+1 ≤ z.val then 0 else 1
+
+theorem cut_mem (z x : I t) : cut z x = 0 ∨ cut z x = 1 := by
+  unfold cut; split <;> simp
+
+theorem cut_edge {z x y : I t} (e : step x y) (h : cut z x = cut z y) : x = z := by
+  unfold step at e
+  unfold cut at h
+  apply Fin.ext
+  split at h <;> split at h <;> first | contradiction | omega
+
+theorem step_unique {x y z : I t} (e : step x y) (f : step x z) : y = z := by
+  unfold step at *; apply Fin.ext; omega
+
+def spike (a : C) (z x : I t) : C := if x = z then a else cut z x
+
+theorem spike_mem (a : C) (z x : I t) :
+    spike a z x = 0 ∨ spike a z x = 1 ∨ (x = z ∧ spike a z x = a) := by
+  by_cases e : x = z
+  · simp [e, spike]
+  · simpa [spike, e] using cut_mem z x
+
+theorem spike_edge (ht : 0 < t) {a : C} (ha : a ≠ 0) (hb : a ≠ 1)
+    (z x y : I t) (e : step x y) : spike a z x ≠ spike a z y := by
+  have h : x ≠ y := by intro he; subst y; unfold step at e; omega
+  have hx := cut_mem z x
+  have hy := cut_mem z y
+  unfold spike
+  have hh := @cut_edge t z x y e
+  split <;> split <;> grind
+
+-- A whole parity block may use the accent colour except at the
+-- extra position 2t. The two remaining colours are 0 and 1.
+def stripe (a : C) (b : Bool) (x : I t) : C :=
+  if x.val = 2*t then 1 else if big x = b then a else 0
+
+theorem stripe_mem (a : C) (b : Bool) (x : I t) :
+    stripe a b x = 0 ∨ stripe a b x = 1 ∨ (big x = b ∧ stripe a b x = a) := by
+  unfold stripe; split; · simp
+  split <;> simp_all
+
+theorem stripe_avoid {a : C} (ha : a ≠ 0) {b : Bool} {x : I t}
+    (he : big x = b) : stripe a b x ≠ 0 := by
+  unfold stripe; split; · decide
+  simp [ha]
+
+theorem stripe_edge (ht : 0 < t) {a : C} (ha : a ≠ 0) (hb : a ≠ 1)
+    (b : Bool) (x y : I t) (e : step x y) : stripe a b x ≠ stripe a b y := by
+  unfold step at e
+  have aux : x.val = 2*t ∨ y.val = 2*t ∨ big x ≠ big y := by
+    simp [big]; omega
+  have h : x.val = 2*t → y.val ≠ 2*t := by omega
+  have k : big x ≠ big y → big x = b ∨ big y = b := by
+    cases big x <;> cases big y <;> cases b <;> decide
+  unfold stripe
+  grind
+
+inductive Vertex (t : Nat)
+  | root (i : C)
+  | left (i : I t)
+  | right (j : I t)
+  | mid (w : W t)
+open Vertex
+
+-- An edge is listed in a single orientation. Adj below is symmetric.
+inductive Edge : Vertex t → Vertex t → Prop
+  | pair01 : Edge (root 0) (root 1)
+  | pair23 : Edge (root 2) (root 3)
+  | cl (i j : I t) : step i j → Edge (left i) (left j)
+  | cr (i j : I t) : step i j → Edge (right i) (right j)
+  | rl (i : I t) : Edge (root 3) (left i)
+  | rr (i : I t) : Edge (root 2) (right i)
+  | r0 (w : W t) : Edge (root 0) (mid w)
+  | r1 (w : W t) : Edge (root 1) (mid w)
+  | lm (i : I t) (w : W t) : L i w → Edge (left i) (mid w)
+  | rm (j : I t) (w : W t) : R j w → Edge (right j) (mid w)
+
+def Adj (x y : Vertex t) := Edge x y ∨ Edge y x
+
+theorem noLoop (ht : 0 < t) (x : Vertex t) : ¬ Adj x x := by
+  have aux : ¬ Edge x x := by
+    intro e; cases e <;> unfold step at * <;> omega
+  exact fun e => e.elim aux aux
+
+theorem noFour : ¬ ∃ f : Vertex t → C, ∀ x y, Adj x y → f x ≠ f y := by
+  rintro ⟨f,hf⟩
+  have g (x y) (e : Edge x y) := hf x y (.inl e)
+  have palette : ∀ a b c d : Fin 4, a ≠ b → c ≠ d →
+      ∃ i j : Fin 4, i ≠ j ∧ i ≠ a ∧ i ≠ b ∧ i ≠ d ∧ j ≠ a ∧ j ≠ b ∧ j ≠ c := by
+    decide
+  obtain ⟨a,b,ab,a0,a1,a3,b0,b1,b2⟩ :=
+    palette _ _ _ _ (g _ _ .pair01) (g _ _ .pair23)
+  obtain ⟨x,hx⟩ := need (fun i => f (left i)) (fun i j e => g _ _ (.cl i j e))
+    _ _ (Ne.symm a3) (fun i => Ne.symm (g _ _ (.rl i)))
+  obtain ⟨y,hy⟩ := need (fun j => f (right j)) (fun i j e => g _ _ (.cr i j e))
+    _ _ (Ne.symm b2) (fun j => Ne.symm (g _ _ (.rr j)))
+  obtain ⟨w,l,r⟩ := covers x y
+  have five : ∀ a b c d e : Fin 4, a ≠ b → a ≠ c → a ≠ d → a ≠ e →
+      b ≠ c → b ≠ d → b ≠ e → c ≠ d → c ≠ e → d ≠ e → False := by
+    intro a b c d e; omega
+  exact five a b _ _ _ ab a0 a1 (hx ▸ g _ _ (.lm x w l)) b0 b1
+    (hy ▸ g _ _ (.rm y w r)) (g _ _ .pair01) (g _ _ (.r0 w)) (g _ _ (.r1 w))
+
+def Paint (r : C → C) (l q : I t → C) (m : W t → C) : Vertex t → C
+  | root i => r i
+  | left i => l i
+  | right i => q i
+  | mid i => m i
+
+def Except (f : Vertex t → C) (a b : Vertex t) : Prop :=
+  ∀ x y, Edge x y → f x = f y → x = a ∧ y = b
+
+theorem cert {r : C → C} {l q : I t → C} {m : W t → C} {a b : Vertex t}
+    (p : r 0 ≠ r 1) (d : r 2 = r 3 → root 2 = a ∧ root 3 = b)
+    (ll : ∀ i j, step i j → l i = l j → left i = a ∧ left j = b)
+    (rr : ∀ i j, step i j → q i = q j → right i = a ∧ right j = b)
+    (rl : ∀ i, r 3 = l i → root 3 = a ∧ left i = b)
+    (rq : ∀ j, r 2 = q j → root 2 = a ∧ right j = b)
+    (r0 : ∀ w, r 0 = m w → root 0 = a ∧ mid w = b)
+    (r1 : ∀ w, r 1 ≠ m w)
+    (lm : ∀ i w, L i w → l i = m w → left i = a ∧ mid w = b)
+    (rm : ∀ j w, R j w → q j = m w → right j = a ∧ mid w = b) :
+    Except (Paint r l q m) a b := by
+  intro x y e
+  cases e with
+  | pair01 => exact fun h => (p h).elim
+  | pair23 => exact d
+  | cl i j h => exact ll i j h
+  | cr i j h => exact rr i j h
+  | rl i => exact rl i
+  | rr i => exact rq i
+  | r0 w => exact r0 w
+  | r1 w => exact fun h => (r1 w h).elim
+  | lm i w h => exact lm i w h
+  | rm i w h => exact rm i w h
+
+def Repair (x y : Vertex t) := ∃ f, Except f x y
+
+theorem rimL (ht : 0 < t) {x y : I t} (e : step x y) : Repair (left x) (left y) := by
+  refine ⟨Paint id (cut x) (spike 3 x) (fun _ => 2), cert (by decide) (by simp) ?_ ?_ ?_ ?_
+    (by simp) (by simp) ?_ ?_⟩
+  · intro i j h eq
+    have hi := cut_edge h eq
+    subst i
+    rw [step_unique h e]
+    exact ⟨rfl,rfl⟩
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) x i j h he).elim
+  · intro i he; have := cut_mem x i; simp only [id] at he; grind
+  · intro j he; have := spike_mem 3 x j; simp only [id] at he; grind
+  · intro i w _ he; have := cut_mem x i; grind
+  · intro j w _ he; have := spike_mem 3 x j; grind
+
+theorem rimR (ht : 0 < t) {x y : I t} (e : step x y) : Repair (right x) (right y) := by
+  refine ⟨Paint id (spike 2 x) (cut x) (fun _ => 3), cert (by decide) (by simp) ?_ ?_ ?_ ?_
+    (by simp) (by simp) ?_ ?_⟩
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) x i j h he).elim
+  · intro i j h eq
+    have hi := cut_edge h eq
+    subst i
+    rw [step_unique h e]
+    exact ⟨rfl,rfl⟩
+  · intro i he; have := spike_mem 2 x i; simp only [id] at he; grind
+  · intro j he; have := cut_mem x j; simp only [id] at he; grind
+  · intro i w _ he; have := spike_mem 2 x i; grind
+  · intro j w _ he; have := cut_mem x j; grind
+
+theorem capL (ht : 0 < t) (x : I t) : Repair (root 3) (left x) := by
+  refine ⟨Paint id (spike 3 x) (spike 3 x) (fun _ => 2), cert (by decide) (by simp) ?_ ?_ ?_ ?_
+    (by simp) (by simp) ?_ ?_⟩
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) x i j h he).elim
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) x i j h he).elim
+  · intro i he; have := spike_mem 3 x i; simp only [id] at he
+    exact ⟨rfl,congrArg left (show i = x by grind)⟩
+  · intro j he; have := spike_mem 3 x j; simp only [id] at he; grind
+  · intro i w _ he; have := spike_mem 3 x i; grind
+  · intro j w _ he; have := spike_mem 3 x j; grind
+
+theorem capR (ht : 0 < t) (x : I t) : Repair (root 2) (right x) := by
+  refine ⟨Paint id (spike 2 x) (spike 2 x) (fun _ => 3), cert (by decide) (by simp) ?_ ?_ ?_ ?_
+    (by simp) (by simp) ?_ ?_⟩
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) x i j h he).elim
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) x i j h he).elim
+  · intro i he; have := spike_mem 2 x i; simp only [id] at he; grind
+  · intro j he; have := spike_mem 2 x j; simp only [id] at he
+    exact ⟨rfl,congrArg right (show j = x by grind)⟩
+  · intro i w _ he; have := spike_mem 2 x i; grind
+  · intro j w _ he; have := spike_mem 2 x j; grind
+
+theorem roots23 (ht : 0 < t) : Repair (root (t:=t) 2) (root 3) := by
+  let z : I t := ⟨0,by omega⟩
+  let r : C → C := fun i => if i = 2 then 3 else i
+  refine ⟨Paint r (spike 2 z) (spike 2 z) (fun _ => 3), cert (by decide +revert) (fun _ => ⟨rfl,rfl⟩) ?_ ?_ ?_ ?_
+    (by simp [r]) (by simp [r]) ?_ ?_⟩
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) z i j h he).elim
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) z i j h he).elim
+  · intro i he; have := spike_mem 2 z i; simp [r] at he; grind
+  · intro j he; have := spike_mem 2 z j; simp [r] at he; grind
+  · intro i w _ he; have := spike_mem 2 z i; grind
+  · intro j w _ he; have := spike_mem 2 z j; grind
+
+theorem incidenceL (ht : 0 < t) (x : I t) (w : W t) (hx : L x w) :
+    Repair (left x) (mid w) := by
+  classical
+  obtain ⟨y, hy⟩ := (inhabitedSides ht w).2
+  let m : W t → C := fun v => if R y v then 2 else 3
+  refine ⟨Paint id (spike 2 x) (spike 3 y) m, cert (by decide) (by simp) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) x i j h he).elim
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) y i j h he).elim
+  · intro i he; have := spike_mem 2 x i; simp only [id] at he; grind
+  · intro j he; have := spike_mem 3 y j; simp only [id] at he; grind
+  · intro v; unfold m; split <;> simp
+  · intro v; unfold m; split <;> simp
+  · intro i v hi he
+    have := spike_mem 2 x i
+    unfold m at he
+    have hi' : i = x := by grind
+    subst i
+    exact ⟨rfl, congrArg mid (unique hi (show R y v by grind) hx hy)⟩
+  · intro j v hj he; have := spike_mem 3 y j; unfold m at he; grind
+
+theorem incidenceR (ht : 0 < t) (y : I t) (w : W t) (hy : R y w) :
+    Repair (right y) (mid w) := by
+  classical
+  obtain ⟨x, hx⟩ := (inhabitedSides ht w).1
+  let m : W t → C := fun v => if L x v then 3 else 2
+  refine ⟨Paint id (spike 2 x) (spike 3 y) m, cert (by decide) (by simp) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) x i j h he).elim
+  · exact fun i j h he => (spike_edge ht (by decide) (by decide) y i j h he).elim
+  · intro i he; have := spike_mem 2 x i; simp only [id] at he; grind
+  · intro j he; have := spike_mem 3 y j; simp only [id] at he; grind
+  · intro v; unfold m; split <;> simp
+  · intro v; unfold m; split <;> simp
+  · intro i v hi he; have := spike_mem 2 x i; unfold m at he; grind
+  · intro j v hj he
+    have := spike_mem 3 y j
+    unfold m at he
+    have hj' : j = y := by grind
+    subst j
+    exact ⟨rfl, congrArg mid (unique (show L x v by grind) hj hx hy)⟩
+
+theorem marked (ht : 0 < t) (p : I t → Prop)
+    (shape : (∃ z, ∀ i, p i ↔ i = z) ∨ (∃ b, ∀ i, p i ↔ big i = b))
+    (a : C) (a0 : a ≠ 0) (a1 : a ≠ 1) :
+    ∃ f : I t → C, (∀ i j, step i j → f i ≠ f j) ∧ (∀ i, p i → f i ≠ 0) ∧
+      (∀ i, f i = 0 ∨ f i = 1 ∨ (p i ∧ f i = a)) := by
+  rcases shape with ⟨z,hz⟩ | ⟨b,hb⟩
+  · refine ⟨spike a z, spike_edge ht a0 a1 z, ?_, ?_⟩
+    · intro i h; rw [(hz i).mp h]; simp [spike, a0]
+    · intro i; rw [hz]; exact spike_mem a z i
+  · refine ⟨stripe a b, stripe_edge ht a0 a1 b, ?_, ?_⟩
+    · intro i h; exact stripe_avoid a0 ((hb i).mp h)
+    · intro i; rw [hb]; exact stripe_mem a b i
+
+theorem capZero (ht : 0 < t) (w : W t) : Repair (root 0) (mid w) := by
+  classical
+  have shapeL : (∃ z, ∀ i, L i w ↔ i = z) ∨ (∃ b, ∀ i, L i w ↔ big i = b) := by
+    cases w with
+    | inl x => exact .inl ⟨x,fun _ => Iff.rfl⟩
+    | inr y => exact .inr ⟨!big y,fun i => by simp only [L]; cases big y <;> cases big i <;> decide⟩
+  have shapeR : (∃ z, ∀ i, R i w ↔ i = z) ∨ (∃ b, ∀ i, R i w ↔ big i = b) := by
+    cases w with
+    | inl x => exact .inr ⟨big x,fun _ => Iff.rfl⟩
+    | inr y => exact .inl ⟨y,fun _ => Iff.rfl⟩
+  obtain ⟨l,lg,lh,lc⟩ := marked ht _ shapeL 2 (by decide) (by decide)
+  obtain ⟨q,qg,qh,qc⟩ := marked ht _ shapeR 3 (by decide) (by decide)
+  let m : W t → C := fun v => if v = w then 0 else if ∃ x, L x v ∧ l x = 2 then 3 else 2
+  refine ⟨Paint id l q m, cert (by decide) (by simp) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩
+  · exact fun i j h he => (lg i j h he).elim
+  · exact fun i j h he => (qg i j h he).elim
+  · intro i he; have := lc i; simp only [id] at he; grind
+  · intro j he; have := qc j; simp only [id] at he; grind
+  · intro v he
+    by_cases hv : v = w
+    · exact ⟨rfl,congrArg mid hv⟩
+    simp only [id, m, if_neg hv] at he
+    split at he <;> contradiction
+  · intro v; simp only [id, m]; split; · decide
+    split <;> decide
+  · intro i v hi he
+    by_cases h : v = w
+    · subst v; exact (lh i hi (by simpa [m] using he)).elim
+    have h1 := lc i
+    have h2 : l i = 2 → ∃ x, L x v ∧ l x = 2 := fun h' => ⟨i,hi,h'⟩
+    simp only [m, if_neg h] at he
+    split at he
+    · rcases h1 with h0 | h0 | ⟨_,h0⟩ <;> rw [h0] at he <;> contradiction
+    · rename_i hm; exact (hm (h2 he)).elim
+  · intro j v hj he
+    by_cases h : v = w
+    · subst v; exact (qh j hj (by simpa [m] using he)).elim
+    have h1 := qc j
+    simp only [m, if_neg h] at he
+    split at he
+    · rename_i hit
+      obtain ⟨i,hi,hi2⟩ := hit
+      have h2 := lc i
+      exact (h (unique hi hj (by grind) (by grind))).elim
+    · grind
+
+-- The first two roots have identical middle neighbours.
+def exchange (f : Vertex t → C) (a b : C) : Vertex t → C
+  | root i => if i = 0 then a else if i = 1 then b else f (root i)
+  | x => f x
+
+theorem pairRepair (ht : 0 < t) (w : W t) :
+    Repair (root 1) (mid w) ∧ Repair (root (t:=t) 0) (root 1) := by
+  obtain ⟨f,h⟩ := capZero ht w
+  have d : f (root 0) ≠ f (root 1) := by
+    intro e
+    have := (h _ _ .pair01 e).2
+    contradiction
+  have a (v : W t) : f (root 1) ≠ f (mid v) := by
+    intro e
+    have := (h _ _ (.r1 v) e).1
+    exact (by decide : (1:C) ≠ 0) (root.inj this)
+  have aux (b : C) (hb : b = f (root 0) ∨ b = f (root 1)) :
+      Except (exchange f (f (root 1)) b)
+        (if b = f (root 1) then root 0 else root 1)
+        (if b = f (root 1) then root 1 else mid w) := by
+    intro x y e he
+    cases e with
+    | pair01 =>
+      change f (root 1) = b at he
+      simp [← he]
+    | r0 v => exact (a v he).elim
+    | r1 v =>
+      change b = f (mid v) at he
+      have hh : b ≠ f (root 1) := fun hh => a v (hh.symm.trans he)
+      rw [if_neg hh, if_neg hh]
+      exact ⟨rfl,(h _ _ (.r0 v) ((hb.resolve_right hh).symm.trans he)).2⟩
+    | pair23 => cases (h _ _ .pair23 he).1
+    | cl i j e => cases (h _ _ (.cl i j e) he).1
+    | cr i j e => cases (h _ _ (.cr i j e) he).1
+    | rl i => cases (h _ _ (.rl i) he).1
+    | rr i => cases (h _ _ (.rr i) he).1
+    | lm i v e => cases (h _ _ (.lm i v e) he).1
+    | rm j v e => cases (h _ _ (.rm j v e) he).1
+  exact ⟨⟨_, by simpa only [if_neg d] using aux _ (.inl rfl)⟩,
+         ⟨_, by simpa using aux _ (.inr rfl)⟩⟩
+
+theorem everyEdge (ht : 0 < t) {x y : Vertex t} (e : Edge x y) : Repair x y := by
+  cases e with
+  | pair01 => exact (pairRepair ht (.inl ⟨0, by omega⟩)).2
+  | pair23 => exact roots23 ht
+  | cl _ _ h => exact rimL ht h
+  | cr _ _ h => exact rimR ht h
+  | rl i => exact capL ht i
+  | rr i => exact capR ht i
+  | r0 w => exact capZero ht w
+  | r1 w => exact (pairRepair ht w).1
+  | lm i w h => exact incidenceL ht i w h
+  | rm j w h => exact incidenceR ht j w h
+
+-- Every vertex has at least t+3 distinct neighbours.
+def HasDegree (x : Vertex t) (n : Nat) : Prop :=
+  ∃ f : Fin n → Vertex t, (∀ i, Adj x (f i)) ∧ (∀ i j, f i = f j → i = j)
+
+theorem extend {n : Nat} {x y : Vertex t} (f : Fin n → Vertex t) (hy : Adj x y)
+    (hf : ∀ i, Adj x (f i)) (sep : ∀ i, f i ≠ y) (inj : ∀ i j, f i = f j → i = j) :
+    ∃ g : Fin (n+1) → Vertex t, (∀ i, Adj x (g i)) ∧ (∀ i j, g i = g j → i = j) ∧
+      ∀ i, g i = y ∨ ∃ j, g i = f j := by
+  let g (i : Fin (n+1)) := if h : i.val < n then f ⟨i.val,h⟩ else y
+  refine ⟨g, fun i => ?_, fun i j h => ?_, fun i => ?_⟩
+  · unfold g; split; exact hf _; exact hy
+  · unfold g at h
+    split at h <;> split at h
+    · exact Fin.ext (congrArg (Fin.val (n:=n)) (inj _ _ h))
+    · exact (sep _ h).elim
+    · exact (sep _ h.symm).elim
+    · apply Fin.ext; omega
+  · unfold g; split
+    · exact .inr ⟨_,rfl⟩
+    · exact .inl rfl
+
+theorem addThree {x a b c : Vertex t} (f : Fin t → Vertex t)
+    (ha : Adj x a) (hb : Adj x b) (hc : Adj x c)
+    (hf : ∀ i, Adj x (f i)) (sep : ∀ i, f i ≠ a ∧ f i ≠ b ∧ f i ≠ c)
+    (disj : a ≠ b ∧ a ≠ c ∧ b ≠ c) (inj : ∀ i j, f i = f j → i = j) :
+    HasDegree x (t+3) := by
+  obtain ⟨g,hg,ig,rg⟩ := extend f ha hf (fun i => (sep i).1) inj
+  have sg (i) : g i ≠ b ∧ g i ≠ c := by
+    rcases rg i with h|⟨j,h⟩
+    · exact h.symm ▸ And.intro disj.1 disj.2.1
+    · rw [h]; exact (sep j).2
+  obtain ⟨u,hu,iu,ru⟩ := extend g hb hg (fun i => (sg i).1) ig
+  have su (i) : u i ≠ c := by
+    rcases ru i with h|⟨j,h⟩
+    · rw [h]; exact disj.2.2
+    · rw [h]; exact (sg j).2
+  obtain ⟨v,hv,iv,_⟩ := extend u hc hu su iu
+  exact ⟨v,hv,iv⟩
+
+theorem degree (ht : 0 < t) (x : Vertex t) : HasDegree x (t+3) := by
+  have prev (i : I t) : ∃ j : I t, step j i := by
+    refine ⟨⟨if i.val < t then i.val+t+1 else i.val-t, by split <;> omega⟩, ?_⟩
+    unfold step; simp only; split <;> omega
+  cases x with
+  | root a =>
+    let e (i : Fin (t+2)) : I t := ⟨i.val,by omega⟩
+    have einj (i j) (eq : e i = e j) : i = j := Fin.ext (congrArg (Fin.val (n:=2*t+1)) eq)
+    have make {y : Vertex t} (f : Fin (t+2) → Vertex t) (hy : Adj (root a) y)
+        (hf : ∀ i, Adj (root a) (f i)) (sep : ∀ i, f i ≠ y) (inj : ∀ i j, f i = f j → i = j) :
+        HasDegree (t:=t) (root a) (t+3) := by
+      obtain ⟨g,hg,ig,_⟩ := extend f hy hf sep inj
+      exact ⟨g,hg,ig⟩
+    have cases4 : a = 0 ∨ a = 1 ∨ a = 2 ∨ a = 3 := (by decide : ∀ i : Fin 4, i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3) a
+    rcases cases4 with rfl|rfl|rfl|rfl
+    · exact make (fun i => mid (.inl (e i))) (.inl .pair01) (fun i => .inl (.r0 _))
+        (by simp) (fun i j h => einj i j (Sum.inl.inj (mid.inj h)))
+    · exact make (fun i => mid (.inl (e i))) (.inr .pair01) (fun i => .inl (.r1 _))
+        (by simp) (fun i j h => einj i j (Sum.inl.inj (mid.inj h)))
+    · exact make (fun i => right (e i)) (.inl .pair23) (fun i => .inl (.rr _))
+        (by simp) (fun i j h => einj i j (right.inj h))
+    · exact make (fun i => left (e i)) (.inr .pair23) (fun i => .inl (.rl _))
+        (by simp) (fun i j h => einj i j (left.inj h))
+  | left x =>
+    obtain ⟨z,hz⟩ := prev x
+    refine addThree (fun i => mid (.inr (pick t (!big x) i))) (.inr (.rl x))
+      (.inl (.lm x (.inl x) rfl)) (.inr (.cl z x hz))
+      (fun i => .inl (.lm x _ ?_)) (by simp) (by simp) ?_
+    · simp [L, big_pick]
+    · exact fun i j h => inj_pick _ (Sum.inr.inj (mid.inj h))
+  | right y =>
+    obtain ⟨z,hz⟩ := prev y
+    refine addThree (fun i => mid (.inl (pick t (big y) i))) (.inr (.rr y))
+      (.inl (.rm y (.inr y) rfl)) (.inr (.cr z y hz))
+      (fun i => .inl (.rm y _ ?_)) (by simp) (by simp) ?_
+    · exact (big_pick _ _).symm
+    · exact fun i j h => inj_pick _ (Sum.inl.inj (mid.inj h))
+  | mid w =>
+    cases w with
+    | inl x =>
+      refine addThree (fun i => right (pick t (big x) i)) (.inr (.r0 _))
+        (.inr (.r1 _)) (.inr (.lm x _ rfl))
+        (fun i => .inr (.rm _ _ (big_pick _ _))) (by simp) (by simp) ?_
+      exact fun i j h => inj_pick _ (right.inj h)
+    | inr y =>
+      refine addThree (fun i => left (pick t (!big y) i)) (.inr (.r0 _))
+        (.inr (.r1 _)) (.inr (.rm y _ rfl))
+        (fun i => .inr (.lm _ _ ?_)) (by simp) (by simp) ?_
+      · simp [L, big_pick]
+      · exact fun i j h => inj_pick _ (left.inj h)
+
+def rank : Vertex t → Nat
+  | root a => a.val
+  | left i => 4 + i.val
+  | right i => 2*t + 5 + i.val
+  | mid (.inl i) => 4*t + 6 + i.val
+  | mid (.inr i) => 6*t + 7 + i.val
+
+theorem rank_lt (x : Vertex t) : rank x < 8*(t+1) := by
+  cases x with
+  | mid w => cases w <;> simp only [rank] <;> omega
+  | _ => simp only [rank]; omega
+
+def number (x : Vertex t) : Fin (8*(t+1)) := ⟨rank x,rank_lt x⟩
+
+theorem oneToOne (x y : Vertex t) (e : number x = number y) : x = y := by
+  have h : rank x = rank y := congrArg Fin.val e
+  clear e
+  cases x <;> cases y <;> rename_i a b <;> cases a <;> cases b <;>
+    simp [rank] at h ⊢ <;> first | omega | (apply Fin.ext; omega)
+
+theorem onto (k : Fin (8*(t+1))) : ∃ v : Vertex t, number v = k := by
+  by_cases h : k.val < 4
+  · exact ⟨root ⟨k,h⟩, Fin.ext rfl⟩
+  by_cases h1 : k.val < 2*t+5
+  · refine ⟨left ⟨k.val-4,by omega⟩,Fin.ext ?_⟩
+    change 4+(k.val-4) = k.val; omega
+  by_cases h2 : k.val < 4*t+6
+  · refine ⟨right ⟨k.val-(2*t+5),by omega⟩,Fin.ext ?_⟩
+    change 2*t+5+(k.val-(2*t+5)) = k.val; omega
+  by_cases h3 : k.val < 6*t+7
+  · refine ⟨mid (.inl ⟨k.val-(4*t+6),by omega⟩),Fin.ext ?_⟩
+    change 4*t+6+(k.val-(4*t+6)) = k.val; omega
+  refine ⟨mid (.inr ⟨k.val-(6*t+7),by omega⟩),Fin.ext ?_⟩
+  change 6*t+7+(k.val-(6*t+7)) = k.val; omega
+
+theorem eraseEdge (ht : 0 < t) (a b : Vertex t) (e : Adj a b) :
+    ∃ f : Vertex t → C, ∀ x y, Adj x y → f x = f y →
+      (x = a ∧ y = b) ∨ (x = b ∧ y = a) := by
+  rcases e with e|e
+  · obtain ⟨f,h⟩ := everyEdge ht e
+    refine ⟨f,fun x y hxy eq => ?_⟩
+    exact hxy.elim (fun a => .inl (h x y a eq)) (fun a => .inr (h y x a eq.symm).symm)
+  · obtain ⟨f,h⟩ := everyEdge ht e
+    refine ⟨f,fun x y hxy eq => ?_⟩
+    exact hxy.elim (fun a => .inr (h x y a eq)) (fun a => .inl (h y x a eq.symm).symm)
+
+open SimpleGraph
 open scoped SimpleGraph
 
-/- ### Section A: Vertex set, block/index maps, and graph definition -/
-
-abbrev V (t : ℕ) : Type :=
-  Fin 4 ⊕ Fin (4 * t + 1) ⊕ Fin (4 * t + 1) ⊕ (Fin 4 × Fin t)
-
-abbrev root {t : ℕ} (a : Fin 4) : V t := Sum.inl a
-abbrev left {t : ℕ} (x : Fin (4 * t + 1)) : V t := Sum.inr (Sum.inl x)
-abbrev right {t : ℕ} (y : Fin (4 * t + 1)) : V t := Sum.inr (Sum.inr (Sum.inl y))
-abbrev mid {t : ℕ} (c : Fin 4) (r : Fin t) : V t := Sum.inr (Sum.inr (Sum.inr (c, r)))
-
-def blk (t : ℕ) (k : Fin (4 * t + 1)) : Fin 4 :=
-  if k.val ≤ 2 * t then
-    if k.val % 2 = 0 then 0 else 2
-  else
-    if k.val % 2 = 1 then 1 else 3
-
-def idx (t : ℕ) (ht : 0 < t) (k : Fin (4 * t + 1)) : Fin t :=
-  if k.val ≤ 2 * t then
-    ⟨(k.val / 2) % t, Nat.mod_lt _ ht⟩
-  else
-    ⟨((k.val - (2 * t + 1)) / 2) % t, Nat.mod_lt _ ht⟩
-
-def emb (t : ℕ) (b : Fin 4) (r : Fin t) : Fin (4 * t + 1) :=
-  if b = 0 then ⟨2 * r.val, by omega⟩
-  else if b = 1 then ⟨2 * t + 1 + 2 * r.val, by omega⟩
-  else if b = 2 then ⟨2 * r.val + 1, by omega⟩
-  else ⟨2 * t + 2 + 2 * r.val, by omega⟩
-
-lemma blk_eq_0_iff (t : ℕ) (k : Fin (4 * t + 1)) :
-    blk t k = 0 ↔ k.val ≤ 2 * t ∧ k.val % 2 = 0 := by
-  unfold blk
-  split_ifs <;> simp_all
-
-lemma blk_eq_2_iff (t : ℕ) (k : Fin (4 * t + 1)) :
-    blk t k = 2 ↔ k.val ≤ 2 * t ∧ k.val % 2 = 1 := by
-  unfold blk
-  split_ifs <;> simp_all
-
-lemma blk_eq_1_iff (t : ℕ) (k : Fin (4 * t + 1)) :
-    blk t k = 1 ↔ 2 * t < k.val ∧ k.val % 2 = 1 := by
-  unfold blk
-  split_ifs <;> simp_all
-
-lemma blk_eq_3_iff (t : ℕ) (k : Fin (4 * t + 1)) :
-    blk t k = 3 ↔ 2 * t < k.val ∧ k.val % 2 = 0 := by
-  unfold blk
-  split_ifs <;> simp_all
-
-lemma blk_emb (t : ℕ) (b : Fin 4) (r : Fin t) : blk t (emb t b r) = b := by
-  have hr := r.isLt
-  fin_cases b <;> dsimp
-  · have he : (emb t 0 r).val = 2 * r.val := rfl
-    rw [blk_eq_0_iff, he]; omega
-  · have he : (emb t 1 r).val = 2 * t + 1 + 2 * r.val := rfl
-    rw [blk_eq_1_iff, he]; omega
-  · have he : (emb t 2 r).val = 2 * r.val + 1 := rfl
-    rw [blk_eq_2_iff, he]; omega
-  · have he : (emb t 3 r).val = 2 * t + 2 + 2 * r.val := rfl
-    rw [blk_eq_3_iff, he]; omega
-
-lemma idx_emb (t : ℕ) (ht : 0 < t) (b : Fin 4) (r : Fin t) :
-    idx t ht (emb t b r) = r := by
-  have hr := r.isLt
-  fin_cases b <;> dsimp <;> ext
-  · have he : (emb t 0 r).val = 2 * r.val := rfl
-    have h1 : 2 * r.val ≤ 2 * t := by omega
-    simp only [idx, he, h1, ↓reduceIte]
-    have h2 : 2 * r.val / 2 = r.val := by omega
-    rw [h2, Nat.mod_eq_of_lt hr]
-  · have he : (emb t 1 r).val = 2 * t + 1 + 2 * r.val := rfl
-    have h1 : ¬ (2 * t + 1 + 2 * r.val ≤ 2 * t) := by omega
-    simp only [idx, he, h1, ↓reduceIte]
-    have h2 : (2 * t + 1 + 2 * r.val - (2 * t + 1)) / 2 = r.val := by omega
-    rw [h2, Nat.mod_eq_of_lt hr]
-  · have he : (emb t 2 r).val = 2 * r.val + 1 := rfl
-    have h1 : 2 * r.val + 1 ≤ 2 * t := by omega
-    simp only [idx, he, h1, ↓reduceIte]
-    have h2 : (2 * r.val + 1) / 2 = r.val := by omega
-    rw [h2, Nat.mod_eq_of_lt hr]
-  · have he : (emb t 3 r).val = 2 * t + 2 + 2 * r.val := rfl
-    have h1 : ¬ (2 * t + 2 + 2 * r.val ≤ 2 * t) := by omega
-    simp only [idx, he, h1, ↓reduceIte]
-    have h2 : (2 * t + 2 + 2 * r.val - (2 * t + 1)) / 2 = r.val := by omega
-    rw [h2, Nat.mod_eq_of_lt hr]
-
-lemma blk_0_idx_eq {t : ℕ} {ht : 0 < t} {k : Fin (4 * t + 1)} {r : Fin t}
-    (hb : blk t k = 0) (hi : idx t ht k = r) :
-    k.val = 2 * r.val ∨ (r.val = 0 ∧ k.val = 2 * t) := by
-  rw [blk_eq_0_iff] at hb
-  have hr := r.isLt
-  have hval : (k.val / 2) % t = r.val := by
-    have := congrArg Fin.val hi
-    simpa [idx, hb.1] using this
-  by_cases hlt : k.val / 2 < t
-  · rw [Nat.mod_eq_of_lt hlt] at hval
-    left; omega
-  · have heq : k.val / 2 = t := by omega
-    rw [heq, Nat.mod_self] at hval
-    right; omega
-
-lemma blk_2_idx_eq {t : ℕ} {ht : 0 < t} {k : Fin (4 * t + 1)} {r : Fin t}
-    (hb : blk t k = 2) (hi : idx t ht k = r) :
-    k.val = 2 * r.val + 1 := by
-  rw [blk_eq_2_iff] at hb
-  have hval : (k.val / 2) % t = r.val := by
-    have := congrArg Fin.val hi
-    simpa [idx, hb.1] using this
-  have hlt : k.val / 2 < t := by omega
-  rw [Nat.mod_eq_of_lt hlt] at hval
-  omega
-
-lemma blk_1_idx_eq {t : ℕ} {ht : 0 < t} {k : Fin (4 * t + 1)} {r : Fin t}
-    (hb : blk t k = 1) (hi : idx t ht k = r) :
-    k.val = 2 * t + 1 + 2 * r.val := by
-  rw [blk_eq_1_iff] at hb
-  have hk := k.isLt
-  have hle : ¬ (k.val ≤ 2 * t) := by omega
-  have hval : ((k.val - (2 * t + 1)) / 2) % t = r.val := by
-    have := congrArg Fin.val hi
-    simpa [idx, hle] using this
-  have hlt : (k.val - (2 * t + 1)) / 2 < t := by omega
-  rw [Nat.mod_eq_of_lt hlt] at hval
-  omega
-
-lemma blk_3_idx_eq {t : ℕ} {ht : 0 < t} {k : Fin (4 * t + 1)} {r : Fin t}
-    (hb : blk t k = 3) (hi : idx t ht k = r) :
-    k.val = 2 * t + 2 + 2 * r.val := by
-  rw [blk_eq_3_iff] at hb
-  have hk := k.isLt
-  have hle : ¬ (k.val ≤ 2 * t) := by omega
-  have hval : ((k.val - (2 * t + 1)) / 2) % t = r.val := by
-    have := congrArg Fin.val hi
-    simpa [idx, hle] using this
-  have hlt : (k.val - (2 * t + 1)) / 2 < t := by omega
-  rw [Nat.mod_eq_of_lt hlt] at hval
-  omega
-
-def rShift (t : ℕ) (ht : 0 < t) (r : Fin t) : Fin t :=
-  ⟨(r.val + 1) % t, Nat.mod_lt _ ht⟩
-
-def connL (t : ℕ) (ht : 0 < t) (x : Fin (4 * t + 1)) (c : Fin 4) (r : Fin t) : Prop :=
-  blk t x = c + 2 ∨
-  (blk t x = c ∧ idx t ht x = r) ∨
-  (blk t x = c + 3 ∧ idx t ht x = rShift t ht r)
-
-def connR (t : ℕ) (ht : 0 < t) (y : Fin (4 * t + 1)) (c : Fin 4) (r : Fin t) : Prop :=
-  blk t y = c ∨
-  (blk t y = c + 1 ∧ idx t ht y = r)
-
-lemma cycAdj_step_iff_aux {m : ℕ} [NeZero m] (hm : 3 ≤ m) {u v : Fin m} :
-    (cycleGraph m).Adj u v ↔ u + 1 = v ∨ v + 1 = u := by
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 2 := ⟨m - 2, by omega⟩
-  simpa [sub_eq_iff_eq_add, add_comm, eq_comm, or_comm] using
-    (cycleGraph_adj (n := k) (u := u) (v := v))
-
-lemma cycAdj_step_iff {t : ℕ} (ht : 1 ≤ t) {u v : Fin (4 * t + 1)} :
-    (cycleGraph (4 * t + 1)).Adj u v ↔ u + 1 = v ∨ v + 1 = u :=
-  cycAdj_step_iff_aux (by omega)
-
-lemma cycAdj_iff {t : ℕ} (ht : 1 ≤ t) {u v : Fin (4 * t + 1)} :
-    (cycleGraph (4 * t + 1)).Adj u v ↔
-      u.val + 1 = v.val ∨ v.val + 1 = u.val ∨
-      (u.val = 4 * t ∧ v.val = 0) ∨ (u.val = 0 ∧ v.val = 4 * t) := by
-  rw [cycAdj_step_iff ht]
-  have hone : (1 : Fin (4 * t + 1)).val = 1 := by
-    rw [Fin.val_one']
-    exact Nat.mod_eq_of_lt (by omega)
-  have hstep (a b : Fin (4 * t + 1)) :
-      a + 1 = b ↔ a.val + 1 = b.val ∨ (a.val = 4 * t ∧ b.val = 0) := by
-    have ha := a.isLt
-    have hb := b.isLt
-    constructor
-    · intro h
-      have hval : (a.val + 1) % (4 * t + 1) = b.val := by
-        have := congrArg Fin.val h
-        simpa [Fin.val_add, hone] using this
-      by_cases hlt : a.val + 1 < 4 * t + 1
-      · left; rw [Nat.mod_eq_of_lt hlt] at hval; exact hval
-      · right
-        have heq : a.val + 1 = 4 * t + 1 := by omega
-        rw [heq, Nat.mod_self] at hval
-        omega
-    · rintro (h | ⟨ha', hb'⟩)
-      · ext; rw [Fin.val_add, hone, Nat.mod_eq_of_lt (by omega)]; exact h
-      · ext; rw [Fin.val_add, hone, ha', hb', Nat.mod_self]
-  rw [hstep u v, hstep v u]
-  tauto
-
-def rootAdj (a b : Fin 4) : Prop :=
-  (a = 0 ∧ b = 1) ∨ (a = 1 ∧ b = 0) ∨ (a = 2 ∧ b = 3) ∨ (a = 3 ∧ b = 2)
-
-def G'Adj (t : ℕ) (ht : 0 < t) : V t → V t → Prop
-  | .inl a, .inl b => rootAdj a b
-  | .inl a, .inr (.inl _) => a = 3
-  | .inl a, .inr (.inr (.inl _)) => a = 2
-  | .inl a, .inr (.inr (.inr _)) => a = 0 ∨ a = 1
-  | .inr (.inl _), .inl a => a = 3
-  | .inr (.inl u), .inr (.inl v) => (cycleGraph (4 * t + 1)).Adj u v
-  | .inr (.inl _), .inr (.inr (.inl _)) => False
-  | .inr (.inl x), .inr (.inr (.inr (c, r))) => connL t ht x c r
-  | .inr (.inr (.inl _)), .inl a => a = 2
-  | .inr (.inr (.inl _)), .inr (.inl _) => False
-  | .inr (.inr (.inl u)), .inr (.inr (.inl v)) => (cycleGraph (4 * t + 1)).Adj u v
-  | .inr (.inr (.inl y)), .inr (.inr (.inr (c, r))) => connR t ht y c r
-  | .inr (.inr (.inr _)), .inl a => a = 0 ∨ a = 1
-  | .inr (.inr (.inr (c, r))), .inr (.inl x) => connL t ht x c r
-  | .inr (.inr (.inr (c, r))), .inr (.inr (.inl y)) => connR t ht y c r
-  | .inr (.inr (.inr _)), .inr (.inr (.inr _)) => False
-
-def G' (t : ℕ) (ht : 0 < t) : SimpleGraph (V t) where
-  Adj := G'Adj t ht
-  symm := ⟨by
-    intro u v h
-    rcases u with a | x | y | ⟨c, r⟩ <;> rcases v with b | x' | y' | ⟨c', r'⟩
-    · rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [G'Adj, rootAdj]
-    · exact h
-    · exact h
-    · exact h
-    · exact h
-    · exact h.symm
-    · exact h
-    · exact h
-    · exact h
-    · exact h
-    · exact h.symm
-    · exact h
-    · exact h
-    · exact h
-    · exact h
-    · exact h⟩
-  loopless := ⟨by
-    intro u h
-    rcases u with a | x | y | ⟨c, r⟩
-    · rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;>
-        exact absurd (h1.symm.trans h2) (by decide)
-    · exact (cycleGraph (4 * t + 1)).irrefl h
-    · exact (cycleGraph (4 * t + 1)).irrefl h
-    · exact h⟩
-
-/- ### Section B: G' is not 4-colorable -/
-
-lemma odd_cycle_hits_other_three {t : ℕ} (ht : 1 ≤ t)
-    (f : Fin (4 * t + 1) → Fin 4)
-    (hf : ∀ u v, (cycleGraph (4 * t + 1)).Adj u v → f u ≠ f v)
-    (cBad : Fin 4) (hBad : ∀ u, f u ≠ cBad)
-    (c : Fin 4) (hc : c ≠ cBad) :
-    ∃ u : Fin (4 * t + 1), f u = c := by
-  classical
-  let S : Finset (Fin 4) := Finset.univ.image f
-  have hsub : S ⊆ Finset.univ.erase cBad := by
-    intro a ha
-    obtain ⟨u, _, rfl⟩ := Finset.mem_image.mp ha
-    exact Finset.mem_erase.mpr ⟨hBad u, Finset.mem_univ _⟩
-  let D : (cycleGraph (4 * t + 1)).Coloring S := Coloring.mk
-    (fun u => ⟨f u, Finset.mem_image_of_mem _ (Finset.mem_univ u)⟩)
-    (fun {u v} hadj h => hf u v hadj (congrArg Subtype.val h))
-  have hle : (cycleGraph (4 * t + 1)).chromaticNumber ≤ S.card := by
-    simpa [Fintype.card_coe] using D.colorable.chromaticNumber_le
-  rw [chromaticNumber_cycleGraph_of_odd (4 * t + 1) (by omega) ⟨2 * t, by ring⟩] at hle
-  have hcard3 : 3 ≤ S.card := by exact_mod_cast hle
-  have herase : (Finset.univ.erase cBad).card = 3 := by
-    rw [Finset.card_erase_of_mem (Finset.mem_univ cBad), Finset.card_univ, Fintype.card_fin]
-  have hEq : S = Finset.univ.erase cBad :=
-    Finset.eq_of_subset_of_card_le hsub (by omega)
-  have hmem : c ∈ S := by
-    rw [hEq]
-    exact Finset.mem_erase.mpr ⟨hc, Finset.mem_univ c⟩
-  obtain ⟨u, _, hu⟩ := Finset.mem_image.mp hmem
-  exact ⟨u, hu⟩
-
-lemma four_color_split : ∀ c0 c1 c2 c3 : Fin 4, c0 ≠ c1 → c2 ≠ c3 →
-    ∃ β δ : Fin 4, β ≠ δ ∧ β ≠ c0 ∧ β ≠ c1 ∧ β ≠ c3 ∧ δ ≠ c0 ∧ δ ≠ c1 ∧ δ ≠ c2 := by
-  decide
-
-lemma hit_witness {t : ℕ} (ht : 0 < t) (x y : Fin (4 * t + 1)) :
-    ∃ c : Fin 4, ∃ r : Fin t, connL t ht x c r ∧ connR t ht y c r := by
-  obtain ⟨bx, hbx⟩ : ∃ b, blk t x = b := ⟨_, rfl⟩
-  obtain ⟨by_, hby⟩ : ∃ b, blk t y = b := ⟨_, rfl⟩
-  obtain ⟨d, hd_eq⟩ : ∃ d, by_ - bx = d := ⟨_, rfl⟩
-  have hd : by_ = bx + d := by rw [← hd_eq]; abel
-  fin_cases d <;> dsimp at hd
-  · refine ⟨bx, idx t ht x, ?_, ?_⟩
-    · exact Or.inr (Or.inl ⟨hbx, rfl⟩)
-    · exact Or.inl (by rw [hby, hd]; simp)
-  · let r : Fin t := ⟨((idx t ht x).val + t - 1) % t, Nat.mod_lt _ ht⟩
-    refine ⟨by_, r, ?_, Or.inl hby⟩
-    refine Or.inr (Or.inr ⟨?_, ?_⟩)
-    · rw [hbx, hd]
-      have : ∀ b : Fin 4, b = b + 1 + 3 := by decide
-      exact this bx
-    · ext
-      have hx := (idx t ht x).isLt
-      simp only [rShift, r]
-      have h1 : (((idx t ht x).val + t - 1) % t + 1) % t =
-          (((idx t ht x).val + t - 1) + 1) % t := by
-        rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
-      rw [h1]
-      have h2 : (idx t ht x).val + t - 1 + 1 = (idx t ht x).val + t := by omega
-      rw [h2, Nat.add_mod_right, Nat.mod_eq_of_lt hx]
-  · refine ⟨by_, ⟨0, ht⟩, Or.inl ?_, Or.inl hby⟩
-    rw [hbx, hd]
-    have : ∀ b : Fin 4, b = b + 2 + 2 := by decide
-    exact this bx
-  · refine ⟨bx + 2, idx t ht y, Or.inl ?_, Or.inr ⟨?_, rfl⟩⟩
-    · rw [hbx]
-      have : ∀ b : Fin 4, b = b + 2 + 2 := by decide
-      exact this bx
-    · rw [hby, hd]
-      have : ∀ b : Fin 4, b + 3 = b + 2 + 1 := by decide
-      exact this bx
-
-lemma not_colorable_G' {t : ℕ} (ht : 1 ≤ t) :
-    ¬ (G' t (by omega)).Colorable 4 := by
-  have ht0 : 0 < t := by omega
-  rintro ⟨Φ⟩
-  have h01 : Φ (root 0) ≠ Φ (root 1) :=
-    Φ.valid (show (G' t ht0).Adj (root 0) (root 1) by simp [G', G'Adj, rootAdj])
-  have h23 : Φ (root 2) ≠ Φ (root 3) :=
-    Φ.valid (show (G' t ht0).Adj (root 2) (root 3) by simp [G', G'Adj, rootAdj])
-  obtain ⟨β, δ, hβδ, hβ0, hβ1, hβ3, hδ0, hδ1, hδ2⟩ :=
-    four_color_split (Φ (root 0)) (Φ (root 1)) (Φ (root 2)) (Φ (root 3)) h01 h23
-  obtain ⟨x, hx⟩ := odd_cycle_hits_other_three ht
-    (fun u => Φ (left u))
-    (fun u v hadj => Φ.valid hadj)
-    (Φ (root 3))
-    (fun u => (Φ.valid (show (G' t ht0).Adj (root 3) (left u) by simp [G', G'Adj])).symm)
-    β hβ3
-  obtain ⟨y, hy⟩ := odd_cycle_hits_other_three ht
-    (fun v => Φ (right v))
-    (fun u v hadj => Φ.valid hadj)
-    (Φ (root 2))
-    (fun v => (Φ.valid (show (G' t ht0).Adj (root 2) (right v) by simp [G', G'Adj])).symm)
-    δ hδ2
-  obtain ⟨c, r, hL, hR⟩ := hit_witness ht0 x y
-  have hw0 : Φ (mid c r) ≠ Φ (root 0) :=
-    (Φ.valid (show (G' t ht0).Adj (root 0) (mid c r) by simp [G', G'Adj])).symm
-  have hw1 : Φ (mid c r) ≠ Φ (root 1) :=
-    (Φ.valid (show (G' t ht0).Adj (root 1) (mid c r) by simp [G', G'Adj])).symm
-  have hwL : Φ (mid c r) ≠ β := by
-    rw [← hx]
-    exact (Φ.valid (show (G' t ht0).Adj (left x) (mid c r) from hL)).symm
-  have hwR : Φ (mid c r) ≠ δ := by
-    rw [← hy]
-    exact (Φ.valid (show (G' t ht0).Adj (right y) (mid c r) from hR)).symm
-  have ha0 := (Φ (root 0)).isLt
-  have ha1 := (Φ (root 1)).isLt
-  have hbl := β.isLt
-  have hdl := δ.isLt
-  have hwl := (Φ (mid c r)).isLt
-  have h01' := Fin.val_ne_of_ne h01
-  have hβδ' := Fin.val_ne_of_ne hβδ
-  have hβ0' := Fin.val_ne_of_ne hβ0
-  have hβ1' := Fin.val_ne_of_ne hβ1
-  have hδ0' := Fin.val_ne_of_ne hδ0
-  have hδ1' := Fin.val_ne_of_ne hδ1
-  have hw0' := Fin.val_ne_of_ne hw0
-  have hw1' := Fin.val_ne_of_ne hw1
-  have hwL' := Fin.val_ne_of_ne hwL
-  have hwR' := Fin.val_ne_of_ne hwR
-  omega
-
-/- ### Section C: Cycle coloring primitives and edge-deletion 4-colorings -/
-
-def spikeA {t : ℕ} (s : Fin 4) (z k : Fin (4 * t + 1)) : Fin 4 :=
-  if k = z then s
-  else if k < z then (if k.val % 2 = 0 then 1 else 0)
-  else (if k.val % 2 = 1 then 1 else 0)
-
-def spikeB {t : ℕ} (s : Fin 4) (z k : Fin (4 * t + 1)) : Fin 4 :=
-  if k = z then s
-  else if k < z then (if k.val % 2 = 1 then 1 else 0)
-  else (if k.val % 2 = 0 then 1 else 0)
-
-def cutCycle {t : ℕ} (z k : Fin (4 * t + 1)) : Fin 4 :=
-  if k ≤ z then (if k.val % 2 = 0 then 1 else 0)
-  else (if k.val % 2 = 1 then 1 else 0)
-
-lemma spikeA_mem {t : ℕ} (s : Fin 4) (z k : Fin (4 * t + 1)) :
-    spikeA s z k = 0 ∨ spikeA s z k = 1 ∨ spikeA s z k = s := by
-  unfold spikeA; split_ifs <;> simp
-
-lemma spikeB_mem {t : ℕ} (s : Fin 4) (z k : Fin (4 * t + 1)) :
-    spikeB s z k = 0 ∨ spikeB s z k = 1 ∨ spikeB s z k = s := by
-  unfold spikeB; split_ifs <;> simp
-
-lemma spikeA_eq_s_iff {t : ℕ} {s : Fin 4} (hs0 : s ≠ 0) (hs1 : s ≠ 1)
-    (z k : Fin (4 * t + 1)) :
-    spikeA s z k = s ↔ k = z := by
-  unfold spikeA
-  split_ifs with h1 h2 h3 h4
-  · simp [h1]
-  · simp [h1, hs1.symm]
-  · simp [h1, hs0.symm]
-  · simp [h1, hs1.symm]
-  · simp [h1, hs0.symm]
-
-lemma spikeB_eq_s_iff {t : ℕ} {s : Fin 4} (hs0 : s ≠ 0) (hs1 : s ≠ 1)
-    (z k : Fin (4 * t + 1)) :
-    spikeB s z k = s ↔ k = z := by
-  unfold spikeB
-  split_ifs with h1 h2 h3 h4
-  · simp [h1]
-  · simp [h1, hs1.symm]
-  · simp [h1, hs0.symm]
-  · simp [h1, hs1.symm]
-  · simp [h1, hs0.symm]
-
-lemma spikeA_proper {t : ℕ} (ht : 1 ≤ t) {s : Fin 4} (hs0 : s ≠ 0) (hs1 : s ≠ 1)
-    (z : Fin (4 * t + 1)) {u v : Fin (4 * t + 1)}
-    (hadj : (cycleGraph (4 * t + 1)).Adj u v) :
-    spikeA s z u ≠ spikeA s z v := by
-  have hne : u ≠ v := hadj.ne
-  rw [cycAdj_iff ht] at hadj
-  have hu := u.isLt; have hv := v.isLt; have hz := z.isLt
-  unfold spikeA
-  split_ifs with h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 <;>
-    first
-    | exact absurd (h1.trans h2.symm) hne
-    | exact hs0
-    | exact hs1
-    | exact hs0.symm
-    | exact hs1.symm
-    | (intro hc; exact absurd hc (by decide))
-    | (exfalso
-       have hlt : ∀ a b : Fin (4 * t + 1), a < b ↔ a.val < b.val := fun _ _ => Iff.rfl
-       simp only [Fin.ext_iff, hlt] at *
-       omega)
-
-lemma spikeB_proper {t : ℕ} (ht : 1 ≤ t) {s : Fin 4} (hs0 : s ≠ 0) (hs1 : s ≠ 1)
-    (z : Fin (4 * t + 1)) {u v : Fin (4 * t + 1)}
-    (hadj : (cycleGraph (4 * t + 1)).Adj u v) :
-    spikeB s z u ≠ spikeB s z v := by
-  have hne : u ≠ v := hadj.ne
-  rw [cycAdj_iff ht] at hadj
-  have hu := u.isLt; have hv := v.isLt; have hz := z.isLt
-  unfold spikeB
-  split_ifs with h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 <;>
-    first
-    | exact absurd (h1.trans h2.symm) hne
-    | exact hs0
-    | exact hs1
-    | exact hs0.symm
-    | exact hs1.symm
-    | (intro hc; exact absurd hc (by decide))
-    | (exfalso
-       have hlt : ∀ a b : Fin (4 * t + 1), a < b ↔ a.val < b.val := fun _ _ => Iff.rfl
-       simp only [Fin.ext_iff, hlt] at *
-       omega)
-
-lemma cutCycle_mem {t : ℕ} (z k : Fin (4 * t + 1)) :
-    cutCycle z k = 0 ∨ cutCycle z k = 1 := by
-  unfold cutCycle; split_ifs <;> simp
-
-lemma cutCycle_proper {t : ℕ} (ht : 1 ≤ t) (z : Fin (4 * t + 1))
-    {u v : Fin (4 * t + 1)}
-    (hadj : (cycleGraph (4 * t + 1)).Adj u v)
-    (hne : s(u, v) ≠ s(z, z + 1)) :
-    cutCycle z u ≠ cutCycle z v := by
-  have hu := u.isLt; have hv := v.isLt; have hz := z.isLt
-  have hone : (1 : Fin (4 * t + 1)).val = 1 := by
-    rw [Fin.val_one']
-    exact Nat.mod_eq_of_lt (by omega)
-  have hz1 : (z + 1).val = if z.val = 4 * t then 0 else z.val + 1 := by
-    rw [Fin.val_add, hone]
-    split_ifs with h
-    · rw [h, Nat.mod_self]
-    · exact Nat.mod_eq_of_lt (by omega)
-  have hne' : ¬ (u.val = z.val ∧ v.val = (z + 1).val) ∧
-      ¬ (u.val = (z + 1).val ∧ v.val = z.val) := by
-    constructor
-    · rintro ⟨h1, h2⟩
-      exact hne (Sym2.eq_iff.mpr (Or.inl ⟨Fin.ext h1, Fin.ext h2⟩))
-    · rintro ⟨h1, h2⟩
-      exact hne (Sym2.eq_iff.mpr (Or.inr ⟨Fin.ext h1, Fin.ext h2⟩))
-  rw [cycAdj_iff ht] at hadj
-  unfold cutCycle
-  split_ifs <;>
-    first
-    | (intro hc; exact absurd hc (by decide))
-    | (exfalso
-       have hle : ∀ a b : Fin (4 * t + 1), a ≤ b ↔ a.val ≤ b.val := fun _ _ => Iff.rfl
-       simp only [hle] at *
-       split_ifs at hz1 <;> omega)
-
-lemma recolorZero_proper {t : ℕ} {s : Fin 4}
-    {z : Fin (4 * t + 1)} {f0 : Fin (4 * t + 1) → Fin 4}
-    {P : Fin (4 * t + 1) → Prop} [DecidablePred P]
-    (hf0_adj : ∀ u v, (cycleGraph (4 * t + 1)).Adj u v → f0 u ≠ f0 v)
-    (hf0_mem : ∀ k, f0 k = 0 ∨ f0 k = 1 ∨ f0 k = s)
-    (hf0_eq : ∀ k, f0 k = s ↔ k = z)
-    (hP0 : ∀ k, P k → k ≠ z → f0 k = 0)
-    (hPadj : ∀ k, P k → k ≠ z → ¬ (cycleGraph (4 * t + 1)).Adj k z) :
-    let f : Fin (4 * t + 1) → Fin 4 := fun k => if P k then s else f0 k
-    (∀ u v, (cycleGraph (4 * t + 1)).Adj u v → f u ≠ f v) ∧
-    (∀ k, f k = 0 ∨ f k = 1 ∨ f k = s) ∧
-    (∀ k, f k = s ↔ P k ∨ k = z) := by
-  intro f
-  have hmem : ∀ k, f k = 0 ∨ f k = 1 ∨ f k = s := by
-    intro k
-    dsimp [f]
-    split_ifs
-    · exact Or.inr (Or.inr rfl)
-    · exact hf0_mem k
-  have heq : ∀ k, f k = s ↔ P k ∨ k = z := by
-    intro k
-    dsimp [f]
-    by_cases hPk : P k
-    · simp [hPk]
-    · simp [hPk, hf0_eq k]
-  refine ⟨?_, hmem, heq⟩
-  intro u v hadj
-  by_cases hu : P u ∨ u = z
-  · by_cases hv : P v ∨ v = z
-    · exfalso
-      rcases hu with hPu | rfl
-      · rcases hv with hPv | rfl
-        · by_cases huz : u = z
-          · rcases huz with rfl
-            exact hPadj v hPv hadj.ne.symm hadj.symm
-          · by_cases hvz : v = z
-            · rcases hvz with rfl
-              exact hPadj u hPu huz hadj
-            · exact hf0_adj u v hadj ((hP0 u hPu huz).trans (hP0 v hPv hvz).symm)
-        · exact hPadj u hPu hadj.ne hadj
-      · rcases hv with hPv | hvz
-        · exact hPadj v hPv hadj.ne.symm hadj.symm
-        · exact hadj.ne hvz.symm
-    · rw [(heq u).mpr hu]
-      exact fun h => hv ((heq v).mp h.symm)
-  · by_cases hv : P v ∨ v = z
-    · rw [(heq v).mpr hv]
-      exact fun h => hu ((heq u).mp h)
-    · have hPu : ¬ P u := fun h => hu (Or.inl h)
-      have hPv : ¬ P v := fun h => hv (Or.inl h)
-      simpa [f, hPu, hPv] using hf0_adj u v hadj
-
-/- ### Helper to verify G' - {e} colorability on directed edge classes -/
-
-lemma colorable_deleteEdges_of_classes {t : ℕ} {ht : 0 < t} {e : Sym2 (V t)}
-    (f : V t → Fin 4)
-    (hR : ∀ a b, rootAdj a b → s(root a, root b) ≠ e → f (root a) ≠ f (root b))
-    (hCL : ∀ u v, (cycleGraph (4 * t + 1)).Adj u v →
-      s(left u, left v) ≠ e → f (left u) ≠ f (left v))
-    (hCR : ∀ u v, (cycleGraph (4 * t + 1)).Adj u v →
-      s(right u, right v) ≠ e → f (right u) ≠ f (right v))
-    (hCapL : ∀ x, s(root 3, left x) ≠ e → f (root 3) ≠ f (left x))
-    (hCapR : ∀ y, s(root 2, right y) ≠ e → f (root 2) ≠ f (right y))
-    (hCapW0 : ∀ c r, s(root 0, mid c r) ≠ e → f (root 0) ≠ f (mid c r))
-    (hCapW1 : ∀ c r, s(root 1, mid c r) ≠ e → f (root 1) ≠ f (mid c r))
-    (hConnL : ∀ x c r, connL t ht x c r → s(left x, mid c r) ≠ e →
-      f (left x) ≠ f (mid c r))
-    (hConnR : ∀ y c r, connR t ht y c r → s(right y, mid c r) ≠ e →
-      f (right y) ≠ f (mid c r)) :
-    ((G' t ht).deleteEdges {e}).Colorable 4 := by
-  refine ⟨Coloring.mk f (fun {u v} h => ?_)⟩
-  obtain ⟨hadj, hne⟩ := deleteEdges_adj.mp h
-  have hne' : s(u, v) ≠ e := by simpa using hne
-  rcases u with a | x | y | ⟨c, r⟩ <;> rcases v with b | x' | y' | ⟨c', r'⟩
-  · exact hR a b hadj hne'
-  · rcases (show a = 3 from hadj) with rfl
-    exact hCapL x' hne'
-  · rcases (show a = 2 from hadj) with rfl
-    exact hCapR y' hne'
-  · rcases (show a = 0 ∨ a = 1 from hadj) with rfl | rfl
-    · exact hCapW0 c' r' hne'
-    · exact hCapW1 c' r' hne'
-  · rcases (show b = 3 from hadj) with rfl
-    exact (hCapL x (by rwa [Sym2.eq_swap])).symm
-  · exact hCL x x' hadj hne'
-  · exact False.elim hadj
-  · exact hConnL x c' r' hadj hne'
-  · rcases (show b = 2 from hadj) with rfl
-    exact (hCapR y (by rwa [Sym2.eq_swap])).symm
-  · exact False.elim hadj
-  · exact hCR y y' hadj hne'
-  · exact hConnR y c' r' hadj hne'
-  · rcases (show b = 0 ∨ b = 1 from hadj) with rfl | rfl
-    · exact (hCapW0 c r (by rwa [Sym2.eq_swap])).symm
-    · exact (hCapW1 c r (by rwa [Sym2.eq_swap])).symm
-  · exact (hConnL x' c r hadj (by rwa [Sym2.eq_swap])).symm
-  · exact (hConnR y' c r hadj (by rwa [Sym2.eq_swap])).symm
-  · exact False.elim hadj
-
-/- ### Section C.2: Five immediate edge classes -/
-
-lemma color_del_root23 {t : ℕ} (ht : 1 ≤ t) :
-    ((G' t (by omega)).deleteEdges {s(root 2, root 3)}).Colorable 4 := by
-  let z0 : Fin (4 * t + 1) := ⟨0, by omega⟩
-  let f : V t → Fin 4
-    | .inl 0 => 0
-    | .inl 1 => 1
-    | .inl 2 => 3
-    | .inl 3 => 3
-    | .inr (.inl k) => spikeA 2 z0 k
-    | .inr (.inr (.inl k)) => spikeA 2 z0 k
-    | .inr (.inr (.inr _)) => 3
-  apply colorable_deleteEdges_of_classes f
-  · intro a b hab hne
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · dsimp [f]; decide
-    · dsimp [f]; decide
-    · exact absurd rfl hne
-    · exact absurd Sym2.eq_swap hne
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) z0 hadj
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) z0 hadj
-  · intro x _
-    rcases spikeA_mem 2 z0 x with h | h | h <;> simp [f, h]
-  · intro y _
-    rcases spikeA_mem 2 z0 y with h | h | h <;> simp [f, h]
-  · intro c r _; dsimp [f]; decide
-  · intro c r _; dsimp [f]; decide
-  · intro x c r _ _
-    rcases spikeA_mem 2 z0 x with h | h | h <;> simp [f, h]
-  · intro y c r _ _
-    rcases spikeA_mem 2 z0 y with h | h | h <;> simp [f, h]
-
-lemma color_del_capL {t : ℕ} (ht : 1 ≤ t) (xStar : Fin (4 * t + 1)) :
-    ((G' t (by omega)).deleteEdges {s(root 3, left xStar)}).Colorable 4 := by
-  let z0 : Fin (4 * t + 1) := ⟨0, by omega⟩
-  let f : V t → Fin 4
-    | .inl a => a
-    | .inr (.inl k) => spikeA 3 xStar k
-    | .inr (.inr (.inl k)) => spikeA 3 z0 k
-    | .inr (.inr (.inr _)) => 2
-  apply colorable_deleteEdges_of_classes f
-  · intro a b hab _
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (dsimp [f]; decide)
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) xStar hadj
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) z0 hadj
-  · intro x hne heq
-    have hx : x = xStar := (spikeA_eq_s_iff (by decide) (by decide) xStar x).mp heq.symm
-    exact hne (by subst hx; rfl)
-  · intro y _
-    rcases spikeA_mem 3 z0 y with h | h | h <;> simp [f, h]
-  · intro c r _; dsimp [f]; decide
-  · intro c r _; dsimp [f]; decide
-  · intro x c r _ _
-    rcases spikeA_mem 3 xStar x with h | h | h <;> simp [f, h]
-  · intro y c r _ _
-    rcases spikeA_mem 3 z0 y with h | h | h <;> simp [f, h]
-
-lemma color_del_capR {t : ℕ} (ht : 1 ≤ t) (yStar : Fin (4 * t + 1)) :
-    ((G' t (by omega)).deleteEdges {s(root 2, right yStar)}).Colorable 4 := by
-  let z0 : Fin (4 * t + 1) := ⟨0, by omega⟩
-  let f : V t → Fin 4
-    | .inl a => a
-    | .inr (.inl k) => spikeA 2 z0 k
-    | .inr (.inr (.inl k)) => spikeA 2 yStar k
-    | .inr (.inr (.inr _)) => 3
-  apply colorable_deleteEdges_of_classes f
-  · intro a b hab _
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (dsimp [f]; decide)
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) z0 hadj
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) yStar hadj
-  · intro x _
-    rcases spikeA_mem 2 z0 x with h | h | h <;> simp [f, h]
-  · intro y hne heq
-    have hy : y = yStar := (spikeA_eq_s_iff (by decide) (by decide) yStar y).mp heq.symm
-    exact hne (by subst hy; rfl)
-  · intro c r _; dsimp [f]; decide
-  · intro c r _; dsimp [f]; decide
-  · intro x c r _ _
-    rcases spikeA_mem 2 z0 x with h | h | h <;> simp [f, h]
-  · intro y c r _ _
-    rcases spikeA_mem 2 yStar y with h | h | h <;> simp [f, h]
-
-lemma color_del_cycleL {t : ℕ} (ht : 1 ≤ t) {u v : Fin (4 * t + 1)}
-    (hadj : (cycleGraph (4 * t + 1)).Adj u v) :
-    ((G' t (by omega)).deleteEdges {s(left u, left v)}).Colorable 4 := by
-  have hstep : ∃ z : Fin (4 * t + 1), s(u, v) = s(z, z + 1) := by
-    rcases (cycAdj_step_iff ht).mp hadj with rfl | rfl
-    · exact ⟨u, rfl⟩
-    · exact ⟨v, Sym2.eq_swap⟩
-  obtain ⟨z, hz⟩ := hstep
-  have hE : s(left (t := t) u, left v) = s(left z, left (z + 1)) := by
-    simpa [Sym2.map_mk] using congrArg (Sym2.map left) hz
-  rw [hE]
-  let z0 : Fin (4 * t + 1) := ⟨0, by omega⟩
-  let f : V t → Fin 4
-    | .inl a => a
-    | .inr (.inl k) => cutCycle z k
-    | .inr (.inr (.inl k)) => spikeA 3 z0 k
-    | .inr (.inr (.inr _)) => 2
-  apply colorable_deleteEdges_of_classes f
-  · intro a b hab _
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (dsimp [f]; decide)
-  · intro a b hab hne
-    apply cutCycle_proper ht z hab
-    intro he
-    exact hne (by simpa [Sym2.map_mk] using congrArg (Sym2.map left) he)
-  · intro a b hab _
-    exact spikeA_proper ht (by decide) (by decide) z0 hab
-  · intro x _
-    rcases cutCycle_mem z x with h | h <;> simp [f, h]
-  · intro y _
-    rcases spikeA_mem 3 z0 y with h | h | h <;> simp [f, h]
-  · intro c r _; dsimp [f]; decide
-  · intro c r _; dsimp [f]; decide
-  · intro x c r _ _
-    rcases cutCycle_mem z x with h | h <;> simp [f, h]
-  · intro y c r _ _
-    rcases spikeA_mem 3 z0 y with h | h | h <;> simp [f, h]
-
-lemma color_del_cycleR {t : ℕ} (ht : 1 ≤ t) {u v : Fin (4 * t + 1)}
-    (hadj : (cycleGraph (4 * t + 1)).Adj u v) :
-    ((G' t (by omega)).deleteEdges {s(right u, right v)}).Colorable 4 := by
-  have hstep : ∃ z : Fin (4 * t + 1), s(u, v) = s(z, z + 1) := by
-    rcases (cycAdj_step_iff ht).mp hadj with rfl | rfl
-    · exact ⟨u, rfl⟩
-    · exact ⟨v, Sym2.eq_swap⟩
-  obtain ⟨z, hz⟩ := hstep
-  have hE : s(right (t := t) u, right v) = s(right z, right (z + 1)) := by
-    simpa [Sym2.map_mk] using congrArg (Sym2.map right) hz
-  rw [hE]
-  let z0 : Fin (4 * t + 1) := ⟨0, by omega⟩
-  let f : V t → Fin 4
-    | .inl a => a
-    | .inr (.inl k) => spikeA 2 z0 k
-    | .inr (.inr (.inl k)) => cutCycle z k
-    | .inr (.inr (.inr _)) => 3
-  apply colorable_deleteEdges_of_classes f
-  · intro a b hab _
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (dsimp [f]; decide)
-  · intro a b hab _
-    exact spikeA_proper ht (by decide) (by decide) z0 hab
-  · intro a b hab hne
-    apply cutCycle_proper ht z hab
-    intro he
-    exact hne (by simpa [Sym2.map_mk] using congrArg (Sym2.map right) he)
-  · intro x _
-    rcases spikeA_mem 2 z0 x with h | h | h <;> simp [f, h]
-  · intro y _
-    rcases cutCycle_mem z y with h | h <;> simp [f, h]
-  · intro c r _; dsimp [f]; decide
-  · intro c r _; dsimp [f]; decide
-  · intro x c r _ _
-    rcases spikeA_mem 2 z0 x with h | h | h <;> simp [f, h]
-  · intro y c r _ _
-    rcases cutCycle_mem z y with h | h <;> simp [f, h]
-
-/- ### Section C.3: Master lemma and dispatch for connL and connR -/
-
-lemma spike_pair_coloring_L {t : ℕ} (ht : 1 ≤ t)
-    (xStar yStar : Fin (4 * t + 1)) (cStar : Fin 4) (rStar : Fin t)
-    (huniq : ∀ c r, connL t (by omega) xStar c r → connR t (by omega) yStar c r →
-      c = cStar ∧ r = rStar) :
-    ((G' t (by omega)).deleteEdges {s(left xStar, mid cStar rStar)}).Colorable 4 := by
-  classical
-  have ht0 : 0 < t := by omega
-  let f : V t → Fin 4
-    | .inl a => a
-    | .inr (.inl k) => spikeA 2 xStar k
-    | .inr (.inr (.inl k)) => spikeA 3 yStar k
-    | .inr (.inr (.inr (c, r))) =>
-        if connL t ht0 xStar c r ∧ (c, r) ≠ (cStar, rStar) then 3 else 2
-  apply colorable_deleteEdges_of_classes f
-  · intro a b hab _
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (dsimp [f]; decide)
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) xStar hadj
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) yStar hadj
-  · intro x _
-    rcases spikeA_mem 2 xStar x with h | h | h <;> simp [f, h]
-  · intro y _
-    rcases spikeA_mem 3 yStar y with h | h | h <;> simp [f, h]
-  · intro c r _
-    dsimp [f]; split_ifs <;> decide
-  · intro c r _
-    dsimp [f]; split_ifs <;> decide
-  · intro x c r hconn hne heq
-    dsimp [f] at heq
-    split_ifs at heq with hcond
-    · rcases spikeA_mem 2 xStar x with h | h | h <;> simp [h] at heq
-    · have hx : x = xStar := (spikeA_eq_s_iff (by decide) (by decide) xStar x).mp heq
-      subst hx
-      have hcr : (c, r) = (cStar, rStar) := by
-        by_contra hne_cr
-        exact hcond ⟨hconn, hne_cr⟩
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj hcr
-      exact hne rfl
-  · intro y c r hconn _ heq
-    dsimp [f] at heq
-    split_ifs at heq with hcond
-    · have hy : y = yStar := (spikeA_eq_s_iff (by decide) (by decide) yStar y).mp heq
-      subst hy
-      obtain ⟨hc, hr⟩ := huniq c r hcond.1 hconn
-      exact hcond.2 (Prod.ext hc hr)
-    · rcases spikeA_mem 3 yStar y with h | h | h <;> simp [h] at heq
-
-lemma spike_pair_coloring_R {t : ℕ} (ht : 1 ≤ t)
-    (xStar yStar : Fin (4 * t + 1)) (cStar : Fin 4) (rStar : Fin t)
-    (huniq : ∀ c r, connL t (by omega) xStar c r → connR t (by omega) yStar c r →
-      c = cStar ∧ r = rStar) :
-    ((G' t (by omega)).deleteEdges {s(right yStar, mid cStar rStar)}).Colorable 4 := by
-  classical
-  have ht0 : 0 < t := by omega
-  let f : V t → Fin 4
-    | .inl a => a
-    | .inr (.inl k) => spikeA 2 xStar k
-    | .inr (.inr (.inl k)) => spikeA 3 yStar k
-    | .inr (.inr (.inr (c, r))) =>
-        if connR t ht0 yStar c r ∧ (c, r) ≠ (cStar, rStar) then 2 else 3
-  apply colorable_deleteEdges_of_classes f
-  · intro a b hab _
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (dsimp [f]; decide)
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) xStar hadj
-  · intro u v hadj _
-    exact spikeA_proper ht (by decide) (by decide) yStar hadj
-  · intro x _
-    rcases spikeA_mem 2 xStar x with h | h | h <;> simp [f, h]
-  · intro y _
-    rcases spikeA_mem 3 yStar y with h | h | h <;> simp [f, h]
-  · intro c r _
-    dsimp [f]; split_ifs <;> decide
-  · intro c r _
-    dsimp [f]; split_ifs <;> decide
-  · intro x c r hconn _ heq
-    dsimp [f] at heq
-    split_ifs at heq with hcond
-    · have hx : x = xStar := (spikeA_eq_s_iff (by decide) (by decide) xStar x).mp heq
-      subst hx
-      obtain ⟨hc, hr⟩ := huniq c r hconn hcond.1
-      exact hcond.2 (Prod.ext hc hr)
-    · rcases spikeA_mem 2 xStar x with h | h | h <;> simp [h] at heq
-  · intro y c r hconn hne heq
-    dsimp [f] at heq
-    split_ifs at heq with hcond
-    · rcases spikeA_mem 3 yStar y with h | h | h <;> simp [h] at heq
-    · have hy : y = yStar := (spikeA_eq_s_iff (by decide) (by decide) yStar y).mp heq
-      subst hy
-      have hcr : (c, r) = (cStar, rStar) := by
-        by_contra hne_cr
-        exact hcond ⟨hconn, hne_cr⟩
-      obtain ⟨rfl, rfl⟩ := Prod.mk.inj hcr
-      exact hne rfl
-
-lemma uniq_case_a {t : ℕ} (ht : 0 < t)
-    {xStar yStar : Fin (4 * t + 1)} {cStar : Fin 4} {rStar : Fin t}
-    (hx : blk t xStar = cStar + 2)
-    (hyb : blk t yStar = cStar + 1) (hyi : idx t ht yStar = rStar)
-    {c : Fin 4} {r : Fin t}
-    (hL : connL t ht xStar c r) (hR : connR t ht yStar c r) :
-    c = cStar ∧ r = rStar := by
-  unfold connL at hL
-  unfold connR at hR
-  rw [hx] at hL
-  rw [hyb, hyi] at hR
-  have hL' : cStar + 2 = c + 2 ∨ cStar + 2 = c ∨ cStar + 2 = c + 3 := by
-    rcases hL with h | ⟨h, _⟩ | ⟨h, _⟩
-    · exact Or.inl h
-    · exact Or.inr (Or.inl h)
-    · exact Or.inr (Or.inr h)
-  rcases hR with hc | ⟨hc, hr⟩
-  · exfalso
-    exact (show ∀ a b : Fin 4,
-      (a + 2 = b + 2 ∨ a + 2 = b ∨ a + 2 = b + 3) → a + 1 = b → False by decide) cStar c hL' hc
-  · have hc' : c = cStar :=
-      (show ∀ a b : Fin 4, a + 1 = b + 1 → b = a by decide) cStar c hc
-    exact ⟨hc', hr.symm⟩
-
-lemma uniq_case_b {t : ℕ} (ht : 0 < t)
-    {xStar yStar : Fin (4 * t + 1)} {cStar : Fin 4} {rStar : Fin t}
-    (hxb : blk t xStar = cStar) (hxi : idx t ht xStar = rStar)
-    (hyb : blk t yStar = cStar)
-    {c : Fin 4} {r : Fin t}
-    (hL : connL t ht xStar c r) (hR : connR t ht yStar c r) :
-    c = cStar ∧ r = rStar := by
-  unfold connL at hL
-  unfold connR at hR
-  rw [hxb, hxi] at hL
-  rw [hyb] at hR
-  have hL' : cStar = c + 2 ∨ cStar = c ∨ cStar = c + 3 := by
-    rcases hL with h | ⟨h, _⟩ | ⟨h, _⟩
-    · exact Or.inl h
-    · exact Or.inr (Or.inl h)
-    · exact Or.inr (Or.inr h)
-  have hR' : cStar = c ∨ cStar = c + 1 := by
-    rcases hR with h | ⟨h, _⟩
-    · exact Or.inl h
-    · exact Or.inr h
-  have hc : c = cStar :=
-    (show ∀ a b : Fin 4,
-      (a = b + 2 ∨ a = b ∨ a = b + 3) → (a = b ∨ a = b + 1) → b = a by decide) cStar c hL' hR'
-  subst hc
-  refine ⟨rfl, ?_⟩
-  rcases hL with h | ⟨_, hr⟩ | ⟨h, _⟩
-  · exact absurd h ((show ∀ a : Fin 4, a ≠ a + 2 by decide) c)
-  · exact hr.symm
-  · exact absurd h ((show ∀ a : Fin 4, a ≠ a + 3 by decide) c)
-
-lemma uniq_case_c {t : ℕ} (ht : 3 ≤ t)
-    {xStar yStar : Fin (4 * t + 1)} {cStar : Fin 4} {rStar : Fin t}
-    (hxb : blk t xStar = cStar + 3)
-    (hxi : idx t (by omega) xStar = rShift t (by omega) rStar)
-    (hyb : blk t yStar = cStar)
-    (hyi : idx t (by omega) yStar = ⟨(rStar.val + 2) % t, Nat.mod_lt _ (by omega)⟩)
-    {c : Fin 4} {r : Fin t}
-    (hL : connL t (by omega) xStar c r) (hR : connR t (by omega) yStar c r) :
-    c = cStar ∧ r = rStar := by
-  unfold connL at hL
-  unfold connR at hR
-  rw [hxb, hxi] at hL
-  rw [hyb, hyi] at hR
-  rcases hR with hc | ⟨hc, hr⟩
-  · have hc' : c = cStar := hc.symm
-    subst hc'
-    refine ⟨rfl, ?_⟩
-    rcases hL with h | ⟨h, _⟩ | ⟨_, hshift⟩
-    · exact absurd h ((show ∀ a : Fin 4, a + 3 ≠ a + 2 by decide) c)
-    · exact absurd h ((show ∀ a : Fin 4, a + 3 ≠ a by decide) c)
-    · have hval : (rStar.val + 1) % t = (r.val + 1) % t := congrArg Fin.val hshift
-      have hr1 := r.isLt; have hr2 := rStar.isLt
-      ext
-      by_cases h1 : rStar.val + 1 < t <;> by_cases h2 : r.val + 1 < t
-      · rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2] at hval; omega
-      · have : r.val + 1 = t := by omega
-        rw [Nat.mod_eq_of_lt h1, this, Nat.mod_self] at hval; omega
-      · have : rStar.val + 1 = t := by omega
-        rw [this, Nat.mod_self, Nat.mod_eq_of_lt h2] at hval; omega
-      · omega
-  · exfalso
-    have hc' : c = cStar + 3 :=
-      (show ∀ a b : Fin 4, a = b + 1 → b = a + 3 by decide) cStar c hc
-    subst hc'
-    rcases hL with h | ⟨_, hshift⟩ | ⟨h, _⟩
-    · exact absurd h ((show ∀ a : Fin 4, a + 3 ≠ a + 3 + 2 by decide) cStar)
-    · have hval : (rStar.val + 1) % t = (rStar.val + 2) % t := by
-        have h1 := congrArg Fin.val hshift
-        have h2 := congrArg Fin.val hr
-        simp only [rShift] at h1
-        exact h1.trans h2.symm
-      have hr2 := rStar.isLt
-      by_cases h1 : rStar.val + 2 < t
-      · rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt h1] at hval; omega
-      · by_cases h2 : rStar.val + 1 < t
-        · have : rStar.val + 2 = t := by omega
-          rw [Nat.mod_eq_of_lt h2, this, Nat.mod_self] at hval; omega
-        · have h3 : rStar.val + 1 = t := by omega
-          have h4 : (rStar.val + 2) % t = 1 := by
-            have : rStar.val + 2 = t + 1 := by omega
-            rw [this, Nat.add_mod_left, Nat.mod_eq_of_lt (by omega)]
-          rw [h3, Nat.mod_self, h4] at hval; omega
-    · exact absurd h ((show ∀ a : Fin 4, a + 3 ≠ a + 3 + 3 by decide) cStar)
-
-lemma color_del_connL {t : ℕ} (ht : 3 ≤ t)
-    (xStar : Fin (4 * t + 1)) (cStar : Fin 4) (rStar : Fin t)
-    (hconn : connL t (by omega) xStar cStar rStar) :
-    ((G' t (by omega)).deleteEdges {s(left xStar, mid cStar rStar)}).Colorable 4 := by
-  have ht0 : 0 < t := by omega
-  rcases hconn with hx | ⟨hxb, hxi⟩ | ⟨hxb, hxi⟩
-  · exact spike_pair_coloring_L (by omega) xStar (emb t (cStar + 1) rStar) cStar rStar
-      (fun c r hL hR => uniq_case_a ht0 hx (blk_emb t _ _) (idx_emb t ht0 _ _) hL hR)
-  · exact spike_pair_coloring_L (by omega) xStar (emb t cStar ⟨0, ht0⟩) cStar rStar
-      (fun c r hL hR => uniq_case_b ht0 hxb hxi (blk_emb t _ _) hL hR)
-  · let r2 : Fin t := ⟨(rStar.val + 2) % t, Nat.mod_lt _ ht0⟩
-    exact spike_pair_coloring_L (by omega) xStar (emb t cStar r2) cStar rStar
-      (fun c r hL hR => uniq_case_c ht hxb hxi (blk_emb t _ _) (idx_emb t ht0 _ _) hL hR)
-
-lemma color_del_connR {t : ℕ} (ht : 3 ≤ t)
-    (yStar : Fin (4 * t + 1)) (cStar : Fin 4) (rStar : Fin t)
-    (hconn : connR t (by omega) yStar cStar rStar) :
-    ((G' t (by omega)).deleteEdges {s(right yStar, mid cStar rStar)}).Colorable 4 := by
-  have ht0 : 0 < t := by omega
-  rcases hconn with hyb | ⟨hyb, hyi⟩
-  · exact spike_pair_coloring_R (by omega) (emb t cStar rStar) yStar cStar rStar
-      (fun c r hL hR => uniq_case_b ht0 (blk_emb t _ _) (idx_emb t ht0 _ _) hyb hL hR)
-  · exact spike_pair_coloring_R (by omega) (emb t (cStar + 2) ⟨0, ht0⟩) yStar cStar rStar
-      (fun c r hL hR => uniq_case_a ht0 (blk_emb t _ _) hyb hyi hL hR)
-
-/- ### Section C.4: Class capW0 -/
-
-lemma capW0_coloring {t : ℕ} (ht : 1 ≤ t)
-    (cStar : Fin 4) (rStar : Fin t) (yStar : Fin (4 * t + 1))
-    (ΦI ΦJ : Fin (4 * t + 1) → Fin 4)
-    (hI_adj : ∀ u v, (cycleGraph (4 * t + 1)).Adj u v → ΦI u ≠ ΦI v)
-    (hI_mem : ∀ k, ΦI k = 0 ∨ ΦI k = 1 ∨ ΦI k = 2)
-    (hJ_adj : ∀ u v, (cycleGraph (4 * t + 1)).Adj u v → ΦJ u ≠ ΦJ v)
-    (hJ_mem : ∀ k, ΦJ k = 0 ∨ ΦJ k = 1 ∨ ΦJ k = 3)
-    (hJ_eq : ∀ k, ΦJ k = 3 ↔ k = yStar)
-    (hI_zero : ∀ x, connL t (by omega) x cStar rStar → ΦI x ≠ 0)
-    (hJ_zero : ∀ y, connR t (by omega) y cStar rStar → ΦJ y ≠ 0)
-    (hdisj : ∀ x c r, ΦI x = 2 → connL t (by omega) x c r →
-      connR t (by omega) yStar c r → c = cStar ∧ r = rStar) :
-    ((G' t (by omega)).deleteEdges {s(root 0, mid cStar rStar)}).Colorable 4 := by
-  classical
-  have ht0 : 0 < t := by omega
-  let f : V t → Fin 4
-    | .inl a => a
-    | .inr (.inl k) => ΦI k
-    | .inr (.inr (.inl k)) => ΦJ k
-    | .inr (.inr (.inr (c, r))) =>
-        if (c, r) = (cStar, rStar) then 0
-        else if connR t ht0 yStar c r then 2
-        else 3
-  apply colorable_deleteEdges_of_classes f
-  · intro a b hab _
-    rcases hab with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (dsimp [f]; decide)
-  · intro u v hadj _; exact hI_adj u v hadj
-  · intro u v hadj _; exact hJ_adj u v hadj
-  · intro x _
-    rcases hI_mem x with h | h | h <;> simp [f, h]
-  · intro y _
-    rcases hJ_mem y with h | h | h <;> simp [f, h]
-  · intro c r hne
-    dsimp [f]
-    split_ifs with h1 h2
-    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h1
-      exact absurd rfl hne
-    · decide
-    · decide
-  · intro c r _
-    dsimp [f]; split_ifs <;> decide
-  · intro x c r hconn _ heq
-    dsimp [f] at heq
-    split_ifs at heq with h1 h2
-    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h1
-      exact hI_zero x hconn heq
-    · obtain ⟨hc, hr⟩ := hdisj x c r heq hconn h2
-      exact h1 (Prod.ext hc hr)
-    · rcases hI_mem x with h | h | h <;> simp [h] at heq
-  · intro y c r hconn _ heq
-    dsimp [f] at heq
-    split_ifs at heq with h1 h2
-    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h1
-      exact hJ_zero y hconn heq
-    · rcases hJ_mem y with h | h | h <;> simp [h] at heq
-    · have hy : y = yStar := (hJ_eq y).mp heq
-      subst hy
-      exact h2 hconn
-
-lemma color_del_capW0 {t : ℕ} (ht : 3 ≤ t) (cStar : Fin 4) (rStar : Fin t) :
-    ((G' t (by omega)).deleteEdges {s(root 0, mid cStar rStar)}).Colorable 4 := by
-  have ht0 : 0 < t := by omega
-  have ht1 : 1 ≤ t := by omega
-  have hrLt := rStar.isLt
-  fin_cases cStar
-  · -- cStar = 0
-    by_cases hr : rStar.val < t - 1
-    · -- Branch 1: cStar = 0, rStar < t - 1
-      let yStar : Fin (4 * t + 1) := ⟨2 * t, by omega⟩
-      let zI : Fin (4 * t + 1) := ⟨2 * t + 4 + 2 * rStar.val, by omega⟩
-      let P : Fin (4 * t + 1) → Prop := fun k => blk t k = 0 ∧ idx t ht0 k = rStar
-      let ΦI : Fin (4 * t + 1) → Fin 4 := fun k => if P k then 2 else spikeB 2 zI k
-      let ΦJ : Fin (4 * t + 1) → Fin 4 := spikeA 3 yStar
-      have hI := recolorZero_proper (s := 2) (z := zI) (f0 := spikeB 2 zI) (P := P)
-        (fun u v hadj => spikeB_proper ht1 (by decide) (by decide) zI hadj)
-        (spikeB_mem 2 zI)
-        (spikeB_eq_s_iff (by decide) (by decide) zI)
-        (fun k ⟨hb, _⟩ _ => by
-          rw [blk_eq_0_iff] at hb
-          have hne : k ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : k < zI := by show k.val < zI.val; dsimp [zI]; omega
-          have hodd : ¬ (k.val % 2 = 1) := by omega
-          simp [spikeB, hne, hlt, hodd])
-        (fun k ⟨hb, hi⟩ _ hadj => by
-          rw [cycAdj_iff ht1] at hadj
-          have h0 := blk_0_idx_eq hb hi
-          dsimp [zI] at hadj
-          omega)
-      refine capW0_coloring ht1 0 rStar yStar ΦI ΦJ hI.1 hI.2.1
-        (fun u v hadj => spikeA_proper ht1 (by decide) (by decide) yStar hadj)
-        (spikeA_mem 3 yStar)
-        (spikeA_eq_s_iff (by decide) (by decide) yStar)
-        ?_ ?_ ?_
-      · intro x hconn
-        rcases hconn with hb | ⟨hb, hi⟩ | ⟨hb, hi⟩
-        · change blk t x = 2 at hb
-          rw [blk_eq_2_iff] at hb
-          have hP : ¬ P x := fun h => by have := (blk_eq_0_iff t x).mp h.1; omega
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : x < zI := by show x.val < zI.val; dsimp [zI]; omega
-          simp [ΦI, hP, spikeB, hne, hlt, hb.2]
-        · have hP : P x := ⟨hb, hi⟩
-          simp [ΦI, hP]
-        · change blk t x = 3 at hb
-          have hxval := blk_3_idx_eq hb hi
-          have hmod : (rStar.val + 1) % t = rStar.val + 1 := Nat.mod_eq_of_lt (by omega)
-          have hxz : x = zI := by
-            ext; dsimp [zI, rShift] at *; omega
-          have h2 : ΦI x = 2 := (hI.2.2 x).mpr (Or.inr hxz)
-          rw [h2]; decide
-      · intro y hconn
-        rcases hconn with hb | ⟨hb, _⟩
-        · rw [blk_eq_0_iff] at hb
-          by_cases hy : y = yStar
-          · simp [ΦJ, spikeA, hy]
-          · have hlt : y < yStar := by
-              show y.val < yStar.val
-              have : y.val ≠ 2 * t := fun h => hy (Fin.ext h)
-              dsimp [yStar]; omega
-            simp [ΦJ, spikeA, hy, hlt, hb.2]
-        · change blk t y = 1 at hb
-          rw [blk_eq_1_iff] at hb
-          have hne : y ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-          have hlt : ¬ (y < yStar) := by show ¬ (y.val < yStar.val); dsimp [yStar]; omega
-          simp [ΦJ, spikeA, hne, hlt, hb.2]
-      · intro x c r h2 hL hR
-        have hby : blk t yStar = 0 := (blk_eq_0_iff t yStar).mpr ⟨by dsimp [yStar]; omega, by dsimp [yStar]; omega⟩
-        have hiy : idx t ht0 yStar = ⟨0, ht0⟩ := by
-          ext; simp [idx, yStar]
-        have hPx : P x ∨ x = zI := (hI.2.2 x).mp h2
-        have hR' : c = 0 ∨ (c = 3 ∧ r = ⟨0, ht0⟩) := by
-          unfold connR at hR
-          rw [hby, hiy] at hR
-          fin_cases c <;> simp_all
-        rcases hPx with ⟨hbx, hix⟩ | rfl
-        · unfold connL at hL
-          rw [hbx, hix] at hL
-          rcases hR' with rfl | ⟨rfl, rfl⟩
-          · refine ⟨rfl, ?_⟩
-            rcases hL with h | ⟨_, h⟩ | ⟨h, _⟩
-            · exact absurd h (by decide)
-            · exact h.symm
-            · exact absurd h (by decide)
-          · exfalso
-            rcases hL with h | ⟨h, _⟩ | ⟨h, _⟩
-            · exact absurd h (by decide)
-            · exact absurd h (by decide)
-            · exact absurd h (by decide)
-        · have hbz : blk t zI = 3 := (blk_eq_3_iff t zI).mpr ⟨by dsimp [zI]; omega, by dsimp [zI]; omega⟩
-          have hiz : (idx t ht0 zI).val = rStar.val + 1 := by
-            have hle : ¬ (zI.val ≤ 2 * t) := by dsimp [zI]; omega
-            simp only [idx, hle, ↓reduceIte, zI]
-            have hdiv : (2 * t + 4 + 2 * rStar.val - (2 * t + 1)) / 2 = rStar.val + 1 := by omega
-            rw [hdiv, Nat.mod_eq_of_lt (by omega)]
-          unfold connL at hL
-          rw [hbz] at hL
-          rcases hR' with rfl | ⟨rfl, rfl⟩
-          · refine ⟨rfl, ?_⟩
-            rcases hL with h | ⟨h, _⟩ | ⟨_, hshift⟩
-            · simp at h
-            · simp at h
-            · have hval := congrArg Fin.val hshift
-              rw [hiz] at hval
-              simp only [rShift] at hval
-              have hrl := r.isLt
-              ext
-              by_cases h1 : r.val + 1 < t
-              · rw [Nat.mod_eq_of_lt h1] at hval; omega
-              · have : r.val + 1 = t := by omega
-                rw [this, Nat.mod_self] at hval; omega
-          · exfalso
-            rcases hL with h | ⟨_, hi⟩ | ⟨h, _⟩
-            · simp at h
-            · have hval := congrArg Fin.val hi
-              rw [hiz] at hval; simp at hval
-            · simp at h
-    · -- Branch 2: cStar = 0, rStar = t - 1
-      have hrEq : rStar.val = t - 1 := by omega
-      let yStar : Fin (4 * t + 1) := ⟨4 * t - 1, by omega⟩
-      let zI : Fin (4 * t + 1) := ⟨2 * t - 3, by omega⟩
-      let P : Fin (4 * t + 1) → Prop := fun k => k.val = 2 * t - 1
-      let ΦI : Fin (4 * t + 1) → Fin 4 := fun k => if P k then 2 else spikeB 2 zI k
-      let ΦJ : Fin (4 * t + 1) → Fin 4 := spikeA 3 yStar
-      have hI := recolorZero_proper (s := 2) (z := zI) (f0 := spikeB 2 zI) (P := P)
-        (fun u v hadj => spikeB_proper ht1 (by decide) (by decide) zI hadj)
-        (spikeB_mem 2 zI)
-        (spikeB_eq_s_iff (by decide) (by decide) zI)
-        (fun k hPk _ => by
-          dsimp [P] at hPk
-          have hne : k ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : ¬ (k < zI) := by show ¬ (k.val < zI.val); dsimp [zI]; omega
-          have hev : ¬ (k.val % 2 = 0) := by omega
-          simp [spikeB, hne, hlt, hev])
-        (fun k hPk _ hadj => by
-          rw [cycAdj_iff ht1] at hadj
-          dsimp [P, zI] at hPk hadj
-          omega)
-      refine capW0_coloring ht1 0 rStar yStar ΦI ΦJ hI.1 hI.2.1
-        (fun u v hadj => spikeA_proper ht1 (by decide) (by decide) yStar hadj)
-        (spikeA_mem 3 yStar)
-        (spikeA_eq_s_iff (by decide) (by decide) yStar)
-        ?_ ?_ ?_
-      · intro x hconn
-        rcases hconn with hb | ⟨hb, hi⟩ | ⟨hb, hi⟩
-        · change blk t x = 2 at hb
-          rw [blk_eq_2_iff] at hb
-          by_cases hx1 : x.val = 2 * t - 1
-          · simp [ΦI, P, hx1]
-          · by_cases hx2 : x = zI
-            · simp [ΦI, P, spikeB, hx2]
-            · have hlt : x < zI := by
-                show x.val < zI.val
-                have : x.val ≠ 2 * t - 3 := fun h => hx2 (Fin.ext h)
-                dsimp [zI]; omega
-              simp [ΦI, P, hx1, spikeB, hx2, hlt, hb.2]
-        · have hx0 := blk_0_idx_eq hb hi
-          have hxval : x.val = 2 * t - 2 := by omega
-          have hP : ¬ P x := by dsimp [P]; omega
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : ¬ (x < zI) := by show ¬ (x.val < zI.val); dsimp [zI]; omega
-          have hev : x.val % 2 = 0 := by omega
-          simp [ΦI, hP, spikeB, hne, hlt, hev]
-        · change blk t x = 3 at hb
-          have hxval := blk_3_idx_eq hb hi
-          have hmod : (rStar.val + 1) % t = 0 := by
-            have : rStar.val + 1 = t := by omega
-            rw [this, Nat.mod_self]
-          have hxv : x.val = 2 * t + 2 := by dsimp [rShift] at hxval; omega
-          have hP : ¬ P x := by dsimp [P]; omega
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : ¬ (x < zI) := by show ¬ (x.val < zI.val); dsimp [zI]; omega
-          have hev : x.val % 2 = 0 := by omega
-          simp [ΦI, hP, spikeB, hne, hlt, hev]
-      · intro y hconn
-        rcases hconn with hb | ⟨hb, hi⟩
-        · rw [blk_eq_0_iff] at hb
-          have hne : y ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-          have hlt : y < yStar := by show y.val < yStar.val; dsimp [yStar]; omega
-          simp [ΦJ, spikeA, hne, hlt, hb.2]
-        · change blk t y = 1 at hb
-          have hyval := blk_1_idx_eq hb hi
-          have hy : y = yStar := by ext; dsimp [yStar]; omega
-          simp [ΦJ, spikeA, hy]
-      · intro x c r h2 hL hR
-        have hby : blk t yStar = 1 := (blk_eq_1_iff t yStar).mpr ⟨by dsimp [yStar]; omega, by dsimp [yStar]; omega⟩
-        have hiy : idx t ht0 yStar = rStar := by
-          ext
-          have hle : ¬ (yStar.val ≤ 2 * t) := by dsimp [yStar]; omega
-          simp only [idx, hle, ↓reduceIte, yStar]
-          have hdiv : (4 * t - 1 - (2 * t + 1)) / 2 = t - 1 := by omega
-          rw [hdiv, Nat.mod_eq_of_lt (by omega)]; omega
-        have hbx : blk t x = 2 := by
-          rcases (hI.2.2 x).mp h2 with hPx | rfl
-          · exact (blk_eq_2_iff t x).mpr ⟨by dsimp [P] at hPx; omega, by dsimp [P] at hPx; omega⟩
-          · exact (blk_eq_2_iff t zI).mpr ⟨by dsimp [zI]; omega, by dsimp [zI]; omega⟩
-        exact uniq_case_a ht0 hbx hby hiy hL hR
-  · -- cStar = 1
-    by_cases hr : rStar.val = 0
-    · -- Branch 3: cStar = 1, rStar = 0
-      let yStar : Fin (4 * t + 1) := ⟨4 * t - 1, by omega⟩
-      let zI : Fin (4 * t + 1) := ⟨2 * t + 1, by omega⟩
-      let P : Fin (4 * t + 1) → Prop := fun k => k.val = 2
-      let ΦI : Fin (4 * t + 1) → Fin 4 := fun k => if P k then 2 else spikeB 2 zI k
-      let ΦJ : Fin (4 * t + 1) → Fin 4 := spikeB 3 yStar
-      have hI := recolorZero_proper (s := 2) (z := zI) (f0 := spikeB 2 zI) (P := P)
-        (fun u v hadj => spikeB_proper ht1 (by decide) (by decide) zI hadj)
-        (spikeB_mem 2 zI)
-        (spikeB_eq_s_iff (by decide) (by decide) zI)
-        (fun k hPk _ => by
-          dsimp [P] at hPk
-          have hne : k ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : k < zI := by show k.val < zI.val; dsimp [zI]; omega
-          have hodd : ¬ (k.val % 2 = 1) := by omega
-          simp [spikeB, hne, hlt, hodd])
-        (fun k hPk _ hadj => by
-          rw [cycAdj_iff ht1] at hadj
-          dsimp [P, zI] at hPk hadj
-          omega)
-      refine capW0_coloring ht1 1 rStar yStar ΦI ΦJ hI.1 hI.2.1
-        (fun u v hadj => spikeB_proper ht1 (by decide) (by decide) yStar hadj)
-        (spikeB_mem 3 yStar)
-        (spikeB_eq_s_iff (by decide) (by decide) yStar)
-        ?_ ?_ ?_
-      · intro x hconn
-        rcases hconn with hb | ⟨hb, hi⟩ | ⟨hb, hi⟩
-        · change blk t x = 3 at hb
-          rw [blk_eq_3_iff] at hb
-          have hP : ¬ P x := by dsimp [P]; omega
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : ¬ (x < zI) := by show ¬ (x.val < zI.val); dsimp [zI]; omega
-          simp [ΦI, hP, spikeB, hne, hlt, hb.2]
-        · have hxval := blk_1_idx_eq hb hi
-          have hxz : x = zI := by ext; dsimp [zI]; omega
-          have h2 : ΦI x = 2 := (hI.2.2 x).mpr (Or.inr hxz)
-          rw [h2]; decide
-        · change blk t x = 0 at hb
-          have h0 := blk_0_idx_eq hb hi
-          have hmod : (rStar.val + 1) % t = 1 := by
-            rw [hr]; exact Nat.mod_eq_of_lt (by omega)
-          have hxP : P x := by dsimp [P, rShift] at *; omega
-          simp [ΦI, hxP]
-      · intro y hconn
-        rcases hconn with hb | ⟨hb, hi⟩
-        · rw [blk_eq_1_iff] at hb
-          by_cases hy : y = yStar
-          · simp [ΦJ, spikeB, hy]
-          · have hlt : y < yStar := by
-              show y.val < yStar.val
-              have hyLt := y.isLt
-              have : y.val ≠ 4 * t - 1 := fun h => hy (Fin.ext h)
-              dsimp [yStar]; omega
-            simp [ΦJ, spikeB, hy, hlt, hb.2]
-        · change blk t y = 2 at hb
-          have hyval := blk_2_idx_eq hb hi
-          have hne : y ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-          have hlt : y < yStar := by show y.val < yStar.val; dsimp [yStar]; omega
-          have hodd : y.val % 2 = 1 := by omega
-          simp [ΦJ, spikeB, hne, hlt, hodd]
-      · intro x c r h2 hL hR
-        have hby : blk t yStar = 1 := (blk_eq_1_iff t yStar).mpr ⟨by dsimp [yStar]; omega, by dsimp [yStar]; omega⟩
-        have hiy : (idx t ht0 yStar).val = t - 1 := by
-          have hle : ¬ (yStar.val ≤ 2 * t) := by dsimp [yStar]; omega
-          simp only [idx, hle, ↓reduceIte, yStar]
-          have hdiv : (4 * t - 1 - (2 * t + 1)) / 2 = t - 1 := by omega
-          rw [hdiv, Nat.mod_eq_of_lt (by omega)]
-        have hR' : c = 1 ∨ (c = 0 ∧ r.val = t - 1) := by
-          unfold connR at hR
-          rw [hby] at hR
-          rcases hR with hc | ⟨hc, hi⟩
-          · exact Or.inl hc.symm
-          · right
-            have hc0 : c = 0 := (show ∀ a : Fin 4, 1 = a + 1 → a = 0 by decide) c hc
-            have hrv : r.val = t - 1 := by
-              have := congrArg Fin.val hi
-              omega
-            exact ⟨hc0, hrv⟩
-        rcases (hI.2.2 x).mp h2 with hPx | rfl
-        · dsimp [P] at hPx
-          have hbx : blk t x = 0 := (blk_eq_0_iff t x).mpr ⟨by omega, by omega⟩
-          have hix : (idx t ht0 x).val = 1 := by
-            have hle : 2 ≤ 2 * t := by omega
-            simp only [idx, hPx, hle, ↓reduceIte]
-            exact Nat.mod_eq_of_lt (by omega)
-          unfold connL at hL
-          rw [hbx] at hL
-          rcases hR' with rfl | ⟨rfl, hrv⟩
-          · refine ⟨rfl, ?_⟩
-            rcases hL with h | ⟨h, _⟩ | ⟨_, hshift⟩
-            · simp at h
-            · simp at h
-            · have hval := congrArg Fin.val hshift
-              rw [hix] at hval
-              simp only [rShift] at hval
-              have hrl := r.isLt
-              ext
-              by_cases h1 : r.val + 1 < t
-              · rw [Nat.mod_eq_of_lt h1] at hval; omega
-              · have : r.val + 1 = t := by omega
-                rw [this, Nat.mod_self] at hval; omega
-          · exfalso
-            rcases hL with h | ⟨_, hi⟩ | ⟨h, _⟩
-            · simp at h
-            · have hval := congrArg Fin.val hi; omega
-            · simp at h
-        · have hbz : blk t zI = 1 := (blk_eq_1_iff t zI).mpr ⟨by dsimp [zI]; omega, by dsimp [zI]; omega⟩
-          have hiz : idx t ht0 zI = rStar := by
-            ext
-            have hle : ¬ (zI.val ≤ 2 * t) := by dsimp [zI]; omega
-            simp only [idx, hle, ↓reduceIte, zI]
-            simp [hr]
-          unfold connL at hL
-          rw [hbz, hiz] at hL
-          rcases hR' with rfl | ⟨rfl, _⟩
-          · refine ⟨rfl, ?_⟩
-            rcases hL with h | ⟨_, hi⟩ | ⟨h, _⟩
-            · exact absurd h (by decide)
-            · exact hi.symm
-            · exact absurd h (by decide)
-          · exfalso
-            rcases hL with h | ⟨h, _⟩ | ⟨h, _⟩
-            · exact absurd h (by decide)
-            · exact absurd h (by decide)
-            · exact absurd h (by decide)
-    · -- Branch 4: cStar = 1, rStar > 0
-      have hrPos : 0 < rStar.val := by omega
-      let yStar : Fin (4 * t + 1) := ⟨2 * rStar.val + 1, by omega⟩
-      let zI : Fin (4 * t + 1) := ⟨2 * t + 2, by omega⟩
-      let P : Fin (4 * t + 1) → Prop := fun k => blk t k = 3
-      let ΦI : Fin (4 * t + 1) → Fin 4 := fun k => if P k then 2 else spikeA 2 zI k
-      let ΦJ : Fin (4 * t + 1) → Fin 4 := spikeA 3 yStar
-      have hI := recolorZero_proper (s := 2) (z := zI) (f0 := spikeA 2 zI) (P := P)
-        (fun u v hadj => spikeA_proper ht1 (by decide) (by decide) zI hadj)
-        (spikeA_mem 2 zI)
-        (spikeA_eq_s_iff (by decide) (by decide) zI)
-        (fun k hPk hne => by
-          dsimp [P] at hPk
-          rw [blk_eq_3_iff] at hPk
-          have hkv : k.val ≠ 2 * t + 2 := fun h => hne (Fin.ext h)
-          have hlt : ¬ (k < zI) := by show ¬ (k.val < zI.val); dsimp [zI]; omega
-          have hodd : ¬ (k.val % 2 = 1) := by omega
-          simp [spikeA, hne, hlt, hodd])
-        (fun k hPk hne hadj => by
-          dsimp [P] at hPk
-          rw [blk_eq_3_iff] at hPk
-          have hkv : k.val ≠ 2 * t + 2 := fun h => hne (Fin.ext h)
-          rw [cycAdj_iff ht1] at hadj
-          dsimp [zI] at hadj
-          omega)
-      refine capW0_coloring ht1 1 rStar yStar ΦI ΦJ hI.1 hI.2.1
-        (fun u v hadj => spikeA_proper ht1 (by decide) (by decide) yStar hadj)
-        (spikeA_mem 3 yStar)
-        (spikeA_eq_s_iff (by decide) (by decide) yStar)
-        ?_ ?_ ?_
-      · intro x hconn
-        rcases hconn with hb | ⟨hb, hi⟩ | ⟨hb, _⟩
-        · change blk t x = 3 at hb
-          simp [ΦI, P, hb]
-        · have hxval := blk_1_idx_eq hb hi
-          have hP : ¬ P x := by dsimp [P]; rw [hb]; decide
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : ¬ (x < zI) := by show ¬ (x.val < zI.val); dsimp [zI]; omega
-          have hodd : x.val % 2 = 1 := by omega
-          simp [ΦI, hP, spikeA, hne, hlt, hodd]
-        · change blk t x = 0 at hb
-          rw [blk_eq_0_iff] at hb
-          have hP : ¬ P x := by dsimp [P]; rw [blk_eq_3_iff]; omega
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : x < zI := by show x.val < zI.val; dsimp [zI]; omega
-          simp [ΦI, hP, spikeA, hne, hlt, hb.2]
-      · intro y hconn
-        rcases hconn with hb | ⟨hb, hi⟩
-        · rw [blk_eq_1_iff] at hb
-          have hne : y ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-          have hlt : ¬ (y < yStar) := by show ¬ (y.val < yStar.val); dsimp [yStar]; omega
-          simp [ΦJ, spikeA, hne, hlt, hb.2]
-        · change blk t y = 2 at hb
-          have hyval := blk_2_idx_eq hb hi
-          have hy : y = yStar := by ext; dsimp [yStar]; omega
-          simp [ΦJ, spikeA, hy]
-      · intro x c r h2 hL hR
-        have hby : blk t yStar = 2 := (blk_eq_2_iff t yStar).mpr ⟨by dsimp [yStar]; omega, by dsimp [yStar]; omega⟩
-        have hiy : idx t ht0 yStar = rStar := by
-          ext
-          have hle : yStar.val ≤ 2 * t := by dsimp [yStar]; omega
-          simp only [idx, hle, ↓reduceIte, yStar]
-          have hdiv : (2 * rStar.val + 1) / 2 = rStar.val := by omega
-          rw [hdiv, Nat.mod_eq_of_lt hrLt]
-        have hbx : blk t x = 3 := by
-          rcases (hI.2.2 x).mp h2 with hPx | rfl
-          · exact hPx
-          · exact (blk_eq_3_iff t zI).mpr ⟨by dsimp [zI]; omega, by dsimp [zI]; omega⟩
-        exact uniq_case_a ht0 hbx hby hiy hL hR
-  · -- Branch 5: cStar = 2 (all rStar)
-    let yStar : Fin (4 * t + 1) := ⟨2 * t + 2 + 2 * rStar.val, by omega⟩
-    let zI : Fin (4 * t + 1) := ⟨2 * rStar.val, by omega⟩
-    let P : Fin (4 * t + 1) → Prop := fun k => 2 * rStar.val ≤ k.val ∧ blk t k = 0
-    let ΦI : Fin (4 * t + 1) → Fin 4 := fun k => if P k then 2 else spikeA 2 zI k
-    let ΦJ : Fin (4 * t + 1) → Fin 4 := spikeB 3 yStar
-    have hI := recolorZero_proper (s := 2) (z := zI) (f0 := spikeA 2 zI) (P := P)
-      (fun u v hadj => spikeA_proper ht1 (by decide) (by decide) zI hadj)
-      (spikeA_mem 2 zI)
-      (spikeA_eq_s_iff (by decide) (by decide) zI)
-      (fun k ⟨hge, hb⟩ hne => by
-        rw [blk_eq_0_iff] at hb
-        have hkv : k.val ≠ 2 * rStar.val := fun h => hne (Fin.ext h)
-        have hlt : ¬ (k < zI) := by show ¬ (k.val < zI.val); dsimp [zI]; omega
-        have hodd : ¬ (k.val % 2 = 1) := by omega
-        simp [spikeA, hne, hlt, hodd])
-      (fun k ⟨hge, hb⟩ hne hadj => by
-        rw [blk_eq_0_iff] at hb
-        have hkv : k.val ≠ 2 * rStar.val := fun h => hne (Fin.ext h)
-        rw [cycAdj_iff ht1] at hadj
-        dsimp [zI] at hadj
-        omega)
-    refine capW0_coloring ht1 2 rStar yStar ΦI ΦJ hI.1 hI.2.1
-      (fun u v hadj => spikeB_proper ht1 (by decide) (by decide) yStar hadj)
-      (spikeB_mem 3 yStar)
-      (spikeB_eq_s_iff (by decide) (by decide) yStar)
-      ?_ ?_ ?_
-    · intro x hconn
-      rcases hconn with hb | ⟨hb, hi⟩ | ⟨hb, _⟩
-      · change blk t x = 0 at hb
-        by_cases hge : 2 * rStar.val ≤ x.val
-        · have hP : P x := ⟨hge, hb⟩
-          simp [ΦI, hP]
-        · rw [blk_eq_0_iff] at hb
-          have hP : ¬ P x := fun h => hge h.1
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : x < zI := by show x.val < zI.val; dsimp [zI]; omega
-          simp [ΦI, hP, spikeA, hne, hlt, hb.2]
-      · have hxval := blk_2_idx_eq hb hi
-        have hP : ¬ P x := fun h => absurd (hb.symm.trans h.2) (by decide)
-        have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-        have hlt : ¬ (x < zI) := by show ¬ (x.val < zI.val); dsimp [zI]; omega
-        have hodd : x.val % 2 = 1 := by omega
-        simp [ΦI, hP, spikeA, hne, hlt, hodd]
-      · change blk t x = 1 at hb
-        rw [blk_eq_1_iff] at hb
-        have hP : ¬ P x := fun h => by have := (blk_eq_0_iff t x).mp h.2; omega
-        have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-        have hlt : ¬ (x < zI) := by show ¬ (x.val < zI.val); dsimp [zI]; omega
-        simp [ΦI, hP, spikeA, hne, hlt, hb.2]
-    · intro y hconn
-      rcases hconn with hb | ⟨hb, hi⟩
-      · rw [blk_eq_2_iff] at hb
-        have hne : y ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-        have hlt : y < yStar := by show y.val < yStar.val; dsimp [yStar]; omega
-        simp [ΦJ, spikeB, hne, hlt, hb.2]
-      · change blk t y = 3 at hb
-        have hyval := blk_3_idx_eq hb hi
-        have hy : y = yStar := by ext; dsimp [yStar]; omega
-        simp [ΦJ, spikeB, hy]
-    · intro x c r h2 hL hR
-      have hby : blk t yStar = 3 := (blk_eq_3_iff t yStar).mpr ⟨by dsimp [yStar]; omega, by dsimp [yStar]; omega⟩
-      have hiy : idx t ht0 yStar = rStar := by
-        ext
-        have hle : ¬ (yStar.val ≤ 2 * t) := by dsimp [yStar]; omega
-        simp only [idx, hle, ↓reduceIte, yStar]
-        have hdiv : (2 * t + 2 + 2 * rStar.val - (2 * t + 1)) / 2 = rStar.val := by omega
-        rw [hdiv, Nat.mod_eq_of_lt hrLt]
-      have hbx : blk t x = 0 := by
-        rcases (hI.2.2 x).mp h2 with ⟨_, hbx⟩ | rfl
-        · exact hbx
-        · exact (blk_eq_0_iff t zI).mpr ⟨by dsimp [zI]; omega, by dsimp [zI]; omega⟩
-      exact uniq_case_a ht0 hbx hby hiy hL hR
-  · -- cStar = 3
-    by_cases hr : rStar.val < t - 1
-    · -- Branch 6: cStar = 3, rStar < t - 1
-      let yStar : Fin (4 * t + 1) := ⟨2 * rStar.val, by omega⟩
-      let zI : Fin (4 * t + 1) := ⟨2 * t + 1 + 2 * rStar.val, by omega⟩
-      let P : Fin (4 * t + 1) → Prop := fun k => 2 * t + 1 + 2 * rStar.val ≤ k.val ∧ blk t k = 1
-      let ΦI : Fin (4 * t + 1) → Fin 4 := fun k => if P k then 2 else spikeB 2 zI k
-      let ΦJ : Fin (4 * t + 1) → Fin 4 := spikeB 3 yStar
-      have hI := recolorZero_proper (s := 2) (z := zI) (f0 := spikeB 2 zI) (P := P)
-        (fun u v hadj => spikeB_proper ht1 (by decide) (by decide) zI hadj)
-        (spikeB_mem 2 zI)
-        (spikeB_eq_s_iff (by decide) (by decide) zI)
-        (fun k ⟨hge, hb⟩ hne => by
-          rw [blk_eq_1_iff] at hb
-          have hkv : k.val ≠ 2 * t + 1 + 2 * rStar.val := fun h => hne (Fin.ext h)
-          have hlt : ¬ (k < zI) := by show ¬ (k.val < zI.val); dsimp [zI]; omega
-          have hev : ¬ (k.val % 2 = 0) := by omega
-          simp [spikeB, hne, hlt, hev])
-        (fun k ⟨hge, hb⟩ hne hadj => by
-          rw [blk_eq_1_iff] at hb
-          have hkLt := k.isLt
-          have hkv : k.val ≠ 2 * t + 1 + 2 * rStar.val := fun h => hne (Fin.ext h)
-          rw [cycAdj_iff ht1] at hadj
-          dsimp [zI] at hadj
-          omega)
-      refine capW0_coloring ht1 3 rStar yStar ΦI ΦJ hI.1 hI.2.1
-        (fun u v hadj => spikeB_proper ht1 (by decide) (by decide) yStar hadj)
-        (spikeB_mem 3 yStar)
-        (spikeB_eq_s_iff (by decide) (by decide) yStar)
-        ?_ ?_ ?_
-      · intro x hconn
-        rcases hconn with hb | ⟨hb, hi⟩ | ⟨hb, hi⟩
-        · change blk t x = 1 at hb
-          by_cases hge : 2 * t + 1 + 2 * rStar.val ≤ x.val
-          · have hP : P x := ⟨hge, hb⟩
-            simp [ΦI, hP]
-          · rw [blk_eq_1_iff] at hb
-            have hP : ¬ P x := fun h => hge h.1
-            have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-            have hlt : x < zI := by show x.val < zI.val; dsimp [zI]; omega
-            simp [ΦI, hP, spikeB, hne, hlt, hb.2]
-        · have hxval := blk_3_idx_eq hb hi
-          have hP : ¬ P x := fun h => absurd (hb.symm.trans h.2) (by decide)
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI] at this; omega
-          have hlt : ¬ (x < zI) := by show ¬ (x.val < zI.val); dsimp [zI]; omega
-          have hev : x.val % 2 = 0 := by omega
-          simp [ΦI, hP, spikeB, hne, hlt, hev]
-        · change blk t x = 2 at hb
-          have hxval := blk_2_idx_eq hb hi
-          have hmod : (rStar.val + 1) % t = rStar.val + 1 := Nat.mod_eq_of_lt (by omega)
-          have hP : ¬ P x := fun h => absurd (hb.symm.trans h.2) (by decide)
-          have hne : x ≠ zI := by intro h; have := congrArg Fin.val h; dsimp [zI, rShift] at *; omega
-          have hlt : x < zI := by show x.val < zI.val; dsimp [zI, rShift] at *; omega
-          have hodd : x.val % 2 = 1 := by omega
-          simp [ΦI, hP, spikeB, hne, hlt, hodd]
-      · intro y hconn
-        rcases hconn with hb | ⟨hb, hi⟩
-        · rw [blk_eq_3_iff] at hb
-          have hne : y ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-          have hlt : ¬ (y < yStar) := by show ¬ (y.val < yStar.val); dsimp [yStar]; omega
-          simp [ΦJ, spikeB, hne, hlt, hb.2]
-        · change blk t y = 0 at hb
-          rcases blk_0_idx_eq hb hi with hyval | ⟨hr0, hyval⟩
-          · have hy : y = yStar := by ext; dsimp [yStar]; omega
-            simp [ΦJ, spikeB, hy]
-          · have hne : y ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-            have hlt : ¬ (y < yStar) := by show ¬ (y.val < yStar.val); dsimp [yStar]; omega
-            have hev : y.val % 2 = 0 := by omega
-            simp [ΦJ, spikeB, hne, hlt, hev]
-      · intro x c r h2 hL hR
-        have hby : blk t yStar = 0 := (blk_eq_0_iff t yStar).mpr ⟨by dsimp [yStar]; omega, by dsimp [yStar]; omega⟩
-        have hiy : idx t ht0 yStar = rStar := by
-          ext
-          have hle : yStar.val ≤ 2 * t := by dsimp [yStar]; omega
-          simp only [idx, hle, ↓reduceIte, yStar]
-          have hdiv : 2 * rStar.val / 2 = rStar.val := by omega
-          rw [hdiv, Nat.mod_eq_of_lt hrLt]
-        have hbx : blk t x = 1 := by
-          rcases (hI.2.2 x).mp h2 with ⟨_, hbx⟩ | rfl
-          · exact hbx
-          · exact (blk_eq_1_iff t zI).mpr ⟨by dsimp [zI]; omega, by dsimp [zI]; omega⟩
-        exact uniq_case_a ht0 hbx hby hiy hL hR
-    · -- Branch 7: cStar = 3, rStar = t - 1
-      have hrEq : rStar.val = t - 1 := by omega
-      let yStar : Fin (4 * t + 1) := ⟨4 * t, by omega⟩
-      let ΦI : Fin (4 * t + 1) → Fin 4 := spikeB 2 yStar
-      let ΦJ : Fin (4 * t + 1) → Fin 4 := spikeA 3 yStar
-      refine capW0_coloring ht1 3 rStar yStar ΦI ΦJ
-        (fun u v hadj => spikeB_proper ht1 (by decide) (by decide) yStar hadj)
-        (spikeB_mem 2 yStar)
-        (fun u v hadj => spikeA_proper ht1 (by decide) (by decide) yStar hadj)
-        (spikeA_mem 3 yStar)
-        (spikeA_eq_s_iff (by decide) (by decide) yStar)
-        ?_ ?_ ?_
-      · intro x hconn
-        rcases hconn with hb | ⟨hb, hi⟩ | ⟨hb, hi⟩
-        · change blk t x = 1 at hb
-          rw [blk_eq_1_iff] at hb
-          have hxLt := x.isLt
-          have hne : x ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-          have hlt : x < yStar := by show x.val < yStar.val; dsimp [yStar]; omega
-          simp [ΦI, spikeB, hne, hlt, hb.2]
-        · have hxval := blk_3_idx_eq hb hi
-          have hx : x = yStar := by ext; dsimp [yStar]; omega
-          simp [ΦI, spikeB, hx]
-        · change blk t x = 2 at hb
-          have hxval := blk_2_idx_eq hb hi
-          have hmod : (rStar.val + 1) % t = 0 := by
-            have : rStar.val + 1 = t := by omega
-            rw [this, Nat.mod_self]
-          have hx1 : x.val = 1 := by dsimp [rShift] at hxval; omega
-          have hne : x ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-          have hlt : x < yStar := by show x.val < yStar.val; dsimp [yStar]; omega
-          have hodd : x.val % 2 = 1 := by omega
-          simp [ΦI, spikeB, hne, hlt, hodd]
-      · intro y hconn
-        rcases hconn with hb | ⟨hb, hi⟩
-        · rw [blk_eq_3_iff] at hb
-          by_cases hy : y = yStar
-          · simp [ΦJ, spikeA, hy]
-          · have hyLt := y.isLt
-            have hlt : y < yStar := by
-              show y.val < yStar.val
-              have : y.val ≠ 4 * t := fun h => hy (Fin.ext h)
-              dsimp [yStar]; omega
-            simp [ΦJ, spikeA, hy, hlt, hb.2]
-        · change blk t y = 0 at hb
-          have hy0 := blk_0_idx_eq hb hi
-          have hyval : y.val = 2 * t - 2 := by omega
-          have hne : y ≠ yStar := by intro h; have := congrArg Fin.val h; dsimp [yStar] at this; omega
-          have hlt : y < yStar := by show y.val < yStar.val; dsimp [yStar]; omega
-          have hev : y.val % 2 = 0 := by omega
-          simp [ΦJ, spikeA, hne, hlt, hev]
-      · intro x c r h2 hL hR
-        have hx : x = yStar := (spikeB_eq_s_iff (by decide) (by decide) yStar x).mp h2
-        subst hx
-        have hby : blk t yStar = 3 := (blk_eq_3_iff t yStar).mpr ⟨by dsimp [yStar]; omega, by dsimp [yStar]; omega⟩
-        have hiy : idx t ht0 yStar = rStar := by
-          ext
-          have hle : ¬ (yStar.val ≤ 2 * t) := by dsimp [yStar]; omega
-          simp only [idx, hle, ↓reduceIte, yStar]
-          have hdiv : (4 * t - (2 * t + 1)) / 2 = t - 1 := by omega
-          rw [hdiv, Nat.mod_eq_of_lt (by omega)]; omega
-        exact uniq_case_b ht0 hby hiy hby hL hR
-
-/- ### Section C.5: Classes capW1 and root01, and full edge-criticality -/
-
-def swapRoot01 {t : ℕ} : V t → V t
-  | .inl 0 => .inl 1
-  | .inl 1 => .inl 0
-  | v => v
-
-lemma swapRoot01_invol {t : ℕ} (v : V t) : swapRoot01 (swapRoot01 v) = v := by
-  rcases v with a | x | y | ⟨c, r⟩
-  · fin_cases a <;> rfl
-  · rfl
-  · rfl
-  · rfl
-
-lemma swapRoot01_adj {t : ℕ} {ht : 0 < t} {u v : V t}
-    (h : (G' t ht).Adj u v) : (G' t ht).Adj (swapRoot01 u) (swapRoot01 v) := by
-  rcases u with a | x | y | ⟨c, r⟩ <;> rcases v with b | x' | y' | ⟨c', r'⟩
-  · rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-      simp [swapRoot01, G', G'Adj, rootAdj]
-  · rcases (show a = 3 from h) with rfl; exact rfl
-  · rcases (show a = 2 from h) with rfl; exact rfl
-  · rcases (show a = 0 ∨ a = 1 from h) with rfl | rfl <;> simp [swapRoot01, G', G'Adj]
-  · rcases (show b = 3 from h) with rfl; exact rfl
-  · exact h
-  · exact h
-  · exact h
-  · rcases (show b = 2 from h) with rfl; exact rfl
-  · exact h
-  · exact h
-  · exact h
-  · rcases (show b = 0 ∨ b = 1 from h) with rfl | rfl <;> simp [swapRoot01, G', G'Adj]
-  · exact h
-  · exact h
-  · exact h
-
-lemma color_del_capW1 {t : ℕ} (ht : 3 ≤ t) (cStar : Fin 4) (rStar : Fin t) :
-    ((G' t (by omega)).deleteEdges {s(root 1, mid cStar rStar)}).Colorable 4 := by
-  obtain ⟨Φ⟩ := color_del_capW0 ht cStar rStar
-  refine ⟨Coloring.mk (fun v => Φ (swapRoot01 v)) (fun {u v} h => ?_)⟩
-  obtain ⟨hadj, hne⟩ := deleteEdges_adj.mp h
-  apply Φ.valid
-  refine deleteEdges_adj.mpr ⟨swapRoot01_adj hadj, ?_⟩
-  intro heq
-  apply hne
-  have h1 : s(swapRoot01 u, swapRoot01 v) = s(root 0, mid cStar rStar) := by simpa using heq
-  have h2 := congrArg (Sym2.map swapRoot01) h1
-  rw [Sym2.map_mk, Sym2.map_mk, swapRoot01_invol, swapRoot01_invol] at h2
-  change s(u, v) = s(root 1, mid cStar rStar) at h2
-  exact Set.mem_singleton_iff.mpr h2
-
-lemma color_del_root01 {t : ℕ} (ht : 3 ≤ t) :
-    ((G' t (by omega)).deleteEdges {s(root 0, root 1)}).Colorable 4 := by
-  classical
-  have ht0 : 0 < t := by omega
-  let r0 : Fin t := ⟨0, ht0⟩
-  obtain ⟨Φ⟩ := color_del_capW0 ht 2 r0
-  let f : V t → Fin 4 := fun v => if v = root 0 then Φ (root 1) else Φ v
-  refine ⟨Coloring.mk f (fun {u v} h => ?_)⟩
-  obtain ⟨hadj, hne⟩ := deleteEdges_adj.mp h
-  have hne' : s(u, v) ≠ s(root 0, root 1) := by simpa using hne
-  by_cases hu : u = root 0
-  · subst hu
-    have hv0 : v ≠ root 0 := hadj.ne.symm
-    have hv1 : v ≠ root 1 := fun h1 => hne' (by subst h1; rfl)
-    rcases v with b | x | y | ⟨c, r⟩
-    · rcases hadj with ⟨_, rfl⟩ | ⟨h0, _⟩ | ⟨h0, _⟩ | ⟨h0, _⟩
-      · exact absurd rfl hv1
-      · exact absurd h0 (by decide)
-      · exact absurd h0 (by decide)
-      · exact absurd h0 (by decide)
-    · exact absurd hadj (by simp [G', G'Adj])
-    · exact absurd hadj (by simp [G', G'Adj])
-    · simp only [f, ↓reduceIte, hv0]
-      apply Φ.valid
-      refine deleteEdges_adj.mpr ⟨show (G' t ht0).Adj (root 1) (mid c r) by simp [G', G'Adj], ?_⟩
-      intro heq
-      have h1 : s(root (t := t) 1, mid c r) = s(root 0, mid 2 r0) := Set.mem_singleton_iff.mp heq
-      rcases Sym2.eq_iff.mp h1 with ⟨h10, _⟩ | ⟨h1m, _⟩
-      · exact absurd (Sum.inl.inj h10) (by decide)
-      · cases h1m
-  · by_cases hv : v = root 0
-    · subst hv
-      have hu1 : u ≠ root 1 := fun h1 => hne' (by subst h1; exact Sym2.eq_swap)
-      rcases u with a | x | y | ⟨c, r⟩
-      · rcases hadj with ⟨_, h0⟩ | ⟨rfl, _⟩ | ⟨_, h0⟩ | ⟨_, h0⟩
-        · exact absurd h0 (by decide)
-        · exact absurd rfl hu1
-        · exact absurd h0 (by decide)
-        · exact absurd h0 (by decide)
-      · exact absurd hadj (by simp [G', G'Adj])
-      · exact absurd hadj (by simp [G', G'Adj])
-      · simp only [f, hu, ↓reduceIte]
-        apply (Φ.valid _).symm
-        refine deleteEdges_adj.mpr ⟨show (G' t ht0).Adj (root 1) (mid c r) by simp [G', G'Adj], ?_⟩
-        intro heq
-        have h1 : s(root (t := t) 1, mid c r) = s(root 0, mid 2 r0) := Set.mem_singleton_iff.mp heq
-        rcases Sym2.eq_iff.mp h1 with ⟨h10, _⟩ | ⟨h1m, _⟩
-        · exact absurd (Sum.inl.inj h10) (by decide)
-        · cases h1m
-    · simp only [f, hu, hv, ↓reduceIte]
-      apply Φ.valid
-      refine deleteEdges_adj.mpr ⟨hadj, ?_⟩
-      intro heq
-      have h1 : s(u, v) = s(root 0, mid 2 r0) := by simpa using heq
-      rcases Sym2.eq_iff.mp h1 with ⟨h1', _⟩ | ⟨_, h2'⟩
-      · exact hu h1'
-      · exact hv h2'
-
-lemma all_edges_critical {t : ℕ} (ht : 3 ≤ t) :
-    ∀ e ∈ (G' t (by omega)).edgeSet, ((G' t (by omega)).deleteEdges {e}).Colorable 4 := by
-  have ht1 : 1 ≤ t := by omega
-  refine Sym2.ind fun u v huv => ?_
-  change (G' t (by omega)).Adj u v at huv
-  rcases u with a | x | y | ⟨c, r⟩ <;> rcases v with b | x' | y' | ⟨c', r'⟩
-  · rcases huv with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact color_del_root01 ht
-    · rw [Sym2.eq_swap]; exact color_del_root01 ht
-    · exact color_del_root23 ht1
-    · rw [Sym2.eq_swap]; exact color_del_root23 ht1
-  · rcases (show a = 3 from huv) with rfl
-    exact color_del_capL ht1 x'
-  · rcases (show a = 2 from huv) with rfl
-    exact color_del_capR ht1 y'
-  · rcases (show a = 0 ∨ a = 1 from huv) with rfl | rfl
-    · exact color_del_capW0 ht c' r'
-    · exact color_del_capW1 ht c' r'
-  · rcases (show b = 3 from huv) with rfl
-    rw [Sym2.eq_swap]; exact color_del_capL ht1 x
-  · exact color_del_cycleL ht1 huv
-  · exact False.elim huv
-  · exact color_del_connL ht x c' r' huv
-  · rcases (show b = 2 from huv) with rfl
-    rw [Sym2.eq_swap]; exact color_del_capR ht1 y
-  · exact False.elim huv
-  · exact color_del_cycleR ht1 huv
-  · exact color_del_connR ht y c' r' huv
-  · rcases (show b = 0 ∨ b = 1 from huv) with rfl | rfl
-    · rw [Sym2.eq_swap]; exact color_del_capW0 ht c r
-    · rw [Sym2.eq_swap]; exact color_del_capW1 ht c r
-  · rw [Sym2.eq_swap]; exact color_del_connL ht x' c r huv
-  · rw [Sym2.eq_swap]; exact color_del_connR ht y' c r huv
-  · exact False.elim huv
-
-/- ### Section E: Degree lower bound, 5-criticality, and OMA.solution -/
-
-open scoped Classical in
-lemma degree_ge {t : ℕ} (ht : 3 ≤ t) (v : V t) :
-    t + 3 ≤ (G' t (by omega)).degree v := by
-  have ht0 : 0 < t := by omega
-  have ht1 : 1 ≤ t := by omega
-  have hcard : ∀ (w : V t) {ι : Type} [Fintype ι] (f : ι → V t),
-      Function.Injective f → (∀ i, (G' t ht0).Adj w (f i)) →
-      Fintype.card ι ≤ (G' t ht0).degree w := by
-    intro w ι _ f hinj hadj
-    let e : ι ↪ (G' t ht0).neighborSet w :=
-      ⟨fun i => ⟨f i, hadj i⟩, fun _ _ h => hinj (congrArg Subtype.val h)⟩
-    have h := Fintype.card_le_of_embedding e
-    rwa [card_neighborSet_eq_degree] at h
-  have hstep_ne : ∀ u : Fin (4 * t + 1), u + 1 ≠ u - 1 := by
-    intro u h
-    have h1 : (1 : Fin (4 * t + 1)) + 1 = 0 := by
-      have := congrArg (fun z => z - (u - 1)) h
-      simpa [sub_eq_add_neg, add_assoc, add_comm, add_left_comm] using this
-    have hone : (1 : Fin (4 * t + 1)).val = 1 := by
-      rw [Fin.val_one']
-      exact Nat.mod_eq_of_lt (by omega)
-    have hval := congrArg Fin.val h1
-    rw [Fin.val_add, hone, Nat.mod_eq_of_lt (by omega)] at hval
-    simp at hval
-  rcases v with a | x | y | ⟨c, r⟩
-  · fin_cases a <;> dsimp
-    · have := hcard (root 0) (fun cr : Fin 4 × Fin t => mid cr.1 cr.2)
-        (fun ⟨c1, r1⟩ ⟨c2, r2⟩ h => by
-          simp only [mid, Sum.inr.injEq, Prod.mk.injEq] at h
-          exact Prod.ext h.1 h.2)
-        (fun _ => by simp [G', G'Adj])
-      simp only [Fintype.card_prod, Fintype.card_fin] at this
-      exact le_trans (by omega) this
-    · have := hcard (root 1) (fun cr : Fin 4 × Fin t => mid cr.1 cr.2)
-        (fun ⟨c1, r1⟩ ⟨c2, r2⟩ h => by
-          simp only [mid, Sum.inr.injEq, Prod.mk.injEq] at h
-          exact Prod.ext h.1 h.2)
-        (fun _ => by simp [G', G'Adj])
-      simp only [Fintype.card_prod, Fintype.card_fin] at this
-      exact le_trans (by omega) this
-    · have := hcard (root 2) (fun y : Fin (4 * t + 1) => right y)
-        (fun p q h => by cases h; rfl)
-        (fun _ => by simp [G', G'Adj])
-      simp only [Fintype.card_fin] at this
-      exact le_trans (by omega) this
-    · have := hcard (root 3) (fun x : Fin (4 * t + 1) => left x)
-        (fun p q h => by cases h; rfl)
-        (fun _ => by simp [G', G'Adj])
-      simp only [Fintype.card_fin] at this
-      exact le_trans (by omega) this
-  · let f : Fin 3 ⊕ Fin t → V t
-      | .inl 0 => root 3
-      | .inl 1 => left (x + 1)
-      | .inl 2 => left (x - 1)
-      | .inr r => mid (blk t x + 2) r
-    have hne12 : x + 1 ≠ x - 1 := hstep_ne x
-    have := hcard (left x) f
-      (fun p q h => by
-        rcases p with a | p <;> rcases q with b | q
-        · fin_cases a <;> fin_cases b <;> dsimp [f] at h
-          · rfl
-          · cases h
-          · cases h
-          · cases h
-          · rfl
-          · exact absurd (Sum.inl.inj (Sum.inr.inj h)) hne12
-          · cases h
-          · exact absurd (Sum.inl.inj (Sum.inr.inj h)) hne12.symm
-          · rfl
-        · fin_cases a <;> cases h
-        · fin_cases b <;> cases h
-        · simp only [f] at h; cases h; rfl)
-      (fun p => by
-        rcases p with a | r
-        · fin_cases a
-          · simp [f, G', G'Adj]
-          · exact (cycAdj_step_iff ht1).mpr (Or.inl rfl)
-          · exact (cycAdj_step_iff ht1).mpr (Or.inr (sub_add_cancel x 1))
-        · exact Or.inl ((show ∀ b : Fin 4, b = b + 2 + 2 by decide) (blk t x)))
-    simp only [Fintype.card_sum, Fintype.card_fin] at this
-    exact le_trans (by omega) this
-  · let f : Fin 3 ⊕ Fin t → V t
-      | .inl 0 => root 2
-      | .inl 1 => right (y + 1)
-      | .inl 2 => right (y - 1)
-      | .inr r => mid (blk t y) r
-    have hne12 : y + 1 ≠ y - 1 := hstep_ne y
-    have := hcard (right y) f
-      (fun p q h => by
-        rcases p with a | p <;> rcases q with b | q
-        · fin_cases a <;> fin_cases b <;> dsimp [f] at h
-          · rfl
-          · cases h
-          · cases h
-          · cases h
-          · rfl
-          · exact absurd (Sum.inl.inj (Sum.inr.inj (Sum.inr.inj h))) hne12
-          · cases h
-          · exact absurd (Sum.inl.inj (Sum.inr.inj (Sum.inr.inj h))) hne12.symm
-          · rfl
-        · fin_cases a <;> cases h
-        · fin_cases b <;> cases h
-        · simp only [f] at h; cases h; rfl)
-      (fun p => by
-        rcases p with a | r
-        · fin_cases a
-          · simp [f, G', G'Adj]
-          · exact (cycAdj_step_iff ht1).mpr (Or.inl rfl)
-          · exact (cycAdj_step_iff ht1).mpr (Or.inr (sub_add_cancel y 1))
-        · exact Or.inl rfl)
-    simp only [Fintype.card_sum, Fintype.card_fin] at this
-    exact le_trans (by omega) this
-  · let f : Fin 2 ⊕ Fin t ⊕ Fin t → V t
-      | .inl 0 => root 0
-      | .inl 1 => root 1
-      | .inr (.inl p) => left (emb t (c + 2) p)
-      | .inr (.inr q) => right (emb t c q)
-    have := hcard (mid c r) f
-      (fun p q h => by
-        rcases p with a | p | p <;> rcases q with b | q | q
-        · fin_cases a <;> fin_cases b <;> dsimp [f] at h
-          · rfl
-          · exact absurd (Sum.inl.inj h) (by decide)
-          · exact absurd (Sum.inl.inj h) (by decide)
-          · rfl
-        · fin_cases a <;> cases h
-        · fin_cases a <;> cases h
-        · fin_cases b <;> cases h
-        · simp only [f] at h
-          have he : emb t (c + 2) p = emb t (c + 2) q := Sum.inl.inj (Sum.inr.inj h)
-          have := congrArg (idx t ht0) he
-          rw [idx_emb, idx_emb] at this
-          rw [this]
-        · cases h
-        · fin_cases b <;> cases h
-        · cases h
-        · simp only [f] at h
-          have he : emb t c p = emb t c q := Sum.inl.inj (Sum.inr.inj (Sum.inr.inj h))
-          have := congrArg (idx t ht0) he
-          rw [idx_emb, idx_emb] at this
-          rw [this])
-      (fun p => by
-        rcases p with a | p | q
-        · fin_cases a <;> simp [f, G', G'Adj]
-        · exact Or.inl (blk_emb t (c + 2) p)
-        · exact Or.inl (blk_emb t c q))
-    simp only [Fintype.card_sum, Fintype.card_fin] at this
-    exact le_trans (by omega) this
-
+-- The graph-theoretic conversion is retained from the four-block proof.
 open scoped Classical in
 lemma isKCritical5_of_edge_critical {W : Type*} [Fintype W] [Nonempty W]
     (H : SimpleGraph W) (m : ℕ) (hm : 0 < m)
@@ -1996,47 +621,53 @@ lemma isKCritical5_of_edge_critical {W : Type*} [Fintype W] [Nonempty W]
     exact lt_of_le_of_lt (hdel e he).chromaticNumber_le (by rw [chrom]; decide)
 
 open scoped Classical in
-theorem build (t : ℕ) (ht : 3 ≤ t) :
-    ∃ G : SimpleGraph (Fin (12 * t + 6)),
-      Erdos1032.IsKCritical G 5 ∧ t + 3 ≤ G.minDegree := by
-  have ht0 : 0 < t := by omega
-  let n := 12 * t + 6
-  have card : Fintype.card (V t) = n := by
-    simp only [V, n, Fintype.card_sum, Fintype.card_prod, Fintype.card_fin]
-    ring
-  let e : Fin n ≃ V t := (Fintype.equivFinOfCardEq card).symm
-  let G : SimpleGraph (Fin n) := (G' t ht0).comap e
-  let iso : G ≃g G' t ht0 := SimpleGraph.Iso.comap e _
-  have : Nonempty (Fin n) := ⟨e.symm (root 0)⟩
-  refine ⟨G, isKCritical5_of_edge_critical G (t + 3) (by omega) ?_ ?_ ?_⟩
+theorem build (t : ℕ) (ht : 0 < t) :
+    ∃ G : SimpleGraph (Fin (8*(t+1))),
+      Erdos1032.IsKCritical G 5 ∧ t+3 ≤ G.minDegree := by
+  let n := 8*(t+1)
+  let e : Vertex t ≃ Fin n :=
+    Equiv.ofBijective number ⟨fun _ _ h => oneToOne _ _ h, onto⟩
+  let G : SimpleGraph (Fin n) := {
+    Adj := fun i j => TwoBlock.Adj (e.symm i) (e.symm j)
+    symm := ⟨fun _ _ h => h.symm⟩
+    loopless := ⟨fun _ => noLoop ht _⟩
+  }
+  have : Nonempty (Fin n) := ⟨e (root 0)⟩
+  refine ⟨G, isKCritical5_of_edge_critical G (t+3) (by omega) ?_ ?_ ?_⟩
   · intro v
-    calc
-      t + 3 ≤ (G' t ht0).degree (e v) := degree_ge ht (e v)
-      _ = G.degree v := iso.degree_eq v
-  · intro hc
-    exact not_colorable_G' (by omega) (hc.of_hom iso.symm.toHom)
-  · refine Sym2.ind fun u v huv => ?_
-    obtain ⟨c⟩ := all_edges_critical ht s(e u, e v) huv
-    refine ⟨Coloring.mk (fun x => c (e x)) (fun {a b} hab =>
-      c.valid (deleteEdges_adj.mpr ⟨hab.1, ?_⟩))⟩
-    intro he
-    apply (deleteEdges_adj.mp hab).2
-    change s(e a, e b) = s(e u, e v) at he
-    rcases Sym2.eq_iff.mp he with h | h
-    · exact Sym2.eq_iff.mpr (.inl ⟨e.injective h.1, e.injective h.2⟩)
-    · exact Sym2.eq_iff.mpr (.inr ⟨e.injective h.1, e.injective h.2⟩)
+    obtain ⟨f,hf,hinj⟩ := degree ht (e.symm v)
+    have h (i) : G.Adj v (e (f i)) := by
+      change TwoBlock.Adj _ (e.symm (e (f i)))
+      rw [e.symm_apply_apply]
+      exact hf i
+    let g : Fin (t+3) ↪ G.neighborSet v :=
+      ⟨fun i => ⟨e (f i), h i⟩, fun i j he => hinj i j (e.injective (congrArg Subtype.val he))⟩
+    have hcard := Fintype.card_le_of_embedding g
+    rwa [Fintype.card_fin, card_neighborSet_eq_degree] at hcard
+  · rintro ⟨f⟩
+    apply noFour (t:=t)
+    refine ⟨fun x => f (e x), fun x y h => f.valid ?_⟩
+    change TwoBlock.Adj (e.symm (e x)) (e.symm (e y))
+    simpa using h
+  · refine Sym2.ind fun x y hxy => ?_
+    obtain ⟨f,hf⟩ := eraseEdge ht (e.symm x) (e.symm y) hxy
+    refine ⟨Coloring.mk (fun i => f (e.symm i)) (fun {i j} h eq => ?_)⟩
+    obtain ⟨hij,hne⟩ := deleteEdges_adj.mp h
+    apply hne
+    change s(i,j) = s(x,y)
+    rcases hf _ _ hij eq with ⟨h₁,h₂⟩ | ⟨h₁,h₂⟩
+    · exact Sym2.eq_iff.mpr (.inl ⟨e.symm.injective h₁,e.symm.injective h₂⟩)
+    · exact Sym2.eq_iff.mpr (.inr ⟨e.symm.injective h₁,e.symm.injective h₂⟩)
 
-end OMA.Five1032
+end TwoBlock
 
 theorem OMA.solution : type_of% @Erdos1032.erdos_1032.variants.five := by
   classical
-  refine ⟨1 / 12, by norm_num, Filter.frequently_atTop.mpr ?_⟩
+  refine ⟨1 / 8, by norm_num, Filter.frequently_atTop.mpr ?_⟩
   intro N
-  let t := N + 3
-  let n := 12 * t + 6
-  obtain ⟨G, hG, hdeg⟩ := OMA.Five1032.build t (by omega)
-  refine ⟨n, by dsimp [n, t]; omega, G, hG, ?_⟩
-  have hR : ((t + 3 : ℕ) : ℝ) ≤ (G.minDegree : ℝ) := by exact_mod_cast hdeg
-  dsimp [n]
+  let t := N + 1
+  obtain ⟨G,hG,hdeg⟩ := TwoBlock.build t (by omega)
+  refine ⟨8*(t+1), by dsimp [t]; omega, G, hG, ?_⟩
+  have hR : ((t+3 : ℕ) : ℝ) ≤ (G.minDegree : ℝ) := by exact_mod_cast hdeg
   push_cast at hR ⊢
   linarith

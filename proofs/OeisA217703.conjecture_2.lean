@@ -1,75 +1,84 @@
 import FormalConjectures.OEIS.«217703»
-import Mathlib.Analysis.PSeries
 
-/-! Shorter proof of `OeisA217703.conjecture_2` via harmonic descent. -/
+/-!
+Sun's sign conjecture, with the counterexample of Ansh Mishra and Aryan
+Senthilkumar. We use the factorial square normalization from @Deldor14's
+interval proof. Rounding one pair of integers at each step suffices because
+the two errors admit uniform linear and quadratic bounds.
 
-open OeisA217703 Finset
+Write X(t) = scale * a(t) / (t!)² and Y(t) = t² * (X(t) - X(t-1)).
+The recurrence gives Y(t+1) = Y(t) - X(t) and
+X(t+1) = X(t) + Y(t+1)/(t+1)². If the respective errors are at most
+2t and t², the new Y error is at most t² + 2t < (t+1)². Division by
+(t+1)² and rounding down therefore add at most two to the X error.
+-/
 
-lemma hd (g : ℕ → ℝ) (m : ℕ) (L : ℝ) (hl : ∀ k, L ≤ g k)
-    (hd : ∀ k : ℕ, 1 / ((k + m : ℕ) : ℝ) ≤ g k - g (k + 1)) : False :=
-  Real.not_summable_one_div_natCast <| (summable_nat_add_iff (f := fun n : ℕ => 1 / (n : ℝ)) m).mp <|
-    summable_of_sum_range_le (c := g 0 - L) (fun _ => by positivity) fun N =>
-      (sum_le_sum fun k _ => hd k).trans <| by rw [sum_range_sub' g N]; linarith [hl N]
+open OeisA217703
 
-lemma rs {n t u : ℝ} (hn : 1 ≤ n) (hD : 0 < n + 2 + t) (ht : t ≤ n)
-    (hu : u * (n * (n + 2 + t)) = (n + 1) * (n * t - 1)) : 1 / (n + 1) ≤ 4 * t - 4 * u := by
-  have hn' : 0 < n := by linarith
-  have hm : n / 2 ≤ n * (t ^ 2 + t + 1) + 1 := by
-    nlinarith [mul_nonneg hn'.le (sq_nonneg (2 * t + 1))]
-  have he : (t - u) * (n * (n + 2 + t)) = n * (t ^ 2 + t + 1) + 1 := by nlinarith only [hu]
-  refine (div_le_iff₀ (by linarith : 0 < n + 1)).2 <| le_of_mul_le_mul_right ?_ (mul_pos hn' hD)
-  nlinarith only [congrArg (fun z : ℝ => (n + 1) * z) he,
-    mul_nonneg (sub_nonneg.mpr hm) (show 0 ≤ n + 1 by linarith),
-    mul_nonneg hn'.le (sub_nonneg.mpr ht)]
+private def scale : ℤ := 10^15
 
-lemma rc {n t u : ℝ} (hn : 1 ≤ n) (ht : t ≤ -1) (hu' : u < 0)
-    (hu : u * (n * (n + 2 + t)) = (n + 1) * (n * t - 1)) : 1 / (n + 1) ≤ -4 / t - -4 / u := by
-  have ht' : t < 0 := by linarith
-  have hE : 0 < (n + 1) * (t * (n * t - 1)) :=
-    mul_pos (by linarith) (mul_pos_of_neg_of_neg ht' (by nlinarith))
-  refine le_of_mul_le_mul_right ?_ hE
-  have he : (-4 / t - -4 / u) * ((n + 1) * (t * (n * t - 1))) = 4 * (n * (t ^ 2 + t + 1) + 1) := by
-    calc _ = -4 * ((n + 1) * (n * t - 1)) + 4 / u * t * ((n + 1) * (n * t - 1)) := by
-            field_simp [ht'.ne, hu'.ne]; ring
-      _ = _ := by rw [← hu]; field_simp [hu'.ne]; nlinarith only [hu]
-  rw [he, show 1 / (n + 1) * ((n + 1) * (t * (n * t - 1))) = t * (n * t - 1) by field_simp]
-  nlinarith [mul_nonneg (by linarith : 0 ≤ n)
-      (show 0 ≤ 3 * t ^ 2 + 5 * t + 4 by nlinarith [sq_nonneg (6 * t + 5)]),
-    mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr hn) ht'.le]
+private def path : ℕ → ℤ × ℤ
+  | 0 => (0, -scale)
+  | n + 1 =>
+    let v := path n
+    let d := v.2 - v.1
+    (v.1 + d / (n + 2 : ℤ)^2, d)
+
+set_option maxRecDepth 250000 in
+set_option maxHeartbeats 0 in
+private lemma endpoint : 2 * 81935 < (path 81934).1 := by decide +kernel
+
+private def A (n : ℕ) := scale * a n
+
+/-- q is ((n + 1)!)². We only need positivity and the step q ↦ (n + 2)² q. -/
+private theorem errors (n : ℕ) :
+    let v := path n
+    let t := (n : ℤ) + 1
+    ∃ q : ℤ, 0 < q ∧ |v.1 * q - A (n + 1)| ≤ 2 * t * q ∧
+      |v.2 * q - t^2 * (A (n + 1) - t^2 * A n)| ≤ t^2 * q := by
+  induction n with
+  | zero => exact ⟨1, by norm_num [path, A, a, scale]⟩
+  | succ n ih =>
+    obtain ⟨q, hq, x, y⟩ := ih
+    let M := (n + 2 : ℤ)^2
+    let d := (path n).2 - (path n).1
+    have hm : 0 < M := by unfold M; positivity
+    have h : |d * q - (A (n + 2) - M * A (n + 1))| ≤ M * q := by
+      have e := (abs_sub _ _).trans (add_le_add y x)
+      unfold A at e ⊢
+      rw [a]
+      dsimp [d, M]
+      convert! e.trans (show _ ≤ (↑n + 2 : ℤ)^2 * q by nlinarith) using 1
+      congr 1
+      ring1
+    have mulError {a b : ℤ} (u : |a| ≤ b) : |M * a| ≤ M * b := by
+      rw [abs_mul, abs_of_pos hm]
+      exact mul_le_mul_of_nonneg_left u hm.le
+    refine ⟨M * q, mul_pos hm hq, ?_, ?_⟩
+    · change |((path n).1 + d / M) * (M * q) - A (n + 2)| ≤ 2 * (↑(n + 1) + 1 : ℤ) * (M * q)
+      rw [Nat.cast_add_one]
+      have e := (abs_sub _ _).trans (add_le_add h
+        (show |d % M * q| ≤ M * q by
+          rw [abs_of_nonneg (mul_nonneg (Int.emod_nonneg d hm.ne') hq.le)]
+          exact mul_le_mul_of_nonneg_right (Int.emod_lt_of_pos d hm).le hq.le))
+      have f := (abs_add_le _ _).trans (add_le_add (mulError x) e)
+      rw [Int.emod_def] at f
+      convert! f using 1
+      · congr 1
+        ring1
+      · ring
+    · rw [Nat.cast_add_one, add_assoc, one_add_one_eq_two]
+      have e := mulError h
+      change |d * (M * q) - M * (A (n + 2) - M * A (n + 1))| ≤ M * (M * q)
+      convert! e using 1
+      congr 1
+      ring1
 
 theorem OMA.solution : type_of% @OeisA217703.conjecture_2 := by
   intro h
-  let b (k : ℕ) : ℝ := a (k + 2178)
-  let N (k : ℕ) : ℝ := (k + 2179 : ℕ)
-  let t (k : ℕ) := N k - N k ^ 3 * b k / b (k + 1)
-  have hb (k : ℕ) : b k < 0 := by dsimp [b]; exact_mod_cast (h (k + 2178)).2 (Or.inr (by omega))
-  have hn (k : ℕ) : (1 : ℝ) ≤ N k := by dsimp [N]; exact_mod_cast (show 1 ≤ k + 2179 by omega)
-  have hp (k : ℕ) : 0 < N k + 2 + t k ∧ t k ≤ N k ∧
-      t (k + 1) * (N k * (N k + 2 + t k)) = (N k + 1) * (N k * t k - 1) := by
-    have hr : b (k + 2) = 2 * N k * (N k + 1) * b (k + 1) - N k ^ 4 * b k := by
-      simp only [b, N, show k + 2 + 2178 = k + 2178 + 2 by ring, show k + 1 + 2178 = k + 2178 + 1 by ring]
-      rw [a]; push_cast; ring
-    have h0 : 0 < N k := by linarith [hn k]
-    have he : N k * (N k + 2 + t k) = b (k + 2) / b (k + 1) := by
-      dsimp [t]; rw [hr]; field_simp [(hb (k + 1)).ne]; ring
-    refine ⟨pos_of_mul_pos_right (he ▸ div_pos_of_neg_of_neg (hb (k + 2)) (hb (k + 1))) h0.le,
-      by have := div_nonneg_of_nonpos (mul_nonpos_of_nonneg_of_nonpos (pow_nonneg h0.le 3) (hb k).le)
-           (hb (k + 1)).le; dsimp [t]; linarith,
-      by rw [he]; dsimp [t]; rw [show N (k + 1) = N k + 1 by dsimp [N]; push_cast; ring]
-         field_simp [(hb (k + 2)).ne, (hb (k + 1)).ne]; rw [hr]; ring⟩
-  have hs (k : ℕ) := rs (hn k) (hp k).1 (hp k).2.1 (hp k).2.2
-  have ha : Antitone t := antitone_nat_of_succ_le fun k => by
-    have := hs k
-    have : (0 : ℝ) < 1 / (N k + 1) := by positivity
-    linarith
-  obtain ⟨K, hK⟩ : ∃ K, t K ≤ -1 := by
-    by_contra! hh
-    exact hd (fun k => 4 * t k) 2180 (-4) (fun k => by linarith [hh k]) fun k => by
-      convert hs k using 1; dsimp [N]; push_cast; ring_nf
-  have hl (k : ℕ) : t (k + K) ≤ -1 := (ha (by omega)).trans hK
-  exact hd (fun k => -4 / t (k + K)) (K + 2180) 0
-    (fun k => div_nonneg_of_nonpos (by norm_num) (by linarith [hl k])) fun k => by
-      have hu : t (k + K + 1) < 0 := (ha (Nat.le_succ _) |>.trans (hl k)).trans_lt (by norm_num)
-      convert rc (hn (k + K)) (hl k) hu (hp (k + K)).2.2 using 1
-      · dsimp [N]; push_cast; ring_nf
-      · ring_nf
+  obtain ⟨q, hq, x, _⟩ := errors 81934
+  have neg := mul_neg_of_pos_of_neg (show 0 < scale by norm_num [scale])
+    ((h 81935).2 (Or.inr (by decide)))
+  have u := (abs_le.mp x).2
+  change _ - scale * a 81935 ≤ 2 * 81935 * q at u
+  linarith [mul_lt_mul_of_pos_right endpoint hq]

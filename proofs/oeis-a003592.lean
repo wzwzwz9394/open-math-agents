@@ -1,8 +1,14 @@
 import OMAStatements.S_oeis_a003592
 
 -- Credit: @Iraeeee. Conjecture of Zhi-Wei Sun, OEIS A003592 (18 April 2023).
--- The proof combines a kernel-checked finite interval with overlapping dyadic
--- scales. The balancing lemma prescribes binary digits with bounded total error.
+-- Credit: @StarrySky123123 (residual intervals and four small antichains)
+-- Source: https://oeis.org/A003592
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/8722
+
+/- Retain the smooth band and the low and high digit systems of the
+   original proof. One five-choice pass now covers overlapping dyadic
+   scales directly. With k positions left, the unspent amount must be
+   between 25kT and (80k+2044)T. The last 2044T is filled by nine bits. -/
 namespace Sun3592
 
 def coin (e : ℕ × ℕ) : ℕ := 2^e.1 * 5^e.2 + 1
@@ -73,119 +79,19 @@ def seed : List (ℕ × ℕ) := [(2, 0), (0, 1), (3, 0), (1, 1), (4, 0), (2, 1),
 
 def additions : List (ℕ × ℕ) := [(7, 1), (4, 3), (5, 3), (8, 2), (4, 4), (12, 1), (13, 1), (16, 0), (17, 0), (11, 3), (19, 0), (15, 2), (9, 5), (19, 1), (6, 7), (23, 0), (17, 3), (4, 9), (19, 3), (20, 3), (14, 6), (1, 12), (18, 5), (26, 2), (6, 11), (21, 5), (15, 8), (9, 11), (3, 14), (4, 14), (35, 1), (36, 1), (37, 1), (24, 7), (32, 4), (33, 4), (34, 4), (35, 4), (36, 4), (30, 7), (31, 7), (18, 13), (26, 10), (27, 10), (28, 10), (15, 16), (2, 22), (47, 3), (50, 2), (21, 15), (22, 15), (23, 15), (10, 21), (4, 24), (49, 5), (36, 11), (51, 5), (24, 17), (39, 11), (33, 14), (34, 14), (21, 20), (29, 17), (30, 17), (24, 20), (69, 1), (12, 26), (6, 29), (72, 1), (73, 1), (2, 32), (3, 32), (48, 13), (56, 10), (57, 10), (58, 10), (59, 10), (46, 16), (54, 13), (55, 13), (42, 19), (50, 16), (30, 25), (38, 22), (39, 22), (40, 22), (41, 22), (42, 22), (36, 25), (37, 25), (24, 31), (32, 28), (91, 3), (92, 3), (21, 34), (22, 34), (23, 34), (24, 34), (90, 6), (19, 37), (85, 9), (21, 37), (80, 12), (2, 46), (68, 18), (4, 46), (5, 46), (6, 46), (65, 21), (1, 49), (67, 21), (68, 21), (69, 21), (49, 30)]
 
-def tiny : List (List (ℕ × ℕ)) := [
-  [],
-  [],
-  [(0, 0)],
-  [(1, 0)],
-  [],
-  [(2, 0)],
-  [(0, 1)],
-  [(0, 0), (2, 0)],
-  [(1, 0), (2, 0)],
-  [(3, 0)],
-  [(0, 0), (1, 0), (2, 0)],
-  [(1, 1)],
-  [],
-  [(0, 0), (1, 1)],
-  [(2, 0), (3, 0)],
-  [(0, 1), (3, 0)],
-  [(2, 0), (1, 1)],
-  [(4, 0)],
-  [(0, 0), (2, 0), (1, 1)],
-  [(1, 0), (2, 0), (1, 1)],
-  [(3, 0), (1, 1)],
-  [(2, 1)],
-  [(2, 0), (4, 0)],
-  [(0, 1), (4, 0)],
-  [(0, 0), (2, 0), (4, 0)],
-  [(2, 0), (3, 0), (1, 1)],
-  [(0, 2)],
-  [(0, 1), (2, 1)],
-  [(1, 1), (4, 0)],
-  [(1, 0), (0, 2)],
-  [(3, 0), (2, 1)],
-  [(2, 0), (0, 2)],
-  [(1, 1), (2, 1)],
-  [(5, 0)],
-  [(0, 1), (1, 1), (4, 0)],
-  [(3, 0), (0, 2)],
-  [(0, 1), (3, 0), (2, 1)],
-  [(1, 1), (0, 2)],
-  [(4, 0), (2, 1)],
-  [(0, 1), (5, 0)],
-  [(2, 0), (3, 0), (0, 2)],
-  [(3, 1)],
-  [(3, 0), (5, 0)],
-  [(4, 0), (0, 2)],
-  [(0, 1), (4, 0), (2, 1)],
-  [(1, 0), (2, 0), (1, 1), (0, 2)],
-  [(3, 0), (1, 1), (0, 2)],
-  [(2, 1), (0, 2)],
-  [(0, 1), (3, 0), (5, 0)],
-  [(1, 1), (4, 0), (2, 1)],
-  [(4, 0), (5, 0)],
-  [(1, 2)],
-  [(1, 1), (3, 1)],
-  [(0, 1), (2, 1), (0, 2)],
-  [(2, 1), (5, 0)],
-  [(0, 1), (1, 1), (4, 0), (2, 1)],
-  [(3, 0), (2, 1), (0, 2)],
-  [(0, 1), (1, 2)],
-  [(4, 0), (3, 1)],
-  [(0, 2), (5, 0)],
-  [(3, 0), (1, 2)],
-  [(3, 0), (1, 1), (3, 1)],
-  [(2, 1), (3, 1)],
-  [(3, 0), (2, 1), (5, 0)],
-  [(4, 0), (2, 1), (0, 2)],
-  [(6, 0)],
-  [(0, 1), (3, 0), (1, 2)],
-  [(0, 2), (3, 1)],
-  [(3, 0), (0, 2), (5, 0)],
-  [(1, 1), (4, 0), (3, 1)],
-  [(0, 1), (4, 0), (2, 1), (0, 2)],
-  [(4, 0), (2, 1), (5, 0)],
-  [(2, 1), (1, 2)],
-  [(1, 1), (2, 1), (3, 1)],
-  [(5, 0), (3, 1)],
-  [(1, 1), (4, 0), (2, 1), (0, 2)],
-  [(4, 0), (0, 2), (5, 0)],
-  [(0, 2), (1, 2)],
-  [(1, 1), (0, 2), (3, 1)],
-  [(4, 0), (2, 1), (3, 1)],
-  [(2, 1), (0, 2), (5, 0)],
-  [(4, 1)],
-  [(4, 0), (6, 0)],
-  [(1, 1), (2, 1), (1, 2)],
-  [(5, 0), (1, 2)],
-  [(3, 0), (4, 0), (0, 2), (5, 0)],
-  [(2, 1), (6, 0)],
-  [(3, 0), (1, 1), (0, 2), (3, 1)],
-  [(2, 1), (0, 2), (3, 1)],
-  [(3, 0), (2, 1), (0, 2), (5, 0)],
-  [(1, 1), (4, 0), (2, 1), (3, 1)],
-  [(0, 2), (6, 0)]]
-
-private def valid (xs : List ℕ) (n : ℕ) : Bool :=
-  decide xs.Nodup && xs.all (fun x => xs.all fun y => decide (x ≠ y → ¬x ∣ y)) &&
-    decide (xs.sum = n)
+private def pools : List (List (ℕ × ℕ)) :=
+  [[(0,0),(2,0),(3,0),(1,1),(4,0),(2,1),(3,1)],
+   [(2,0),(0,1),(3,0),(4,0),(2,1),(5,0)],
+   [(1,0),(2,0),(0,2)],[(0,0),(1,0),(2,0)]]
 
 private theorem certified_tiny (i : Fin 92) (h0 : i.val ≠ 0) (h1 : i.val ≠ 1)
     (h4 : i.val ≠ 4) (h12 : i.val ≠ 12) : Represents i.val := by
-  let es := tiny[i.val]!
-  have cert : (List.range 92).all (fun j => decide (j = 0 ∨ j = 1 ∨ j = 4 ∨ j = 12) ||
-      valid ((tiny[j]!).map coin) j) = true := by decide
-  have hc := List.all_eq_true.mp cert i.val (List.mem_range.mpr i.isLt)
-  simp only [Bool.or_eq_true, decide_eq_true_eq] at hc
-  rcases hc with (hh|hh|hh|hh) | hc
-  · contradiction
-  · contradiction
-  · contradiction
-  · contradiction
-  simp only [valid, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hc
-  obtain ⟨⟨hd,hp⟩,hn⟩ := hc
-  exact from_subsum es ⟨es.map coin, List.Sublist.refl _, hn⟩ hd hp
+  have cover : ∀ t : Fin 92, t.val≠0 → t.val≠1 → t.val≠4 → t.val≠12 →
+      pools.any (fun xs => (bits (xs.map coin)).testBit t.val) = true := by decide +kernel
+  have ok : ∀ xs ∈ pools, (xs.map coin).Nodup ∧
+      ∀ a ∈ xs.map coin, ∀ b ∈ xs.map coin, a≠b → ¬ a ∣ b := by decide +kernel
+  obtain ⟨xs,m,hit⟩ := List.any_eq_true.mp (cover i h0 h1 h4 h12)
+  exact from_subsum xs (subsum_of_bit _ _ hit) (ok xs m).1 (ok xs m).2
 
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 4000000 in
@@ -341,12 +247,12 @@ theorem low_residues (r : ℕ) (hr : r < 12500) (hd : 5 ∣ r) :
   obtain ⟨j,hj⟩ := he
   exact ⟨j,by push_cast at hj ⊢; linarith⟩
 
-def fineSum (v : ℕ → ℤ) (j : ℕ → Fin 4) (k : ℕ) : ℤ :=
+def fineSum (v : ℕ → ℤ) (j : ℕ → Fin 5) (k : ℕ) : ℤ :=
   ∑ a ∈ Finset.range k, (5 : ℤ)^(j a).val * v a
 
 def baseline (v : ℕ → ℤ) (k : ℕ) : ℤ := ∑ a ∈ Finset.range k, v a
 
-private lemma extend_fine (v : ℕ → ℤ) (j : ℕ → Fin 4) (k : ℕ) (b : Fin 4) :
+private lemma extend_fine (v : ℕ → ℤ) (j : ℕ → Fin 5) (k : ℕ) (b : Fin 5) :
     fineSum v (Function.update j k b) (k+1) = fineSum v j k + (5 : ℤ)^b.val * v k := by
   rw [fineSum, Finset.sum_range_succ, Function.update_self]
   congr 1
@@ -354,37 +260,50 @@ private lemma extend_fine (v : ℕ → ℤ) (j : ℕ → Fin 4) (k : ℕ) (b : F
   intro i hi
   rw [Function.update_of_ne (Finset.mem_range.mp hi).ne]
 
-private theorem choose_digit (u q T val err : ℤ)
-    (hT : 0 < T) (hv : T ≤ val) (hv' : val < 5*T)
-    (hl : -25*T ≤ err) (hh : err ≤ 600*T) :
-    ∃ j : Fin 4, (∃ z : ℤ, 4*q - (5^(j.val) - 1)*(2*u+1) = 8*z) ∧
-      -25*T ≤ err + 5^(j.val)*val - 25*T ∧ err + 5^(j.val)*val - 25*T ≤ 600*T := by
-  by_cases high : err < 0
-  · by_cases even : q % 2 = 0
-    · refine ⟨2, ⟨q/2 - 6*u - 3, ?_⟩, ?_, ?_⟩ <;> norm_num <;> omega
-    · refine ⟨3, ⟨q/2 - 31*u - 15, ?_⟩, ?_, ?_⟩ <;> norm_num <;> omega
-  · by_cases even : q % 2 = 0
-    · refine ⟨0, ⟨q/2, ?_⟩, ?_, ?_⟩ <;> norm_num <;> omega
-    · refine ⟨1, ⟨q/2 - u, ?_⟩, ?_, ?_⟩ <;> norm_num <;> omega
+/-- Spend enough to keep the residual in the next interval.
+    The parity of q prescribes the binary digit. For a large residual
+    and even q, either 25v works or v is small enough to use 625v. -/
+private theorem choose_digit (u q T val r L U : ℤ)
+    (_hT : 0<T) (low : T≤val) (high : val<5*T)
+    (hL : L+25*T≤r) (hU : r≤U+80*T) (gap : L+2000*T≤U) :
+    ∃ j : Fin 5, (∃ z : ℤ, 4*q-(5^j.val-1)*(2*u+1)=8*z) ∧
+      L ≤ r-5^j.val*val ∧ r-5^j.val*val ≤ U := by
+  by_cases small : r≤U
+  · by_cases even : q%2=0
+    · refine ⟨0,⟨q/2,?_⟩,?_,?_⟩ <;> norm_num <;> omega
+    · refine ⟨1,⟨q/2-u,?_⟩,?_,?_⟩ <;> norm_num <;> omega
+  · by_cases even : q%2=0
+    · by_cases large : 80*T ≤ 25*val
+      · refine ⟨2,⟨q/2-6*u-3,?_⟩,?_,?_⟩ <;> norm_num <;> omega
+      · refine ⟨4,⟨q/2-156*u-78,?_⟩,?_,?_⟩ <;> norm_num <;> omega
+    · refine ⟨3,⟨q/2-31*u-15,?_⟩,?_,?_⟩ <;> norm_num <;> omega
 
-/-- Prescribe a residue modulo four times 2^m while keeping the sum in a band of fixed width. -/
-theorem balanced_digits (m : ℕ) (T w : ℤ) (v : ℕ → ℤ) (hT : 0 < T)
+/-- One pass handles all scales, leaving only a nine-bit quotient. -/
+theorem balanced_digits (m : ℕ) (T w : ℤ) (v : ℕ → ℤ) (hT : 0<T)
     (hv : ∀ a < m, T ≤ v a ∧ v a < 5*T ∧ ∃ u : ℤ, v a = 2^a*(2*u+1))
-    (hw : 4 ∣ w-baseline v m) :
-    ∃ j : ℕ → Fin 4, 4*(2:ℤ)^m ∣ w - fineSum v j m ∧
-      (25*(m:ℤ)-25)*T ≤ fineSum v j m ∧ fineSum v j m ≤ (25*(m:ℤ)+600)*T := by
+    (hw : 4 ∣ w-baseline v m)
+    (bot : 25*m*T≤w) (top : w≤(80*m+2044)*T) :
+    ∃ j : ℕ → Fin 5, 4*(2:ℤ)^m ∣ w-fineSum v j m ∧
+      0 ≤ w-fineSum v j m ∧ w-fineSum v j m ≤ 2044*T := by
   have step (k : ℕ) (hk : k ≤ m) :
-      ∃ j : ℕ → Fin 4,
+      ∃ j : ℕ → Fin 5,
         4*(2:ℤ)^k ∣ w-baseline v m - (fineSum v j k - baseline v k) ∧
-        -25*T ≤ fineSum v j k - 25*(k:ℤ)*T ∧ fineSum v j k - 25*(k:ℤ)*T ≤ 600*T := by
+        25*((m:ℤ)-k)*T ≤ w-fineSum v j k ∧
+        w-fineSum v j k ≤ (80*((m:ℤ)-k)+2044)*T := by
     induction k with
-    | zero => exact ⟨fun _ => 0, by simpa [fineSum, baseline] using hw, by simp [fineSum]; omega,
-        by simp [fineSum]; omega⟩
+    | zero =>
+      refine ⟨fun _ => 0, ?_, ?_, ?_⟩
+      · simpa [fineSum,baseline] using hw
+      · simpa [fineSum] using bot
+      · simpa [fineSum] using top
     | succ k ih =>
       obtain ⟨j,⟨q,hq⟩,hl,hh⟩ := ih (by omega)
       obtain ⟨hlo,hhi,u,hu⟩ := hv k (by omega)
-      obtain ⟨b,⟨z,hz⟩,hb,hb'⟩ := choose_digit u q T (v k) (fineSum v j k-25*(k:ℤ)*T)
-        hT hlo hhi hl hh
+      have kp : 0 ≤ ((m:ℤ)-k-1)*T := mul_nonneg (by omega) hT.le
+      obtain ⟨b,⟨z,hz⟩,hb,hb'⟩ :=
+        choose_digit u q T (v k) (w-fineSum v j k) (25*((m:ℤ)-k-1)*T)
+          ((80*((m:ℤ)-k-1)+2044)*T) hT hlo hhi
+          (by linarith only [hl]) (by linarith only [hh]) (by linarith only [kp,hT])
       refine ⟨Function.update j k b, ⟨z, ?_⟩, ?_, ?_⟩
       · rw [extend_fine, show baseline v (k+1) = baseline v k + v k by
           simp [baseline,Finset.sum_range_succ], pow_succ]
@@ -393,10 +312,10 @@ theorem balanced_digits (m : ℕ) (T w : ℤ) (v : ℕ → ℤ) (hT : 0 < T)
               ((5:ℤ)^b.val-1)*v k := by ring
           _ = (2:ℤ)^k * (4*q - ((5:ℤ)^b.val-1)*(2*u+1)) := by rw [hq,hu]; ring
           _ = _ := by rw [hz]; ring
-      · rw [extend_fine]; push_cast; linarith
-      · rw [extend_fine]; push_cast; linarith
+      · rw [extend_fine];push_cast;linarith only [hb]
+      · rw [extend_fine];push_cast;linarith only [hb']
   obtain ⟨j,hj,hl,hh⟩ := step m le_rfl
-  exact ⟨j, by convert hj using 1 <;> ring, by linarith, by linarith⟩
+  exact ⟨j,by simpa using hj,by simpa using hl,by simpa using hh⟩
 
 private lemma sublist_sum_le {ys xs : List ℕ} (h : ys.Sublist xs) : ys.sum ≤ xs.sum := by
   induction h with
@@ -409,8 +328,8 @@ theorem central_parameters (m : ℕ) (n T : ℤ) (v : ℕ → ℤ) (R : ℕ → 
     (hT : T = (2:ℤ)^m) (hm : 96 ≤ m)
     (hv : ∀ a < m, T ≤ v a ∧ v a < 5*T ∧ ∃ u : ℤ, v a = 2^a*(2*u+1))
     (hR : ∀ e < 5, 0 ≤ R e ∧ R e ≤ 375*T)
-    (hlo : 3125*(25*(m:ℤ)+1500)*T ≤ n) (hhi : n ≤ 3125*(25*(m:ℤ)+2500)*T) :
-    ∃ e : ℕ, e < 5 ∧ ∃ ys : List ℕ, ys.Sublist lowTerms ∧ ∃ j : ℕ → Fin 4, ∃ z : ℕ,
+    (hlo : 3125*(25*(m:ℤ)+1500)*T ≤ n) (hhi : n ≤ 3125*(80*(m:ℤ)+2500)*T) :
+    ∃ e : ℕ, e < 5 ∧ ∃ ys : List ℕ, ys.Sublist lowTerms ∧ ∃ j : ℕ → Fin 5, ∃ z : ℕ,
       z < 512 ∧ n = (m:ℤ)+9+e+ys.sum + 3125*(R e + fineSum v j m + 511*T + 4*T*z) := by
   have htpos : 0 < T := hT ▸ by positivity
   let H : ℤ := m+9
@@ -440,19 +359,21 @@ theorem central_parameters (m : ℕ) (n T : ℤ) (v : ℕ → ℤ) (R : ℕ → 
   have hw : 4 ∣ w-baseline v m := by dsimp [A] at hr; dsimp [w]; omega
   have hidentity : n = H+e+ys.sum + 3125*(w + R e + 511*T) := by
     dsimp [A] at hr; dsimp [w]; omega
-  obtain ⟨j,⟨z,hz⟩,hl,hh⟩ := balanced_digits m T w v htpos hv hw
-  rw [← hT] at hz
   obtain ⟨hR0,hRu⟩ := hR e he5
   have hH : 0 ≤ H := by dsimp [H]; positivity
+  have hs0 : (0:ℤ) ≤ ys.sum := by positivity
+  obtain ⟨j,⟨z,hz⟩,hl,hh⟩ := balanced_digits m T w v htpos hv hw
+    (by linarith only [hlo,hcount,hsmall,hidentity,hRu,htpos])
+    (by linarith only [hhi,hH,hR0,hidentity,hs0,htpos,Int.natCast_nonneg e])
+  rw [← hT] at hz
   have hz0 : 0 ≤ z := by
     by_contra! hneg
     have hprod := mul_neg_of_pos_of_neg (by linarith : 0 < 4*T) hneg
-    nlinarith
+    linarith only [hprod,hz,hl]
   have hz512 : z < 512 := by
     by_contra! hlarge
     have hprod := mul_le_mul_of_nonneg_left hlarge (by linarith : 0 ≤ 4*T)
-    have hs0 : (0:ℤ) ≤ ys.sum := by positivity
-    nlinarith
+    linarith only [hprod,hh,hz,htpos]
   refine ⟨e,he5,ys,hys,j,z.toNat,by omega,?_⟩
   rw [Int.toNat_of_nonneg hz0]
   dsimp [H] at hidentity
@@ -475,8 +396,8 @@ private lemma fine_allowed {m a b : ℕ} (ha : a < m) (hb : b ≤ 4) : Allowed m
   exact ⟨hl.trans (Nat.le_mul_of_pos_right _ (by positivity)),
     (Nat.mul_le_mul (Nat.le_of_lt hr) hpow).trans (by ring_nf; rfl)⟩
 
-def Coded (m n : ℕ) (pool : Finset (ℕ × ℕ)) : Prop :=
-  ∃ ys : List ℕ, ys.Sublist lowTerms ∧ ∃ used ⊆ pool,
+def Coded (m n : ℕ) : Prop :=
+  ∃ ys : List ℕ, ys.Sublist lowTerms ∧ ∃ used : Finset (ℕ × ℕ),
     (∀ p ∈ used, Allowed m p) ∧ n = ys.sum + ∑ p ∈ used, high m p
 
 private lemma low_to_high {m : ℕ} (hm : 96 ≤ m) (ys : List ℕ) (hs : ys.Sublist lowTerms)
@@ -495,9 +416,9 @@ private lemma hsmoothLow {ys : List ℕ} {x : ℕ} (hs : ys.Sublist lowTerms) (h
   obtain ⟨i,_,hi⟩ := List.mem_map.mp (show x ∈ lowTerms from hs.subset (List.mem_toFinset.mp hx))
   exact ⟨30+4*i,0,by simpa using hi.symm⟩
 
-theorem decode {m n : ℕ} {pool} (hm : 96 ≤ m) (h : Coded m n pool) : Represents n := by
+theorem decode {m n : ℕ} (hm : 96 ≤ m) (h : Coded m n) : Represents n := by
   classical
-  obtain ⟨ys,hys,used,_,hu,rfl⟩ := h
+  obtain ⟨ys,hys,used,hu,rfl⟩ := h
   have dis := low_to_high hm ys hys used hu
   refine ⟨ys.toFinset ∪ used.image (high m), ?_, ?_, ?_⟩
   · intro x hx
@@ -549,8 +470,6 @@ private lemma graph_sum (start len : ℕ) (f : ℕ → ℕ) (g : ℕ × ℕ → 
   apply Finset.sum_image
   intro a _ b _ he
   simpa using congrArg Prod.fst he
-
-def corePool (m : ℕ) := Finset.range (m+9) ×ˢ Finset.range 4
 
 def reserveCoeff (m e : ℕ) := ∑ i ∈ Finset.range e, 25*2^(m+i)
 
@@ -610,8 +529,8 @@ private lemma reserve_sum (m e : ℕ) :
   simp only [unit_above m (m+i) (by omega)]
   ring
 
-private theorem assemble_core (m e z : ℕ) (he : e < 5) (hz : z < 512) (j : ℕ → Fin 4) :
-    ∃ used ⊆ corePool m, (∀ p ∈ used, Allowed m p) ∧
+private theorem assemble_core (m e z : ℕ) (he : e < 5) (hz : z < 512) (j : ℕ → Fin 5) :
+    ∃ used : Finset (ℕ × ℕ), (∀ p ∈ used, Allowed m p) ∧
       ∑ p ∈ used, high m p = m+9+e + 3125 * (reserveCoeff m e +
         (∑ i ∈ Finset.range m, 5^(j i).val*unitCoeff m i) + 511*2^m + 4*2^m*z) := by
   let f := graph 0 m (fun i => (j i).val)
@@ -641,22 +560,12 @@ private theorem assemble_core (m e z : ℕ) (he : e < 5) (hz : z < 512) (j : ℕ
     change coarseSlot z a = 2 at h
     have := hslot a; omega
   have hdis : Disjoint (f ∪ c) r := Finset.disjoint_union_left.mpr ⟨hfr,hcr⟩
-  refine ⟨(f ∪ c) ∪ r,?_,?_,?_⟩
+  refine ⟨(f ∪ c) ∪ r,?_,?_⟩
   · intro p hp
     rcases Finset.mem_union.mp hp with hp|hp
     · rcases Finset.mem_union.mp hp with hp|hp
       · obtain ⟨a,ha,rfl⟩ := mem_graph.mp hp
-        simpa [corePool] using (show a < m+9 ∧ (j a).val < 4 from ⟨by omega,(j a).isLt⟩)
-      · obtain ⟨i,hi,rfl⟩ := mem_graph.mp hp
-        have := hslot i
-        simp [corePool]; omega
-    · obtain ⟨i,hi,rfl⟩ := mem_graph.mp hp
-      simp [corePool]; omega
-  · intro p hp
-    rcases Finset.mem_union.mp hp with hp|hp
-    · rcases Finset.mem_union.mp hp with hp|hp
-      · obtain ⟨a,ha,rfl⟩ := mem_graph.mp hp
-        simpa using fine_allowed ha (j a).isLt.le
+        simpa using fine_allowed ha (show (j a).val ≤ 4 by omega)
       · obtain ⟨a,ha,rfl⟩ := mem_graph.mp hp
         exact upper_allowed ha (Or.inl (hslot a))
     · obtain ⟨a,ha,rfl⟩ := mem_graph.mp hp
@@ -669,15 +578,15 @@ private theorem assemble_core (m e z : ℕ) (he : e < 5) (hz : z < 512) (j : ℕ
     ring
 
 theorem core_covered (m n : ℕ) (hm : 96 ≤ m)
-    (hlo : 3125*(25*m+1500)*2^m ≤ n) (hhi : n ≤ 3125*(25*m+2500)*2^m) :
-    Coded m n (corePool m) := by
+    (hlo : 3125*(25*m+1500)*2^m ≤ n) (hhi : n ≤ 3125*(80*m+2500)*2^m) :
+    Represents n := by
   obtain ⟨e,he,ys,hys,j,z,hz,hn⟩ := central_parameters m n (2^m)
     (fun i => (unitCoeff m i : ℤ)) (fun e => (reserveCoeff m e : ℤ)) rfl hm
     (fun a ha => ⟨by exact_mod_cast (unit_bounds ha).1,by exact_mod_cast (unit_bounds ha).2,unit_odd m a⟩)
     (fun e he => ⟨by positivity,by exact_mod_cast reserve_bound (m := m) he⟩)
     (by exact_mod_cast hlo) (by exact_mod_cast hhi)
-  obtain ⟨used,hp,ha,hs⟩ := assemble_core m e z he hz j
-  refine ⟨ys,hys,used,hp,ha,?_⟩
+  obtain ⟨used,ha,hs⟩ := assemble_core m e z he hz j
+  refine decode hm ⟨ys,hys,used,ha,?_⟩
   rw [hs]
   have hnat : n = m+9+e+ys.sum + 3125*(reserveCoeff m e+
       (∑ i ∈ Finset.range m, 5^(j i).val*unitCoeff m i)+511*2^m+4*2^m*z) := by
@@ -689,7 +598,7 @@ theorem core_covered (m n : ℕ) (hm : 96 ≤ m)
   omega
 
 def lowerEnd (m : ℕ) := 3125*(25*m+1500)*2^m
-def upperEnd (m : ℕ) := 3125*(650*m+2500)*2^m
+def upperEnd (m : ℕ) := 3125*(80*m+2500)*2^m
 
 theorem scale_exists {n : ℕ} (hn : lowerEnd 96 ≤ n) :
     ∃ m : ℕ, 96 ≤ m ∧ lowerEnd m ≤ n ∧ n ≤ upperEnd m := by
@@ -703,7 +612,7 @@ theorem scale_exists {n : ℕ} (hn : lowerEnd 96 ≤ n) :
     have hjoin : lowerEnd (m+1) ≤ upperEnd m := by
       unfold lowerEnd upperEnd
       rw [pow_succ]
-      have hab : 2*(3125*(25*(m+1)+1500)) ≤ 3125*(650*m+2500) := by omega
+      have hab : 2*(3125*(25*(m+1)+1500)) ≤ 3125*(80*m+2500) := by omega
       calc
         _ = (2*(3125*(25*(m+1)+1500)))*2^m := by ring
         _ ≤ _ := Nat.mul_le_mul_right _ hab
@@ -712,115 +621,11 @@ theorem scale_exists {n : ℕ} (hn : lowerEnd 96 ≤ n) :
       rw [pow_succ]
       have hp : 0 < (2:ℕ)^m := by positivity
       have hmul := Nat.mul_lt_mul_of_pos_right
-        (show 3125*(650*m+2500) < 2*(3125*(650*(m+1)+2500)) by omega) hp
+        (show 3125*(80*m+2500) < 2*(3125*(80*(m+1)+2500)) by omega) hp
       calc
-        _ < (2*(3125*(650*(m+1)+2500)))*2^m := hmul
+        _ < (2*(3125*(80*(m+1)+2500)))*2^m := hmul
         _ = _ := by ring
     exact ⟨m+1,by omega,by omega,by omega⟩
-
-private lemma add_key {m lo hi : ℕ} {pool : Finset (ℕ × ℕ)} (p : ℕ × ℕ)
-    (hp : p ∉ pool) (hvalid : Allowed m p) (hwidth : high m p+lo ≤ hi+1)
-    (base : ∀ n, lo ≤ n → n ≤ hi → Coded m n pool) :
-    ∀ n, lo ≤ n → n ≤ hi+high m p → Coded m n (insert p pool) := by
-  intro n hl hr
-  by_cases h : n ≤ hi
-  · obtain ⟨ys,hs,t,ht,ha,hn⟩ := base n hl h
-    exact ⟨ys,hs,t,ht.trans (Finset.subset_insert _ _),ha,hn⟩
-  · obtain ⟨ys,hs,t,ht,ha,hn⟩ := base (n-high m p) (by omega) (by omega)
-    refine ⟨ys,hs,insert p t,Finset.insert_subset_insert _ ht,?_,?_⟩
-    · intro q hq
-      rcases Finset.mem_insert.mp hq with rfl|hq
-      · exact hvalid
-      · exact ha q hq
-    · rw [Finset.sum_insert (fun h => hp (ht h))]; omega
-
-private lemma add_pool {m lo hi : ℕ} {pool : Finset (ℕ × ℕ)} (extra : Finset (ℕ × ℕ))
-    (hdis : Disjoint extra pool) (valid : ∀ p ∈ extra, Allowed m p)
-    (width : ∀ p ∈ extra, high m p+lo ≤ hi+1)
-    (base : ∀ n, lo ≤ n → n ≤ hi → Coded m n pool) :
-    ∀ n, lo ≤ n → n ≤ hi+∑ p ∈ extra, high m p → Coded m n (pool ∪ extra) := by
-  induction extra using Finset.induction_on with
-  | empty => simpa using base
-  | @insert p s hp ih =>
-    have hs : s ⊆ insert p s := Finset.subset_insert _ _
-    have hh := ih (hdis.mono_left hs) (fun q h => valid q (hs h)) (fun q h => width q (hs h))
-    have fresh : p ∉ pool ∪ s := by
-      simp only [Finset.mem_union, not_or]
-      exact ⟨Finset.disjoint_left.mp hdis (Finset.mem_insert_self _ _),hp⟩
-    have hw := width p (Finset.mem_insert_self _ _)
-    have hg := add_key p fresh (valid p (Finset.mem_insert_self _ _))
-      (show high m p+lo ≤ (hi+∑ q ∈ s,high m q)+1 by omega) hh
-    simpa [Finset.union_insert,Finset.sum_insert hp,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using hg
-
-private lemma last_exponent {m a : ℕ} (ha : a < m) (ht : 2^m ≤ 2^a*5) :
-    exponent5 m a = 1 := by
-  have hi : exponent5 m a ≤ 1 := Nat.find_min' (reaches m a) (by simpa using ht : 2^m ≤ 2^a*5^1)
-  have ne : exponent5 m a ≠ 0 := by
-    intro he
-    have h := (unit_bounds ha).1
-    have bad : (2:ℕ)^a < 2^m := Nat.pow_lt_pow_right (by decide) ha
-    simp [unitCoeff,he] at h; omega
-  omega
-
-private lemma last_two (m : ℕ) (hm : 2 ≤ m) :
-    4*high m (m-2,4) = 3125*3125*2^m+4 ∧
-    2*high m (m-1,4) = 3125*3125*2^m+2 := by
-  have h2 : (2:ℕ)^m = 2^(m-2)*4 := by
-    conv_lhs => rw [show m = (m-2)+2 by omega,pow_add]
-    norm_num
-  have h1 : (2:ℕ)^m = 2^(m-1)*2 := by
-    conv_lhs => rw [show m = (m-1)+1 by omega,pow_add]
-    norm_num
-  have e2 := last_exponent (show m-2 < m by omega) (show 2^m ≤ 2^(m-2)*5 by omega)
-  have e1 := last_exponent (show m-1 < m by omega) (show 2^m ≤ 2^(m-1)*5 by omega)
-  constructor
-  · simp only [high,unitCoeff,e2,pow_one,h2]; ring
-  · simp only [high,unitCoeff,e1,pow_one,h1]; ring
-
-theorem scale_covered (m n : ℕ) (hm : 96 ≤ m) (hl : lowerEnd m ≤ n) (hu : n ≤ upperEnd m) :
-    Represents n := by
-  let lo := lowerEnd m
-  let hi := 3125*(25*m+2500)*2^m
-  let p : ℕ × ℕ := (m-2,4)
-  let q : ℕ × ℕ := (m-1,4)
-  let rem := graph 0 (m-2) (fun _ => 4)
-  have hw : hi = lo+3125000*2^m := by dsimp [lo,hi,lowerEnd]; ring
-  have hpx : 4*high m p = 3125*3125*2^m+4 := (last_two m (by omega)).1
-  have hqx : 2*high m q = 3125*3125*2^m+2 := (last_two m (by omega)).2
-  have hpc : p ∉ corePool m := by simp [p,corePool]
-  have hqc : q ∉ insert p (corePool m) := by simp [p,q,corePool]; omega
-  have hp := add_key p hpc (fine_allowed (show m-2 < m by omega) le_rfl)
-    (show high m p + lo ≤ hi+1 by linarith only [hw,hpx]) (core_covered m · hm)
-  have hq := add_key q hqc (fine_allowed (show m-1 < m by omega) le_rfl)
-    (show high m q + lo ≤ hi+high m p+1 by linarith only [hw,hpx,hqx]) hp
-  have hsep : Disjoint rem (insert q (insert p (corePool m))) := by
-    rw [Finset.disjoint_left]
-    intro x hx
-    obtain ⟨a,ha,rfl⟩ := mem_graph.mp hx
-    simp [p,q,corePool]; omega
-  have hr (x) (hx : x ∈ rem) : Allowed m x := by
-    obtain ⟨a,ha,rfl⟩ := mem_graph.mp hx
-    simp only [zero_add]
-    exact fine_allowed (by omega) le_rfl
-  have width (x) (hx : x ∈ rem) : high m x+lo ≤ hi+high m p+high m q+1 := by
-    have hmax := (hr x hx).2
-    change 3125*(unitCoeff m x.1*5^x.2)+1+lo ≤ _
-    linarith only [hmax,hw,hpx,hqx]
-  have rlo (x) (hx : x ∈ rem) : 1953125*2^m ≤ high m x := by
-    obtain ⟨a,ha,rfl⟩ := mem_graph.mp hx
-    have hmin := (unit_bounds (show a < m by omega)).1
-    simp only [high,zero_add]
-    norm_num
-    omega
-  have htotal := Finset.sum_le_sum rlo
-  have card : rem.card = m-2 := graph_card .. 
-  simp only [Finset.sum_const,card,smul_eq_mul] at htotal
-  have hcover : upperEnd m ≤ hi+high m p+high m q+∑ x ∈ rem,high m x := by
-    have eq : m = (m-2)+2 := by omega
-    have hmul := congrArg (fun k : ℕ => k*(1953125*2^m)) eq
-    dsimp [upperEnd,hi]
-    nlinarith
-  exact decode hm (add_pool rem hsep hr width hq n hl (hu.trans hcover))
 
 end Sun3592
 
@@ -830,4 +635,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a003592.main := by
   by_cases h : n ≤ Sun3592.lowerEnd 96
   · exact Sun3592.finite_prefix n h hn h1 h4 h12
   · obtain ⟨m, hm, hl, hu⟩ := Sun3592.scale_exists (Nat.le_of_lt (Nat.lt_of_not_ge h))
-    exact Sun3592.scale_covered m n hm hl hu
+    exact Sun3592.core_covered m n hm hl hu

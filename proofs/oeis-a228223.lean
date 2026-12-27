@@ -1,13 +1,7 @@
 import OMAStatements.S_oeis_a228223
-import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Int.Interval
-import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
 
 /-! R. H. Hardin's second-difference arrays and Colin Barker's formulas.
@@ -15,24 +9,25 @@ Two rows have the same second differences exactly when their difference is affin
 We normalize the minimum to zero, and count one representative per feasible slope
 by deleting those with an immediate predecessor. -/
 
+noncomputable section
 namespace OMA.SecondDiff
 open Finset
 
-private abbrev Row (d : ℕ) := Fin (d+2) → ℤ
-private def diff {d : ℕ} (w : Row d) (i : Fin d) :=
+abbrev Row (d : ℕ) := Fin (d+2) → ℤ
+def diff {d : ℕ} (w : Row d) (i : Fin d) :=
   w ⟨i.val,by omega⟩ - 2*w ⟨i.val+1,by omega⟩ + w ⟨i.val+2,by omega⟩
-private def slope {d : ℕ} (w : Row d) := w 1 - w 0
-private def moved {d : ℕ} (w : Row d) (t c : ℤ) : Row d := fun i => w i + t*i.val+c
+def slope {d : ℕ} (w : Row d) := w 1 - w 0
+def moved {d : ℕ} (w : Row d) (t c : ℤ) : Row d := fun i => w i + t*i.val+c
 
-private theorem slope_moved {d : ℕ} (w : Row d) (t c : ℤ) :
+lemma slope_moved {d : ℕ} (w : Row d) (t c : ℤ) :
     slope (moved w t c) = slope w + t := by
   change (w 1 + t*1+c) - (w 0 + t*0+c) = _
   unfold slope; ring
 
-private theorem diff_moved {d : ℕ} (w : Row d) (t c : ℤ) : diff (moved w t c) = diff w := by
+lemma diff_moved {d : ℕ} (w : Row d) (t c : ℤ) : diff (moved w t c) = diff w := by
   funext i; simp [diff,moved]; ring
 
-private theorem affine {d : ℕ} {w v : Row d} (h : diff v = diff w) :
+lemma affine {d : ℕ} {w v : Row d} (h : diff v = diff w) :
     v = moved w (slope v - slope w) (v 0-w 0) := by
   have aux (k : ℕ) (hk : k < d+2) : v ⟨k,hk⟩ =
       w ⟨k,hk⟩ + (slope v-slope w)*(k:ℤ) + (v 0-w 0) := by
@@ -52,12 +47,12 @@ private theorem affine {d : ℕ} {w v : Row d} (h : diff v = diff w) :
         linarith
   funext i; exact aux i i.isLt
 
-private def cube (d n : ℕ) (lo : ℤ) : Finset (Row d) :=
+def cube (d n : ℕ) (lo : ℤ) : Finset (Row d) :=
   Fintype.piFinset fun _ => Icc lo (n:ℤ)
-private def norm (d n : ℕ) := cube d n 0 \ cube d n 1
-private theorem mem_cube {d n lo} {w : Row d} : w ∈ cube d n lo ↔
+def norm (d n : ℕ) := cube d n 0 \ cube d n 1
+lemma mem_cube {d n lo} {w : Row d} : w ∈ cube d n lo ↔
     ∀ i, lo ≤ w i ∧ w i ≤ n := by simp [cube,Fintype.mem_piFinset]
-private theorem mem_norm {d n} {w : Row d} : w ∈ norm d n ↔
+lemma mem_norm {d n} {w : Row d} : w ∈ norm d n ↔
     (∀ i, 0 ≤ w i ∧ w i ≤ n) ∧ ∃ i, w i = 0 := by
   simp only [norm,mem_sdiff,mem_cube]
   constructor
@@ -65,37 +60,37 @@ private theorem mem_norm {d n} {w : Row d} : w ∈ norm d n ↔
     by_contra! hn; apply h; intro i; have := hw i; have := hn i; omega
   · rintro ⟨hw,i,hi⟩; exact ⟨hw,fun h => by have := h i; omega⟩
 
-private theorem moved_zero_unique {d n} {x : Row d} {t c e : ℤ}
+lemma moved_zero_unique {d n} {x : Row d} {t c e : ℤ}
     (h : moved x t c ∈ norm d n) (h' : moved x t e ∈ norm d n) : c=e := by
   obtain ⟨hw,i,hi⟩ := mem_norm.mp h
   obtain ⟨hv,j,hj⟩ := mem_norm.mp h'
   have h1 := (hv i).1; have h2 := (hw j).1
   simp only [moved] at *; omega
 
-private theorem normalized {d n : ℕ} {w : Row d} (h : ∀ i j, w i - w j ≤ (n:ℤ)) :
+lemma normalized {d n : ℕ} {w : Row d} (h : ∀ i j, w i - w j ≤ (n:ℤ)) :
     ∃ c : ℤ, moved w 0 c ∈ norm d n := by
   obtain ⟨j,_,hj⟩ := univ.exists_min_image w univ_nonempty
   refine ⟨-w j, mem_norm.mpr ⟨?_, j, by simp [moved]⟩⟩
   intro i; have := h i j; have := hj i (mem_univ _); simp [moved]; omega
 
-private def rect (d n : ℕ) (b lo yl : ℤ) : Finset (Row d) :=
+def rect (d n : ℕ) (b lo yl : ℤ) : Finset (Row d) :=
   Fintype.piFinset fun i => Icc (max lo ((i.val:ℤ)-b+yl)) (min (n:ℤ) (n+i.val-b))
-private def edge (d n : ℕ) (b : Fin (d+2)) :=
+def edge (d n : ℕ) (b : Fin (d+2)) :=
   rect d n b.val 0 0 \ (rect d n b.val 1 0 ∪ rect d n b.val 0 1)
-private theorem mem_rect {d n b lo yl} {w : Row d} : w ∈ rect d n b lo yl ↔
+lemma mem_rect {d n b lo yl} {w : Row d} : w ∈ rect d n b lo yl ↔
     (∀ i, lo ≤ w i ∧ w i ≤ n) ∧ (∀ i, yl ≤ moved w (-1) b i ∧ moved w (-1) b i ≤ n) := by
   simp only [rect,Fintype.mem_piFinset,mem_Icc, max_le_iff,le_min_iff,moved,neg_one_mul]
   constructor
   · intro h; constructor <;> intro i <;> have := h i <;> omega
   · rintro ⟨h,g⟩ i; have := h i; have := g i; omega
-private theorem mem_edge {d n b} {w : Row d} : w ∈ edge d n b ↔
+lemma mem_edge {d n b} {w : Row d} : w ∈ edge d n b ↔
     w ∈ norm d n ∧ moved w (-1) b.val ∈ norm d n := by
   simp only [edge,mem_sdiff,mem_union,mem_rect,norm,mem_sdiff,mem_cube]; tauto
 
-private def edges (d n : ℕ) := univ.biUnion (edge d n)
-private theorem mem_edges {d n} {w : Row d} : w ∈ edges d n ↔
+def edges (d n : ℕ) := univ.biUnion (edge d n)
+lemma mem_edges {d n} {w : Row d} : w ∈ edges d n ↔
     ∃ b : Fin (d+2), w ∈ edge d n b := by simp [edges]
-private theorem prev {d n} {w v : Row d} (hw : w ∈ norm d n) (hv : v ∈ norm d n)
+lemma prev {d n} {w v : Row d} (hw : w ∈ norm d n) (hv : v ∈ norm d n)
     (h : diff v = diff w) (hl : slope v < slope w) : w ∈ edges d n := by
   let f : Row d := fun i => w i - (i.val:ℤ)
   have he := affine h
@@ -119,8 +114,8 @@ private theorem prev {d n} {w v : Row d} (hw : w ∈ norm d n) (hv : v ∈ norm 
   have hm : c.toNat < d+2 := by omega
   exact mem_edges.mpr ⟨⟨c.toNat,hm⟩, mem_edge.mpr ⟨hw,by simpa [Int.toNat_of_nonneg h0] using hc⟩⟩
 
-private def good (d n : ℕ) := norm d n \ edges d n
-private theorem card_diff (d n : ℕ) : ((cube d n 0).image diff).card = (good d n).card := by
+def good (d n : ℕ) := norm d n \ edges d n
+lemma card_diff (d n : ℕ) : ((cube d n 0).image diff).card = (good d n).card := by
   classical
   have rep {w : Row d} (hw : w ∈ cube d n 0) : ∃ v ∈ good d n, diff v = diff w := by
     have bound := mem_cube.mp hw
@@ -150,11 +145,11 @@ private theorem card_diff (d n : ℕ) : ((cube d n 0).image diff).card = (good d
     simpa only [hc,eid] using e
   · exact False.elim (wb (prev wn vn h.symm gt))
 
-private theorem rect_le {d n b l t l' t'} (hl : l ≤ l') (ht : t ≤ t') :
+lemma rect_le {d n b l t l' t'} (hl : l ≤ l') (ht : t ≤ t') :
     rect d n b l' t' ⊆ rect d n b l t := by
   intro x hx; obtain ⟨h1,h2⟩ := mem_rect.mp hx
   exact mem_rect.mpr ⟨fun i => ⟨hl.trans (h1 i).1,(h1 i).2⟩,fun i => ⟨ht.trans (h2 i).1,(h2 i).2⟩⟩
-private theorem card_edge (d n : ℕ) (b : Fin (d+2)) :
+lemma card_edge (d n : ℕ) (b : Fin (d+2)) :
     ((edge d n b).card : ℤ) = (rect d n b.val 0 0).card - (rect d n b.val 1 0).card
       - (rect d n b.val 0 1).card + (rect d n b.val 1 1).card := by
   have h : rect d n b.val 1 0 ∩ rect d n b.val 0 1 = rect d n b.val 1 1 := by
@@ -169,12 +164,12 @@ private theorem card_edge (d n : ℕ) (b : Fin (d+2)) :
   have hd := card_sdiff_add_card_eq_card sub
   change ((rect d n b.val 0 0 \ _).card : ℤ) = _; omega
 
-private def boxCount (d n : ℕ) (b : Fin (d+2)) (l t : ℤ) : ℤ :=
+def boxCount (d n : ℕ) (b : Fin (d+2)) (l t : ℤ) : ℤ :=
   ∏ i : Fin (d+2), (((min (n:ℤ) (n+i.val-b.val) + 1 - max l ((i.val:ℤ)-b.val+t)).toNat : ℕ) : ℤ)
-private theorem count_rect (d n : ℕ) (b : Fin (d+2)) (l t : ℤ) :
+lemma count_rect (d n : ℕ) (b : Fin (d+2)) (l t : ℤ) :
     ((rect d n b.val l t).card : ℤ) = boxCount d n b l t := by
   simp [rect,boxCount,Fintype.card_piFinset,Int.card_Icc,sub_add_comm,Nat.cast_prod]
-private theorem count (d n : ℕ) : (((cube d n 0).image diff).card : ℤ) =
+lemma count (d n : ℕ) : (((cube d n 0).image diff).card : ℤ) =
     ((n:ℤ)+1)^(d+2) - (n:ℤ)^(d+2) - ∑ b : Fin (d+2),
       (boxCount d n b 0 0 - boxCount d n b 1 0 - boxCount d n b 0 1 + boxCount d n b 1 1) := by
   classical
@@ -196,8 +191,8 @@ private theorem count (d n : ℕ) : (((cube d n 0).image diff).card : ℤ) =
   change (norm d n).card + _ = _ at hs; change (good d n).card + _ = _ at ht
   rw [card_diff]; omega
 
-private def liftRow {d n : ℕ} (w : Fin (d+2) → Fin (n+1)) : Row d := fun i => (w i).val
-private theorem lift_univ (d n : ℕ) :
+def liftRow {d n : ℕ} (w : Fin (d+2) → Fin (n+1)) : Row d := fun i => (w i).val
+lemma lift_univ (d n : ℕ) :
     (univ : Finset (Fin (d+2) → Fin (n+1))).image liftRow = cube d n 0 := by
   ext x; constructor
   · intro h; obtain ⟨w,_,rfl⟩ := mem_image.mp h
@@ -206,7 +201,7 @@ private theorem lift_univ (d n : ℕ) :
     let w (i : Fin (d+2)) : Fin (n+1) := ⟨(x i).toNat,by have := hc i; omega⟩
     exact mem_image.mpr ⟨w,mem_univ _,by funext i; simpa [liftRow,w] using Int.toNat_of_nonneg (hc i).1⟩
 
-private theorem box_large {d n : ℕ} (hn : d+2 ≤ n) (b : Fin (d+2)) (l t : ℤ)
+lemma box_large {d n : ℕ} (hn : d+2 ≤ n) (b : Fin (d+2)) (l t : ℤ)
     (hl : 0 ≤ l ∧ l ≤ 1) (ht : 0 ≤ t ∧ t ≤ 1) :
     boxCount d n b l t = ∏ i : Fin (d+2), ((n:ℤ)+1 + min 0 ((i.val:ℤ)-b.val)
           - max l ((i.val:ℤ)-b.val+t)) := by
@@ -219,47 +214,41 @@ private theorem box_large {d n : ℕ} (hn : d+2 ≤ n) (b : Fin (d+2)) (l t : �
 
 open OMA.S_oeis_a228223 PowerSeries
 
-private def polynomial (z : ℤ) : ℤ := (1)*z^0 + (776)*z^1 + (-1860)*z^2 + (1656)*z^3 + (-402)*z^4 + (84)*z^6
+def polynomial (z : ℤ) : ℤ := 1 + (776)*z^1 + (-1860)*z^2 + (1656)*z^3 + (-402)*z^4 + (84)*z^6
 
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 4000000 in
-private theorem a_eq (n : ℕ) : (a n : ℤ) = polynomial n := by
+lemma a_eq (n : ℕ) : (a n : ℤ) = polynomial n := by
   have bridge : a n = ((cube 6 n 0).image diff).card := by
     rw [← lift_univ, Finset.image_image]
     rfl
   rw [bridge,count]
   by_cases hn : 8 ≤ n
-  · simp only [box_large (d:=6) hn _ 0 0 (by decide) (by decide), box_large (d:=6) hn _ 1 0 (by decide) (by decide), box_large (d:=6) hn _ 0 1 (by decide) (by decide), box_large (d:=6) hn _ 1 1 (by decide) (by decide)]
+  · simp (disch := decide) only [box_large (d:=6) hn]
     norm_num [Fin.sum_univ_succ,Fin.prod_univ_succ,polynomial]
     ring
   · interval_cases n <;> decide
 
-private theorem a_poly (n : ℕ) : (a n : ℚ) = (1)*(n:ℚ)^0 + (776)*(n:ℚ)^1 + (-1860)*(n:ℚ)^2 + (1656)*(n:ℚ)^3 + (-402)*(n:ℚ)^4 + (84)*(n:ℚ)^6 := by
+lemma a_poly (n : ℕ) : (a n : ℚ) = 1 + (776)*(n:ℚ)^1 + (-1860)*(n:ℚ)^2 + (1656)*(n:ℚ)^3 + (-402)*(n:ℚ)^4 + (84)*(n:ℚ)^6 := by
   have h := a_eq n
   unfold polynomial at h
   exact_mod_cast h
 
-private theorem recurrence : ∀ n : ℕ, 7 < n → (a n : ℚ) = 7*(a (n-1):ℚ) - 21*(a (n-2):ℚ) + 35*(a (n-3):ℚ) - 35*(a (n-4):ℚ) + 21*(a (n-5):ℚ) - 7*(a (n-6):ℚ) + (a (n-7):ℚ) := by
-  intro n hn
-  obtain ⟨k,rfl⟩ : ∃ k, n=k+8 := ⟨n-8,by omega⟩
-  simp only [show k+8-1=k+7 by omega,show k+8-2=k+6 by omega,show k+8-3=k+5 by omega,show k+8-4=k+4 by omega,show k+8-5=k+3 by omega,show k+8-6=k+2 by omega,show k+8-7=k+1 by omega, a_poly]
-  push_cast
-  ring
-
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 4000000 in
-private theorem generating_function : ordinary * (1-X)^7 = X*(255 + 4520*X + 20195*X^2 + 31136*X^3 + 8989*X^4 - 4616*X^5 + X^6) := by
-  have e1 : ordinary * (1-X)^7 = ordinary  - C (7 : ℚ) * (ordinary * X^1)  + C (21 : ℚ) * (ordinary * X^2)  - C (35 : ℚ) * (ordinary * X^3)  + C (35 : ℚ) * (ordinary * X^4)  - C (21 : ℚ) * (ordinary * X^5)  + C (7 : ℚ) * (ordinary * X^6)  - C (1 : ℚ) * (ordinary * X^7) := by simp only [map_ofNat,map_one]; ring
-  have e2 : (X*(255 + 4520*X + 20195*X^2 + 31136*X^3 + 8989*X^4 - 4616*X^5 + X^6) : ℚ⟦X⟧) = X^1 * C (255 : ℚ)  + X^2 * C (4520 : ℚ)  + X^3 * C (20195 : ℚ)  + X^4 * C (31136 : ℚ)  + X^5 * C (8989 : ℚ)  - X^6 * C (4616 : ℚ)  + X^7 * C (1 : ℚ) := by simp only [map_ofNat,map_one]; ring
-  rw [e1,e2]
-  ext n
-  simp only [map_sub,map_add,coeff_mul_C,coeff_C_mul,coeff_mul_X_pow',coeff_X_pow,ordinary,coeff_mk]
-  by_cases hn : n ≤ 7
-  · interval_cases n <;> simp only [Nat.reduceSub, Nat.reduceLeDiff, Nat.reduceEqDiff, le_refl, if_true, if_false, a_poly] <;> norm_num
-  · simp only [show ¬ (n=0) by omega, show ¬ (n=1) by omega, show ¬ (n=2) by omega, show ¬ (n=3) by omega, show ¬ (n=4) by omega, show ¬ (n=5) by omega, show ¬ (n=6) by omega, show ¬ (n=7) by omega, show 1 ≤ n by omega, show ¬ (n-1=0) by omega, show 2 ≤ n by omega, show ¬ (n-2=0) by omega, show 3 ≤ n by omega, show ¬ (n-3=0) by omega, show 4 ≤ n by omega, show ¬ (n-4=0) by omega, show 5 ≤ n by omega, show ¬ (n-5=0) by omega, show 6 ≤ n by omega, show ¬ (n-6=0) by omega, show 7 ≤ n by omega, show ¬ (n-7=0) by omega,if_true,if_false]
-    linarith [recurrence n (by omega)]
-
-private theorem result : type_of% @OMA.S_oeis_a228223.main := ⟨generating_function,recurrence⟩
 end OMA.SecondDiff
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a228223.main := OMA.SecondDiff.result
+open PowerSeries OMA.SecondDiff OMA.S_oeis_a228223 in
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a228223.main := by
+  have h := a_poly
+  unfold ordinary
+  generalize a = f at h ⊢
+  constructor
+  · ring_nf
+    ext (_|_|_|_|_|_|_|_|m) <;>
+      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,h] <;> ring
+  · intro m hm
+    simp (disch := omega) [h,Nat.cast_sub]
+    ring
+
+end

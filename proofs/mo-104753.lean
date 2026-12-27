@@ -80,56 +80,52 @@ private lemma one_not_mem_span_p_poly {p : ℕ} [Fact p.Prime] :
   simp only [map_one, map_mul, map_natCast, ZMod.natCast_self, zero_mul] at hz
   exact one_ne_zero hz
 
-private lemma one_not_mem_span_p_rhat {p : ℕ} [Fact p.Prime] :
-    (1 : Rhat p) ∉ Ideal.span {(p : Rhat p)} := by
-  intro h1
-  rw [Ideal.mem_span_singleton] at h1
-  obtain ⟨q, hq⟩ := h1
-  let I : Ideal (Polynomial ℤ_[p]) := Ideal.span {(p : Polynomial ℤ_[p])}
+private lemma one_not_mem_span_p_adic {p : ℕ} [Fact p.Prime] {A : Type*} [CommRing A]
+    (h1 : (1 : A) ∉ Ideal.span {(p : A)}) :
+    (1 : AdicCompletion (Ideal.span {(p : A)}) A) ∉
+      Ideal.span {(p : AdicCompletion (Ideal.span {(p : A)}) A)} := by
+  intro h
+  let I : Ideal A := Ideal.span {(p : A)}
+  rw [Ideal.mem_span_singleton] at h
+  obtain ⟨q, hq⟩ := h
   have hev := congrArg (AdicCompletion.evalOneₐ I) hq
   simp only [map_one, map_mul, map_natCast] at hev
-  have hp0 : (p : Polynomial ℤ_[p] ⧸ I) = 0 := by
+  have hp0 : (p : A ⧸ I) = 0 := by
     rw [← map_natCast (Ideal.Quotient.mk I) p, Ideal.Quotient.eq_zero_iff_mem]
     exact Ideal.subset_span (Set.mem_singleton _)
   rw [hp0, zero_mul] at hev
-  have h1' : (1 : Polynomial ℤ_[p] ⧸ I) = 0 := hev
-  rw [← map_one (Ideal.Quotient.mk I), Ideal.Quotient.eq_zero_iff_mem] at h1'
-  exact one_not_mem_span_p_poly h1'
+  rw [← map_one (Ideal.Quotient.mk I), Ideal.Quotient.eq_zero_iff_mem] at hev
+  exact h1 hev
 
-private lemma one_not_mem_span_p_rinf {p : ℕ} [Fact p.Prime] (Φ : Rhat p →+* Rhat p) :
-    (1 : Rinf Φ) ∉ Ideal.span {(p : Rinf Φ)} := by
-  intro h1
-  rw [Ideal.mem_span_singleton] at h1
-  obtain ⟨u, hu⟩ := h1
+private lemma one_not_mem_span_p_directLimit {p : ℕ} [Fact p.Prime] {A : Type*}
+    [CommRing A] (Φ : A →+* A) (h1 : (1 : A) ∉ Ideal.span {(p : A)}) :
+    (1 : DirectLimit (fun _ : ℕ => A) (transMap Φ)) ∉
+      Ideal.span {(p : DirectLimit (fun _ : ℕ => A) (transMap Φ))} := by
+  intro h
+  rw [Ideal.mem_span_singleton] at h
+  obtain ⟨u, hu⟩ := h
   induction u using DirectLimit.induction with | _ i r =>
-  have heq : (⟦⟨i, (1 : Rhat p) - (p : Rhat p) * r⟩⟧ : Rinf Φ) = 0 := by
-    change DirectLimit.Ring.of _ (transMap Φ) i (1 - (p : Rhat p) * r) = 0
+  have heq : (⟦⟨i, (1 : A) - (p : A) * r⟩⟧ :
+      DirectLimit (fun _ : ℕ => A) (transMap Φ)) = 0 := by
+    change DirectLimit.Ring.of _ (transMap Φ) i (1 - (p : A) * r) = 0
     rw [map_sub, map_one, map_mul, map_natCast]
     exact sub_eq_zero.mpr hu
   rw [DirectLimit.exists_eq_zero] at heq
   obtain ⟨j, _, hj⟩ := heq
   rw [map_sub, map_one, map_mul, map_natCast, sub_eq_zero] at hj
-  exact one_not_mem_span_p_rhat (Ideal.mem_span_singleton.mpr ⟨_, hj⟩)
+  exact h1 (Ideal.mem_span_singleton.mpr ⟨_, hj⟩)
 
 private lemma one_not_mem_span_p_rhatInf {p : ℕ} [Fact p.Prime] (Φ : Rhat p →+* Rhat p) :
-    (1 : RhatInf Φ) ∉ Ideal.span {(p : RhatInf Φ)} := by
-  intro h1
-  rw [Ideal.mem_span_singleton] at h1
-  obtain ⟨q, hq⟩ := h1
-  let I : Ideal (Rinf Φ) := Ideal.span {(p : Rinf Φ)}
-  have hev := congrArg (AdicCompletion.evalOneₐ I) hq
-  simp only [map_one, map_mul, map_natCast] at hev
-  have hp0 : (p : Rinf Φ ⧸ I) = 0 := by
-    rw [← map_natCast (Ideal.Quotient.mk I) p, Ideal.Quotient.eq_zero_iff_mem]
-    exact Ideal.subset_span (Set.mem_singleton _)
-  rw [hp0, zero_mul] at hev
-  have h1' : (1 : Rinf Φ ⧸ I) = 0 := hev
-  rw [← map_one (Ideal.Quotient.mk I), Ideal.Quotient.eq_zero_iff_mem] at h1'
-  exact one_not_mem_span_p_rinf Φ h1'
+    (1 : RhatInf Φ) ∉ Ideal.span {(p : RhatInf Φ)} :=
+  one_not_mem_span_p_adic
+    (one_not_mem_span_p_directLimit Φ (one_not_mem_span_p_adic one_not_mem_span_p_poly))
 
 private lemma charP_quot_p {p : ℕ} (hp : Fact p.Prime) {A : Type*} [CommRing A]
     (h1 : (1 : A) ∉ Ideal.span {(p : A)}) : CharP (A ⧸ Ideal.span {(p : A)}) p := by
   let I : Ideal A := Ideal.span {(p : A)}
+  have hp0 : ((p : ℕ) : A ⧸ I) = 0 := by
+    rw [← map_natCast (Ideal.Quotient.mk I) p, Ideal.Quotient.eq_zero_iff_mem]
+    exact Ideal.subset_span (Set.mem_singleton _)
   have hnt : Nontrivial (A ⧸ I) := ⟨⟨1, 0, fun h => h1 (by
     rw [← map_one (Ideal.Quotient.mk I), ← map_zero (Ideal.Quotient.mk I), Ideal.Quotient.eq,
       sub_zero] at h
@@ -141,16 +137,10 @@ private lemma charP_quot_p {p : ℕ} (hp : Fact p.Prime) {A : Type*} [CommRing A
     have hcop : Nat.Coprime p n := (hp.out.coprime_iff_not_dvd).mpr hdvd
     have hbez := Nat.gcd_eq_gcd_ab p n
     rw [hcop.gcd_eq_one, Nat.cast_one] at hbez
-    have hp0 : ((p : ℕ) : A ⧸ I) = 0 := by
-      rw [← map_natCast (Ideal.Quotient.mk I) p, Ideal.Quotient.eq_zero_iff_mem]
-      exact Ideal.subset_span (Set.mem_singleton _)
     have hcast := congrArg (Int.castRingHom (A ⧸ I)) hbez
     simp only [map_one, map_add, map_mul, map_natCast, hp0, hn, zero_mul, add_zero] at hcast
     exact one_ne_zero hcast
   · rintro ⟨m, rfl⟩
-    have hp0 : ((p : ℕ) : A ⧸ I) = 0 := by
-      rw [← map_natCast (Ideal.Quotient.mk I) p, Ideal.Quotient.eq_zero_iff_mem]
-      exact Ideal.subset_span (Set.mem_singleton _)
     simp [hp0]
 
 private noncomputable def shiftInf {p : ℕ} [Fact p.Prime] (Φ : Rhat p →+* Rhat p) :
@@ -268,41 +258,12 @@ private lemma mem_span_p_iff_evalOneₐ_eq_zero {p : ℕ} [Fact p.Prime] (Φ : R
     x ∈ Ideal.span {(p : RhatInf Φ)} ↔
       AdicCompletion.evalOneₐ (Ideal.span {(p : Rinf Φ)}) x = 0 := by
   let I₀ : Ideal (Rinf Φ) := Ideal.span {(p : Rinf Φ)}
-  constructor
-  · intro hx
-    rw [Ideal.mem_span_singleton] at hx
-    obtain ⟨q, rfl⟩ := hx
-    simp only [map_mul, map_natCast]
-    have hp0 : (p : Rinf Φ ⧸ I₀) = 0 := by
-      rw [← map_natCast (Ideal.Quotient.mk I₀) p, Ideal.Quotient.eq_zero_iff_mem]
-      exact Ideal.subset_span (Set.mem_singleton _)
-    rw [hp0, zero_mul]
-  · intro hx
-    have hpow : I₀ ^ 1 = I₀ := pow_one I₀
-    have hev1 : AdicCompletion.evalₐ I₀ 1 x = 0 := by
-      have hf : (Ideal.Quotient.factor (show I₀ ^ 1 ≤ I₀ by simp) (AdicCompletion.evalₐ I₀ 1 x)) = 0 := hx
-      have hinj : Function.Injective (Ideal.Quotient.factor (show I₀ ^ 1 ≤ I₀ by simp)) := by
-        intro a b hab
-        obtain ⟨u, rfl⟩ := Ideal.Quotient.mk_surjective a
-        obtain ⟨v, rfl⟩ := Ideal.Quotient.mk_surjective b
-        rw [Ideal.Quotient.factor_mk, Ideal.Quotient.factor_mk] at hab
-        rw [Ideal.Quotient.eq] at hab ⊢
-        simpa [hpow] using hab
-      exact hinj (hf.trans (map_zero _).symm)
-    have hev0 : AdicCompletion.eval I₀ (Rinf Φ) 1 x = 0 := by
-      rw [← AdicCompletion.factor_evalₐ_eq_eval I₀ x (le_of_eq (by simp)), hev1, map_zero]
-    have hker : x ∈ (AdicCompletion.eval I₀ (Rinf Φ) 1).ker := hev0
-    rw [← AdicCompletion.pow_smul_top_eq_ker_eval (Submodule.fg_span_singleton _), pow_one] at hker
-    have hsub : (I₀ • ⊤ : Submodule (Rinf Φ) (RhatInf Φ)) ≤
-        (Ideal.span {(p : RhatInf Φ)}).restrictScalars (Rinf Φ) := by
-      rw [Submodule.smul_le]
-      intro a ha y _
-      rw [Ideal.mem_span_singleton] at ha
-      obtain ⟨b, rfl⟩ := ha
-      change algebraMap (Rinf Φ) (RhatInf Φ) ((p : Rinf Φ) * b) * y ∈ Ideal.span {(p : RhatInf Φ)}
-      rw [map_mul, map_natCast, mul_assoc]
-      exact Ideal.mul_mem_right _ _ (Ideal.subset_span (Set.mem_singleton _))
-    exact hsub hker
+  have hker := AdicCompletion.ker_evalOneₐ_eq_map (I := I₀)
+    (Submodule.fg_span_singleton (p : Rinf Φ))
+  have hmap : I₀.map (algebraMap (Rinf Φ) (RhatInf Φ)) = Ideal.span {(p : RhatInf Φ)} := by
+    simp [I₀, Ideal.map_span]
+  rw [← hmap, ← hker]
+  exact RingHom.mem_ker
 
 private lemma evalOneₐ_phiInf {p : ℕ} [Fact p.Prime] {Φ : Rhat p →+* Rhat p}
     (hΦ : ∀ r : Rhat p,
@@ -433,6 +394,13 @@ private lemma ghostComponent_eq {p : ℕ} [Fact p.Prime] {A : Type*} [CommRing A
     rw [MvPolynomial.aeval_map_algebraMap]
   rw [h2, h, aeval_wittPolynomial]
 
+private lemma pow_mul_eq_zero {p : ℕ} [Fact p.Prime] {A : Type*} [CommRing A]
+    (htf : ∀ a : A, (p : A) * a = 0 → a = 0) (n : ℕ) {a : A}
+    (h : (p : A) ^ n * a = 0) : a = 0 := by
+  induction n with
+  | zero => simpa using h
+  | succ n ih => exact ih (htf _ (by rw [← mul_assoc, ← pow_succ']; exact h))
+
 private lemma ghost_coeff_unique {p : ℕ} [Fact p.Prime] {A : Type*} [CommRing A]
     (htf : ∀ a : A, (p : A) * a = 0 → a = 0) {w₁ w₂ : WittVector p A} {n : ℕ}
     (h : ∀ m ≤ n, WittVector.ghostComponent m w₁ = WittVector.ghostComponent m w₂) :
@@ -449,16 +417,7 @@ private lemma ghost_coeff_unique {p : ℕ} [Fact p.Prime] {A : Type*} [CommRing 
   rw [hsum_eq, Nat.sub_self, pow_zero, pow_one, pow_one, add_left_cancel_iff] at hgm
   have hsub : (p : A) ^ m * (w₁.coeff m - w₂.coeff m) = 0 := by
     rw [mul_sub, hgm, sub_self]
-  have cancel_pow : ∀ k (z : A), (p : A) ^ k * z = 0 → z = 0 := by
-    intro k z hz
-    induction k with
-    | zero => simpa using hz
-    | succ k ihk =>
-      apply ihk
-      apply htf
-      rw [← mul_assoc, ← pow_succ']
-      exact hz
-  exact sub_eq_zero.mp (cancel_pow m _ hsub)
+  exact sub_eq_zero.mp (pow_mul_eq_zero htf m hsub)
 
 private lemma dwork_exists {p : ℕ} [Fact p.Prime] {A : Type*} [CommRing A]
     (φ : A →+* A) (hφ : ∀ y : A, (p : A) ∣ φ y - y ^ p) (x : A) :
@@ -600,15 +559,6 @@ private lemma bijective_of_padic_lift {p : ℕ} (_ : Fact p.Prime)
     Function.Bijective f := by
   let IA : Ideal A := Ideal.span {(p : A)}
   let IB : Ideal B := Ideal.span {(p : B)}
-  have cancel_p_pow_B : ∀ n (b : B), (p : B) ^ n * b = 0 → b = 0 := by
-    intro n b hb
-    induction n with
-    | zero => simpa using hb
-    | succ n ih =>
-      apply ih
-      apply htfB
-      rw [← mul_assoc, ← pow_succ']
-      exact hb
   constructor
   · rw [injective_iff_map_eq_zero]
     intro x hx
@@ -621,7 +571,7 @@ private lemma bijective_of_padic_lift {p : ℕ} (_ : Fact p.Prime)
         obtain ⟨u, rfl⟩ := ih
         have hfu0 : (p : B) ^ n * f u = 0 := by
           rw [← map_natCast f, ← map_pow f, ← map_mul f, hx]
-        have hfu : f u = 0 := cancel_p_pow_B n (f u) hfu0
+        have hfu : f u = 0 := pow_mul_eq_zero htfB n hfu0
         have hu : u ∈ IA := hker u (by rw [hfu]; exact Ideal.zero_mem _)
         rw [Ideal.mem_span_singleton] at hu
         obtain ⟨v, rfl⟩ := hu

@@ -1,6 +1,6 @@
 import OMAStatements.S_oeis_a321966
 
-open OMA.S_oeis_a321966 Polynomial
+open OMA.S_oeis_a321966 Polynomial Finset
 
 namespace A321966Proof
 
@@ -9,23 +9,23 @@ namespace A321966Proof
 private noncomputable def b (j n : ℕ) : ℝ :=
   ((n + 2 * j).factorial : ℝ) / ((2 * j).factorial : ℝ)
 
-private lemma b_zero (n : ℕ) : b 0 n = (n.factorial : ℝ) := by
+private lemma b0 (n : ℕ) : b 0 n = (n.factorial : ℝ) := by
   simp [b]
 
-private lemma b_zero_n (j : ℕ) : b j 0 = 1 := by
+private lemma bn (j : ℕ) : b j 0 = 1 := by
   unfold b
   have hne : ((2 * j).factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _)
   simp [hne]
 
-private lemma b_succ (j n : ℕ) : b j (n + 1) = ((n + 1 + 2 * j : ℕ) : ℝ) * b j n := by
+private lemma bs (j n : ℕ) : b j (n + 1) = ((n + 1 + 2 * j : ℕ) : ℝ) * b j n := by
   unfold b
   have heq : n + 1 + 2 * j = (n + 2 * j) + 1 := by omega
   rw [heq, Nat.factorial_succ, Nat.cast_mul, mul_div_assoc]
 
-private lemma b_shift_zero (m : ℕ) :
+private lemma bs0 (m : ℕ) :
     b 0 (m + 2) - 2 * ((m + 2 : ℕ) : ℝ) * b 0 (m + 1) +
       ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b 0 m = 0 := by
-  rw [b_zero, b_zero, b_zero]
+  rw [b0, b0, b0]
   have h1 : ((m + 1).factorial : ℝ) = ((m + 1 : ℕ) : ℝ) * (m.factorial : ℝ) := by
     rw [Nat.factorial_succ, Nat.cast_mul]
   have h2 : ((m + 2).factorial : ℝ) = ((m + 2 : ℕ) : ℝ) * ((m + 1).factorial : ℝ) := by
@@ -33,12 +33,12 @@ private lemma b_shift_zero (m : ℕ) :
   rw [h2, h1]
   ring
 
-private lemma b_shift_succ (j m : ℕ) :
+private lemma bs1 (j m : ℕ) :
     b (j + 1) (m + 2) - 2 * ((m + 2 : ℕ) : ℝ) * b (j + 1) (m + 1) +
       ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b (j + 1) m = b j (m + 2) := by
-  have h1 : b (j + 1) (m + 1) = ((m + 1 + 2 * (j + 1) : ℕ) : ℝ) * b (j + 1) m := b_succ (j + 1) m
+  have h1 : b (j + 1) (m + 1) = ((m + 1 + 2 * (j + 1) : ℕ) : ℝ) * b (j + 1) m := bs (j + 1) m
   have h2 : b (j + 1) (m + 2) = ((m + 2 + 2 * (j + 1) : ℕ) : ℝ) * b (j + 1) (m + 1) :=
-    b_succ (j + 1) (m + 1)
+    bs (j + 1) (m + 1)
   rw [h2, h1]
   have hfac : (((2 * (j + 1)).factorial : ℝ)) =
       ((2 * j + 2 : ℕ) : ℝ) * ((2 * j + 1 : ℕ) : ℝ) * ((2 * j).factorial : ℝ) := by
@@ -58,55 +58,55 @@ private lemma b_shift_succ (j m : ℕ) :
   push_cast
   ring
 
-private lemma b_four_term (j m : ℕ) :
+private lemma bf (j m : ℕ) :
     b j (m + 3) - 3 * ((m + 2 : ℕ) : ℝ) * b j (m + 2) +
       3 * ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b j (m + 1) -
       ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * (m : ℝ) * b j m =
     ((2 * j + 1 : ℕ) : ℝ) *
       (b j (m + 2) - 2 * ((m + 2 : ℕ) : ℝ) * b j (m + 1) +
         ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b j m) := by
-  have h1 : b j (m + 1) = ((m + 1 + 2 * j : ℕ) : ℝ) * b j m := b_succ j m
-  have h2 : b j (m + 2) = ((m + 2 + 2 * j : ℕ) : ℝ) * b j (m + 1) := b_succ j (m + 1)
-  have h3 : b j (m + 3) = ((m + 3 + 2 * j : ℕ) : ℝ) * b j (m + 2) := b_succ j (m + 2)
+  have h1 : b j (m + 1) = ((m + 1 + 2 * j : ℕ) : ℝ) * b j m := bs j m
+  have h2 : b j (m + 2) = ((m + 2 + 2 * j : ℕ) : ℝ) * b j (m + 1) := bs j (m + 1)
+  have h3 : b j (m + 3) = ((m + 3 + 2 * j : ℕ) : ℝ) * b j (m + 2) := bs j (m + 2)
   rw [h3, h2, h1]
   push_cast
   ring
 
 private noncomputable def c (n k : ℕ) : ℝ :=
-  (∑ j ∈ Finset.range (k + 1), (-1 : ℝ) ^ (k - j) * (Nat.choose k j : ℝ) * b j n) /
+  (∑ j ∈ range (k + 1), (-1 : ℝ) ^ (k - j) * (Nat.choose k j : ℝ) * b j n) /
     ((2 : ℝ) ^ k * (k.factorial : ℝ))
 
-private lemma c_zero_zero : c 0 0 = 1 := by
-  simp [c, b_zero_n]
+private lemma c00 : c 0 0 = 1 := by
+  simp [c, bn]
 
-private lemma c_zero_succ (k : ℕ) : c 0 (k + 1) = 0 := by
+private lemma c0s (k : ℕ) : c 0 (k + 1) = 0 := by
   unfold c
-  suffices h : (∑ j ∈ Finset.range (k + 2),
+  suffices h : (∑ j ∈ range (k + 2),
       (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j 0) = 0 by
     rw [h, zero_div]
-  have h1 : ∀ j ∈ Finset.range (k + 2),
+  have h1 : ∀ j ∈ range (k + 2),
       (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j 0 =
         (1 : ℝ) ^ j * (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) := by
     intro j _
-    rw [b_zero_n, one_pow, one_mul, mul_one]
-  rw [Finset.sum_congr rfl h1, ← add_pow (1 : ℝ) (-1 : ℝ) (k + 1)]
+    rw [bn, one_pow, one_mul, mul_one]
+  rw [sum_congr rfl h1, ← add_pow (1 : ℝ) (-1 : ℝ) (k + 1)]
   norm_num
 
-private lemma c_diff_rec_zero (n : ℕ) : c (n + 1) 0 = ((n + 1 : ℕ) : ℝ) * c n 0 := by
-  simp [c, b_succ]
+private lemma cz (n : ℕ) : c (n + 1) 0 = ((n + 1 : ℕ) : ℝ) * c n 0 := by
+  simp [c, bs]
 
-private lemma c_diff_rec_succ (n k : ℕ) :
+private lemma cs (n k : ℕ) :
     c (n + 1) (k + 1) = ((n + 1 + 2 * (k + 1) : ℕ) : ℝ) * c n (k + 1) + c n k := by
   unfold c
-  have hterm : ∀ j ∈ Finset.range (k + 2),
+  have hterm : ∀ j ∈ range (k + 2),
       (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (n + 1) =
         ((n + 1 + 2 * (k + 1) : ℕ) : ℝ) *
           ((-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j n) +
         (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) *
           (- (2 : ℝ) * ((k + 1 - j : ℕ) : ℝ)) * b j n := by
     intro j hj
-    rw [Finset.mem_range] at hj
-    rw [b_succ j n]
+    rw [mem_range] at hj
+    rw [bs j n]
     have hsub : ((k + 1 - j : ℕ) : ℝ) = (k : ℝ) + 1 - (j : ℝ) := by
       rw [Nat.cast_sub (by omega)]
       push_cast
@@ -114,19 +114,19 @@ private lemma c_diff_rec_succ (n k : ℕ) :
     rw [hsub]
     push_cast
     ring
-  rw [Finset.sum_congr rfl hterm, Finset.sum_add_distrib, ← Finset.mul_sum]
+  rw [sum_congr rfl hterm, sum_add_distrib, ← mul_sum]
   rw [add_div, mul_div_assoc]
   congr 1
   -- Second sum equals c n k
-  rw [Finset.sum_range_succ]
+  rw [sum_range_succ]
   simp only [Nat.sub_self, Nat.cast_zero, mul_zero, zero_mul, add_zero]
-  have hsum2 : ∀ j ∈ Finset.range (k + 1),
+  have hsum2 : ∀ j ∈ range (k + 1),
       (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) *
         (- (2 : ℝ) * ((k + 1 - j : ℕ) : ℝ)) * b j n =
       (2 * ((k + 1 : ℕ) : ℝ)) *
         ((-1 : ℝ) ^ (k - j) * (Nat.choose k j : ℝ) * b j n) := by
     intro j hj
-    rw [Finset.mem_range] at hj
+    rw [mem_range] at hj
     have hpow : (-1 : ℝ) ^ (k + 1 - j) = - (-1 : ℝ) ^ (k - j) := by
       have hsub : k + 1 - j = (k - j) + 1 := by omega
       rw [hsub, pow_succ]
@@ -153,7 +153,7 @@ private lemma c_diff_rec_succ (n k : ℕ) :
         = 2 * (-1 : ℝ) ^ (k - j) * (↑(k + 1 - j) * ↑((k + 1).choose j)) * b j n := by ring
       _ = 2 * (-1 : ℝ) ^ (k - j) * (↑(k + 1) * ↑(k.choose j)) * b j n := by rw [hch]
       _ = 2 * ↑(k + 1) * ((-1 : ℝ) ^ (k - j) * ↑(k.choose j) * b j n) := by ring
-  rw [Finset.sum_congr rfl hsum2, ← Finset.mul_sum]
+  rw [sum_congr rfl hsum2, ← mul_sum]
   have hden : (2 : ℝ) ^ (k + 1) * ((k + 1).factorial : ℝ) =
       (2 * ((k + 1 : ℕ) : ℝ)) * ((2 : ℝ) ^ k * (k.factorial : ℝ)) := by
     rw [pow_succ, Nat.factorial_succ]
@@ -163,37 +163,37 @@ private lemma c_diff_rec_succ (n k : ℕ) :
   have hne : (2 * ((k + 1 : ℕ) : ℝ)) ≠ 0 := by positivity
   rw [mul_div_mul_left _ _ hne]
 
-private lemma c_gt_zero : ∀ n k : ℕ, n < k → c n k = 0 := by
+private lemma cg : ∀ n k : ℕ, n < k → c n k = 0 := by
   intro n
   induction n with
   | zero =>
     intro k hk
     cases k with
     | zero => omega
-    | succ k' => exact c_zero_succ k'
+    | succ k' => exact c0s k'
   | succ n ih =>
     intro k hk
     cases k with
     | zero => omega
     | succ k' =>
-      rw [c_diff_rec_succ, ih (k' + 1) (by omega), ih k' (by omega)]
+      rw [cs, ih (k' + 1) (by omega), ih k' (by omega)]
       ring
 
-private lemma c_diag (n : ℕ) : c n n = 1 := by
+private lemma cd (n : ℕ) : c n n = 1 := by
   induction n with
-  | zero => exact c_zero_zero
+  | zero => exact c00
   | succ n ih =>
-    rw [c_diff_rec_succ, c_gt_zero n (n + 1) (by omega), ih]
+    rw [cs, cg n (n + 1) (by omega), ih]
     ring
 
-private lemma c_four_term_zero (m : ℕ) :
+private lemma cf0 (m : ℕ) :
     c (m + 3) 0 =
       ((3 * (m + 3) - 2 : ℕ) : ℝ) * c (m + 2) 0 -
       (((m + 2) * (3 * (m + 3) - 4) : ℕ) : ℝ) * c (m + 1) 0 +
       (((m + 1) ^ 2 * (m + 2) : ℕ) : ℝ) * c m 0 := by
-  have h1 := b_four_term 0 m
-  have h2 := b_shift_zero m
-  simp only [c, Nat.reduceAdd, Finset.range_one, Finset.sum_singleton, Nat.sub_self, pow_zero,
+  have h1 := bf 0 m
+  have h2 := bs0 m
+  simp only [c, Nat.reduceAdd, range_one, sum_singleton, Nat.sub_self, pow_zero,
     Nat.choose_self, Nat.cast_one, one_mul, Nat.factorial_zero, mul_one, div_one]
   have ha : ((3 * (m + 3) - 2 : ℕ) : ℝ) = 3 * (m : ℝ) + 7 := by
     rw [Nat.cast_sub (by omega)]; push_cast; ring
@@ -205,7 +205,7 @@ private lemma c_four_term_zero (m : ℕ) :
   push_cast at h1 h2
   linarith
 
-private lemma c_four_term_succ (m k : ℕ) :
+private lemma cf1 (m k : ℕ) :
     c (m + 3) (k + 1) =
       c (m + 2) k +
       ((3 * (m + 3) - 2 : ℕ) : ℝ) * c (m + 2) (k + 1) -
@@ -224,26 +224,26 @@ private lemma c_four_term_succ (m k : ℕ) :
     unfold c
     set D : ℝ := (2 : ℝ) ^ (k + 1) * ((k + 1).factorial : ℝ)
     have hcombine :
-        (∑ j ∈ Finset.range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 3)) / D -
-        3 * ((m + 2 : ℕ) : ℝ) * ((∑ j ∈ Finset.range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 2)) / D) +
-        3 * ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * ((∑ j ∈ Finset.range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 1)) / D) -
-        ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * (m : ℝ) * ((∑ j ∈ Finset.range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j m) / D) -
-        ((∑ j ∈ Finset.range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 2)) / D -
-          2 * ((m + 2 : ℕ) : ℝ) * ((∑ j ∈ Finset.range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 1)) / D) +
-          ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * ((∑ j ∈ Finset.range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j m) / D)) =
-        (∑ j ∈ Finset.range (k + 2),
+        (∑ j ∈ range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 3)) / D -
+        3 * ((m + 2 : ℕ) : ℝ) * ((∑ j ∈ range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 2)) / D) +
+        3 * ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * ((∑ j ∈ range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 1)) / D) -
+        ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * (m : ℝ) * ((∑ j ∈ range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j m) / D) -
+        ((∑ j ∈ range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 2)) / D -
+          2 * ((m + 2 : ℕ) : ℝ) * ((∑ j ∈ range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j (m + 1)) / D) +
+          ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * ((∑ j ∈ range (k + 2), (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) * b j m) / D)) =
+        (∑ j ∈ range (k + 2),
           (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) *
             ((b j (m + 3) - 3 * ((m + 2 : ℕ) : ℝ) * b j (m + 2) +
               3 * ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b j (m + 1) -
               ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * (m : ℝ) * b j m) -
              (b j (m + 2) - 2 * ((m + 2 : ℕ) : ℝ) * b j (m + 1) +
               ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b j m))) / D := by
-      simp only [div_eq_mul_inv, Finset.sum_mul, Finset.mul_sum, ← Finset.sum_sub_distrib,
-        ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun j _ => ?_
+      simp only [div_eq_mul_inv, sum_mul, mul_sum, ← sum_sub_distrib,
+        ← sum_add_distrib]
+      refine sum_congr rfl fun j _ => ?_
       ring
     rw [hcombine]
-    have hsim : ∀ j ∈ Finset.range (k + 2),
+    have hsim : ∀ j ∈ range (k + 2),
         (-1 : ℝ) ^ (k + 1 - j) * (Nat.choose (k + 1) j : ℝ) *
           ((b j (m + 3) - 3 * ((m + 2 : ℕ) : ℝ) * b j (m + 2) +
             3 * ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b j (m + 1) -
@@ -254,20 +254,20 @@ private lemma c_four_term_succ (m k : ℕ) :
           (b j (m + 2) - 2 * ((m + 2 : ℕ) : ℝ) * b j (m + 1) +
             ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b j m) := by
       intro j _
-      rw [b_four_term j m]
+      rw [bf j m]
       push_cast
       ring
-    rw [Finset.sum_congr rfl hsim]
-    rw [Finset.sum_range_succ']
+    rw [sum_congr rfl hsim]
+    rw [sum_range_succ']
     simp only [Nat.cast_zero, mul_zero, zero_mul, add_zero]
-    have hshift : ∀ j ∈ Finset.range (k + 1),
+    have hshift : ∀ j ∈ range (k + 1),
         (-1 : ℝ) ^ (k + 1 - (j + 1)) * (Nat.choose (k + 1) (j + 1) : ℝ) * (2 * ((j + 1 : ℕ) : ℝ)) *
           (b (j + 1) (m + 2) - 2 * ((m + 2 : ℕ) : ℝ) * b (j + 1) (m + 1) +
             ((m + 2 : ℕ) : ℝ) * ((m + 1 : ℕ) : ℝ) * b (j + 1) m) =
         (2 * ((k + 1 : ℕ) : ℝ)) *
           ((-1 : ℝ) ^ (k - j) * (Nat.choose k j : ℝ) * b j (m + 2)) := by
       intro j _
-      rw [b_shift_succ j m, Nat.succ_sub_succ_eq_sub]
+      rw [bs1 j m, Nat.succ_sub_succ_eq_sub]
       have hch : (Nat.choose (k + 1) (j + 1) : ℝ) * ((j + 1 : ℕ) : ℝ) =
           ((k + 1 : ℕ) : ℝ) * (Nat.choose k j : ℝ) := by
         have hnat : Nat.choose (k + 1) (j + 1) * (j + 1) = (k + 1) * Nat.choose k j := by
@@ -278,7 +278,7 @@ private lemma c_four_term_succ (m k : ℕ) :
           = 2 * (-1 : ℝ) ^ (k - j) * (↑((k + 1).choose (j + 1)) * ↑(j + 1)) * b j (m + 2) := by ring
         _ = 2 * (-1 : ℝ) ^ (k - j) * (↑(k + 1) * ↑(k.choose j)) * b j (m + 2) := by rw [hch]
         _ = 2 * ↑(k + 1) * ((-1 : ℝ) ^ (k - j) * ↑(k.choose j) * b j (m + 2)) := by ring
-    rw [Finset.sum_congr rfl hshift, ← Finset.mul_sum]
+    rw [sum_congr rfl hshift, ← mul_sum]
     have hD : D = (2 * ((k + 1 : ℕ) : ℝ)) * ((2 : ℝ) ^ k * (k.factorial : ℝ)) := by
       dsimp only [D]
       rw [pow_succ, Nat.factorial_succ]
@@ -297,122 +297,122 @@ private lemma c_four_term_succ (m k : ℕ) :
   push_cast at hlin
   linarith
 
-private noncomputable def polyQ (n : ℕ) : Polynomial ℝ :=
-  ∑ k ∈ Finset.range (n + 1), Polynomial.C (c n k) * Polynomial.X ^ k
+private noncomputable def Q (n : ℕ) : Polynomial ℝ :=
+  ∑ k ∈ range (n + 1), C (c n k) * X ^ k
 
-private lemma polyQ_coeff (n k : ℕ) : (polyQ n).coeff k = c n k := by
-  unfold polyQ
-  rw [Polynomial.finset_sum_coeff]
-  simp only [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, mul_ite, mul_one, mul_zero]
+private lemma Qc (n k : ℕ) : (Q n).coeff k = c n k := by
+  unfold Q
+  rw [finset_sum_coeff]
+  simp only [coeff_C_mul, coeff_X_pow, mul_ite, mul_one, mul_zero]
   by_cases hkn : k < n + 1
-  · rw [Finset.sum_eq_single k]
+  · rw [sum_eq_single k]
     · simp
     · intro j _ hjk; simp [hjk.symm]
-    · intro h; exact absurd (Finset.mem_range.mpr hkn) h
-  · rw [Finset.sum_eq_zero]
-    · exact (c_gt_zero n k (by omega)).symm
+    · intro h; exact absurd (mem_range.mpr hkn) h
+  · rw [sum_eq_zero]
+    · exact (cg n k (by omega)).symm
     · intro j hj
-      rw [Finset.mem_range] at hj
+      rw [mem_range] at hj
       have hne : k ≠ j := by omega
       simp [hne]
 
-private lemma polyQ_zero : polyQ 0 = 1 := by
+private lemma Q0 : Q 0 = 1 := by
   ext k
-  rw [polyQ_coeff]
+  rw [Qc]
   cases k with
-  | zero => simp [c_zero_zero]
-  | succ k' => simp [c_zero_succ, Polynomial.coeff_one]
+  | zero => simp [c00]
+  | succ k' => simp [c0s, coeff_one]
 
-private lemma polyQ_one : polyQ 1 = Polynomial.X + 1 := by
+private lemma Q1 : Q 1 = X + 1 := by
   ext k
-  rw [polyQ_coeff]
+  rw [Qc]
   rcases k with _ | _ | k
-  · simp [c_diff_rec_zero, c_zero_zero]
-  · rw [c_diff_rec_succ, c_zero_zero, c_zero_succ]
-    simp [Polynomial.coeff_one]
-  · simp [c_gt_zero 1 (k + 2) (by omega), Polynomial.coeff_X, Polynomial.coeff_one]
+  · simp [cz, c00]
+  · rw [cs, c00, c0s]
+    simp [coeff_one]
+  · simp [cg 1 (k + 2) (by omega), coeff_X, coeff_one]
 
-private lemma polyQ_two :
-    polyQ 2 = Polynomial.X ^ 2 + Polynomial.C 5 * Polynomial.X + Polynomial.C 2 := by
+private lemma Q2 :
+    Q 2 = X ^ 2 + C 5 * X + C 2 := by
   ext k
-  rw [polyQ_coeff]
-  have hc10 : c 1 0 = 1 := by rw [c_diff_rec_zero, c_zero_zero]; norm_num
-  have hc11 : c 1 1 = 1 := c_diag 1
-  have hc12 : c 1 2 = 0 := c_gt_zero 1 2 (by omega)
+  rw [Qc]
+  have hc10 : c 1 0 = 1 := by rw [cz, c00]; norm_num
+  have hc11 : c 1 1 = 1 := cd 1
+  have hc12 : c 1 2 = 0 := cg 1 2 (by omega)
   rcases k with _ | _ | _ | k
-  · rw [c_diff_rec_zero, hc10]; simp
-  · rw [c_diff_rec_succ, hc10, hc11]; simp; norm_num
-  · rw [c_diff_rec_succ, hc11, hc12]; simp
-  · simp [c_gt_zero 2 (k + 3) (by omega), Polynomial.coeff_X_pow]
+  · rw [cz, hc10]; simp
+  · rw [cs, hc10, hc11]; simp; norm_num
+  · rw [cs, hc11, hc12]; simp
+  · simp [cg 2 (k + 3) (by omega), coeff_X_pow]
 
-private lemma polyQ_four_term (m : ℕ) :
-    polyQ (m + 3) =
-      (Polynomial.X + Polynomial.C ((3 * (m + 3) - 2 : ℕ) : ℝ)) * polyQ (m + 2) -
-        Polynomial.C (((m + 2) * (3 * (m + 3) - 4) : ℕ) : ℝ) * polyQ (m + 1) +
-        Polynomial.C (((m + 1) ^ 2 * (m + 2) : ℕ) : ℝ) * polyQ m := by
+private lemma Qf (m : ℕ) :
+    Q (m + 3) =
+      (X + C ((3 * (m + 3) - 2 : ℕ) : ℝ)) * Q (m + 2) -
+        C (((m + 2) * (3 * (m + 3) - 4) : ℕ) : ℝ) * Q (m + 1) +
+        C (((m + 1) ^ 2 * (m + 2) : ℕ) : ℝ) * Q m := by
   rw [add_mul]
   ext k
-  simp only [Polynomial.coeff_add, Polynomial.coeff_sub, Polynomial.coeff_C_mul, polyQ_coeff]
+  simp only [coeff_add, coeff_sub, coeff_C_mul, Qc]
   cases k with
   | zero =>
-    simp only [Polynomial.coeff_X_mul_zero, zero_add]
-    exact c_four_term_zero m
+    simp only [coeff_X_mul_zero, zero_add]
+    exact cf0 m
   | succ k' =>
-    rw [Polynomial.coeff_X_mul, polyQ_coeff]
-    exact c_four_term_succ m k'
+    rw [coeff_X_mul, Qc]
+    exact cf1 m k'
 
-private lemma polyP_eq_polyQ (n : ℕ) : polyP n = polyQ n := by
+private lemma Pe (n : ℕ) : polyP n = Q n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
     match n with
-    | 0 => exact polyQ_zero.symm
-    | 1 => exact polyQ_one.symm
-    | 2 => exact polyQ_two.symm
+    | 0 => exact Q0.symm
+    | 1 => exact Q1.symm
+    | 2 => exact Q2.symm
     | m + 3 =>
       simp only [polyP]
       rw [ih (m + 2) (by omega), ih (m + 1) (by omega), ih m (by omega)]
       have h1 : m + 3 - 1 = m + 2 := by omega
       have h2 : m + 3 - 2 = m + 1 := by omega
       rw [h1, h2]
-      exact (polyQ_four_term m).symm
+      exact (Qf m).symm
 
-private lemma polyQ_diff_rec (n : ℕ) :
-    polyQ (n + 1) =
-      (Polynomial.X + Polynomial.C ((n + 1 : ℕ) : ℝ)) * polyQ n +
-        Polynomial.C 2 * Polynomial.X * (polyQ n).derivative := by
+private lemma Qd (n : ℕ) :
+    Q (n + 1) =
+      (X + C ((n + 1 : ℕ) : ℝ)) * Q n +
+        C 2 * X * (Q n).derivative := by
   ext k
-  rw [polyQ_coeff]
-  simp only [add_mul, Polynomial.coeff_add, Polynomial.coeff_C_mul, mul_assoc]
+  rw [Qc]
+  simp only [add_mul, coeff_add, coeff_C_mul, mul_assoc]
   cases k with
   | zero =>
-    simp only [Polynomial.coeff_X_mul_zero, zero_add, mul_zero, add_zero, polyQ_coeff]
-    exact c_diff_rec_zero n
+    simp only [coeff_X_mul_zero, zero_add, mul_zero, add_zero, Qc]
+    exact cz n
   | succ k' =>
-    rw [Polynomial.coeff_X_mul, Polynomial.coeff_X_mul, Polynomial.coeff_derivative,
-      polyQ_coeff, polyQ_coeff]
-    rw [c_diff_rec_succ]
+    rw [coeff_X_mul, coeff_X_mul, coeff_derivative,
+      Qc, Qc]
+    rw [cs]
     push_cast
     ring
 
-private lemma polyQ_natDegree (n : ℕ) : (polyQ n).natDegree = n := by
+private lemma Qn (n : ℕ) : (Q n).natDegree = n := by
   apply le_antisymm
-  · rw [Polynomial.natDegree_le_iff_coeff_eq_zero]
+  · rw [natDegree_le_iff_coeff_eq_zero]
     intro k hk
-    rw [polyQ_coeff]
-    exact c_gt_zero n k hk
-  · apply Polynomial.le_natDegree_of_ne_zero
-    rw [polyQ_coeff, c_diag]
+    rw [Qc]
+    exact cg n k hk
+  · apply le_natDegree_of_ne_zero
+    rw [Qc, cd]
     norm_num
 
-private lemma polyQ_monic (n : ℕ) : (polyQ n).Monic := by
-  rw [Polynomial.Monic, Polynomial.leadingCoeff, polyQ_natDegree, polyQ_coeff, c_diag]
+private lemma Qm (n : ℕ) : (Q n).Monic := by
+  rw [Monic, leadingCoeff, Qn, Qc, cd]
 
 /-! ### Part 2: Rolle's theorem via u ↦ u^(n+1) * exp(-u^2/2) * Q_n(-u^2) -/
 
-private lemma hasDerivAt_aux (n : ℕ) (u : ℝ) :
+private lemma hd (n : ℕ) (u : ℝ) :
     HasDerivAt
-      (fun t : ℝ => t ^ (n + 1) * Real.exp (-(t ^ 2) / 2) * (polyQ n).eval (-(t ^ 2)))
-      (u ^ n * Real.exp (-(u ^ 2) / 2) * (polyQ (n + 1)).eval (-(u ^ 2))) u := by
+      (fun t : ℝ => t ^ (n + 1) * Real.exp (-(t ^ 2) / 2) * (Q n).eval (-(t ^ 2)))
+      (u ^ n * Real.exp (-(u ^ 2) / 2) * (Q (n + 1)).eval (-(u ^ 2))) u := by
   have h1 : HasDerivAt (fun t : ℝ => t ^ (n + 1)) (((n + 1 : ℕ) : ℝ) * u ^ n) u := by
     simpa using hasDerivAt_pow (n + 1) u
   have hsq : HasDerivAt (fun t : ℝ => -(t ^ 2)) (-(2 * u)) u := by
@@ -425,28 +425,28 @@ private lemma hasDerivAt_aux (n : ℕ) (u : ℝ) :
       have heq : -(2 * u) / 2 = -u := by ring
       rwa [heq] at h
     exact hdiv.exp
-  have h3 : HasDerivAt (fun t : ℝ => (polyQ n).eval (-(t ^ 2)))
-      ((polyQ n).derivative.eval (-(u ^ 2)) * (-(2 * u))) u := by
-    have hp := (polyQ n).hasDerivAt (-(u ^ 2))
+  have h3 : HasDerivAt (fun t : ℝ => (Q n).eval (-(t ^ 2)))
+      ((Q n).derivative.eval (-(u ^ 2)) * (-(2 * u))) u := by
+    have hp := (Q n).hasDerivAt (-(u ^ 2))
     exact hp.comp u hsq
   have h12 := h1.fun_mul h2
   have h123 := h12.fun_mul h3
-  have hrec := congrArg (fun p => p.eval (-(u ^ 2))) (polyQ_diff_rec n)
-  simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_X, Polynomial.eval_C] at hrec
+  have hrec := congrArg (fun p => p.eval (-(u ^ 2))) (Qd n)
+  simp only [eval_add, eval_mul, eval_X, eval_C] at hrec
   have hderiv_eq :
       ((((n + 1 : ℕ) : ℝ) * u ^ n * Real.exp (-(u ^ 2) / 2) +
-          u ^ (n + 1) * (Real.exp (-(u ^ 2) / 2) * (-u))) * (polyQ n).eval (-(u ^ 2)) +
+          u ^ (n + 1) * (Real.exp (-(u ^ 2) / 2) * (-u))) * (Q n).eval (-(u ^ 2)) +
         u ^ (n + 1) * Real.exp (-(u ^ 2) / 2) *
-          ((polyQ n).derivative.eval (-(u ^ 2)) * (-(2 * u)))) =
-      u ^ n * Real.exp (-(u ^ 2) / 2) * (polyQ (n + 1)).eval (-(u ^ 2)) := by
+          ((Q n).derivative.eval (-(u ^ 2)) * (-(2 * u)))) =
+      u ^ n * Real.exp (-(u ^ 2) / 2) * (Q (n + 1)).eval (-(u ^ 2)) := by
     rw [hrec]
     ring
   rw [← hderiv_eq]
   exact h123
 
-private lemma tendsto_aux_zero (n : ℕ) :
+private lemma tz (n : ℕ) :
     Filter.Tendsto
-      (fun u : ℝ => u ^ (n + 1) * Real.exp (-(u ^ 2) / 2) * (polyQ n).eval (-(u ^ 2)))
+      (fun u : ℝ => u ^ (n + 1) * Real.exp (-(u ^ 2) / 2) * (Q n).eval (-(u ^ 2)))
       Filter.atTop (nhds 0) := by
   have hterm : ∀ k : ℕ,
       Filter.Tendsto (fun u : ℝ => u ^ (n + 1 + 2 * k) * Real.exp (-(u ^ 2) / 2))
@@ -478,66 +478,66 @@ private lemma tendsto_aux_zero (n : ℕ) :
       have hexp : 0 ≤ Real.exp (-(u ^ 2) / 2) := (Real.exp_pos _).le
       exact mul_le_mul_of_nonneg_right hpow hexp
   have hexpand : ∀ u : ℝ,
-      u ^ (n + 1) * Real.exp (-(u ^ 2) / 2) * (polyQ n).eval (-(u ^ 2)) =
-        ∑ k ∈ Finset.range (n + 1),
+      u ^ (n + 1) * Real.exp (-(u ^ 2) / 2) * (Q n).eval (-(u ^ 2)) =
+        ∑ k ∈ range (n + 1),
           (c n k * (-1 : ℝ) ^ k) * (u ^ (n + 1 + 2 * k) * Real.exp (-(u ^ 2) / 2)) := by
     intro u
-    unfold polyQ
-    rw [Polynomial.eval_finset_sum, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun k _ => ?_
-    simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
+    unfold Q
+    rw [eval_finset_sum, mul_sum]
+    refine sum_congr rfl fun k _ => ?_
+    simp only [eval_mul, eval_C, eval_pow, eval_X]
     have hneg : (-(u ^ 2)) ^ k = (-1 : ℝ) ^ k * u ^ (2 * k) := by
       rw [neg_eq_neg_one_mul, mul_pow, ← pow_mul]
     rw [hneg, pow_add]
     ring
   simp_rw [hexpand]
   have hsum : Filter.Tendsto
-      (fun u : ℝ => ∑ k ∈ Finset.range (n + 1),
+      (fun u : ℝ => ∑ k ∈ range (n + 1),
         (c n k * (-1 : ℝ) ^ k) * (u ^ (n + 1 + 2 * k) * Real.exp (-(u ^ 2) / 2)))
-      Filter.atTop (nhds (∑ _k ∈ Finset.range (n + 1), (0 : ℝ))) := by
+      Filter.atTop (nhds (∑ _k ∈ range (n + 1), (0 : ℝ))) := by
     refine tendsto_finset_sum _ fun k _ => ?_
     simpa using (hterm k).const_mul (c n k * (-1 : ℝ) ^ k)
   simpa using hsum
 
-private lemma monic_eq_prod_of_roots {m : ℕ} {p : Polynomial ℝ}
+private lemma mp {m : ℕ} {p : Polynomial ℝ}
     (hmon : p.Monic) (hdeg : p.natDegree = m)
     {r : Fin m → ℝ} (hr : StrictMono r) (hroots : ∀ i, p.eval (r i) = 0) :
-    p = ∏ i : Fin m, (Polynomial.X - Polynomial.C (r i)) := by
-  let q : Polynomial ℝ := ∏ i : Fin m, (Polynomial.X - Polynomial.C (r i))
-  have hq_mon : q.Monic := Polynomial.monic_prod_of_monic _ _ fun i _ => Polynomial.monic_X_sub_C (r i)
+    p = ∏ i : Fin m, (X - C (r i)) := by
+  let q : Polynomial ℝ := ∏ i : Fin m, (X - C (r i))
+  have hq_mon : q.Monic := monic_prod_of_monic _ _ fun i _ => monic_X_sub_C (r i)
   have hq_deg : q.natDegree = m := by
     dsimp only [q]
-    rw [Polynomial.natDegree_prod_of_monic _ _ (fun i _ => Polynomial.monic_X_sub_C (r i))]
-    simp [Polynomial.natDegree_X_sub_C]
+    rw [natDegree_prod_of_monic _ _ (fun i _ => monic_X_sub_C (r i))]
+    simp [natDegree_X_sub_C]
   have hdvd : q ∣ p := by
     dsimp only [q]
-    refine Finset.prod_dvd_of_coprime ?_ fun i _ => ?_
+    refine prod_dvd_of_coprime ?_ fun i _ => ?_
     · intro i _ j _ hij
-      exact Polynomial.pairwise_coprime_X_sub_C hr.injective hij
-    · exact Polynomial.dvd_iff_isRoot.mpr (hroots i)
+      exact pairwise_coprime_X_sub_C hr.injective hij
+    · exact dvd_iff_isRoot.mpr (hroots i)
   rcases hdvd with ⟨u, hu⟩
   have hu_ne : u ≠ 0 := by
     intro hu0; rw [hu0, mul_zero] at hu; exact hmon.ne_zero hu
   have hq_ne : q ≠ 0 := hq_mon.ne_zero
   have hu_deg : u.natDegree = 0 := by
     have h1 : p.natDegree = q.natDegree + u.natDegree := by
-      rw [hu, Polynomial.natDegree_mul hq_ne hu_ne]
+      rw [hu, natDegree_mul hq_ne hu_ne]
     omega
   have hu_mon : u.Monic := by
-    rw [Polynomial.Monic]
+    rw [Monic]
     have hlc : p.leadingCoeff = q.leadingCoeff * u.leadingCoeff := by
-      rw [hu, Polynomial.leadingCoeff_mul]
+      rw [hu, leadingCoeff_mul]
     rw [hmon.leadingCoeff, hq_mon.leadingCoeff, one_mul] at hlc
     exact hlc.symm
   have hu_eq : u = 1 := by
-    rw [Polynomial.eq_C_of_natDegree_eq_zero hu_deg]
+    rw [eq_C_of_natDegree_eq_zero hu_deg]
     have h0 : u.coeff 0 = 1 := by
       have := hu_mon.leadingCoeff
-      rwa [Polynomial.leadingCoeff, hu_deg] at this
+      rwa [leadingCoeff, hu_deg] at this
     rw [h0, map_one]
   rw [hu, hu_eq, mul_one]
 
-private lemma exists_deriv_zero_unbounded {f f' : ℝ → ℝ} {a : ℝ}
+private lemma eu {f f' : ℝ → ℝ} {a : ℝ}
     (hderiv : ∀ u, HasDerivAt f (f' u) u)
     (hfa : f a = 0)
     (hpos : ∀ u, a < u → 0 < f u)
@@ -573,18 +573,18 @@ private lemma exists_deriv_zero_unbounded {f f' : ℝ → ℝ} {a : ℝ}
     exact hc_max ⟨hx.1.le, hx.2.le⟩
   exact ⟨c, hc_lt, hloc.hasDerivAt_eq_zero (hderiv c)⟩
 
-private lemma polyQ_neg_roots (n : ℕ) :
+private lemma Qr (n : ℕ) :
     ∃ r : Fin n → ℝ, StrictMono r ∧ (∀ i, r i < 0) ∧
-      polyQ n = ∏ i : Fin n, (Polynomial.X - Polynomial.C (r i)) := by
+      Q n = ∏ i : Fin n, (X - C (r i)) := by
   induction n with
   | zero =>
     refine ⟨Fin.elim0, fun i => i.elim0, fun i => i.elim0, ?_⟩
-    simp [polyQ_zero]
+    simp [Q0]
   | succ n ih =>
     rcases ih with ⟨r, hr_mono, hr_neg, hprod⟩
-    let h : ℝ → ℝ := fun u => u ^ (n + 1) * Real.exp (-(u ^ 2) / 2) * (polyQ n).eval (-(u ^ 2))
-    let h' : ℝ → ℝ := fun u => u ^ n * Real.exp (-(u ^ 2) / 2) * (polyQ (n + 1)).eval (-(u ^ 2))
-    have hderiv : ∀ u, HasDerivAt h (h' u) u := hasDerivAt_aux n
+    let h : ℝ → ℝ := fun u => u ^ (n + 1) * Real.exp (-(u ^ 2) / 2) * (Q n).eval (-(u ^ 2))
+    let h' : ℝ → ℝ := fun u => u ^ n * Real.exp (-(u ^ 2) / 2) * (Q (n + 1)).eval (-(u ^ 2))
+    have hderiv : ∀ u, HasDerivAt h (h' u) u := hd n
     -- Define 0 = u 0 < u 1 < ... < u n
     let u : Fin (n + 1) → ℝ := fun k =>
       if hk : k.val = 0 then 0
@@ -616,9 +616,9 @@ private lemma polyQ_neg_roots (n : ℕ) :
       · simp only [u, dif_neg hk0]
         have hsq : Real.sqrt (- r ⟨n - k.val, by omega⟩) ^ 2 = - r ⟨n - k.val, by omega⟩ :=
           Real.sq_sqrt (neg_nonneg.mpr (hr_neg _).le)
-        have heval : (polyQ n).eval (- (Real.sqrt (- r ⟨n - k.val, by omega⟩) ^ 2)) = 0 := by
-          rw [hsq, neg_neg, hprod, Polynomial.eval_prod]
-          refine Finset.prod_eq_zero (Finset.mem_univ ⟨n - k.val, by omega⟩) ?_
+        have heval : (Q n).eval (- (Real.sqrt (- r ⟨n - k.val, by omega⟩) ^ 2)) = 0 := by
+          rw [hsq, neg_neg, hprod, eval_prod]
+          refine prod_eq_zero (mem_univ ⟨n - k.val, by omega⟩) ?_
           simp
         simp [h, heval]
     -- Find roots c_k ∈ (u_k, u_{k+1}) for k < n by Rolle's theorem
@@ -658,20 +658,20 @@ private lemma polyQ_neg_roots (n : ℕ) :
             rwa [Real.sq_sqrt (neg_nonneg.mpr (hr_neg _).le)] at h1
           have hr0_le : r ⟨0, hn_pos⟩ ≤ r i := hr_mono.monotone (Nat.zero_le i.val)
           linarith
-        have hpeval : 0 < s * (polyQ n).eval (-(t ^ 2)) := by
-          rw [hprod, Polynomial.eval_prod]
-          have hprod_eq : s * (∏ i : Fin n, (Polynomial.X - Polynomial.C (r i)).eval (-(t ^ 2))) =
+        have hpeval : 0 < s * (Q n).eval (-(t ^ 2)) := by
+          rw [hprod, eval_prod]
+          have hprod_eq : s * (∏ i : Fin n, (X - C (r i)).eval (-(t ^ 2))) =
               ∏ i : Fin n, (r i - (-(t ^ 2))) := by
             have hcard : s = ∏ _i : Fin n, (-1 : ℝ) := by
               simp [s]
-            rw [hcard, ← Finset.prod_mul_distrib]
-            refine Finset.prod_congr rfl fun i _ => ?_
-            simp only [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C]
+            rw [hcard, ← prod_mul_distrib]
+            refine prod_congr rfl fun i _ => ?_
+            simp only [eval_sub, eval_X, eval_C]
             ring
           rw [hprod_eq]
-          exact Finset.prod_pos fun i _ => sub_pos.mpr (hlt_all i)
+          exact prod_pos fun i _ => sub_pos.mpr (hlt_all i)
         have hfac_pos : 0 < t ^ (n + 1) * Real.exp (-(t ^ 2) / 2) := by positivity
-        have : s * h t = (t ^ (n + 1) * Real.exp (-(t ^ 2) / 2)) * (s * (polyQ n).eval (-(t ^ 2))) := by
+        have : s * h t = (t ^ (n + 1) * Real.exp (-(t ^ 2) / 2)) * (s * (Q n).eval (-(t ^ 2))) := by
           dsimp only [h]; ring
         rw [this]
         exact mul_pos hfac_pos hpeval
@@ -679,8 +679,8 @@ private lemma polyQ_neg_roots (n : ℕ) :
         fun t => (hderiv t).const_mul s
       have hfa_s : s * h uLast = 0 := by rw [hu_zero, mul_zero]
       have htend_s : Filter.Tendsto (fun x => s * h x) Filter.atTop (nhds 0) := by
-        simpa using (tendsto_aux_zero n).const_mul s
-      obtain ⟨c, hc_gt, hc0⟩ := exists_deriv_zero_unbounded hderiv_s hfa_s hsign htend_s
+        simpa using (tz n).const_mul s
+      obtain ⟨c, hc_gt, hc0⟩ := eu hderiv_s hfa_s hsign htend_s
       have hs_ne : s ≠ 0 := by simp [s]
       exact ⟨c, hc_gt, (mul_eq_zero.mp hc0).resolve_left hs_ne⟩
     -- Assemble the n + 1 strictly increasing positive roots c 0 < c 1 < ... < c n
@@ -722,7 +722,7 @@ private lemma polyQ_neg_roots (n : ℕ) :
           change i.val + 1 ≤ n
           omega
         linarith
-    have hc_root : ∀ k : Fin (n + 1), (polyQ (n + 1)).eval (- (c k) ^ 2) = 0 := by
+    have hc_root : ∀ k : Fin (n + 1), (Q (n + 1)).eval (- (c k) ^ 2) = 0 := by
       intro k
       have hh'0 : h' (c k) = 0 := by
         by_cases hk : k.val < n
@@ -748,30 +748,30 @@ private lemma polyQ_neg_roots (n : ℕ) :
       dsimp only [r']
       have := hc_pos (Fin.rev i)
       nlinarith
-    have hr'_roots : ∀ i, (polyQ (n + 1)).eval (r' i) = 0 := fun i => hc_root (Fin.rev i)
+    have hr'_roots : ∀ i, (Q (n + 1)).eval (r' i) = 0 := fun i => hc_root (Fin.rev i)
     refine ⟨r', hr'_mono, hr'_neg,
-      monic_eq_prod_of_roots (polyQ_monic (n + 1)) (polyQ_natDegree (n + 1)) hr'_mono hr'_roots⟩
+      mp (Qm (n + 1)) (Qn (n + 1)) hr'_mono hr'_roots⟩
 
 private lemma main_proof (n : ℕ) :
     (∃ r : Fin n → ℝ, StrictMono r ∧ (∀ i, r i < 0) ∧
-      polyP n = ∏ i : Fin n, (Polynomial.X - Polynomial.C (r i))) ∧
-    (∀ z : ℂ, (Polynomial.map (algebraMap ℝ ℂ) (polyP n)).eval z = 0 →
+      polyP n = ∏ i : Fin n, (X - C (r i))) ∧
+    (∀ z : ℂ, (map (algebraMap ℝ ℂ) (polyP n)).eval z = 0 →
       z.im = 0 ∧ z.re < 0) ∧
     (polyP n).Separable := by
-  rw [polyP_eq_polyQ n]
-  obtain ⟨r, hr_mono, hr_neg, hprod⟩ := polyQ_neg_roots n
+  rw [Pe n]
+  obtain ⟨r, hr_mono, hr_neg, hprod⟩ := Qr n
   refine ⟨⟨r, hr_mono, hr_neg, hprod⟩, ?_, ?_⟩
   · intro z hz
-    rw [hprod, Polynomial.map_prod, Polynomial.eval_prod, Finset.prod_eq_zero_iff] at hz
+    rw [hprod, Polynomial.map_prod, eval_prod, prod_eq_zero_iff] at hz
     rcases hz with ⟨i, _, hi⟩
-    simp only [Polynomial.map_sub, Polynomial.map_X, Polynomial.map_C, Polynomial.eval_sub,
-      Polynomial.eval_X, Polynomial.eval_C, sub_eq_zero] at hi
+    simp only [Polynomial.map_sub, Polynomial.map_X, Polynomial.map_C, eval_sub,
+      eval_X, eval_C, sub_eq_zero] at hi
     rw [hi]
     simp [hr_neg i]
   · rw [hprod]
-    exact Polynomial.separable_prod' (fun i _ j _ hij =>
-      Polynomial.pairwise_coprime_X_sub_C hr_mono.injective hij)
-      (fun i _ => Polynomial.separable_X_sub_C)
+    exact separable_prod' (fun i _ j _ hij =>
+      pairwise_coprime_X_sub_C hr_mono.injective hij)
+      (fun i _ => separable_X_sub_C)
 
 end A321966Proof
 

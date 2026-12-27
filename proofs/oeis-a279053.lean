@@ -162,64 +162,25 @@ theorem closed (n : ℕ) : (a n : ℚ) =
     (9 * (-2 : ℚ) ^ n * (5 : ℚ) ^ (n + 1) + 11 * (2 : ℚ) ^ n * (5 : ℚ) ^ (n + 1) - 1) / 99 := by
   rw [a_eq_g]
   obtain ⟨m, rfl | rfl⟩ := Nat.even_or_odd' n
-  · have hq : (99 : ℚ) * (g (2 * m) : ℚ) = (100 : ℚ) ^ (m + 1) - 1 := by
-      exact_mod_cast (g_even m).1
-    have h4 : (-2 : ℚ) ^ (2 * m) = 4 ^ m := by rw [pow_mul]; norm_num
-    have h4' : (2 : ℚ) ^ (2 * m) = 4 ^ m := by rw [pow_mul]; norm_num
-    have h25 : (5 : ℚ) ^ (2 * m) = 25 ^ m := by rw [pow_mul]; norm_num
-    have h100 : (100 : ℚ) ^ m = 4 ^ m * 25 ^ m := by rw [← mul_pow]; norm_num
-    rw [eq_div_iff (by norm_num), mul_comm, hq, pow_succ (5 : ℚ) (2 * m), pow_succ (100 : ℚ) m,
-      h4, h4', h25, h100]
-    ring
-  · rw [(g_even m).2]
+  all_goals
+    try rw [(g_even m).2]
     have hq : (99 : ℚ) * (g (2 * m) : ℚ) = (100 : ℚ) ^ (m + 1) - 1 := by
       exact_mod_cast (g_even m).1
-    have h4 : (-2 : ℚ) ^ (2 * m) = 4 ^ m := by rw [pow_mul]; norm_num
-    have h4' : (2 : ℚ) ^ (2 * m) = 4 ^ m := by rw [pow_mul]; norm_num
-    have h25 : (5 : ℚ) ^ (2 * m) = 25 ^ m := by rw [pow_mul]; norm_num
-    have h100 : (100 : ℚ) ^ m = 4 ^ m * 25 ^ m := by rw [← mul_pow]; norm_num
-    rw [eq_div_iff (by norm_num), mul_comm, hq, pow_succ (-2 : ℚ) (2 * m), pow_succ (2 : ℚ) (2 * m),
-      pow_succ (5 : ℚ) (2 * m + 1), pow_succ (5 : ℚ) (2 * m), pow_succ (100 : ℚ) m,
-      h4, h4', h25, h100]
+    rw [eq_div_iff (by norm_num),mul_comm,hq]
+    simp only [pow_succ,pow_mul]
+    norm_num
+    rw [show (100:ℚ)^m = 4^m * 25^m by rw [← mul_pow]; norm_num]
     ring
 
 end OMA.Helpers
 
-open PowerSeries in
+open PowerSeries OMA.Helpers in
+set_option maxHeartbeats 800000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a279053.main := by
-  have hc := OMA.Helpers.closed
-  have hrec : ∀ n : ℕ, 3 ≤ n → ((OMA.S_oeis_a279053.a n : ℤ) : ℚ) =
-      OMA.S_oeis_a279053.a (n - 1) + 100 * OMA.S_oeis_a279053.a (n - 2) -
-        100 * OMA.S_oeis_a279053.a (n - 3) := by
-    intro n hn
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
-    rw [show m + 3 - 1 = m + 2 by omega, show m + 3 - 2 = m + 1 by omega,
-      show m + 3 - 3 = m by omega, hc, hc, hc, hc]
+  refine ⟨closed, ?_, ?_⟩
+  · rintro (_|_|_|n) hn <;> try omega
+    simp [closed]
     ring
-  refine ⟨hc, hrec, ?_⟩
-  set f : ℕ → ℚ := fun n => (OMA.S_oeis_a279053.a n : ℚ) with hf
-  have h0 : f 0 = 1 := by rw [hf]; simp only; rw [hc]; norm_num
-  have h1 : f 1 = 1 := by rw [hf]; simp only; rw [hc]; norm_num
-  have h2 : f 2 = 101 := by rw [hf]; simp only; rw [hc]; norm_num
-  have hr : ∀ m : ℕ, f (m + 3) - f (m + 2) - 100 * f (m + 1) + 100 * f m = 0 := by
-    intro m
-    have := hrec (m + 3) (by omega)
-    rw [show m + 3 - 1 = m + 2 by omega, show m + 3 - 2 = m + 1 by omega,
-      show m + 3 - 3 = m by omega] at this
-    rw [hf]; simp only; rw [this]; ring
-  have e1 : ((1 - X) * (1 - 10 * X) * (1 + 10 * X) : PowerSeries ℚ) =
-      X ^ 0 - C (1 : ℚ) * X ^ 1 - C (100 : ℚ) * X ^ 2 + C (100 : ℚ) * X ^ 3 := by
-    simp only [map_one, map_ofNat]
-    ring
-  rw [e1]
-  ext k
-  simp only [mul_sub, mul_add, map_add, map_sub, ← mul_assoc]
-  simp only [mul_comm (mk f) (C _), mul_assoc, PowerSeries.coeff_C_mul, PowerSeries.coeff_mul_X_pow',
-    PowerSeries.coeff_mk, PowerSeries.coeff_one]
-  rcases Nat.lt_or_ge k 3 with hk | hk
-  · interval_cases k <;> simp [h0, h1, h2] <;> norm_num
-  · obtain ⟨m, rfl⟩ : ∃ m, k = m + 3 := ⟨k - 3, by omega⟩
-    rw [if_pos (by omega), if_pos (by omega), if_pos (by omega), if_pos (by omega), if_neg (by omega)]
-    rw [show m + 3 - 0 = m + 3 by omega, show m + 3 - 1 = m + 2 by omega,
-      show m + 3 - 2 = m + 1 by omega, show m + 3 - 3 = m by omega]
-    linear_combination hr m
+  · ext (_|_|_|m) <;>
+      simp [closed,coeff_one,pow_succ,mul_add,mul_sub,sub_mul,
+        ← mul_assoc,coeff_succ_mul_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> ring

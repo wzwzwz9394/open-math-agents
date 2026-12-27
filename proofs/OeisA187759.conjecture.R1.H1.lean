@@ -145,48 +145,9 @@ theorem allM_spec : ∀ k lo, allM lo k = true → ∀ y, lo ≤ y → y < lo + 
     · exact ih (lo + 2 ^ k) h.2 y hl (by omega)
 
 set_option maxHeartbeats 0 in
-theorem m0 : allM 0 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m1 : allM 2048 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m2 : allM 4096 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m3 : allM 6144 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m4 : allM 8192 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m5 : allM 10240 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m6 : allM 12288 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m7 : allM 14336 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m8 : allM 16384 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem m9 : allM 18432 11 = true := by decide +kernel
-
 theorem M_all : ∀ i, i < 10 → allM (2048 * i) 11 = true := by
   intro i hi
-  interval_cases i
-  · exact m0
-  · exact m1
-  · exact m2
-  · exact m3
-  · exact m4
-  · exact m5
-  · exact m6
-  · exact m7
-  · exact m8
-  · exact m9
+  interval_cases i <;> decide +kernel
 
 theorem inM_centre (y : ℕ) (hy : y < 20480) (h : inM y = true) : isCentre y = true := by
   have : centreOK y = true := by
@@ -240,48 +201,9 @@ theorem allRange_spec : ∀ k lo, allRange lo k = true → ∀ n, lo ≤ n → n
     · exact ih (lo + 2 ^ k) h.2 n hl (by omega)
 
 set_option maxHeartbeats 0 in
-theorem c0 : allRange 201 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c1 : allRange 2249 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c2 : allRange 4297 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c3 : allRange 6345 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c4 : allRange 8393 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c5 : allRange 10441 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c6 : allRange 12489 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c7 : allRange 14537 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c8 : allRange 16585 11 = true := by decide +kernel
-
-set_option maxHeartbeats 0 in
-theorem c9 : allRange 18633 11 = true := by decide +kernel
-
 theorem R_all : ∀ i, i < 10 → allRange (201 + 2048 * i) 11 = true := by
   intro i hi
-  interval_cases i
-  · exact c0
-  · exact c1
-  · exact c2
-  · exact c3
-  · exact c4
-  · exact c5
-  · exact c6
-  · exact c7
-  · exact c8
-  · exact c9
+  interval_cases i <;> decide +kernel
 
 theorem goodN_ok (n : ℕ) (h1 : 200 < n) (h2 : n ≤ 20000) : goodN n = true := by
   apply allRange_spec 11 (201 + 2048 * ((n - 201) / 2048)) (R_all _ (by omega)) n

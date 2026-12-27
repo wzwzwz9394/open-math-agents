@@ -32,12 +32,8 @@ lemma mem (a : ℕ) (ha : 3 ≤ a) :
     fin_cases i <;> fin_cases j <;> simp [M] at this hij <;> omega
   · refine ⟨fun _ => 1, fun _ => one_pos, ?_⟩
     intro i j; fin_cases i <;> fin_cases j <;> simp [M]
-  · rintro ⟨u, hu, h⟩
-    have h0 := h 0
-    have h1 := h 1
-    simp [M, Fin.sum_univ_two] at h0 h1
-    nlinarith [hu 0, hu 1]
-  · rintro ⟨u, hu, h⟩
+  all_goals
+    rintro ⟨u, hu, h⟩
     have h0 := h 0
     have h1 := h 1
     simp [M, Fin.sum_univ_two] at h0 h1

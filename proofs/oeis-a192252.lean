@@ -1,37 +1,22 @@
 import OMAStatements.S_oeis_a192252
-import Mathlib
 
-def OMA.u : ℕ → ℤ × ℤ × ℤ × ℤ
-  | 0 => (1, 0, 1, 0)
-  | n+1 => ((u n).2.1, (u n).1 + (u n).2.1, (u n).2.2.1 + (n+1).factorial * (u n).2.1,
-      (u n).2.2.2 + (n+1).factorial * ((u n).1 + (u n).2.1))
+-- Credit: @dreadloop (previous formal proof)
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/293381
 
-open Polynomial OMA OMA.S_oeis_a192252 in
+open Polynomial OMA.S_oeis_a192252 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a192252.main := by
-  have m : (X^2 - X - 1 : ℤ[X]).Monic := by monicity!
-  have A (n : ℕ) : a n = (u n).2.2.1 := by
-    have ⟨t, s, ht, hs⟩ : ∃ t s, (X:ℤ[X])^n = (X^2-X-1)*t + (C (u n).1 + C (u n).2.1 * X) ∧
-        p n = (X^2-X-1)*s + (C (u n).2.2.1 + C (u n).2.2.2 * X) := by
-      induction n with
-      | zero => exact ⟨0, 0, by simp [u], by simp [p, u]⟩
-      | succ n ih =>
-        obtain ⟨t, s, ht, hs⟩ := ih
-        have ht' : (X:ℤ[X])^(n+1) = (X^2-X-1)*(X*t + C (u n).2.1) +
-            (C (u n).2.1 + C ((u n).1 + (u n).2.1) * X) := by
-          rw [pow_succ, ht]
-          simp
-          ring
-        refine ⟨_, s + C (((n+1).factorial : ℕ) : ℤ) * (X*t + C (u n).2.1), ht', ?_⟩
-        rw [show p (n+1) = p n + C (((n+1).factorial : ℕ) : ℤ) * X^(n+1) from
-          Finset.sum_range_succ _ _, hs, ht']
-        simp [u]
-        ring
-    rw [a, hs, add_modByMonic, self_mul_modByMonic m,
-      (modByMonic_eq_self_iff m).2 ((show degree _ ≤ 1 by compute_degree).trans_lt (by
-        rw [show (X^2-X-1 : ℤ[X]).degree = 2 by compute_degree!]
-        norm_num))]
-    simp [-eq_intCast, coeff_C]
-  intro n hn
-  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  simp [A, u, Nat.factorial_succ]
-  ring
+  let Q : ℤ[X] := X^2-X-1
+  let F := lcoeff ℤ 0 ∘ₗ modByMonicHom Q
+  rintro (_ | _ | _ | k) hn <;> try omega
+  -- The weighted difference of partial sums is divisible by the modulus.
+  have E : p (k+3) - (k+4) • p (k+2) - ((k+3)*(k+1)) • p (k+1) +
+      ((k+3)*(k+2)) • p k =
+      Q * (C ((k+3).factorial : ℤ) * X^(k+1)) := by
+    simp [p, Finset.sum_range_succ, Nat.factorial_succ, pow_succ, Q]
+    ring
+  have H := congrArg F E
+  simp only [map_add, map_sub, map_nsmul] at H
+  simp [F, modByMonicHom, self_mul_modByMonic (show Q.Monic by dsimp [Q]; monicity!)] at H
+  simp [a]
+  unfold Q at H
+  linear_combination H

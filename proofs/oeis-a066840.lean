@@ -38,8 +38,7 @@ private theorem sum_of_multiples (m d : ℕ) (hd : 0 < d) :
       omega
     have hj₂ : j ≤ m/d := (Nat.le_div_iff_mul_le hd).mpr (by simpa [Nat.mul_comm, ← hj] using hhi)
     exact ⟨j, mem_Icc.mpr ⟨hj₁,hj₂⟩, hj.symm⟩
-  · intro j _
-    exact (Nat.cast_mul d j).symm
+  · simp
 
 private theorem weighted_coprime_sum (n m : ℕ) (hn : n ≠ 0) :
     (∑ k ∈ Icc 1 m, if k.gcd n = 1 then (k : ℤ) else 0) =
@@ -59,10 +58,7 @@ private theorem weighted_coprime_sum (n m : ℕ) (hn : n ≠ 0) :
 
 private theorem sum_natural_triangular (k : ℕ) :
     2 * (∑ j ∈ Icc 1 k, (j : ℤ)) = (k : ℤ) * ((k : ℤ)+1) := by
-  have hset : insert 0 (Icc 1 k) = range (k+1) := by
-    ext j
-    simp only [mem_insert, mem_Icc, mem_range]
-    omega
+  have hset : insert 0 (Icc 1 k) = range (k+1) := by grind
   have h0 : 0 ∉ Icc 1 k := by simp
   have h := sum_insert (f := fun x : ℕ => x) h0
   rw [hset, zero_add] at h
@@ -80,7 +76,7 @@ private theorem oddAF_multiplicative : oddAF.IsMultiplicative := by
   refine ⟨by rw [oddAF_apply]; simp, ?_⟩
   intro m n _
   simp only [oddAF_apply, Nat.odd_mul]
-  by_cases hm : Odd m <;> by_cases hn : Odd n <;> simp [hm,hn]
+  grind
 
 private abbrev zid : ArithmeticFunction ℤ := (ArithmeticFunction.id : ArithmeticFunction ℕ)
 
@@ -100,7 +96,7 @@ private theorem mobius_id_eq_totient : moebius * zid = totientAF := by
   rw [← he]
   calc
     moebius * (totientAF * ζ) = (moebius * ζ) * totientAF := by ac_rfl
-    _ = totientAF := by rw [moebius_mul_coe_zeta, one_mul]
+    _ = totientAF := by simp
 
 private theorem convolution_apply (f g : ArithmeticFunction ℤ) (n : ℕ) :
     (f*g) n = ∑ d ∈ n.divisors, f d * g (n/d) := by
@@ -162,8 +158,7 @@ private theorem scaled_identity (n : ℕ) (hn : n ≠ 0) :
       have hprod : (d : ℤ) * ((n / d : ℕ) : ℤ) = (n : ℤ) := by
         exact_mod_cast Nat.mul_div_cancel' hdvd
       have hfloor : n/2/d = n/d/2 := by rw [Nat.div_div_eq_div_mul, Nat.div_div_eq_div_mul, Nat.mul_comm 2 d]
-      have hz : (ζ : ArithmeticFunction ℤ) (n/d) = 1 := by
-        rw [natCoe_apply, zeta_apply_ne hposq.ne', Nat.cast_one]
+      have hz : (ζ : ArithmeticFunction ℤ) (n/d) = 1 := by aesop
       rw [hfloor]
       calc
         8 * (moebius d * (d : ℤ) * ∑ j ∈ Icc 1 (n/d/2), (j : ℤ)) =
@@ -173,10 +168,8 @@ private theorem scaled_identity (n : ℕ) (hn : n ≠ 0) :
               (ζ : ArithmeticFunction ℤ) (n/d) - oddAF (n/d) := rfl
           rw [triangular_at_half, hsub, hz, pmul_apply, zid_apply, zid_apply, oddAF_apply]
           by_cases ho : Odd (n/d)
-          · simp only [if_pos ho, sub_self, mul_zero, add_zero, mul_one]
-            linear_combination moebius d * ((n/d : ℕ) : ℤ) * hprod
-          · simp only [if_neg ho, sub_zero, mul_zero, mul_one]
-            linear_combination moebius d * (((n/d : ℕ) : ℤ) + 2) * hprod
+          · grind
+          · grind
     _ = _ := by
       rw [sum_sub_distrib, sum_add_distrib, ← mul_sum, ← mul_sum,
         ← convolution_apply, ← convolution_apply, ← convolution_apply,
@@ -187,8 +180,7 @@ private theorem convolution_bounds_prime (p k : ℕ) (hp : p.Prime) :
       |((moebius.pmul zid)*oddAF) (p^(k+1))| ≤ ((p^(k+1) : ℕ) : ℤ) := by
   have h₁ := pmul_mu_prime_power (ζ : ArithmeticFunction ℤ) oddAF p k hp
   have h₂ := pmul_mu_prime_power zid oddAF p k hp
-  have hzp : (ζ : ArithmeticFunction ℤ) p = 1 := by
-    rw [natCoe_apply, zeta_apply_ne hp.ne_zero, Nat.cast_one]
+  have hzp : (ζ : ArithmeticFunction ℤ) p = 1 := by aesop
   rw [pmul_zeta, hzp] at h₁
   rcases hp.eq_two_or_odd' with rfl | ho
   · cases k with
@@ -196,8 +188,8 @@ private theorem convolution_bounds_prime (p k : ℕ) (hp : p.Prime) :
       rw [h₁,h₂]
       norm_num [oddAF_apply]
     | succ k =>
-      have hA : ¬ Odd ((2:ℕ)^(k+1)) := by rw [Nat.odd_pow_iff (by omega)]; decide
-      have hB : ¬ Odd ((2:ℕ)^(k+1+1)) := by rw [Nat.odd_pow_iff (by omega)]; decide
+      have hA : ¬ Odd ((2:ℕ)^(k+1)) := by grind
+      have hB : ¬ Odd ((2:ℕ)^(k+1+1)) := by grind
       simp [h₁,h₂,oddAF_apply,hA,hB]
   · have hA : Odd (p^(k+1)) := ho.pow
     have hB : Odd (p^k) := ho.pow
@@ -236,11 +228,7 @@ private theorem linear_error (n : ℕ) (hn : n ≠ 0) :
       rfl
     rw [eq]
     have h1 : |(1 : ArithmeticFunction ℤ) n| ≤ 1 := by rw [one_apply]; split <;> decide
-    calc
-      _ ≤ |(1 : ArithmeticFunction ℤ) n - 0| + |0 - (moebius*oddAF) n| := abs_sub_le _ _ _
-      _ ≤ 2 := by
-        simp only [sub_zero, zero_sub, abs_neg]
-        omega
+    grind
   have hEq : 8 * (a n : ℤ) - (n : ℤ) * (n.totient : ℤ) = 2*(n : ℤ)*u - v := by
     rw [scaled_identity n hn]
     dsimp [u,v]
@@ -248,10 +236,8 @@ private theorem linear_error (n : ℕ) (hn : n ≠ 0) :
   rw [hEq]
   calc
     _ ≤ |2*(n : ℤ)*u - 0| + |0 - v| := abs_sub_le _ _ _
-    _ = (2 * (n : ℤ)) * |u| + |v| := by
-      rw [sub_zero, zero_sub, abs_neg, abs_mul, abs_of_nonneg (by positivity : 0 ≤ 2*(n:ℤ))]
-    _ ≤ (2 * (n : ℤ)) * 2 + (n : ℤ) := by
-      exact add_le_add (mul_le_mul_of_nonneg_left hU (by positivity)) hb.2
+    _ = (2 * (n : ℤ)) * |u| + |v| := by simp
+    _ ≤ (2 * (n : ℤ)) * 2 + (n : ℤ) := by nlinarith
     _ = 5 * (n : ℤ) := by ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a066840.main := by

@@ -11,10 +11,7 @@ private lemma slope_properties (p : ℕ) (hp : 2 < p) :
     0 < slope p ∧ slope p < 1 ∧ (slope p)^2 + p * slope p = p ∧ Irrational (slope p) := by
   have hpR : (2:ℝ) < p := by exact_mod_cast hp
   have hs := Real.sq_sqrt (show 0 ≤ (p:ℝ)*((p:ℝ)+4) by positivity)
-  have lo : (p:ℝ) < Real.sqrt ((p:ℝ)*((p:ℝ)+4)) :=
-    Real.lt_sqrt_of_sq_lt (by nlinarith)
-  have hi : Real.sqrt ((p:ℝ)*((p:ℝ)+4)) < (p:ℝ)+2 :=
-    (Real.sqrt_lt' (by positivity)).2 (by nlinarith)
+  have hs0 := Real.sqrt_nonneg ((p:ℝ)*(p+4))
   have ns : ¬ IsSquare (p*(p+4)) := by
     rintro ⟨k, he⟩
     by_cases h : k ≤ p+1
@@ -26,7 +23,7 @@ private lemma slope_properties (p : ℕ) (hp : 2 < p) :
   have irr : Irrational (Real.sqrt ((p:ℝ)*((p:ℝ)+4))) := by
     simpa using (irrational_sqrt_natCast_iff.mpr ns)
   refine ⟨?_, ?_, ?_, (irr.sub_natCast p).div_natCast (by decide : (2:ℕ) ≠ 0)⟩ <;>
-    unfold slope <;> nlinarith
+    unfold OMA.S_oeis_a138467.slope <;> nlinarith
 
 private noncomputable def F (c : ℝ) (n : ℕ) : ℕ := ⌊c*((n:ℝ)+1)⌋₊
 
@@ -38,15 +35,13 @@ private lemma complementary (p N : ℕ) (hp : 2 < p) (hN : 0 < N) (c : ℝ)
   let t := c*(N:ℝ) - (k:ℝ)
   let v := c*((k:ℝ)+1)/(p:ℝ)
   have hp2 : (2:ℝ) < p := by exact_mod_cast hp
-  have hp0 : (0:ℝ) < p := by linarith
+  have hp0 : (0:ℝ) < p := by positivity
   have hn0 : (0:ℝ) < N := by exact_mod_cast hN
   have hv : 0 ≤ v := by dsimp [v]; positivity
   have hx : 0 ≤ c*((N:ℝ)+1) := by positivity
   have hk0 : (k:ℝ) ≤ c*N := Nat.floor_le (by positivity)
   have hk1 : c*N < (k:ℝ)+1 := Nat.lt_floor_add_one _
-  have hkN : k < N := by
-    have hsmall : c*N < (N:ℝ) := by nlinarith only [mul_pos (sub_pos.mpr hc1) hn0]
-    exact_mod_cast hk0.trans_lt hsmall
+  have hkN : k < N := by exact_mod_cast hk0.trans_lt (mul_lt_of_lt_one_left hn0 hc1)
   have ht0 : 0 ≤ t := sub_nonneg.mpr hk0
   have ht1 : t < 1 := by dsimp [t]; linarith
   have shift : v-((N:ℝ)-k) = (c*(1-t)-(p:ℝ)*t)/(p:ℝ) := by
@@ -63,9 +58,8 @@ private lemma complementary (p N : ℕ) (hp : 2 < p) (hN : 0 < N) (c : ℝ)
     nlinarith only [hp2, hc1, mul_nonneg hc.le ht0, mul_nonneg hp0.le ht0]
   have cut : t+c ≠ 1 := by
     intro h
-    have hz := (irr.mul_natCast (Nat.succ_ne_zero N)).ne_nat (k+1)
-    simp only [Nat.cast_succ] at hz
-    apply hz
+    apply (irr.mul_natCast (Nat.succ_ne_zero N)).ne_nat (k+1)
+    push_cast
     dsimp [t] at h
     linarith
   change ⌊c*((N:ℝ)+1)⌋₊ + ⌊v⌋₊ = N

@@ -22,8 +22,7 @@ theorem fin_check : ∀ n < 62, 0 < n →
     (L.getD (n - 1) 0 * L.getD n 0) % L.getD (n + 1) 0 ∈ ([2, 7, 11, 13, 29] : List ℕ) := by
   decide +kernel
 
-theorem key : ∀ n : ℕ, 0 < n → n ≤ 61 → (OeisA182126.a n).Prime →
-    OeisA182126.a n ∈ ([2, 7, 11, 13, 29] : List ℕ) := by
+theorem OMA.solution : OMA.R_OeisA182126_conjecture3_R1.H2 := by
   intro n hn hle hp
   have ha : OeisA182126.a n = (L.getD (n - 1) 0 * L.getD n 0) % L.getD (n + 1) 0 := by
     unfold OeisA182126.a OeisA182126.prime
@@ -32,7 +31,3 @@ theorem key : ∀ n : ℕ, 0 < n → n ≤ 61 → (OeisA182126.a n).Prime →
   rw [ha] at hp ⊢
   exact fin_check n (by omega) hn hp
 
-
-theorem OMA.solution : OMA.R_OeisA182126_conjecture3_R1.H2 := by
-  unfold OMA.R_OeisA182126_conjecture3_R1.H2
-  exact key

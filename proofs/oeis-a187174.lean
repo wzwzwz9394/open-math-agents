@@ -352,56 +352,18 @@ private theorem ax (n : Fin 9) : an n.val = aj n := by
 private theorem bj (n : Fin 9) : a n.val = aj n :=
   (bu n.val).trans (ax n)
 
+open PowerSeries in
+set_option maxHeartbeats 1000000 in
 private theorem ab :
-    PowerSeries.mk (fun n => (a n : ℤ)) * (1 - PowerSeries.X) ^ 3 =
-      8 * PowerSeries.X ^ 4 *
-        (1 + 3 * PowerSeries.X + 7 * PowerSeries.X ^ 2 -
-          PowerSeries.X ^ 3 - PowerSeries.X ^ 4) := by
-  let X : PowerSeries ℤ := PowerSeries.X
-  let C : ℤ →+* PowerSeries ℤ := PowerSeries.C
-  let p : PowerSeries ℤ := PowerSeries.mk (fun n => (a n : ℤ))
-  have left : p * (1 - X) ^ 3 =
-      p - C 3 * (p * X ^ 1) + C 3 * (p * X ^ 2) - p * X ^ 3 := by
-    dsimp only [C]
-    simp only [map_ofNat]
-    ring
-  have right : 8 * X ^ 4 * (1 + 3 * X + 7 * X ^ 2 - X ^ 3 - X ^ 4) =
-      C 8 * X ^ 4 + C 24 * X ^ 5 + C 56 * X ^ 6 - C 8 * X ^ 7 - C 8 * X ^ 8 := by
-    dsimp only [C]
-    simp only [map_ofNat]
-    ring
-  change p * (1 - X) ^ 3 = _
-  rw [left, right]
-  apply PowerSeries.ext
-  intro d
-  dsimp only [p, C, X]
-  simp only [map_add, map_sub, PowerSeries.coeff_C_mul_X_pow]
-  simp only [PowerSeries.coeff_C_mul, PowerSeries.coeff_mul_X_pow', PowerSeries.coeff_mk]
-  by_cases hd : d ≤ 8
-  · have h0 : a 0 = 0 := bj 0
-    have h1 : a 1 = 0 := bj 1
-    have h2 : a 2 = 0 := bj 2
-    have h3 : a 3 = 0 := bj 3
-    have h4 : a 4 = 8 := bj 4
-    have h5 : a 5 = 48 := bj 5
-    have h6 : a 6 = 176 := bj 6
-    have h7 : a 7 = 384 := bj 7
-    have h8 : a 8 = 664 := bj 8
-    interval_cases d <;> norm_num [h0, h1, h2, h3, h4, h5, h6, h7, h8]
-  · have h1 : 1 ≤ d := by omega
-    have h2 : 2 ≤ d := by omega
-    have h3 : 3 ≤ d := by omega
-    have h4 : d ≠ 4 := by omega
-    have h5 : d ≠ 5 := by omega
-    have h6 : d ≠ 6 := by omega
-    have h7 : d ≠ 7 := by omega
-    have h8 : d ≠ 8 := by omega
-    simp only [if_pos h1, if_pos h2, if_pos h3, if_neg h4, if_neg h5,
-      if_neg h6, if_neg h7, if_neg h8, add_zero, sub_zero]
-    rw [bc d (by omega), bc (d - 1) (by omega),
-      bc (d - 2) (by omega), bc (d - 3) (by omega),
-      Nat.cast_sub h1, Nat.cast_sub h2, Nat.cast_sub h3]
-    ring
+    mk (fun n => (a n : ℤ)) * (1 - X) ^ 3 =
+      8 * X ^ 4 *
+        (1 + 3 * X + 7 * X ^ 2 -
+          X ^ 3 - X ^ 4) := by
+  have v (n : ℕ) (h : n < 9) : a n = aj ⟨n,h⟩ := bj ⟨n,h⟩
+  ext (_|_|_|_|_|_|_|_|_|n) <;>
+    simp (disch := omega) [v,aj,bc,pow_succ,mul_sub,sub_mul,add_mul,mul_add,← mul_assoc,
+      coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℤ →+* _),-eq_intCast]
+  ring
 
 end A187174Proof
 

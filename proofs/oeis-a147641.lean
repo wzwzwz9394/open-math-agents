@@ -1,5 +1,11 @@
 import OMAStatements.S_oeis_a147641
 
+/-!
+Under abc, records of A147641 are finite: 162 + 12005 = 23^3 is admitted with merit above 1 (radical 4830 <
+12167), so any later record would beat it and lie in the finite abc exception set for epsilon = merit - 1.
+Shorter version of the merged proof: the radical comes from Mathlib's `Nat.primeFactorsList_ofNat` simproc.
+-/
+
 open OMA.S_oeis_a147641
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a147641.main := by
@@ -7,13 +13,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a147641.main := by
   have hsplit : admitted 162 12005 :=
     ⟨by decide, by decide, by decide, 3, by decide, by decide⟩
   have hrad : UniqueFactorizationMonoid.radical (162 * 12005 * (162 + 12005) : ℕ) = 4830 := by
-    rw [Nat.radical_eq_prod_primeFactors,
-      show (162 * 12005 * (162 + 12005) : ℕ) = 2 * 3^4 * 5 * 7^4 * 23^3 by decide]
-    simp (disch := decide) only [Nat.primeFactors_mul, Nat.primeFactors_pow,
-      (by decide : Nat.Prime 2).primeFactors, (by decide : Nat.Prime 3).primeFactors,
-      (by decide : Nat.Prime 5).primeFactors, (by decide : Nat.Prime 7).primeFactors,
-      (by decide : Nat.Prime 23).primeFactors]
-    decide
+    simp only [Nat.radical_eq_prod_primeFactors, Nat.primeFactors, Nat.reduceMul, Nat.reduceAdd,
+      Nat.primeFactorsList_ofNat]; decide
   have hmerit : 1 < merit 162 12005 := by
     unfold merit
     rw [hrad]

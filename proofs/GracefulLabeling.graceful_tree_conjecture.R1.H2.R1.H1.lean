@@ -7,13 +7,14 @@ and is closed under both propagation rules (edge lengths and injectivity), so it
 component of t, where the reflected label q + h - f x < q forces h < f x. Conversely the
 component of t itself is a valid fold set. -/
 
-namespace OMAGraceH1
-
 open SimpleGraph
 open scoped Classical
 
-theorem main_H1 : OMA.R_GracefulLabeling_graceful_tree_conjecture_R1_H2_R1.H1 := by
+theorem OMA.solution : OMA.R_GracefulLabeling_graceful_tree_conjecture_R1_H2_R1.H1 := by
+  classical
   intro V T f q h t hinj hle ht hhq
+  let R : V → V → Prop := fun a b =>
+    (T.Adj a b ∧ 2 * f a ≠ q + h ∧ 2 * f b ≠ q + h) ∨ f a + f b = q + h
   constructor
   · rintro ⟨s, hginj, hglt, hgd⟩
     have hts : t ∈ s := by
@@ -21,8 +22,7 @@ theorem main_H1 : OMA.R_GracefulLabeling_graceful_tree_conjecture_R1_H2_R1.H1 :=
       have := hglt t
       simp only [if_neg hn, ht] at this
       omega
-    have closed : ∀ a b, a ∈ s →
-        ((T.Adj a b ∧ 2 * f a ≠ q + h ∧ 2 * f b ≠ q + h) ∨ f a + f b = q + h) → b ∈ s := by
+    have closed : ∀ a b, a ∈ s → R a b → b ∈ s := by
       intro a b ha hab
       by_contra hb
       have hla := hle a
@@ -44,10 +44,8 @@ theorem main_H1 : OMA.R_GracefulLabeling_graceful_tree_conjecture_R1_H2_R1.H1 :=
     have := hle x
     omega
   · intro hreach
-    set C : Set V := {x | Relation.ReflTransGen (fun a b =>
-      (T.Adj a b ∧ 2 * f a ≠ q + h ∧ 2 * f b ≠ q + h) ∨ f a + f b = q + h) t x} with hC
-    have step : ∀ a b, a ∈ C →
-        ((T.Adj a b ∧ 2 * f a ≠ q + h ∧ 2 * f b ≠ q + h) ∨ f a + f b = q + h) → b ∈ C :=
+    set C : Set V := {x | Relation.ReflTransGen R t x} with hC
+    have step : ∀ a b, a ∈ C → R a b → b ∈ C :=
       fun a b ha hab => Relation.ReflTransGen.tail ha hab
     have hbig : ∀ x, x ∈ C → h < f x := hreach
     have htC : t ∈ C := Relation.ReflTransGen.refl
@@ -83,8 +81,7 @@ theorem main_H1 : OMA.R_GracefulLabeling_graceful_tree_conjecture_R1_H2_R1.H1 :=
         unfold Nat.dist
         omega
       · simp only [if_pos ha, if_neg hb]
-        have hn : ¬ ((T.Adj a b ∧ 2 * f a ≠ q + h ∧ 2 * f b ≠ q + h) ∨ f a + f b = q + h) :=
-          fun hab => hb (step a b ha hab)
+        have hn : ¬ R a b := fun hab => hb (step a b ha hab)
         have : 2 * f a = q + h ∨ 2 * f b = q + h := by
           by_cases h1 : 2 * f a = q + h
           · exact Or.inl h1
@@ -94,8 +91,7 @@ theorem main_H1 : OMA.R_GracefulLabeling_graceful_tree_conjecture_R1_H2_R1.H1 :=
         unfold Nat.dist
         omega
       · simp only [if_neg ha, if_pos hb]
-        have hn : ¬ ((T.Adj b a ∧ 2 * f b ≠ q + h ∧ 2 * f a ≠ q + h) ∨ f b + f a = q + h) :=
-          fun hab => ha (step b a hb hab)
+        have hn : ¬ R b a := fun hab => ha (step b a hb hab)
         have : 2 * f a = q + h ∨ 2 * f b = q + h := by
           by_cases h1 : 2 * f a = q + h
           · exact Or.inl h1
@@ -105,8 +101,3 @@ theorem main_H1 : OMA.R_GracefulLabeling_graceful_tree_conjecture_R1_H2_R1.H1 :=
         unfold Nat.dist
         omega
       · simp only [if_neg ha, if_neg hb]
-
-end OMAGraceH1
-
-theorem OMA.solution : OMA.R_GracefulLabeling_graceful_tree_conjecture_R1_H2_R1.H1 :=
-  OMAGraceH1.main_H1

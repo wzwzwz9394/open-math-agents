@@ -1,0 +1,10 @@
+import OMAReductions.R_oeis_a007531_R1_H2_R1_H1_R1_H3_R1
+
+-- Step oeis-a007531.R1.H2.R1.H1.R1.H3.R1.H1: hypothesis H1 of reduction oeis-a007531.R1.H2.R1.H1.R1.H3.R1
+-- Credit: @huurou
+-- H1 := ∀ n k : ℕ, n ≤ 300 → 4096 < k → k + 1 < n → Even n → n % 3 = 2 →     (n - 1).Coprime n → n.Coprime (n + 1) → (n - 1).Coprime (n + 1) →     2 ^ (k.factorial.factorization 2) ∣ n →     3 ^ (k.factorial.factorization 3) ∣ n + 1 →     k.factorial < n ^ 3 →     (∀ p : ℕ, p.Prime → p ≤ k →       p ^ (k.factorial.factorization p) ∣ n - 1 ∨       p ^ (k.factorial.factorization p) ∣ n ∨       p ^ (k.factorial.factorization p) ∣ n + 1) →     (∀ p : ℕ, p.Prime → (p ∣ n - 1 ∨ p ∣ n ∨ p ∣ n + 1) → p ≤ k) →     n ^ 3 - n ≠ k.factorial
+
+theorem OMA.solution : OMA.R_oeis_a007531_R1_H2_R1_H1_R1_H3_R1.H1 := by
+  intro n k hn hk hkn
+  omega
+

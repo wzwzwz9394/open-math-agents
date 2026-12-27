@@ -1,13 +1,6 @@
 import OMAStatements.S_oeis_a184542
-import Mathlib
 
 -- Proof of the formulas of OEIS A184542 (statement by @ivillar).
--- Idea: the conditions only involve three consecutive lines, so the count is a walk count on pairs of consecutive
--- lines (transfer matrix). The pairs are grouped into classes such that the number of successors in each class
--- depends only on the class (checked by decide); the class counts V n c then satisfy an explicit linear system, from
--- which the recurrence follows by linear algebra, and the g.f. and the closed form follow from the recurrence and
--- initial values.
-
 namespace OMAA184542Helpers
 
 open OMA.S_oeis_a184542
@@ -17,532 +10,159 @@ abbrev R := Fin 5 → Fin 2
 
 instance (a b c a' b' c' : Fin 2) : Decidable (Lex3 a b c a' b' c') := by unfold Lex3; infer_instance
 
-instance (u v w : R) : Decidable (TriOK u v w) := by unfold TriOK; infer_instance
+open Finset
 
-abbrev tri (r s t : R) : Prop := TriOK r s t
+-- Only three consecutive rows and columns enter a comparison.
+abbrev block (u v w : R) (i j k : Fin 5) :=
+  Lex3 (u i) (u j) (u k) (v i) (v j) (v k) ∧
+  Lex3 (v i) (v j) (v k) (w i) (w j) (w k) ∧
+  Lex3 (u i) (v i) (w i) (u j) (v j) (w j) ∧
+  Lex3 (u j) (v j) (w j) (u k) (v k) (w k)
 
-abbrev compat (_r _s : R) : Prop := True
+abbrev valid (u v w : R) := block u v w 0 1 2 ∧ block u v w 1 2 3 ∧ block u v w 2 3 4
 
-abbrev ok (_r : R) : Prop := True
-
-abbrev ini (_r : R) : Prop := True
-
-abbrev Walk2 {n : ℕ} (x : Fin (n + 2) → R) : Prop :=
-  (∀ i, ok (x i)) ∧ (∀ i : Fin (n + 1), compat (x i.castSucc) (x i.succ)) ∧
-    ∀ i : Fin n, tri (x i.castSucc.castSucc) (x i.succ.castSucc) (x i.succ.succ)
-
-theorem walk2_cons (n : ℕ) (r : R) (y : Fin (n + 2) → R) :
-    Walk2 (Fin.cons r y : Fin (n + 3) → R) ↔ ok r ∧ compat r (y 0) ∧ tri r (y 0) (y 1) ∧ Walk2 y := by
-  have e0 : (Fin.cons r y : Fin (n + 3) → R) 0 = r := Fin.cons_zero _ _
-  have es : ∀ i : Fin (n + 2), (Fin.cons r y : Fin (n + 3) → R) i.succ = y i :=
-    fun i => Fin.cons_succ _ _ i
+lemma triple (u v w : R) : TriOK u v w ↔ valid u v w := by
   constructor
-  · rintro ⟨h1, h2, h3⟩
-    refine ⟨?_, ?_, ?_, fun i => ?_, fun i => ?_, fun i => ?_⟩
-    · simpa only [e0] using h1 0
-    · simpa only [Fin.castSucc_zero, e0, es] using h2 0
-    · have a3 := h3 0
-      simp only [Fin.castSucc_zero, e0, es, ← Fin.succ_castSucc] at a3
-      rw [Fin.succ_zero_eq_one] at a3
-      exact a3
-    · simpa only [es] using h1 i.succ
-    · simpa only [← Fin.succ_castSucc, es] using h2 i.succ
-    · simpa only [← Fin.succ_castSucc, es] using h3 i.succ
-  · rintro ⟨h1, h2, h3, g1, g2, g3⟩
-    refine ⟨fun i => ?_, fun i => ?_, fun i => ?_⟩
-    · induction i using Fin.cases with
-      | zero => simpa only [e0] using h1
-      | succ j => simpa only [es] using g1 j
-    · induction i using Fin.cases with
-      | zero => simpa only [Fin.castSucc_zero, e0, es] using h2
-      | succ j => simpa only [← Fin.succ_castSucc, es] using g2 j
-    · induction i using Fin.cases with
-      | zero =>
-        simp only [Fin.castSucc_zero, e0, es, ← Fin.succ_castSucc]
-        rw [Fin.succ_zero_eq_one]
-        exact h3
-      | succ j => simpa only [← Fin.succ_castSucc, es] using g3 j
+  · intro h
+    exact ⟨h 0 1 2 rfl rfl,h 1 2 3 rfl rfl,h 2 3 4 rfl rfl⟩
+  · intro h i j k hij hjk
+    have : i=0 ∧ j=1 ∧ k=2 ∨ i=1 ∧ j=2 ∧ k=3 ∨ i=2 ∧ j=3 ∧ k=4 := by omega
+    rcases this with ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩
+    · exact h.1
+    · exact h.2.1
+    · exact h.2.2
 
-theorem walk2_zero (y : Fin 2 → R) : Walk2 y ↔ (ok (y 0) ∧ ok (y 1)) ∧ compat (y 0) (y 1) := by
-  constructor
-  · rintro ⟨h1, h2, -⟩
-    exact ⟨⟨h1 0, h1 1⟩, h2 0⟩
-  · rintro ⟨⟨a0, a1⟩, c⟩
-    refine ⟨Fin.forall_fin_two.mpr ⟨a0, a1⟩, fun i => ?_, fun i => i.elim0⟩
-    have hi : i = 0 := Fin.eq_zero i
-    subst hi
-    exact c
+abbrev Walk {n : ℕ} (x : Fin (n+2) → R) :=
+  ∀ i : Fin n, valid (x i.castSucc.castSucc) (x i.succ.castSucc) (x i.succ.succ)
 
-/-- F2(n, s, t): the number of sequences of n + 2 lines satisfying the conditions, starting with s, t. -/
-def F2 (n : ℕ) (s t : R) : ℕ :=
-  ∑ y : Fin (n + 2) → R, if Walk2 y ∧ y 0 = s ∧ y 1 = t then 1 else 0
-
-theorem F2_zero (s t : R) : F2 0 s t = if (ok s ∧ ok t) ∧ compat s t then 1 else 0 := by
-  unfold F2
-  have h : ∀ y : Fin 2 → R, (if Walk2 y ∧ y 0 = s ∧ y 1 = t then 1 else 0) =
-      if y = ![s, t] then (if (ok s ∧ ok t) ∧ compat s t then 1 else 0) else 0 := by
-    intro y
-    by_cases hy : y = ![s, t]
-    · have h0 : y 0 = s := by rw [hy]; rfl
-      have h1 : y 1 = t := by rw [hy]; rfl
-      rw [if_pos hy]
-      refine if_congr ⟨fun hh => ?_, fun hh => ⟨?_, h0, h1⟩⟩ rfl rfl
-      · have := (walk2_zero y).mp hh.1
-        rw [h0, h1] at this
-        exact this
-      · rw [walk2_zero, h0, h1]
-        exact hh
-    · rw [if_neg hy, if_neg]
-      rintro ⟨-, h0, h1⟩
-      apply hy
-      funext i
-      refine Fin.cases ?_ (fun j => ?_) i
-      · rw [h0]; rfl
-      · rw [Subsingleton.elim j 0]
-        exact h1
-  rw [Finset.sum_congr rfl (fun y _ => h y), Finset.sum_ite_eq', if_pos (Finset.mem_univ _)]
-
-theorem F2_succ (n : ℕ) (s t : R) :
-    F2 (n + 1) s t = ∑ u : R, if ok s ∧ compat s t ∧ tri s t u then F2 n t u else 0 := by
-  have lhs : F2 (n + 1) s t = ∑ y : Fin (n + 2) → R,
-      if (ok s ∧ compat s t ∧ tri s t (y 1)) ∧ (Walk2 y ∧ y 0 = t) then 1 else 0 := by
-    unfold F2
-    rw [← (Fin.consEquiv (fun _ : Fin (n + 3) => R)).sum_comp, Fintype.sum_prod_type, Finset.sum_comm]
-    apply Finset.sum_congr rfl
-    intro y _
-    have h : ∀ r : R, (if Walk2 ((Fin.consEquiv (fun _ : Fin (n + 3) => R)) (r, y)) ∧
-        (Fin.consEquiv (fun _ : Fin (n + 3) => R)) (r, y) 0 = s ∧
-        (Fin.consEquiv (fun _ : Fin (n + 3) => R)) (r, y) 1 = t then 1 else 0) =
-        if r = s then (if (ok s ∧ compat s t ∧ tri s t (y 1)) ∧ (Walk2 y ∧ y 0 = t) then 1 else 0)
-          else 0 := by
-      intro r
-      have e1 : (Fin.cons r y : Fin (n + 3) → R) 1 = y 0 := by
-        rw [← Fin.succ_zero_eq_one, Fin.cons_succ]
-      rw [show (Fin.consEquiv (fun _ : Fin (n + 3) => R)) (r, y) = (Fin.cons r y : Fin (n + 3) → R)
-        from rfl]
-      simp only [walk2_cons, Fin.cons_zero, e1]
-      by_cases hr : r = s
-      · subst hr
-        rw [if_pos rfl]
-        refine if_congr ⟨fun hh => ?_, fun hh => ?_⟩ rfl rfl
-        · obtain ⟨⟨k1, k2, k3, k4⟩, -, k5⟩ := hh
-          rw [k5] at k2 k3
-          exact ⟨⟨k1, k2, k3⟩, k4, k5⟩
-        · obtain ⟨⟨k1, k2, k3⟩, k4, k5⟩ := hh
-          refine ⟨⟨k1, ?_, ?_, k4⟩, rfl, k5⟩
-          · rw [k5]; exact k2
-          · rw [k5]; exact k3
-      · rw [if_neg hr, if_neg (fun hh => hr hh.2.1)]
-    rw [Finset.sum_congr rfl (fun r _ => h r), Finset.sum_ite_eq', if_pos (Finset.mem_univ _)]
-  rw [lhs]
-  unfold F2
-  have h2 : ∀ u : R, (if ok s ∧ compat s t ∧ tri s t u then
-      ∑ y : Fin (n + 2) → R, (if Walk2 y ∧ y 0 = t ∧ y 1 = u then 1 else 0) else 0) =
-      ∑ y : Fin (n + 2) → R, if y 1 = u then
-        (if (ok s ∧ compat s t ∧ tri s t (y 1)) ∧ (Walk2 y ∧ y 0 = t) then 1 else 0) else 0 := by
-    intro u
-    split_ifs with hu
-    · apply Finset.sum_congr rfl
-      intro y _
-      by_cases hy : y 1 = u
-      · rw [if_pos hy]
-        refine if_congr ⟨fun hh => ⟨?_, hh.1, hh.2.1⟩, fun hh => ⟨hh.2.1, hh.2.2, hy⟩⟩ rfl rfl
-        rw [hy]; exact hu
-      · rw [if_neg hy, if_neg (fun hh => hy hh.2.2)]
-    · symm
-      apply Finset.sum_eq_zero
-      intro y _
-      by_cases hy : y 1 = u
-      · rw [if_pos hy, if_neg]
-        intro hh
-        apply hu
-        rw [← hy]; exact hh.1
-      · rw [if_neg hy]
-  rw [Finset.sum_congr rfl (fun u _ => h2 u), Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro y _
-  rw [Finset.sum_ite_eq, if_pos (Finset.mem_univ _)]
-
-theorem good2_iff (n : ℕ) (x : Fin (n + 2) → R) : Good x ↔ Walk2 x ∧ ini (x 0) := by
+lemma walk (n : ℕ) (x : Fin (n+2) → R) : Good x ↔ Walk x := by
   unfold Good
+  simp only [triple]
   constructor
-  · intro h3
-    exact ⟨⟨fun _ => trivial, fun _ => trivial,
-      fun i => h3 i.castSucc.castSucc i.succ.castSucc i.succ.succ (by simp) (by simp)⟩, trivial⟩
-  · rintro ⟨⟨-, -, h3⟩, -⟩
-    intro i j l hij hjl
-    have hi : (i : ℕ) < n := by have := l.isLt; omega
-    have e1 : (⟨i, hi⟩ : Fin n).castSucc.castSucc = i := Fin.ext rfl
-    have e2 : (⟨i, hi⟩ : Fin n).succ.castSucc = j := Fin.ext (by simp [hij])
-    have e3 : (⟨i, hi⟩ : Fin n).succ.succ = l := Fin.ext (by simp [hjl, hij])
-    have := h3 ⟨i, hi⟩
-    rw [e1, e2, e3] at this
-    exact this
+  · exact fun h i => h _ _ _ rfl rfl
+  · intro h i j k hij hjk
+    let l : Fin n := ⟨i,by omega⟩
+    rw [show j = l.succ.castSucc from Fin.ext hij,show k = l.succ.succ from Fin.ext (by simp [l];omega)]
+    exact h l
 
-/-- The class table, indexed by the entries of two consecutive lines. -/
-def clsT : List (List (List (List (List (List (List (List (List (List ℕ))))))))) :=
-  [[[[[[[[[[0, 1], [2, 3]], [[2, 2], [2, 4]]], [[[2, 2], [2, 2]], [[2, 2], [2, 5]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 6]]]]], [[[[[2, 1], [7, 8]], [[2, 2], [9, 4]]], [[[2, 2], [2, 2]], [[2, 2], [10, 5]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [11, 6]]]]]], [[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 3]], [[12, 12], [2, 4]]], [[[2, 2], [2, 2]], [[9, 9], [2, 5]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[13, 13], [2, 6]]]]]]], [[[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]], [[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 4]]], [[[2, 2], [2, 2]], [[2, 2], [2, 5]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 6]]]]]]]], [[[[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]], [[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]]], [[[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]], [[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 5]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 6]]]]]]]]], [[[[[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]], [[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]]], [[[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]], [[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]]]], [[[[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]], [[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]]], [[[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]]], [[[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]]], [[[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 2]]]], [[[[2, 2], [2, 2]], [[2, 2], [2, 2]]], [[[2, 2], [2, 2]], [[2, 2], [2, 6]]]]]]]]]]
+-- Weight each walk by the value at its last two rows.
+def count (n : ℕ) (f : R → R → ℕ) :=
+  ∑ x : Fin (n+2) → R, if Walk x then f (x (Fin.last n).castSucc) (x (Fin.last (n+1))) else 0
 
-/-- The class of a pair of consecutive lines: pairs of the same class have the same number of successors
-in each class. -/
-def cls2 (s t : R) : ℕ :=
-  ((((((((((clsT).getD (s 0 : ℕ) []).getD (s 1 : ℕ) []).getD (s 2 : ℕ) []).getD (s 3 : ℕ) []).getD (s 4 : ℕ) []).getD (t 0 : ℕ) []).getD (t 1 : ℕ) []).getD (t 2 : ℕ) []).getD (t 3 : ℕ) []).getD (t 4 : ℕ) 0
+def push (f : R → R → ℕ) (r s : R) :=
+  ∑ u, if valid r s u then f s u else 0
 
-/-- Mt i j: the number of successors in class j of a pair of class i. -/
-def Mt (i j : ℕ) : ℕ :=
-  (([[1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0],
-    [0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 0, 0, 2, 2],
-    [0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 3, 1, 1, 1, 1, 0, 0, 2, 0, 0, 2, 2],
-    [0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] : List (List ℕ)).getD i []).getD j 0
+lemma start (n : ℕ) : a n = count n (fun _ _ => 1) := by
+  rw [a,Nat.card_congr (Equiv.subtypeEquivRight (walk n)), Nat.card_eq_fintype_card,
+    Fintype.card_subtype,card_filter,count]
 
-/-- V n c: the number of walks of n + 2 lines starting with a given pair of lines of class c. -/
-def V : ℕ → ℕ → ℕ
-  | 0, c => ([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] : List ℕ).getD c 0
-  | n + 1, 0 => 0 + 1 * V n 0 + 1 * V n 1 + 0 * V n 2 + 1 * V n 3 + 1 * V n 4 + 1 * V n 5 + 1 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 1 => 0 + 0 * V n 0 + 1 * V n 1 + 0 * V n 2 + 0 * V n 3 + 1 * V n 4 + 1 * V n 5 + 1 * V n 6 + 1 * V n 7 + 1 * V n 8 + 1 * V n 9 + 1 * V n 10 + 1 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 2 => 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 3 => 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 1 * V n 3 + 1 * V n 4 + 1 * V n 5 + 1 * V n 6 + 0 * V n 7 + 0 * V n 8 + 2 * V n 9 + 0 * V n 10 + 0 * V n 11 + 2 * V n 12 + 2 * V n 13
-  | n + 1, 4 => 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 1 * V n 4 + 1 * V n 5 + 1 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 5 => 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 1 * V n 5 + 1 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 6 => 0 + 0 * V n 0 + 0 * V n 1 + 0 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 1 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 7 => 0 + 0 * V n 0 + 0 * V n 1 + 14 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 8 => 0 + 0 * V n 0 + 0 * V n 1 + 3 * V n 2 + 1 * V n 3 + 1 * V n 4 + 1 * V n 5 + 1 * V n 6 + 0 * V n 7 + 0 * V n 8 + 2 * V n 9 + 0 * V n 10 + 0 * V n 11 + 2 * V n 12 + 2 * V n 13
-  | n + 1, 9 => 0 + 0 * V n 0 + 0 * V n 1 + 6 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 10 => 0 + 0 * V n 0 + 0 * V n 1 + 4 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 11 => 0 + 0 * V n 0 + 0 * V n 1 + 2 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 12 => 0 + 0 * V n 0 + 0 * V n 1 + 9 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | n + 1, 13 => 0 + 0 * V n 0 + 0 * V n 1 + 3 * V n 2 + 0 * V n 3 + 0 * V n 4 + 0 * V n 5 + 0 * V n 6 + 0 * V n 7 + 0 * V n 8 + 0 * V n 9 + 0 * V n 10 + 0 * V n 11 + 0 * V n 12 + 0 * V n 13
-  | _ + 1, _ => 0
+lemma count_succ (n : ℕ) (f : R → R → ℕ) : count (n+1) f = count n (push f) := by
+  unfold count
+  rw [← (Fin.snocEquiv (fun _ : Fin (n+3) => R)).sum_comp,Fintype.sum_prod_type,sum_comm]
+  refine sum_congr rfl (fun x _ => ?_)
+  simp only [Fin.snocEquiv_apply,Fin.snoc_last,Fin.snoc_castSucc]
+  have e (u : R) : Walk (Fin.snocEquiv (fun _ : Fin (n+3) => R) (u,x)) ↔
+      Walk x ∧ valid (x (Fin.last n).castSucc) (x (Fin.last (n+1))) u := by
+    simp only [Walk,Fin.snocEquiv_apply,Fin.forall_fin_succ' (n := n),Fin.snoc_castSucc,
+      Fin.succ_castSucc, Fin.succ_last,Fin.snoc_last]
+  by_cases h : Walk x
+  · simp [e,iff_true_intro h,push]
+  · simp [e,h]
 
-theorem cls2_lt : ∀ s t : R, cls2 s t < 14 := by decide +kernel
+-- Projecting the column comparisons onto the first two bits leaves only
+-- 31 possible initial pairs. Filter the pairs before testing the third row.
+abbrev ord (r s : R) (i j : Fin 5) :=
+  r i < r j ∨ (r i = r j ∧ s i ≤ s j)
 
-theorem sum_clsf (f : R → ℕ) (hf : ∀ t, f t < 14) (g : ℕ → ℕ) (P : R → Prop) [DecidablePred P] :
-    (∑ t : R, if P t then g (f t) else 0) =
-      ∑ c ∈ Finset.range 14, (Finset.univ.filter (fun t : R => f t = c ∧ P t)).card * g c := by
-  have h1 : ∀ t : R, (if P t then g (f t) else 0) =
-      ∑ c ∈ Finset.range 14, if f t = c ∧ P t then g c else 0 := by
-    intro t
-    rw [Finset.sum_eq_single (f t)]
-    · by_cases hp : P t <;> simp [hp]
-    · intro c _ hc
-      rw [if_neg]
-      exact fun h => hc h.1.symm
-    · intro h
-      exact absurd (Finset.mem_range.mpr (hf t)) h
-  rw [Finset.sum_congr rfl (fun t _ => h1 t), Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro c _
-  rw [← Finset.sum_filter, Finset.sum_const, smul_eq_mul]
+abbrev possible (r s : R) :=
+  ord r s 0 1 ∧ ord r s 1 2 ∧ ord r s 2 3 ∧ ord r s 3 4 ∧
+  Lex3 (r 0) (r 1) (r 2) (s 0) (s 1) (s 2) ∧
+  Lex3 (r 1) (r 2) (r 3) (s 1) (s 2) (s 3) ∧
+  Lex3 (r 2) (r 3) (r 4) (s 2) (s 3) (s 4)
 
-/-- The lines, numbered by their base-2 digits. -/
-abbrev E : R ≃ Fin (2 ^ 5) := finFunctionFinEquiv
+lemma necessary (r s u : R) (h : valid r s u) : possible r s := by
+  have e (i j : Fin 5) (h : Lex3 (r i) (s i) (u i) (r j) (s j) (u j)) : ord r s i j := by
+    unfold Lex3 at h
+    unfold ord
+    rcases h with h|⟨a,b|⟨b,-⟩⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨a,le_of_lt b⟩
+    · exact Or.inr ⟨a,le_of_eq b⟩
+  exact ⟨e _ _ h.1.2.2.1,e _ _ h.1.2.2.2,e _ _ h.2.1.2.2.2,e _ _ h.2.2.2.2.2,
+    h.1.1,h.2.1.1,h.2.2.1⟩
 
-theorem cntN_0 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 0 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
+def t : ℕ → R → R → ℕ
+  | 0 => fun _ _ => 1
+  | k+1 => fun r s => if possible r s then push (t k) r s else 0
 
-theorem cntN_1 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 1 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
+lemma grow (k : ℕ) : t (k+1) = push (t k) := by
+  funext r s
+  rw [t]
+  dsimp only
+  split_ifs with h
+  · rfl
+  · simp [push,show ∀ u, ¬valid r s u from fun u H => h (necessary _ _ _ H)]
 
-theorem cntN_2 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 2 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
+lemma tally (i n : ℕ) : a (n+i) = count n (t i) := by
+  induction i generalizing n with
+  | zero => exact start n
+  | succ i ih => rw [show n+i.succ = n+1+i by omega,ih,count_succ,grow]
 
-theorem cntN_3 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 3 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
+def vals (i : ℕ) := ∑ r, ∑ s, t i r s
 
-theorem cntN_4 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 4 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_5 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 5 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_6 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 6 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_7 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 7 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_8 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 8 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_9 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 9 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_10 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 10 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_11 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 11 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_12 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 12 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_13 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 13 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_14 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 14 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem cntN_15 : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 = 15 → ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  decide +kernel
-
-theorem chunk_lt : ∀ a b : Fin (2 ^ 5), ((a : ℕ) * 32 + (b : ℕ)) / 66 < 16 := by decide +kernel
-
-theorem cntN (a b : Fin (2 ^ 5)) : ∀ c < 14,
-    (Finset.univ.filter (fun x : Fin (2 ^ 5) => cls2 (E.symm b) (E.symm x) = c ∧
-      (ok (E.symm a) ∧ compat (E.symm a) (E.symm b) ∧ tri (E.symm a) (E.symm b) (E.symm x)))).card =
-      Mt (cls2 (E.symm a) (E.symm b)) c := by
-  have h := chunk_lt a b
-  generalize hq : ((a : ℕ) * 32 + (b : ℕ)) / 66 = q at h
-  interval_cases q
-  · exact cntN_0 a b hq
-  · exact cntN_1 a b hq
-  · exact cntN_2 a b hq
-  · exact cntN_3 a b hq
-  · exact cntN_4 a b hq
-  · exact cntN_5 a b hq
-  · exact cntN_6 a b hq
-  · exact cntN_7 a b hq
-  · exact cntN_8 a b hq
-  · exact cntN_9 a b hq
-  · exact cntN_10 a b hq
-  · exact cntN_11 a b hq
-  · exact cntN_12 a b hq
-  · exact cntN_13 a b hq
-  · exact cntN_14 a b hq
-  · exact cntN_15 a b hq
-
-theorem cnt (s t : R) (c : ℕ) (hc : c < 14) :
-    (Finset.univ.filter (fun u : R => cls2 t u = c ∧ (ok s ∧ compat s t ∧ tri s t u))).card =
-      Mt (cls2 s t) c := by
-  have h := cntN (E s) (E t) c hc
-  simp only [Equiv.symm_apply_apply] at h
-  rw [← h, Finset.card_filter, Finset.card_filter]
-  exact (Equiv.sum_comp E.symm
-    (fun u : R => if cls2 t u = c ∧ (ok s ∧ compat s t ∧ tri s t u) then 1 else 0)).symm
-
-
-theorem cnt0 : ∀ s t : R, (if (ok s ∧ ok t) ∧ compat s t then 1 else 0) = V 0 (cls2 s t) := by
-  decide +kernel
-
-theorem tcnt : ∀ c < 14, (∑ s : R, (Finset.univ.filter (fun t : R => cls2 s t = c ∧ ini s)).card) =
-    ([1, 2, 993, 2, 4, 5, 6, 1, 1, 3, 1, 1, 2, 2] : List ℕ).getD c 0 := by decide +kernel
-
-theorem step (n : ℕ) : ∀ i < 14, (∑ c ∈ Finset.range 14, Mt i c * V n c) = V (n + 1) i := by
-  intro i hi
-  interval_cases i <;> (simp only [Finset.sum_range_succ, Finset.sum_range_zero]; rfl)
-
-theorem F2_eq (n : ℕ) : ∀ s t : R, F2 n s t = V n (cls2 s t) := by
-  induction n with
-  | zero => intro s t; rw [F2_zero]; exact cnt0 s t
-  | succ n ih =>
-    intro s t
-    rw [F2_succ]
-    simp only [ih]
-    rw [sum_clsf (cls2 t) (cls2_lt t) (V n) (fun u => ok s ∧ compat s t ∧ tri s t u),
-      ← step n (cls2 s t) (cls2_lt s t)]
-    apply Finset.sum_congr rfl
-    intro c hc
-    rw [cnt s t c (Finset.mem_range.mp hc)]
-
-/-- U n: the number of arrays with n + 2 lines. -/
-def U (n : ℕ) : ℕ := 0 + 1 * V n 0 + 2 * V n 1 + 993 * V n 2 + 2 * V n 3 + 4 * V n 4 + 5 * V n 5 + 6 * V n 6 + 1 * V n 7 + 1 * V n 8 + 3 * V n 9 + 1 * V n 10 + 1 * V n 11 + 2 * V n 12 + 2 * V n 13
-
-theorem usum (n : ℕ) : (∑ c ∈ Finset.range 14, ([1, 2, 993, 2, 4, 5, 6, 1, 1, 3, 1, 1, 2, 2] : List ℕ).getD c 0 * V n c) = U n := by
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero]
+lemma a_eq (i : ℕ) : a i = vals i := by
+  rw [← zero_add i,tally,count,vals,← (Fin.consEquiv (fun _ : Fin 2 => R)).sum_comp,
+    Fintype.sum_prod_type]
+  refine sum_congr rfl (fun r _ => ?_)
+  rw [← (Fin.consEquiv (fun _ : Fin 1 => R)).sum_comp, Fintype.sum_prod_type]
+  simp [Walk,Fin.last,Fin.consEquiv,Fin.cons]
   rfl
 
-theorem a_eq (n : ℕ) : a n = U n := by
-  unfold a
-  rw [Nat.card_congr (Equiv.subtypeEquivRight (good2_iff n)), Nat.card_eq_fintype_card,
-    Fintype.card_subtype, Finset.card_filter]
-  have h1 : (∑ x : Fin (n + 2) → R, if Walk2 x ∧ ini (x 0) then 1 else 0) =
-      ∑ s : R, ∑ t : R, if ini s then F2 n s t else 0 := by
-    unfold F2
-    have h2 : ∀ s t : R, (if ini s then ∑ y : Fin (n + 2) → R,
-        (if Walk2 y ∧ y 0 = s ∧ y 1 = t then 1 else 0) else 0) =
-        ∑ y : Fin (n + 2) → R, if y 0 = s ∧ y 1 = t then (if Walk2 y ∧ ini (y 0) then 1 else 0)
-          else 0 := by
-      intro s t
-      split_ifs with hs
-      · apply Finset.sum_congr rfl
-        intro y _
-        by_cases hy : y 0 = s ∧ y 1 = t
-        · rw [if_pos hy]
-          refine if_congr ⟨fun hh => ⟨hh.1, ?_⟩, fun hh => ⟨hh.1, hy⟩⟩ rfl rfl
-          rw [hy.1]; exact hs
-        · rw [if_neg hy, if_neg (fun hh => hy hh.2)]
-      · symm
-        apply Finset.sum_eq_zero
-        intro y _
-        by_cases hy : y 0 = s ∧ y 1 = t
-        · rw [if_pos hy, if_neg]
-          intro hh
-          apply hs
-          rw [← hy.1]; exact hh.2
-        · rw [if_neg hy]
-    have inner : ∀ (y : Fin (n + 2) → R) (c : ℕ) (s : R),
-        (∑ t : R, if y 0 = s ∧ y 1 = t then c else 0) = if y 0 = s then c else 0 := by
-      intro y c s
-      by_cases h : y 0 = s
-      · simp [h]
-      · simp [h]
-    rw [Finset.sum_congr rfl (fun s _ => Finset.sum_congr rfl (fun t _ => h2 s t)),
-      Finset.sum_congr rfl (fun s _ => Finset.sum_comm), Finset.sum_comm]
-    apply Finset.sum_congr rfl
-    intro y _
-    rw [Finset.sum_congr rfl (fun s _ => inner y _ s), Finset.sum_ite_eq, if_pos (Finset.mem_univ _)]
-  rw [h1]
-  simp only [F2_eq]
-  rw [Finset.sum_congr rfl (fun s _ => sum_clsf (cls2 s) (cls2_lt s) (V n) (fun _ => ini s)),
-    Finset.sum_comm, ← usum n]
-  apply Finset.sum_congr rfl
-  intro c hc
-  rw [← Finset.sum_mul, tcnt c (Finset.mem_range.mp hc)]
+set_option maxHeartbeats 2500000 in
+theorem tab :
+    (∀ r s, t 8 r s + 15*t 6 r s + 15*t 4 r s + t 2 r s =
+      6*t 7 r s + 20*t 5 r s + 6*t 3 r s) ∧
+    vals 1 = 147 ∧ vals 2 = 340 ∧ vals 3 = 631 ∧ vals 4 = 1048 ∧ vals 5 = 1627 ∧
+    vals 6 = 2413 ∧ vals 7 = 3461 := by
+  decide +kernel
 
-theorem up0 (n : ℕ) : U n = V n 0 + 2 * V n 1 + 993 * V n 2 + 2 * V n 3 + 4 * V n 4 + 5 * V n 5 + 6 * V n 6 + V n 7 + V n 8 + 3 * V n 9 + V n 10 + V n 11 + 2 * V n 12 + 2 * V n 13 := by
-  unfold U
-  ring
+lemma recNat (n : ℕ) : a (n+8)+15*a (n+6)+15*a (n+4)+a (n+2) =
+    6*a (n+7) + 20*a (n+5) + 6*a (n+3) := by
+  rw [tally 8,tally 6,tally 4,tally 2,tally 7,tally 5,tally 3]
+  simp only [count,mul_sum,← sum_add_distrib]
+  refine sum_congr rfl (fun x _ => ?_)
+  split_ifs
+  · exact tab.1 _ _
+  · simp
 
-theorem up1 (n : ℕ) : U (n + 1) = V n 0 + 3 * V n 1 + 65 * V n 2 + 4 * V n 3 + 10 * V n 4 + 15 * V n 5 + 21 * V n 6 + 2 * V n 7 + 2 * V n 8 + 8 * V n 9 + 2 * V n 10 + 2 * V n 11 + 6 * V n 12 + 6 * V n 13 := by
-  rw [up0 (n + 1)]
-  simp only [V]
-  ring
-
-theorem up2 (n : ℕ) : U (n + 2) = V n 0 + 4 * V n 1 + 166 * V n 2 + 7 * V n 3 + 20 * V n 4 + 35 * V n 5 + 56 * V n 6 + 3 * V n 7 + 3 * V n 8 + 15 * V n 9 + 3 * V n 10 + 3 * V n 11 + 12 * V n 12 + 12 * V n 13 := by
-  rw [show n + 2 = (n + 1) + 1 from rfl, up1 (n + 1)]
-  simp only [V]
-  ring
-
-theorem up3 (n : ℕ) : U (n + 3) = V n 0 + 5 * V n 1 + 303 * V n 2 + 11 * V n 3 + 35 * V n 4 + 70 * V n 5 + 126 * V n 6 + 4 * V n 7 + 4 * V n 8 + 24 * V n 9 + 4 * V n 10 + 4 * V n 11 + 20 * V n 12 + 20 * V n 13 := by
-  rw [show n + 3 = (n + 1) + 2 from rfl, up2 (n + 1)]
-  simp only [V]
-  ring
-
-theorem up4 (n : ℕ) : U (n + 4) = V n 0 + 6 * V n 1 + 476 * V n 2 + 16 * V n 3 + 56 * V n 4 + 126 * V n 5 + 252 * V n 6 + 5 * V n 7 + 5 * V n 8 + 35 * V n 9 + 5 * V n 10 + 5 * V n 11 + 30 * V n 12 + 30 * V n 13 := by
-  rw [show n + 4 = (n + 1) + 3 from rfl, up3 (n + 1)]
-  simp only [V]
-  ring
-
-theorem up5 (n : ℕ) : U (n + 5) = V n 0 + 7 * V n 1 + 685 * V n 2 + 22 * V n 3 + 84 * V n 4 + 210 * V n 5 + 462 * V n 6 + 6 * V n 7 + 6 * V n 8 + 48 * V n 9 + 6 * V n 10 + 6 * V n 11 + 42 * V n 12 + 42 * V n 13 := by
-  rw [show n + 5 = (n + 1) + 4 from rfl, up4 (n + 1)]
-  simp only [V]
-  ring
-
-theorem up6 (n : ℕ) : U (n + 6) = V n 0 + 8 * V n 1 + 930 * V n 2 + 29 * V n 3 + 120 * V n 4 + 330 * V n 5 + 792 * V n 6 + 7 * V n 7 + 7 * V n 8 + 63 * V n 9 + 7 * V n 10 + 7 * V n 11 + 56 * V n 12 + 56 * V n 13 := by
-  rw [show n + 6 = (n + 1) + 5 from rfl, up5 (n + 1)]
-  simp only [V]
-  ring
-
-theorem up7 (n : ℕ) : U (n + 7) = V n 0 + 9 * V n 1 + 1211 * V n 2 + 37 * V n 3 + 165 * V n 4 + 495 * V n 5 + 1287 * V n 6 + 8 * V n 7 + 8 * V n 8 + 80 * V n 9 + 8 * V n 10 + 8 * V n 11 + 72 * V n 12 + 72 * V n 13 := by
-  rw [show n + 7 = (n + 1) + 6 from rfl, up6 (n + 1)]
-  simp only [V]
-  ring
-
-theorem a_v1 : a 1 = 147 := by
-  rw [a_eq]; decide +kernel
-
-theorem a_v2 : a 2 = 340 := by
-  rw [a_eq]; decide +kernel
-
-theorem a_v3 : a 3 = 631 := by
-  rw [a_eq]; decide +kernel
-
-theorem a_v4 : a 4 = 1048 := by
-  rw [a_eq]; decide +kernel
-
-theorem a_v5 : a 5 = 1627 := by
-  rw [a_eq]; decide +kernel
-
-theorem a_v6 : a 6 = 2413 := by
-  rw [a_eq]; decide +kernel
+theorem a_v1 : a 1 = 147 := (a_eq 1).trans tab.2.1
+theorem a_v2 : a 2 = 340 := (a_eq 2).trans tab.2.2.1
+theorem a_v3 : a 3 = 631 := (a_eq 3).trans tab.2.2.2.1
+theorem a_v4 : a 4 = 1048 := (a_eq 4).trans tab.2.2.2.2.1
+theorem a_v5 : a 5 = 1627 := (a_eq 5).trans tab.2.2.2.2.2.1
+theorem a_v6 : a 6 = 2413 := (a_eq 6).trans tab.2.2.2.2.2.2.1
+theorem a_v7 : a 7 = 3461 := (a_eq 7).trans tab.2.2.2.2.2.2.2
 
 theorem a_rec : ∀ m : ℕ, 7 ≤ m → (a m : ℤ) = 6 * (a (m - 1) : ℤ) - 15 * (a (m - 2) : ℤ) + 20 * (a (m - 3) : ℤ) - 15 * (a (m - 4) : ℤ) + 6 * (a (m - 5) : ℤ) - (a (m - 6) : ℤ) := by
   intro m hm
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 7 := ⟨m - 7, by omega⟩
-  rw [show k + 7 - 1 = k + 6 by omega, show k + 7 - 2 = k + 5 by omega, show k + 7 - 3 = k + 4 by omega, show k + 7 - 4 = k + 3 by omega, show k + 7 - 5 = k + 2 by omega, show k + 7 - 6 = k + 1 by omega]
-  rw [a_eq (k + 7), a_eq (k + 6), a_eq (k + 5), a_eq (k + 4), a_eq (k + 3), a_eq (k + 2), a_eq (k + 1)]
-  rw [up7 k, up6 k, up5 k, up4 k, up3 k, up2 k, up1 k]
-  push_cast
-  ring
+  obtain ⟨_|k,rfl⟩ := Nat.exists_eq_add_of_le' hm
+  · norm_num [a_v1,a_v2,a_v3,a_v4,a_v5,a_v6,a_v7]
+  simp only [Nat.reduceSubDiff]
+  have h := congrArg (Nat.cast : ℕ → ℤ) (recNat k)
+  push_cast at h
+  linarith only [h]
 
+open PowerSeries in
+set_option maxHeartbeats 1200000 in
 theorem gf_eq : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) = G := by
-  rw [G, PowerSeries.eq_mul_inv_iff_mul_eq (by simp)]
-  set F' := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ))
-  have e1 : F' * ((1 - PowerSeries.X) ^ 6) = F' - PowerSeries.C (6 : ℚ) * (PowerSeries.X ^ 1 * F') + PowerSeries.C (15 : ℚ) * (PowerSeries.X ^ 2 * F') - PowerSeries.C (20 : ℚ) * (PowerSeries.X ^ 3 * F') + PowerSeries.C (15 : ℚ) * (PowerSeries.X ^ 4 * F') - PowerSeries.C (6 : ℚ) * (PowerSeries.X ^ 5 * F') + PowerSeries.X ^ 6 * F' := by
-    simp only [map_ofNat]
-    ring
-  have e2 : (PowerSeries.X * (147 - 542 * PowerSeries.X + 796 * PowerSeries.X ^ 2 - 578 * PowerSeries.X ^ 3 + 209 * PowerSeries.X ^ 4 - 31 * PowerSeries.X ^ 5) : PowerSeries ℚ) = PowerSeries.C (147 : ℚ) * PowerSeries.X ^ 1 - PowerSeries.C (542 : ℚ) * PowerSeries.X ^ 2 + PowerSeries.C (796 : ℚ) * PowerSeries.X ^ 3 - PowerSeries.C (578 : ℚ) * PowerSeries.X ^ 4 + PowerSeries.C (209 : ℚ) * PowerSeries.X ^ 5 - PowerSeries.C (31 : ℚ) * PowerSeries.X ^ 6 := by
-    simp only [map_ofNat]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [F', map_sub, map_add, PowerSeries.coeff_C_mul, PowerSeries.coeff_mk, PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_X_pow]
-  by_cases hn : n ≤ 6
-  · interval_cases n <;> norm_num [a_v1, a_v2, a_v3, a_v4, a_v5, a_v6]
-  · obtain ⟨j, rfl⟩ : ∃ j, n = j + 7 := ⟨n - 7, by omega⟩
-    have h := a_rec (j + 7) (by omega)
-    rw [show j + 7 - 1 = j + 6 by omega, show j + 7 - 2 = j + 5 by omega, show j + 7 - 3 = j + 4 by omega, show j + 7 - 4 = j + 3 by omega, show j + 7 - 5 = j + 2 by omega, show j + 7 - 6 = j + 1 by omega] at h
-    have q : (a (j + 7) : ℚ) = 6 * (a (j + 6) : ℚ) - 15 * (a (j + 5) : ℚ) + 20 * (a (j + 4) : ℚ) - 15 * (a (j + 3) : ℚ) + 6 * (a (j + 2) : ℚ) - (a (j + 1) : ℚ) := by exact_mod_cast h
-    simp
-    linear_combination q
+  rw [G,eq_mul_inv_iff_mul_eq (by simp)]
+  ext (_|_|_|_|_|_|_|m) <;>
+    simp [a_v1,a_v2,a_v3,a_v4,a_v5,a_v6,pow_succ,mul_add,mul_sub,sub_mul,← mul_assoc,
+      coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> try norm_num
+  have h := congrArg (Int.cast : ℤ → ℚ) (a_rec (m+7) (by omega))
+  simp only [Nat.reduceSubDiff] at h
+  push_cast at h
+  linear_combination h
 
 theorem closed0 : ∀ n : ℕ, 1 ≤ n → (a n : ℚ) = (1 / 120) * (n : ℚ) ^ 5 + (5 / 24) * (n : ℚ) ^ 4 + (49 / 24) * (n : ℚ) ^ 3 + (739 / 24) * (n : ℚ) ^ 2 + (1659 / 20) * (n : ℚ) + 31 := by
   intro n
@@ -552,16 +172,11 @@ theorem closed0 : ∀ n : ℕ, 1 ≤ n → (a n : ℚ) = (1 / 120) * (n : ℚ) ^
     by_cases hlt : n < 7
     · interval_cases n <;> norm_num [a_v1, a_v2, a_v3, a_v4, a_v5, a_v6]
     · obtain ⟨k, rfl⟩ : ∃ k, n = k + 7 := ⟨n - 7, by omega⟩
-      have h1 := ih (k + 6) (by omega) (by omega)
-      have h2 := ih (k + 5) (by omega) (by omega)
-      have h3 := ih (k + 4) (by omega) (by omega)
-      have h4 := ih (k + 3) (by omega) (by omega)
-      have h5 := ih (k + 2) (by omega) (by omega)
-      have h6 := ih (k + 1) (by omega) (by omega)
-      have hr := a_rec (k + 7) (by omega)
-      rw [show k + 7 - 1 = k + 6 by omega, show k + 7 - 2 = k + 5 by omega, show k + 7 - 3 = k + 4 by omega, show k + 7 - 4 = k + 3 by omega, show k + 7 - 5 = k + 2 by omega, show k + 7 - 6 = k + 1 by omega] at hr
-      have q : (a (k + 7) : ℚ) = 6 * (a (k + 6) : ℚ) - 15 * (a (k + 5) : ℚ) + 20 * (a (k + 4) : ℚ) - 15 * (a (k + 3) : ℚ) + 6 * (a (k + 2) : ℚ) - (a (k + 1) : ℚ) := by exact_mod_cast hr
-      rw [q, h1, h2, h3, h4, h5, h6]
+      have hr := congrArg (Int.cast : ℤ → ℚ) (a_rec (k+7) (by omega))
+      simp only [Nat.reduceSubDiff] at hr
+      push_cast at hr
+      rw [hr]
+      simp (disch := omega) only [ih]
       push_cast
       ring
 

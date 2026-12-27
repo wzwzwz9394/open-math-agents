@@ -11,9 +11,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_393271.main := by
   have hdet : G.det = ∏ j, e j := by simpa [e] using h.isHermitian.det_eq_prod_eigenvalues
   let s := Finset.univ.erase i
   have hcard : s.card = n := by simp [s]
-  have hsum : (∑ j ∈ s, e j) + e i = G.trace := by
-    rw [htrace]
-    exact Finset.sum_erase_add _ _ (Finset.mem_univ _)
+  have hsum : (∑ j ∈ s, e j) + e i = G.trace := by aesop
   have hprod : e i * (∏ j ∈ s, e j) = G.det := by
     rw [hdet]
     exact Finset.mul_prod_erase _ _ (Finset.mem_univ _)
@@ -23,11 +21,10 @@ theorem OMA.solution : type_of% @OMA.S_mo_393271.main := by
   have hden : 0 < (G.trace / (n : ℝ)) ^ n := by
     by_cases hn : n = 0
     · simp [hn]
-    · exact pow_pos (div_pos ht (Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn))) _
+    · positivity
   refine ⟨div_pos h.det_pos hden, ?_, hupper⟩
   · by_cases hn : n = 0
-    · have hs : s = ∅ := Finset.card_eq_zero.mp (hcard.trans hn)
-      simpa [hn, hs] using hprod.symm.le
+    · aesop
     · have hnR : 0 < (n : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
       have hmean :=
         Real.geom_mean_le_arith_mean s (fun _ => (1 : ℝ)) e (by simp)

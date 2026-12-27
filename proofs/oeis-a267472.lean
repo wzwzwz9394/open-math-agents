@@ -12,7 +12,6 @@ over `a` is `(b + 1) ^ 2 + (q - 1) (q ^ 2 - q + b + 1)`. Summing over `b` gives
 fifth difference, which is the recurrence; the generating-series identity follows from it for
 `m ≥ 6` and from the values `words 2, ..., words 6 = 12, 62, 204, 515, 1096` for `m ≤ 5`. -/
 
-namespace OpenMath.A267472
 
 open Finset OMA.S_oeis_a267472
 
@@ -84,11 +83,7 @@ private theorem rec5 (t : ℕ) :
     coeff_succ (t + 1), coeff_succ t]
   exact rec_words (t + 2)
 
-theorem main :
-    (∀ m, coeff m - 5*shift coeff 1 m + 10*shift coeff 2 m
-      - 10*shift coeff 3 m + 5*shift coeff 4 m - shift coeff 5 m = numerator m) ∧
-    (∀ t, coeff (t+6) = 5*coeff (t+5) - 10*coeff (t+4) + 10*coeff (t+3)
-      - 5*coeff (t+2) + coeff (t+1)) := by
+theorem OMA.solution : type_of% @OMA.S_oeis_a267472.main := by
   refine ⟨fun m => ?_, rec5⟩
   rcases Nat.lt_or_ge m 6 with hm | hm
   · have w2 := words_eq 2
@@ -98,16 +93,6 @@ theorem main :
     have w6 := words_eq 6
     norm_num at w2 w3 w4 w5 w6
     interval_cases m <;> simp [shift, coeff, numerator] <;> omega
-  · obtain ⟨t, rfl⟩ : ∃ t, m = t + 6 := ⟨m - 6, by omega⟩
-    have s1 : shift coeff 1 (t + 6) = coeff (t + 5) := if_pos (by omega)
-    have s2 : shift coeff 2 (t + 6) = coeff (t + 4) := if_pos (by omega)
-    have s3 : shift coeff 3 (t + 6) = coeff (t + 3) := if_pos (by omega)
-    have s4 : shift coeff 4 (t + 6) = coeff (t + 2) := if_pos (by omega)
-    have s5 : shift coeff 5 (t + 6) = coeff (t + 1) := if_pos (by omega)
-    have hn : numerator (t + 6) = 0 := rfl
-    rw [s1, s2, s3, s4, s5, hn, rec5 t]
-    ring
-
-end OpenMath.A267472
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a267472.main := OpenMath.A267472.main
+  · obtain ⟨t,rfl⟩ : ∃ t, m = t+6 := ⟨m-6,by omega⟩
+    simp [shift,numerator]
+    rw [rec5]; ring

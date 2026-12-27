@@ -1,0 +1,23 @@
+import OMAReductions.R_oeis_a257912_R1
+
+/-!
+Split H1 at a1 = 300.
+-/
+
+namespace OMA.R_oeis_a257912_R1_H1_R1
+
+open OMA.S_oeis_a257912
+
+def H1 : Prop :=
+  ∀ (a1 : ℕ), a1 ≤ 300 → ∀ (d1 : ℤ), 0 ≤ d1 → ∀ h : ℤ, 0 < h → ∃ n, 1 ≤ n ∧ dSeq a1 d1 n = h
+
+def H2 : Prop :=
+  ∀ (a1 : ℕ), 300 < a1 → ∀ (d1 : ℤ), 0 ≤ d1 → ∀ h : ℤ, 0 < h → ∃ n, 1 ≤ n ∧ dSeq a1 d1 n = h
+
+theorem main : H1 → H2 → OMA.R_oeis_a257912_R1.H1 := by
+  intro h1 h2 a1
+  by_cases h : a1 ≤ 300
+  · exact h1 a1 h
+  · exact h2 a1 (Nat.lt_of_not_ge h)
+
+end OMA.R_oeis_a257912_R1_H1_R1

@@ -1,461 +1,207 @@
 import OMAStatements.S_oeis_a207402
-import Mathlib
+
 
 /-!
-Proof of the g.f. and the recurrence conjectured in A207402 (n X 7 0..1 arrays avoiding 0 0 1 and
-0 1 1 horizontally and 0 0 1 and 1 1 0 vertically).
+A207402: 0/1 arrays with n rows and 7 columns avoiding two patterns along the rows and two down the columns.
+The allowed rows are listed as numbers (L), and the arrays are built row by row: the number of ways to go on only
+depends on the last two rows (G, count). That count is linear in the previous one, so the recurrence only needs
+one finite check, over all pairs of last rows (rec); the claimed one and the generating function follow from it.
 
-Splitting. A row avoids `0 0 1` and `0 1 1` iff `x j = 0 → x (j + 2) = 0`, so the entries in the
-columns 0, 2, 4, 6 and those in the columns 1, 3, 5 each form a row `1 .. 1 0 .. 0`. The column
-condition is entrywise, so an array is valid iff its even part (width 4) and its odd part (width 3)
-are both valid for "rows of the form `1 .. 1 0 .. 0`, columns avoiding `0 0 1` and `1 1 0`"
-(`avoids_iff`), and `a n = E 4 n * E 3 n` (`a_eq`).
-
-Transfer. A column avoids `0 0 1` and `1 1 0` iff `u = v → w = v` for any three consecutive
-entries, a condition on three consecutive rows, so removing the first row gives a transfer
-recursion for the number `T m x y` of continuations of the rows `x, y` by `m` rows. By induction,
-`T m x y = Sum_{i ≤ 4} C(d, i) * C(m, i)` when `x, y` are both of the form `1 .. 1 0 .. 0`, with
-`d` their Hamming distance (and `0` otherwise); the induction step is a finite check of five
-coefficient identities per pair of rows (`step4`, `step3`). Summing over the pairs,
-`E 4 (m + 2) = 25 + 40 m + 30 C(m, 2) + 12 C(m, 3) + 2 C(m, 4)` and
-`E 3 (m + 2) = 16 + 20 m + 10 C(m, 2) + 2 C(m, 3)`, that is
-`E 4 n = (n + 1)(n + 2)(n + 3)(n + 4)/12 - 5` and `E 3 n = (n + 1)(n + 2)(n + 3)/3 - 4` for `n ≥ 1`.
-So `a n` is a polynomial of degree 7 in `n` for `n ≥ 1`; the recurrence and the g.f. follow by
-comparing coefficients.
+It replaces a longer proof of the same statement in this repository. Apache License 2.0.
 -/
 
-namespace OMA.Helpers
+open OMA.S_oeis_a207402 PowerSeries
 
-open OMA.S_oeis_a207402 Finset
+/-- A row m, read in binary, followed by the positions of its zeros. -/
+private def code (m : ℕ) : ℕ := m + 2 ^ 7 * (2 ^ 7 - 1 - m)
 
-/-- A row of width `k`. -/
-abbrev Rw (k : ℕ) := Fin k → Fin 2
+/-- The codes of the rows without horizontal pattern. -/
+private def L : List ℕ := [16256, 16129, 16002, 15875, 15621, 15367, 14986, 14859, 14351, 13589, 13335, 12319, 10922, 10795, 10287, 8255, 5461, 5207, 4191, 127]
 
-/-- A weakly decreasing row `1 .. 1 0 .. 0`. -/
-def Dec {k : ℕ} (r : Rw k) : Prop :=
-  ∀ j : Fin k, ∀ h : j.val + 1 < k, r j = 0 → r ⟨j.val + 1, h⟩ = 0
+/-- No vertical pattern in three rows, given by their codes; the code 0 stands for a row outside the array. -/
+private def ok (p q r : ℕ) : Prop := (p >>> 7) &&& (q >>> 7) &&& r &&& 127 = 0 ∧ p &&& q &&& (r >>> 7) &&& 127 = 0
 
-instance decDec {k : ℕ} (r : Rw k) : Decidable (Dec r) := by
-  unfold Dec
+private instance (p q r : ℕ) : Decidable (ok p q r) := by
+  unfold ok
   infer_instance
 
-/-- Three consecutive entries of a column avoid `0 0 1` and `1 1 0`. -/
-def CT (u v w : Fin 2) : Prop := u = v → w = v
+/-- The number of ways to add n rows below the rows p and q. -/
+private noncomputable def G (n : ℕ) : ℕ → ℕ → ℕ :=
+  n.rec (fun _ _ => 1) fun _ f p q => (L.map fun r => (if ok p q r then 1 else 0) * f q r).sum
 
-instance decCT (u v w : Fin 2) : Decidable (CT u v w) := by
-  unfold CT
+/-- The number whose binary digits are the row x. -/
+private def m (x : Fin 7 → Fin 2) : ℕ := Nat.ofBits fun j => x j = 1
+
+private def H (m : ℕ) : Prop := ∀ j < 5, (m.testBit j, m.testBit (j + 1), m.testBit (j + 2)) ≠ (false, false, true) ∧ (m.testBit j, m.testBit (j + 1), m.testBit (j + 2)) ≠ (false, true, true)
+
+private instance (m : ℕ) : Decidable (H m) := by
+  unfold H
   infer_instance
 
-/-- The column condition on three consecutive rows. -/
-def CA {k : ℕ} (x y z : Rw k) : Prop := ∀ j, CT (x j) (y j) (z j)
+private theorem m_lt (x : Fin 7 → Fin 2) : m x < 2 ^ 7 := Nat.ofBits_lt_two_pow _
 
-instance decCA {k : ℕ} (x y z : Rw k) : Decidable (CA x y z) := by
-  unfold CA
-  infer_instance
+private theorem bits : ∀ m < 2 ^ 7, ∀ j < 7, (code m).testBit j = m.testBit j ∧ (code m).testBit (7 + j) = !m.testBit j := by decide +kernel
 
-/-- Every row is weakly decreasing and every three consecutive rows satisfy `CA`. -/
-def Chain {k m : ℕ} (A : Fin m → Rw k) : Prop :=
-  (∀ i, Dec (A i)) ∧
-    ∀ i : Fin m, ∀ h : i.val + 2 < m, CA (A i) (A ⟨i.val + 1, by omega⟩) (A ⟨i.val + 2, h⟩)
+private theorem sum_row (g : ℕ → ℕ) : ∑ x : Fin 7 → Fin 2, (if H (m x) then g (code (m x)) else 0) = (L.map g).sum := by
+  have h1 : ∀ m < 2 ^ 7, H m → code m ∈ L := by decide +kernel
+  have h2 : ∀ u ∈ L, code (u % 2 ^ 7) = u ∧ H (u % 2 ^ 7) := by decide +kernel
+  have e (u : ℕ) : m (fun j => if u.testBit j then 1 else 0) = u % 2 ^ 7 := Nat.eq_of_testBit_eq fun j => by
+    rw [m, Nat.testBit_ofBits, Nat.testBit_mod_two_pow]
+    by_cases h : j < 7 <;> simp [h]
+  rw [← Finset.sum_filter, ← List.sum_toFinset g (by decide)]
+  refine Finset.sum_bij' (fun x _ => code (m x)) (fun u _ j => if u.testBit j then 1 else 0) ?_ ?_ ?_ ?_ fun _ _ => rfl
+  · exact fun x hx => List.mem_toFinset.2 (h1 _ (m_lt x) (Finset.mem_filter.1 hx).2)
+  · exact fun u hu => Finset.mem_filter.2 ⟨Finset.mem_univ _, by rw [e]; exact (h2 u (List.mem_toFinset.1 hu)).2⟩
+  · refine fun x _ => funext fun j => ?_
+    rw [(bits _ (m_lt x) j j.2).1, m, Nat.testBit_ofBits_lt _ _ j.2]
+    rcases Fin.exists_fin_two.1 ⟨x j, rfl⟩ with h | h <;> simp [h]
+  · intro u hu
+    rw [e, (h2 u (List.mem_toFinset.1 hu)).1]
 
-instance decChain {k m : ℕ} (A : Fin m → Rw k) : Decidable (Chain A) := by
-  unfold Chain
-  infer_instance
+/-- The codes of p, q and the rows of x. -/
+private def s {n : ℕ} (p q : ℕ) (x : Fin n → Fin 7 → Fin 2) : ℕ → ℕ
+  | 0 => p
+  | 1 => q
+  | i + 2 => if h : i < n then code (m (x ⟨i, h⟩)) else 0
 
-theorem chain_cons {k m : ℕ} (x : Rw k) (B : Fin (m + 2) → Rw k) :
-    Chain (Fin.cons x B : Fin (m + 3) → Rw k) ↔ Dec x ∧ CA x (B 0) (B 1) ∧ Chain B := by
+private theorem count (n p q : ℕ) : ((Finset.univ : Finset (Fin n → Fin 7 → Fin 2)).filter fun x => (∀ i, H (m (x i))) ∧
+    ∀ i < n, ok (s p q x i) (s p q x (i + 1)) (s p q x (i + 2))).card = G n p q := by
+  induction n generalizing p q with
+  | zero => simp [G]
+  | succ n ih =>
+    change _ = (L.map fun r => (if ok p q r then 1 else 0) * G n q r).sum
+    rw [← sum_row, Finset.card_filter, ← (Fin.consEquiv fun _ => Fin 7 → Fin 2).sum_comp, Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun r _ => ?_
+    have t (y : Fin n → Fin 7 → Fin 2) (i : ℕ) : s p q (Fin.cons r y : Fin (n + 1) → Fin 7 → Fin 2) (i + 1) = s q (code (m r)) y i := by
+      rcases i with _ | _ | i
+      · rfl
+      · rfl
+      · by_cases h : i < n
+        · simp only [s, h, Nat.add_lt_add_right h 1, dif_pos]; rfl
+        · simp only [s, h, show ¬ i + 1 < n + 1 by omega, dif_neg, not_false_eq_true]
+    rw [← ih, Finset.card_filter]
+    have u (y : Fin n → Fin 7 → Fin 2) : ((∀ i, H (m ((Fin.cons r y : Fin (n + 1) → Fin 7 → Fin 2) i))) ∧
+        ∀ i < n + 1, ok (s p q (Fin.cons r y : Fin (n + 1) → Fin 7 → Fin 2) i) (s p q (Fin.cons r y : Fin (n + 1) → Fin 7 → Fin 2) (i + 1))
+          (s p q (Fin.cons r y : Fin (n + 1) → Fin 7 → Fin 2) (i + 2))) ↔ (H (m r) ∧ ok p q (code (m r))) ∧ (∀ i, H (m (y i))) ∧
+        ∀ i < n, ok (s q (code (m r)) y i) (s q (code (m r)) y (i + 1)) (s q (code (m r)) y (i + 2)) := by
+      rw [Fin.forall_fin_succ, Nat.forall_lt_succ_left]
+      simp only [t, show ∀ i, i + 1 + 2 = i + 2 + 1 from fun _ => rfl]
+      exact and_and_and_comm
+    refine (Finset.sum_congr rfl fun y _ => if_congr (u y) rfl rfl).trans ?_
+    by_cases h : H (m r) <;> by_cases o : ok p q (code (m r)) <;> simp [h, o]
+
+private theorem and0 (a b d : ℕ) : a &&& b &&& d &&& 127 = 0 ↔ ∀ j < 7, ¬(a.testBit j ∧ b.testBit j ∧ d.testBit j) := by
+  have e (j : ℕ) : (a &&& b &&& d &&& 127).testBit j = (((a.testBit j && b.testBit j) && d.testBit j) && decide (j < 7)) := by
+    rw [show 127 = 2 ^ 7 - 1 by rfl, Nat.testBit_and, Nat.testBit_and, Nat.testBit_and, Nat.testBit_two_pow_sub_one]
   constructor
-  · rintro ⟨h1, h2⟩
-    exact ⟨h1 0, h2 0 (by simp), fun i => h1 i.succ,
-      fun i hi => h2 i.succ (by simp only [Fin.val_succ]; omega)⟩
-  · rintro ⟨hx, hc, h1, h2⟩
-    refine ⟨fun i => Fin.cases hx h1 i, fun i hi => ?_⟩
-    cases i using Fin.cases with
-    | zero => exact hc
-    | succ i => exact h2 i (by simp only [Fin.val_succ] at hi; omega)
+  · intro h j hj k
+    have := e j
+    simp [h, hj, k] at this
+  · refine fun h => Nat.eq_of_testBit_eq fun j => ?_
+    rw [e, Nat.zero_testBit]
+    by_cases hj : j < 7
+    · have := h j hj
+      simp_all
+    · simp [hj]
 
-/-- The number of ways to continue the rows `x, y` by `m` more rows. -/
-def T {k : ℕ} (m : ℕ) (x y : Rw k) : ℕ :=
-  ∑ B : Fin m → Rw k, if Chain (Fin.cons x (Fin.cons y B) : Fin (m + 2) → Rw k) then 1 else 0
+private theorem get_eq {n : ℕ} (x : Fin n → Fin 7 → Fin 2) {i j : ℕ} (hi : i < n) (hj : j < 7) :
+    get x i j = ((m (x ⟨i, hi⟩)).testBit j).toNat := by
+  rw [OMA.S_oeis_a207402.get, dif_pos ⟨hi, hj⟩, m, Nat.testBit_ofBits_lt _ _ hj]
+  rcases Fin.exists_fin_two.1 ⟨x ⟨i, hi⟩ ⟨j, hj⟩, rfl⟩ with h | h <;> simp [h]
 
-theorem T_zero {k : ℕ} (x y : Rw k) : T 0 x y = if Dec x ∧ Dec y then 1 else 0 := by
-  unfold T
-  rw [Fintype.sum_unique]
-  refine if_congr ?_ rfl rfl
-  constructor
-  · rintro ⟨h1, -⟩
-    exact ⟨h1 0, h1 1⟩
-  · rintro ⟨hx, hy⟩
-    refine ⟨fun i => ?_, fun i hi => absurd hi (by omega)⟩
-    fin_cases i
-    · exact hx
-    · exact hy
+private theorem a_eq (n : ℕ) : a n = G n 0 0 := by
+  rw [← count, a]
+  refine congrArg (fun k : ℕ => (k : ℤ)) (congrArg _ (Finset.filter_congr fun x _ => ?_))
+  rw [avoids, decide_eq_true_iff]
+  refine and_congr ⟨fun h i j hj => ?_, fun h i hi j hj => ?_⟩ ⟨fun h i hi => ?_, fun h i hi j hj => ?_⟩
+  · have := h i i.2 j hj
+    rw [get_eq x i.2 (by omega), get_eq x i.2 (by omega), get_eq x i.2 (by omega)] at this
+    revert this
+    generalize Nat.testBit _ _ = a, Nat.testBit _ (j + 1) = b, Nat.testBit _ (j + 2) = c
+    revert a b c
+    decide
+  · have := h ⟨i, hi⟩ j hj
+    rw [get_eq x hi (by omega), get_eq x hi (by omega), get_eq x hi (by omega)]
+    revert this
+    generalize Nat.testBit _ j = a, Nat.testBit _ (j + 1) = b, Nat.testBit _ (j + 2) = c
+    revert a b c
+    decide
+  · rcases i with _ | _ | i
+    · simp [ok, s]
+    · simp [ok, s]
+    · simp only [s, show i < n by omega, show i + 1 < n by omega, hi, dif_pos, ok, and0, ← forall₂_and]
+      intro j hj
+      have := h i (by omega) j hj
+      rw [get_eq x (by omega) hj, get_eq x (by omega) hj, get_eq x hi hj] at this
+      simp only [Nat.testBit_shiftRight, bits _ (m_lt _) j hj]
+      revert this
+      generalize Nat.testBit _ _ = a, Nat.testBit (m (x ⟨i + 1, _⟩)) _ = b, Nat.testBit (m (x ⟨i + 2, _⟩)) _ = c
+      revert a b c
+      decide
+  · have := h (i + 2) (by omega)
+    simp only [s, show i < n by omega, show i + 1 < n by omega, show i + 2 < n by omega, dif_pos, ok, and0, ← forall₂_and] at this
+    have := this j hj
+    rw [get_eq x (by omega) hj, get_eq x (by omega) hj, get_eq x (by omega) hj]
+    simp only [Nat.testBit_shiftRight, bits _ (m_lt _) j hj] at this
+    revert this
+    generalize Nat.testBit _ _ = a, Nat.testBit (m (x ⟨i + 1, _⟩)) _ = b, Nat.testBit (m (x ⟨i + 2, _⟩)) _ = c
+    revert a b c
+    decide
 
-theorem T_succ {k : ℕ} (m : ℕ) (x y : Rw k) :
-    T (m + 1) x y = ∑ z : Rw k, if Dec x ∧ CA x y z then T m y z else 0 := by
-  unfold T
-  rw [Fintype.sum_equiv (Fin.consEquiv fun _ => Rw k).symm _
-    (fun p => if Chain (Fin.cons x (Fin.cons y (Fin.cons p.1 p.2)) : Fin (m + 3) → Rw k)
-      then 1 else 0) (fun B => by simp), Fintype.sum_prod_type]
-  refine Finset.sum_congr rfl fun z _ => ?_
-  by_cases hv : Dec x ∧ CA x y z
-  · rw [if_pos hv]
-    refine Finset.sum_congr rfl fun B _ => if_congr ?_ rfl rfl
-    rw [chain_cons]
-    exact ⟨fun h => h.2.2, fun h => ⟨hv.1, hv.2, h⟩⟩
-  · rw [if_neg hv]
-    refine Finset.sum_eq_zero fun B _ => if_neg ?_
-    rw [chain_cons]
-    exact fun h => hv ⟨h.1, h.2.1⟩
+private theorem G_succ (n p q : ℕ) : (G (n + 1) p q : ℤ) = ∑ r ∈ L.toFinset, (if ok p q r then 1 else 0) * (G n q r : ℤ) := by
+  rw [List.sum_toFinset _ (by decide)]
+  change (((L.map fun r => (if ok p q r then 1 else 0) * G n q r).sum : ℕ) : ℤ) = _
+  rw [Nat.cast_list_sum, List.map_map]
+  congr 2
+  funext r
+  simp
 
-/-- The number of `n`-row arrays of width `k` satisfying `Chain`. -/
-def E (k n : ℕ) : ℕ := ∑ A : Fin n → Rw k, if Chain A then 1 else 0
+set_option maxHeartbeats 2000000 in
+private theorem rec (n : ℕ) : ∀ p ∈ 0 :: L, ∀ q ∈ 0 :: L, (G (n + 9) p q - 8 * G (n + 8) p q + 28 * G (n + 7) p q - 56 * G (n + 6) p q + 70 * G (n + 5) p q - 56 * G (n + 4) p q + 28 * G (n + 3) p q - 8 * G (n + 2) p q + G (n + 1) p q : ℤ) = 0 := by
+  induction n with
+  | zero => decide +kernel
+  | succ n ih =>
+    intro p _ q hq
+    simp only [add_right_comm n 1, G_succ _ p q, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+    refine Finset.sum_eq_zero fun r hr => ?_
+    linear_combination (if ok p q r then 1 else 0) * ih q hq r (List.mem_cons_of_mem _ (List.mem_toFinset.1 hr))
 
-theorem E_eq {k : ℕ} (m : ℕ) : E k (m + 2) = ∑ x : Rw k, ∑ y : Rw k, T m x y := by
-  unfold E
-  rw [Fintype.sum_equiv (Fin.consEquiv fun _ => Rw k).symm _
-    (fun p => if Chain (Fin.cons p.1 p.2 : Fin (m + 2) → Rw k) then 1 else 0) (fun A => by simp),
-    Fintype.sum_prod_type]
-  refine Finset.sum_congr rfl fun x _ => ?_
-  rw [Fintype.sum_equiv (Fin.consEquiv fun _ => Rw k).symm _
-    (fun p => if Chain (Fin.cons x (Fin.cons p.1 p.2) : Fin (m + 2) → Rw k) then 1 else 0)
-    (fun A => by simp), Fintype.sum_prod_type]
-  rfl
+private def v : List ℤ := [0, 20, 400, 2340, 8910, 26676, 68060, 154580, 321110]
 
-/-- The Hamming distance of two rows. -/
-def hd {k : ℕ} (x y : Rw k) : ℕ := (univ.filter (fun j => x j ≠ y j)).card
+private theorem v_eq : ∀ n < 9, 0 < n → (G n 0 0 : ℤ) = v[n]! := by decide +kernel
 
-/-- The coefficient of `m.choose i` in `T m x y`. -/
-def cf {k : ℕ} (x y : Rw k) (i : ℕ) : ℕ := if Dec x ∧ Dec y then (hd x y).choose i else 0
+private theorem a_rec (m : ℕ) : a (m + 9) = 8 * a (m + 8) - 28 * a (m + 7) + 56 * a (m + 6) - 70 * a (m + 5) + 56 * a (m + 4) - 28 * a (m + 3) + 8 * a (m + 2) - a (m + 1) := by
+  have := rec m 0 (by simp) 0 (by simp)
+  simp only [a_eq, Nat.add_assoc, Nat.reduceAdd] at *
+  linear_combination this
 
-/-- The transfer step, coefficient by coefficient. -/
-def StepFacts {k : ℕ} (x y : Rw k) : Prop :=
-  (∑ z : Rw k, if Dec x ∧ CA x y z then cf y z 0 else 0) = cf x y 0 + cf x y 1 ∧
-  (∑ z : Rw k, if Dec x ∧ CA x y z then cf y z 1 else 0) = cf x y 1 + cf x y 2 ∧
-  (∑ z : Rw k, if Dec x ∧ CA x y z then cf y z 2 else 0) = cf x y 2 + cf x y 3 ∧
-  (∑ z : Rw k, if Dec x ∧ CA x y z then cf y z 3 else 0) = cf x y 3 + cf x y 4 ∧
-  (∑ z : Rw k, if Dec x ∧ CA x y z then cf y z 4 else 0) = cf x y 4
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 2000000 in
+private theorem gf : mk (fun n => if n < 1 then 0 else (a n : ℚ)) * (X ^ 8 - 8 * X ^ 7 + 28 * X ^ 6 - 56 * X ^ 5 + 70 * X ^ 4 - 56 * X ^ 3 + 28 * X ^ 2 - 8 * X + 1) = -6 * X ^ 8 + 28 * X ^ 7 - 28 * X ^ 6 - 84 * X ^ 5 + 270 * X ^ 4 - 300 * X ^ 3 + 240 * X ^ 2 + 20 * X := by
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
+      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
+    rw [← map_ofNat C, coeff_C_mul]
+  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
+    simpa using coeff_X_pow_mul' φ 1 n
+  ext n
+  simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, map_neg, neg_mul, e, x, coeff_X_pow_mul', coeff_mk,
+    coeff_X_pow, coeff_X, coeff_one]
+  by_cases h : n < 9
+  · have w (k) (hk : k < 9) : (if k < 1 then 0 else (a k : ℚ)) = ((v[k]! : ℤ) : ℚ) := by
+      split_ifs with g
+      · rw [show k = 0 by omega]; rfl
+      · exact congrArg _ ((a_eq k).trans (v_eq k hk (by omega)))
+    simp only [w _ h, w _ ((Nat.sub_le n _).trans_lt h)]
+    clear w
+    norm_cast
+    revert n
+    decide +kernel
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    simp [a_rec m] <;> ring
 
-theorem step4 : ∀ x y : Rw 4, StepFacts x y := by
-  unfold StepFacts
-  decide +kernel
-
-
-theorem step3 : ∀ x y : Rw 3, StepFacts x y := by
-  unfold StepFacts
-  decide +kernel
-
-/-- The closed form of `T m x y` in the binomial basis. -/
-def Fm {k : ℕ} (x y : Rw k) (m : ℕ) : ℕ :=
-  cf x y 0 + cf x y 1 * m.choose 1 + cf x y 2 * m.choose 2 + cf x y 3 * m.choose 3 +
-    cf x y 4 * m.choose 4
-
-theorem T_closed {k : ℕ} (hs : ∀ x y : Rw k, StepFacts x y) (m : ℕ) :
-    ∀ x y : Rw k, T m x y = Fm x y m := by
-  induction m with
-  | zero =>
-    intro x y
-    rw [T_zero]
-    simp [Fm, cf]
-  | succ m ih =>
-    intro x y
-    rw [T_succ]
-    have hP : ∀ z : Rw k, (if Dec x ∧ CA x y z then T m y z else 0) =
-        (if Dec x ∧ CA x y z then cf y z 0 else 0) +
-        (if Dec x ∧ CA x y z then cf y z 1 else 0) * m.choose 1 +
-        (if Dec x ∧ CA x y z then cf y z 2 else 0) * m.choose 2 +
-        (if Dec x ∧ CA x y z then cf y z 3 else 0) * m.choose 3 +
-        (if Dec x ∧ CA x y z then cf y z 4 else 0) * m.choose 4 := by
-      intro z
-      split_ifs
-      · rw [ih y z]
-        rfl
-      · simp
-    simp only [hP, Finset.sum_add_distrib, ← Finset.sum_mul]
-    obtain ⟨h0, h1, h2, h3, h4⟩ := hs x y
-    rw [h0, h1, h2, h3, h4]
-    have e1 : (m + 1).choose 1 = m.choose 0 + m.choose 1 := Nat.choose_succ_succ m 0
-    have e2 : (m + 1).choose 2 = m.choose 1 + m.choose 2 := Nat.choose_succ_succ m 1
-    have e3 : (m + 1).choose 3 = m.choose 2 + m.choose 3 := Nat.choose_succ_succ m 2
-    have e4 : (m + 1).choose 4 = m.choose 3 + m.choose 4 := Nat.choose_succ_succ m 3
-    simp only [Fm, e1, e2, e3, e4, Nat.choose_zero_right]
-    ring
-
-theorem sum4 :
-    (∑ x : Rw 4, ∑ y : Rw 4, cf x y 0) = 25 ∧ (∑ x : Rw 4, ∑ y : Rw 4, cf x y 1) = 40 ∧
-    (∑ x : Rw 4, ∑ y : Rw 4, cf x y 2) = 30 ∧ (∑ x : Rw 4, ∑ y : Rw 4, cf x y 3) = 12 ∧
-    (∑ x : Rw 4, ∑ y : Rw 4, cf x y 4) = 2 := by
-  decide +kernel
-
-theorem sum3 :
-    (∑ x : Rw 3, ∑ y : Rw 3, cf x y 0) = 16 ∧ (∑ x : Rw 3, ∑ y : Rw 3, cf x y 1) = 20 ∧
-    (∑ x : Rw 3, ∑ y : Rw 3, cf x y 2) = 10 ∧ (∑ x : Rw 3, ∑ y : Rw 3, cf x y 3) = 2 ∧
-    (∑ x : Rw 3, ∑ y : Rw 3, cf x y 4) = 0 := by
-  decide +kernel
-
-theorem E4_closed (m : ℕ) : E 4 (m + 2) =
-    25 + 40 * m.choose 1 + 30 * m.choose 2 + 12 * m.choose 3 + 2 * m.choose 4 := by
-  rw [E_eq]
-  simp only [T_closed step4 m, Fm, Finset.sum_add_distrib, ← Finset.sum_mul]
-  obtain ⟨h0, h1, h2, h3, h4⟩ := sum4
-  rw [h0, h1, h2, h3, h4]
-
-theorem E3_closed (m : ℕ) : E 3 (m + 2) =
-    16 + 20 * m.choose 1 + 10 * m.choose 2 + 2 * m.choose 3 + 0 * m.choose 4 := by
-  rw [E_eq]
-  simp only [T_closed step3 m, Fm, Finset.sum_add_distrib, ← Finset.sum_mul]
-  obtain ⟨h0, h1, h2, h3, h4⟩ := sum3
-  rw [h0, h1, h2, h3, h4]
-
-theorem E4_one : E 4 1 = 5 := by decide +kernel
-
-theorem E3_one : E 3 1 = 4 := by decide +kernel
-
-theorem ch2 (m : ℕ) : (m.choose 2 : ℚ) = m * (m - 1) / 2 := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    rw [Nat.choose_succ_succ m 1, Nat.cast_add, ih, Nat.choose_one_right]
-    push_cast
-    ring
-
-theorem ch3 (m : ℕ) : (m.choose 3 : ℚ) = m * (m - 1) * (m - 2) / 6 := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    rw [Nat.choose_succ_succ m 2, Nat.cast_add, ih, ch2]
-    push_cast
-    ring
-
-theorem ch4 (m : ℕ) : (m.choose 4 : ℚ) = m * (m - 1) * (m - 2) * (m - 3) / 24 := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-    rw [Nat.choose_succ_succ m 3, Nat.cast_add, ih, ch3]
-    push_cast
-    ring
-
-theorem E4Q (n : ℕ) (hn : 1 ≤ n) :
-    (E 4 n : ℚ) = (n + 1) * (n + 2) * (n + 3) * (n + 4) / 12 - 5 := by
-  rcases Nat.lt_or_ge n 2 with h | h
-  · obtain rfl : n = 1 := by omega
-    rw [E4_one]
-    norm_num
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-    rw [E4_closed]
-    push_cast
-    rw [ch2, ch3, ch4, Nat.choose_one_right]
-    ring
-
-theorem E3Q (n : ℕ) (hn : 1 ≤ n) :
-    (E 3 n : ℚ) = (n + 1) * (n + 2) * (n + 3) / 3 - 4 := by
-  rcases Nat.lt_or_ge n 2 with h | h
-  · obtain rfl : n = 1 := by omega
-    rw [E3_one]
-    norm_num
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-    rw [E3_closed]
-    push_cast
-    rw [ch2, ch3, ch4, Nat.choose_one_right]
-    ring
-
-
-/-- The entries of a 7-row in the columns 0, 2, 4, 6. -/
-def ev (r : Fin 7 → Fin 2) : Rw 4 := ![r 0, r 2, r 4, r 6]
-
-/-- The entries of a 7-row in the columns 1, 3, 5. -/
-def od (r : Fin 7 → Fin 2) : Rw 3 := ![r 1, r 3, r 5]
-
-/-- Interleave a 4-row and a 3-row into a 7-row. -/
-def mrg (u : Rw 4) (v : Rw 3) : Fin 7 → Fin 2 := ![u 0, v 0, u 1, v 1, u 2, v 2, u 3]
-
-/-- Split an array into its even and odd columns. -/
-def splitA (n : ℕ) : (Fin n → Fin 7 → Fin 2) ≃ (Fin n → Rw 4) × (Fin n → Rw 3) where
-  toFun A := (fun i => ev (A i), fun i => od (A i))
-  invFun p := fun i => mrg (p.1 i) (p.2 i)
-  left_inv A := by
-    funext i c
-    fin_cases c <;> rfl
-  right_inv p := by
-    refine Prod.ext ?_ ?_ <;> funext i j <;> fin_cases j <;> rfl
-
-/-- Entry `j` of a 7-row as a natural number (`0` outside the row). -/
-def gr (r : Fin 7 → Fin 2) (j : ℕ) : ℕ := if h : j < 7 then (r ⟨j, h⟩ : ℕ) else 0
-
-theorem get_eq {n : ℕ} (x : Fin n → Fin 7 → Fin 2) (i j : ℕ) (hi : i < n) :
-    S_oeis_a207402.get x i j = gr (x ⟨i, hi⟩) j := by
-  unfold S_oeis_a207402.get gr
-  by_cases hj : j < 7
-  · rw [dif_pos ⟨hi, hj⟩, dif_pos hj]
-  · rw [dif_neg (fun h => hj h.2), dif_neg hj]
-
-theorem row_iff : ∀ r : Fin 7 → Fin 2,
-    (∀ j < 7 - 2, (gr r j, gr r (j + 1), gr r (j + 2)) ≠ (0, 0, 1) ∧
-      (gr r j, gr r (j + 1), gr r (j + 2)) ≠ (0, 1, 1)) ↔ Dec (ev r) ∧ Dec (od r) := by
-  decide +kernel
-
-theorem ent_iff : ∀ u v w : Fin 2, (((u : ℕ), (v : ℕ), (w : ℕ)) ≠ (0, 0, 1) ∧
-    ((u : ℕ), (v : ℕ), (w : ℕ)) ≠ (1, 1, 0)) ↔ CT u v w := by
-  decide
-
-theorem col_iff (r s t : Fin 7 → Fin 2) :
-    (∀ j < 7, (gr r j, gr s j, gr t j) ≠ (0, 0, 1) ∧ (gr r j, gr s j, gr t j) ≠ (1, 1, 0)) ↔
-      CA (ev r) (ev s) (ev t) ∧ CA (od r) (od s) (od t) := by
-  have h1 : (∀ j < 7, (gr r j, gr s j, gr t j) ≠ (0, 0, 1) ∧
-      (gr r j, gr s j, gr t j) ≠ (1, 1, 0)) ↔ ∀ j : Fin 7, CT (r j) (s j) (t j) := by
-    constructor
-    · intro h j
-      have := h j.val j.isLt
-      simp only [gr, dif_pos j.isLt, Fin.eta] at this
-      exact (ent_iff _ _ _).1 this
-    · intro h j hj
-      simp only [gr, dif_pos hj]
-      exact (ent_iff _ _ _).2 (h ⟨j, hj⟩)
-  rw [h1]
-  unfold CA
-  constructor
-  · intro h
-    refine ⟨fun j => ?_, fun j => ?_⟩
-    · fin_cases j
-      exacts [h 0, h 2, h 4, h 6]
-    · fin_cases j
-      exacts [h 1, h 3, h 5]
-  · rintro ⟨he, ho⟩ j
-    fin_cases j
-    exacts [he 0, ho 0, he 1, ho 1, he 2, ho 2, he 3]
-
-theorem avoids_iff {n : ℕ} (x : Fin n → Fin 7 → Fin 2) :
-    avoids x = true ↔ Chain (fun i => ev (x i)) ∧ Chain (fun i => od (x i)) := by
-  unfold avoids
-  rw [decide_eq_true_iff]
-  have hrow : (∀ i < n, ∀ j < 7 - 2,
-      (S_oeis_a207402.get x i j, S_oeis_a207402.get x i (j + 1),
-        S_oeis_a207402.get x i (j + 2)) ≠ (0, 0, 1) ∧
-      (S_oeis_a207402.get x i j, S_oeis_a207402.get x i (j + 1),
-        S_oeis_a207402.get x i (j + 2)) ≠ (0, 1, 1)) ↔
-      ∀ i : Fin n, Dec (ev (x i)) ∧ Dec (od (x i)) := by
-    constructor
-    · intro h i
-      have := h i.val i.isLt
-      simp only [get_eq x _ _ i.isLt, Fin.eta] at this
-      exact (row_iff _).1 this
-    · intro h i hi
-      simp only [get_eq x _ _ hi]
-      exact (row_iff _).2 (h ⟨i, hi⟩)
-  have hcol : (∀ i < n - 2, ∀ j < 7,
-      (S_oeis_a207402.get x i j, S_oeis_a207402.get x (i + 1) j,
-        S_oeis_a207402.get x (i + 2) j) ≠ (0, 0, 1) ∧
-      (S_oeis_a207402.get x i j, S_oeis_a207402.get x (i + 1) j,
-        S_oeis_a207402.get x (i + 2) j) ≠ (1, 1, 0)) ↔
-      ∀ i : Fin n, ∀ h : i.val + 2 < n,
-        CA (ev (x i)) (ev (x ⟨i.val + 1, by omega⟩)) (ev (x ⟨i.val + 2, h⟩)) ∧
-        CA (od (x i)) (od (x ⟨i.val + 1, by omega⟩)) (od (x ⟨i.val + 2, h⟩)) := by
-    constructor
-    · intro hc i hi
-      have := hc i.val (by omega)
-      simp only [get_eq x i.val _ i.isLt, get_eq x (i.val + 1) _ (by omega),
-        get_eq x (i.val + 2) _ hi, Fin.eta] at this
-      exact (col_iff _ _ _).1 this
-    · intro hc i hi
-      simp only [get_eq x i _ (by omega), get_eq x (i + 1) _ (by omega),
-        get_eq x (i + 2) _ (by omega)]
-      exact (col_iff _ _ _).2 (hc ⟨i, by omega⟩ (by simp only; omega))
-  rw [hrow, hcol]
-  unfold Chain
-  constructor
-  · rintro ⟨h1, h2⟩
-    exact ⟨⟨fun i => (h1 i).1, fun i hi => (h2 i hi).1⟩,
-      ⟨fun i => (h1 i).2, fun i hi => (h2 i hi).2⟩⟩
-  · rintro ⟨⟨h1, h2⟩, ⟨h3, h4⟩⟩
-    exact ⟨fun i => ⟨h1 i, h3 i⟩, fun i hi => ⟨h2 i hi, h4 i hi⟩⟩
-
-theorem a_eq (n : ℕ) : a n = (E 4 n : ℤ) * (E 3 n : ℤ) := by
-  have h : ((Finset.univ : Finset (Fin n → Fin 7 → Fin 2)).filter (fun x => avoids x)).card =
-      ((univ.filter (fun A : Fin n → Rw 4 => Chain A)) ×ˢ
-        (univ.filter (fun A : Fin n → Rw 3 => Chain A))).card := by
-    refine Finset.card_equiv (splitA n) fun A => ?_
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_product]
-    exact avoids_iff A
-  have hE : ∀ k, E k n = (univ.filter (fun A : Fin n → Rw k => Chain A)).card := by
-    intro k
-    unfold E
-    rw [Finset.card_filter]
-  unfold a
-  rw [h, Finset.card_product, hE, hE]
-  push_cast
-  rfl
-
-/-- The closed form of `a n` for `n ≥ 1`. -/
-def P (n : ℚ) : ℚ :=
-  ((n + 1) * (n + 2) * (n + 3) * (n + 4) / 12 - 5) * ((n + 1) * (n + 2) * (n + 3) / 3 - 4)
-
-theorem aQ (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = P n := by
-  rw [a_eq]
-  push_cast
-  rw [E4Q n hn, E3Q n hn]
-  rfl
-
-theorem recurrence (n : ℕ) (hn : 9 ≤ n) : (a n : ℚ) = 8 * a (n - 1) - 28 * a (n - 2) +
-    56 * a (n - 3) - 70 * a (n - 4) + 56 * a (n - 5) - 28 * a (n - 6) + 8 * a (n - 7) -
-      a (n - 8) := by
-  rw [aQ n (by omega), aQ (n - 1) (by omega), aQ (n - 2) (by omega), aQ (n - 3) (by omega),
-    aQ (n - 4) (by omega), aQ (n - 5) (by omega), aQ (n - 6) (by omega), aQ (n - 7) (by omega),
-    aQ (n - 8) (by omega)]
-  push_cast [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega,
-    show 4 ≤ n by omega, show 5 ≤ n by omega, show 6 ≤ n by omega, show 7 ≤ n by omega,
-    show 8 ≤ n by omega]
-  unfold P
-  ring
-
-open PowerSeries in
-theorem gen_fun :
-    PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 8 : PowerSeries ℚ) =
-      2 * X * (10 + 120 * X - 150 * X ^ 2 + 135 * X ^ 3 - 42 * X ^ 4 - 14 * X ^ 5 +
-        14 * X ^ 6 - 3 * X ^ 7) := by
-  set F : ℕ → ℚ := fun n => if n < 1 then 0 else (a n : ℚ) with hF
-  have hFv : ∀ m : ℕ, F (m + 1) = P (m + 1) := by
-    intro m
-    simp only [hF, show ¬ (m + 1 < 1) by omega, if_false]
-    rw [aQ (m + 1) (by omega)]
-    push_cast
-    rfl
-  have key : PowerSeries.mk F * (1 - X) ^ 8 =
-      C 1 * (PowerSeries.mk F * X ^ 0) - C 8 * (PowerSeries.mk F * X ^ 1) +
-      C 28 * (PowerSeries.mk F * X ^ 2) - C 56 * (PowerSeries.mk F * X ^ 3) +
-      C 70 * (PowerSeries.mk F * X ^ 4) - C 56 * (PowerSeries.mk F * X ^ 5) +
-      C 28 * (PowerSeries.mk F * X ^ 6) - C 8 * (PowerSeries.mk F * X ^ 7) +
-      C 1 * (PowerSeries.mk F * X ^ 8) := by
-    simp only [map_one, map_ofNat]
-    ring
-  have hrhs : (2 * X * (10 + 120 * X - 150 * X ^ 2 + 135 * X ^ 3 - 42 * X ^ 4 - 14 * X ^ 5 +
-        14 * X ^ 6 - 3 * X ^ 7) : ℚ⟦X⟧) =
-      C 20 * X ^ 1 + C 240 * X ^ 2 - C 300 * X ^ 3 + C 270 * X ^ 4 - C 84 * X ^ 5 -
-        C 28 * X ^ 6 + C 28 * X ^ 7 - C 6 * X ^ 8 := by
-    simp only [map_ofNat]
-    ring
-  rw [key, hrhs]
-  ext k
-  simp only [map_sub, map_add, coeff_C_mul_X_pow]
-  simp only [coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-  by_cases hk : k < 9
-  · interval_cases k <;> norm_num [hF, aQ, P]
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 9 := ⟨k - 9, by omega⟩
-    simp only [show 0 ≤ j + 9 by omega, show 1 ≤ j + 9 by omega, show 2 ≤ j + 9 by omega,
-      show 3 ≤ j + 9 by omega, show 4 ≤ j + 9 by omega, show 5 ≤ j + 9 by omega,
-      show 6 ≤ j + 9 by omega, show 7 ≤ j + 9 by omega, show 8 ≤ j + 9 by omega,
-      show j + 9 - 0 = (j + 8) + 1 by omega, show j + 9 - 1 = (j + 7) + 1 by omega,
-      show j + 9 - 2 = (j + 6) + 1 by omega, show j + 9 - 3 = (j + 5) + 1 by omega,
-      show j + 9 - 4 = (j + 4) + 1 by omega, show j + 9 - 5 = (j + 3) + 1 by omega,
-      show j + 9 - 6 = (j + 2) + 1 by omega, show j + 9 - 7 = (j + 1) + 1 by omega,
-      show j + 9 - 8 = j + 1 by omega,
-      show ¬ (j + 9 = 1) by omega, show ¬ (j + 9 = 2) by omega, show ¬ (j + 9 = 3) by omega,
-      show ¬ (j + 9 = 4) by omega, show ¬ (j + 9 = 5) by omega, show ¬ (j + 9 = 6) by omega,
-      show ¬ (j + 9 = 7) by omega, show ¬ (j + 9 = 8) by omega, if_true, if_false, hFv]
-    unfold P
-    push_cast
-    ring
-
-end OMA.Helpers
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a207402.main :=
-  ⟨OMA.Helpers.gen_fun, OMA.Helpers.recurrence⟩
+theorem OMA.solution : type_of% @OMA.S_oeis_a207402.main := by
+  refine ⟨?_, ?_⟩
+  · linear_combination gf
+  · intro n h
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    exact_mod_cast a_rec m

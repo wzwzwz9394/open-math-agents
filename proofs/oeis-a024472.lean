@@ -11,7 +11,7 @@ def d n := a (n + 2) - a (n + 1) - a n
 theorem e (n) : d (2*n) = lucas (n + 1) * shiftedFibonacci n ∧ d (2*n+1) = lucas (n + 2) * shiftedFibonacci (n + 2) := by
   have := r (2*n) n
   have := r (2*n+1) (n+1)
-  simp only [d, a, weightedSum, show (2*n+1+2+1)/2 = n+1+1 ∧ (2*n+2+1)/2 = n+1 ∧ (2*n+1+1)/2 = n+1 ∧ (2*n+1)/2 = n by lia, sum_range_succ] at *
+  simp +arith [d,a,weightedSum,Nat.mul_add_div,sum_range_succ] at *
   grind [shiftedFibonacci.eq_3 n]
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a024472.main := by

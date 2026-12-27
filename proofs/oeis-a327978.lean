@@ -1,15 +1,8 @@
 import OMAStatements.S_oeis_a327978
 
-namespace OMA.A327978
+/-! Certify the original arithmetic-derivative factorization with Mathlib's primality tactic. -/
 
-/-- Check every possible divisor through the square root. -/
-private theorem primeOfCheck (p : ℕ) (hp : 2 ≤ p)
-    (test : (List.range' 2 p.sqrt).all (fun d => p % d != 0)) : p.Prime := by
-  apply Nat.prime_def_le_sqrt.mpr
-  refine ⟨hp, fun d hd hds hdiv => ?_⟩
-  have hm : d ∈ List.range' 2 p.sqrt := List.mem_range'_1.mpr (by omega)
-  have hn := List.all_eq_true.mp test d hm
-  simp [Nat.mod_eq_zero_of_dvd hdiv] at hn
+namespace OMA.A327978
 
 open OMA.S_oeis_a327978
 
@@ -19,8 +12,8 @@ open OMA.S_oeis_a327978
 set_option maxRecDepth 100000 in
 private theorem derivative : arithmeticDerivative 922334641167462111 = primorial 47 := by
   let factors : List ℕ := [3, 3, 43054087, 2380299617]
-  have hp : Nat.Prime 43054087 := primeOfCheck _ (by decide) (by decide +kernel)
-  have hq : Nat.Prime 2380299617 := primeOfCheck _ (by decide) (by decide +kernel)
+  have hp : Nat.Prime 43054087 := by norm_num
+  have hq : Nat.Prime 2380299617 := by norm_num
   have hfac := Nat.primeFactorsList_unique (show factors.prod = 922334641167462111 by decide)
     (show ∀ p ∈ factors, p.Prime by simp [factors, hp, hq, Nat.prime_three])
   unfold arithmeticDerivative

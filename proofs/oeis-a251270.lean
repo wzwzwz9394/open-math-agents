@@ -34,7 +34,6 @@ def cnt (n : ℕ) : ℕ :=
 /-- Transposing: the columns of an array are the rows of its transpose. -/
 lemma a_eq (n : ℕ) : a n = cnt n := by
   unfold a cnt
-  skip
   apply Finset.card_bij' (fun x _ => fun j i => x i j) (fun y _ => fun i j => y j i)
   · intro x hx
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx ⊢
@@ -197,7 +196,7 @@ lemma T_eq (g : Row → ℕ) (r : Row) :
   rw [sum_row]
   unfold T
   simp only [rowOK_iff, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-    Matrix.cons_val_three, Matrix.cons_val_four, Matrix.cons_val_succ, Matrix.head_cons,
+    Matrix.cons_val_three, Matrix.head_cons,
     Matrix.tail_cons, ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero]
 
 lemma W_succT (n : ℕ) (r : Row) : W (n + 1) r = T (W n) r := by
@@ -428,22 +427,23 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) 
       32 * X ^ 7) := by
   set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
   have e1 : A * ((1 - X) ^ 7 * (1 - 2 * X)) = A - C (9 : ℚ) * (A * X ^ 1) + C (35 : ℚ) * (A * X ^ 2) - C (77 : ℚ) * (A * X ^ 3) + C (105 : ℚ) * (A * X ^ 4) - C (91 : ℚ) * (A * X ^ 5) + C (49 : ℚ) * (A * X ^ 6) - C (15 : ℚ) * (A * X ^ 7) + C (2 : ℚ) * (A * X ^ 8) := by
-    rw [show (C (2 : ℚ) : ℚ⟦X⟧) = 2 from map_ofNat C 2, show (C (9 : ℚ) : ℚ⟦X⟧) = 9 from map_ofNat C 9, show (C (15 : ℚ) : ℚ⟦X⟧) = 15 from map_ofNat C 15, show (C (35 : ℚ) : ℚ⟦X⟧) = 35 from map_ofNat C 35, show (C (49 : ℚ) : ℚ⟦X⟧) = 49 from map_ofNat C 49, show (C (77 : ℚ) : ℚ⟦X⟧) = 77 from map_ofNat C 77, show (C (91 : ℚ) : ℚ⟦X⟧) = 91 from map_ofNat C 91, show (C (105 : ℚ) : ℚ⟦X⟧) = 105 from map_ofNat C 105]
+    simp only [map_ofNat]
     ring
   have e2 : (X * (108 - 492 * X + 1127 * X ^ 2 - 1589 * X ^ 3 + 1407 * X ^ 4 - 769 * X ^ 5 + 238 * X ^ 6 -
       32 * X ^ 7) : ℚ⟦X⟧) = C (108 : ℚ) * X ^ 1 - C (492 : ℚ) * X ^ 2 + C (1127 : ℚ) * X ^ 3 - C (1589 : ℚ) * X ^ 4 + C (1407 : ℚ) * X ^ 5 - C (769 : ℚ) * X ^ 6 + C (238 : ℚ) * X ^ 7 - C (32 : ℚ) * X ^ 8 := by
-    rw [show (C (32 : ℚ) : ℚ⟦X⟧) = 32 from map_ofNat C 32, show (C (108 : ℚ) : ℚ⟦X⟧) = 108 from map_ofNat C 108, show (C (238 : ℚ) : ℚ⟦X⟧) = 238 from map_ofNat C 238, show (C (492 : ℚ) : ℚ⟦X⟧) = 492 from map_ofNat C 492, show (C (769 : ℚ) : ℚ⟦X⟧) = 769 from map_ofNat C 769, show (C (1127 : ℚ) : ℚ⟦X⟧) = 1127 from map_ofNat C 1127, show (C (1407 : ℚ) : ℚ⟦X⟧) = 1407 from map_ofNat C 1407, show (C (1589 : ℚ) : ℚ⟦X⟧) = 1589 from map_ofNat C 1589]
+    simp only [map_ofNat]
     ring
   rw [e1, e2]
   ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_X_pow, coeff_C, hA,
+  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_C, hA,
     coeff_mk]
   rcases Nat.lt_or_ge n 9 with hn | hn
   · interval_cases n <;> norm_num only [a1, a2, a3, a4, a5, a6, a7, a8, if_true, if_false]
   · obtain ⟨k, rfl⟩ : ∃ k, n = k + 9 := ⟨n - 9, by omega⟩
-    have h' := (show (a (k + 9) : ℚ) + 35 * (a (k + 7) : ℚ) + 105 * (a (k + 5) : ℚ) + 49 * (a (k + 3) : ℚ) + 2 * (a (k + 1) : ℚ) = 9 * (a (k + 8) : ℚ) + 77 * (a (k + 6) : ℚ) + 91 * (a (k + 4) : ℚ) + 15 * (a (k + 2) : ℚ) by simpa only [Nat.add_assoc, Nat.reduceAdd] using a_rec (k + 1))
-    simp only [show k + 9 - 1 = k + 8 by omega, show k + 9 - 2 = k + 7 by omega, show k + 9 - 3 = k + 6 by omega, show k + 9 - 4 = k + 5 by omega, show k + 9 - 5 = k + 4 by omega, show k + 9 - 6 = k + 3 by omega, show k + 9 - 7 = k + 2 by omega, show k + 9 - 8 = k + 1 by omega, show ¬ (k + 9 = 0) by omega, show ¬ (k + 8 = 0) by omega, show ¬ (k + 7 = 0) by omega, show ¬ (k + 6 = 0) by omega, show ¬ (k + 5 = 0) by omega, show ¬ (k + 4 = 0) by omega, show ¬ (k + 3 = 0) by omega, show ¬ (k + 2 = 0) by omega, show ¬ (k + 1 = 0) by omega, show 1 ≤ k + 9 by omega, show 2 ≤ k + 9 by omega, show 3 ≤ k + 9 by omega, show 4 ≤ k + 9 by omega, show 5 ≤ k + 9 by omega, show 6 ≤ k + 9 by omega, show 7 ≤ k + 9 by omega, show 8 ≤ k + 9 by omega, show ¬ (k + 9 = 0) by omega, show ¬ (k + 9 = 1) by omega, show ¬ (k + 9 = 2) by omega, show ¬ (k + 9 = 3) by omega, show ¬ (k + 9 = 4) by omega, show ¬ (k + 9 = 5) by omega, show ¬ (k + 9 = 6) by omega, show ¬ (k + 9 = 7) by omega, show ¬ (k + 9 = 8) by omega, if_true, if_false]
-    linear_combination h'
+    simp (disch := omega) only [if_pos, if_neg, Nat.add_sub_assoc, Nat.reduceSub]
+    have hr := a_rec (k+1)
+    simp [Nat.add_assoc] at hr
+    linear_combination hr
 
 def closed_Q (n : ℕ) : ℚ := (5760 * (25 * 2 ^ (1 + n) - 49) - 186828 * n - 57236 * n ^ 2 - 9885 * n ^ 3 - 905 * n ^ 4 -
         27 * n ^ 5 + n ^ 6) / 360
@@ -457,70 +457,20 @@ lemma closed_key (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = closed_Q n := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     rcases Nat.lt_or_ge n 9 with h | h
-    · interval_cases n
-      · have hk : (a 1 : ℚ) = 108 := by exact_mod_cast a1
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 2 : ℚ) = 480 := by exact_mod_cast a2
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 3 : ℚ) = 1667 := by exact_mod_cast a3
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 4 : ℚ) = 4930 := by exact_mod_cast a4
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 5 : ℚ) = 13052 := by exact_mod_cast a5
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 6 : ℚ) = 31936 := by exact_mod_cast a6
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 7 : ℚ) = 73805 := by exact_mod_cast a7
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 8 : ℚ) = 163604 := by exact_mod_cast a8
-        rw [hk]
-        unfold closed_Q
-        norm_num
+    · interval_cases n <;> simp only [closed_Q, a1, a2, a3, a4, a5, a6, a7, a8] <;> norm_num
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 9 := ⟨n - 9, by omega⟩
-      have hR := (show (a (m + 9) : ℚ) + 35 * (a (m + 7) : ℚ) + 105 * (a (m + 5) : ℚ) + 49 * (a (m + 3) : ℚ) + 2 * (a (m + 1) : ℚ) = 9 * (a (m + 8) : ℚ) + 77 * (a (m + 6) : ℚ) + 91 * (a (m + 4) : ℚ) + 15 * (a (m + 2) : ℚ) by simpa only [Nat.add_assoc, Nat.reduceAdd] using a_rec (m + 1))
-      have hR' : (a (m + 9) : ℚ) + 35 * (a (m + 7) : ℚ) + 105 * (a (m + 5) : ℚ) + 49 * (a (m + 3) : ℚ) + 2 * (a (m + 1) : ℚ) = 9 * (a (m + 8) : ℚ) + 77 * (a (m + 6) : ℚ) + 91 * (a (m + 4) : ℚ) + 15 * (a (m + 2) : ℚ) := by exact_mod_cast hR
-      have h1 := ih (m + 8) (by omega) (by omega)
-      have h2 := ih (m + 7) (by omega) (by omega)
-      have h3 := ih (m + 6) (by omega) (by omega)
-      have h4 := ih (m + 5) (by omega) (by omega)
-      have h5 := ih (m + 4) (by omega) (by omega)
-      have h6 := ih (m + 3) (by omega) (by omega)
-      have h7 := ih (m + 2) (by omega) (by omega)
-      have h8 := ih (m + 1) (by omega) (by omega)
-      have hG := closed_Q_rec (m + 1)
-      simp only [show m + 1 + 8 = m + 9 from rfl, show m + 1 + 7 = m + 8 from rfl, show m + 1 + 6 = m + 7 from rfl, show m + 1 + 5 = m + 6 from rfl, show m + 1 + 4 = m + 5 from rfl, show m + 1 + 3 = m + 4 from rfl, show m + 1 + 2 = m + 3 from rfl, show m + 1 + 1 = m + 2 from rfl, show m + 1 + 0 = m + 1 from rfl] at hG
-      linear_combination hR' + (-(-9 : ℚ)) * h1 + (-(35 : ℚ)) * h2 + (-(-77 : ℚ)) * h3 + (-(105 : ℚ)) * h4 + (-(-91 : ℚ)) * h5 + (-(49 : ℚ)) * h6 + (-(-15 : ℚ)) * h7 + (-(2 : ℚ)) * h8 + (-1 : ℚ) * hG
+      have h := a_rec (m+1)
+      have g := closed_Q_rec (m+1)
+      simp [Nat.add_assoc] at h g
+      simp (disch := omega) only [ih] at h
+      linear_combination h - g
 
 theorem closed : ∀ n : ℕ, 1 ≤ n → (a n : ℚ) =
       (5760 * (25 * 2 ^ (1 + n) - 49) - 186828 * n - 57236 * n ^ 2 - 9885 * n ^ 3 - 905 * n ^ 4 -
         27 * n ^ 5 + n ^ 6) / 360 := fun n hn => closed_key n hn
 
-/-- The conjunction stated as `main`. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-      ((1 - X) ^ 7 * (1 - 2 * X)) =
-        X * (108 - 492 * X + 1127 * X ^ 2 - 1589 * X ^ 3 + 1407 * X ^ 4 - 769 * X ^ 5 + 238 * X ^ 6 -
-          32 * X ^ 7) ∧
-      ∀ n : ℕ, 1 ≤ n → (a n : ℚ) =
-          (5760 * (25 * 2 ^ (1 + n) - 49) - 186828 * n - 57236 * n ^ 2 - 9885 * n ^ 3 - 905 * n ^ 4 -
-            27 * n ^ 5 + n ^ 6) / 360 :=
-  ⟨gf, closed⟩
-
 end OMA.S_oeis_a251270
 
+open OMA.S_oeis_a251270 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a251270.main :=
-  OMA.S_oeis_a251270.conjecture
+  ⟨gf, closed⟩

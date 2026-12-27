@@ -35,8 +35,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_235551.main := by
             · exact ⟨_, rfl⟩
             · exact ⟨fun _ => v, rfl⟩
             · exact hl' p hp
-          · simp only [List.map_cons, List.sum_cons, zero_add]
-            omega
+          · grind
         have hc : c * weightedWord l ∈ nc A n := by
           simpa [weightedWord] using hmem 1
         rw [← hx]
@@ -53,8 +52,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_235551.main := by
     algebraMap_mem' := fun r i j h => rfl }
   refine ⟨C, fun x => Iff.rfl, ?_⟩
   refine ⟨{ toFun := fun a => ⟨fun d => q A d a, fun i j h => rfl⟩
-            map_one' := by ext d; exact map_one (q A d)
-            map_zero' := by ext d; exact map_zero (q A d)
-            map_add' := by intro x y; ext d; exact map_add (q A d) x y
-            map_mul' := by intro x y; ext d; exact map_mul (q A d) x y
+            map_one' := by rfl
+            map_zero' := by rfl
+            map_add' := by tauto
+            map_mul' := by tauto
             commutes' := fun r => rfl }, fun a d => rfl⟩

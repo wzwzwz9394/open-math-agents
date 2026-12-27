@@ -6,8 +6,12 @@ import Mathlib.Combinatorics.Colex
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Data.Nat.Count
 import Mathlib.Tactic
+set_option maxHeartbeats 24000000 in
+section
+set_option maxRecDepth 65536 in
+section
 
-/- Endpoint sieve for the finite Legendre sum. The signed decomposition uses the parent by @physbuzz, credited there to Daniel Veljjanoski and @rleshner (PR #9315). The segmented masks, denominator tables and batch certificates are from @Medrov. -/
+/- Endpoint sieve for the finite Legendre sum. The signed decomposition uses the parent by , credited there to Daniel Veljjanoski and  (PR #9315). The segmented masks, denominator tables and batch certificates are from . -/
 
 namespace Astra247824
 open Finset
@@ -1181,8 +1185,6 @@ end Astra247824.HardTail
 
 namespace Astra247824.HardTail.Scan
 def roster : List ℕ := [2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89,97,101,103,107,109,113,127,131,137,139,149,151,157,163,167,173,179,181,191,193,197,199,211,223,227,229,233,239,241,251,257,263,269,271,277,281,283,293,307,311,313,317,331,337,347,349,353,359,367,373,379,383,389,397,401,409,419,421,431,433,439,443,449,457,461,463,467,479,487,491,499,503,509,521,523,541,547,557,563,569,571,577,587,593,599,601,607,613,617,619,631,641,643,647,653,659,661,673,677,683,691,701,709,719,727,733,739,743,751,757,761,769,773,787,797,809,811,821,823,827,829,839,853,857,859,863,877,881,883,887,907,911,919,929,937,941,947,953,967,971,977,983,991,997,1009,1013,1019,1021,1031,1033,1039,1049,1051,1061,1063,1069,1087,1091,1093,1097,1103,1109,1117,1123,1129,1151,1153,1163,1171,1181,1187,1193,1201,1213,1217,1223,1229,1231,1237,1249,1259,1277,1279,1283,1289,1291,1297,1301,1303,1307,1319,1321,1327,1361,1367,1373,1381,1399,1409,1423,1427,1429,1433,1439,1447,1451,1453,1459,1471,1481,1483,1487,1489,1493,1499,1511,1523,1531,1543,1549,1553,1559,1567,1571,1579,1583,1597,1601,1607,1609,1613,1619,1621,1627,1637,1657,1663,1667,1669,1693,1697,1699,1709,1721,1723,1733,1741,1747,1753,1759,1777,1783,1787,1789,1801,1811,1823,1831,1847,1861,1867,1871,1873,1877,1879,1889,1901,1907,1913,1931,1933,1949,1951,1973,1979,1987,1993,1997,1999,2003,2011,2017,2027,2029,2039,2053,2063,2069,2081,2083,2087,2089,2099,2111,2113,2129,2131,2137,2141,2143,2153,2161,2179,2203,2207,2213,2221,2237,2239,2243,2251,2267,2269,2273,2281,2287,2293,2297,2309,2311,2333,2339,2341,2347,2351,2357,2371,2377,2381,2383,2389,2393,2399,2411,2417,2423,2437,2441,2447,2459,2467,2473,2477,2503,2521,2531,2539,2543,2549,2551,2557,2579,2591,2593,2609,2617,2621,2633,2647,2657,2659,2663,2671,2677,2683,2687,2689,2693,2699,2707,2711,2713,2719,2729,2731,2741,2749,2753,2767,2777,2789,2791,2797,2801,2803,2819,2833,2837,2843,2851,2857,2861,2879,2887,2897,2903,2909,2917,2927,2939,2953,2957,2963,2969,2971,2999,3001]
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
 theorem roster_eq : roster = (List.range 3007).filter (fun p => decide p.Prime) := by
   trans (List.range 3007).filter (fun p => decide (2 ≤ p ∧ p.minFac = p))
   · decide +kernel
@@ -1204,17 +1206,11 @@ namespace Astra247824.HardTail.Scan
 open Finset Leaves
 
 /- `past` primes have already been removed from the current segment mask. -/
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def Flags (b word : ℕ) (past : List ℕ) :=
   ∀ i < W, word.testBit i = true ↔ ∀ q∈past, ¬q ∣ b*W+i
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def remove (word pattern offset : ℕ) := word &&& (pattern >>> offset)
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem advance {b word p pattern : ℕ} {past : List ℕ} (bits : Flags b word past)
     (pp : p.Prime) (data : pattern=Patterns.keep p) :
     Flags b (remove word pattern ((b*W)%p)) (past++[p]) := by
@@ -1236,8 +1232,6 @@ private theorem advance {b word p pattern : ℕ} {past : List ℕ} (bits : Flags
     exact ⟨fun q hq => h q (Or.inl hq),h p (Or.inr rfl)⟩
 
 /- The current stage first answers queries at p, then removes multiples of p. -/
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def sweep (eval : ℕ → ℕ → ℕ → ℤ) (pattern : ℕ → ℕ) (b cap low : ℕ) : List ℕ → ℕ → ℤ
   | [], _ => 0
   | p::ps, word =>
@@ -1245,16 +1239,10 @@ def sweep (eval : ℕ → ℕ → ℕ → ℤ) (pattern : ℕ → ℕ) (b cap lo
       (if 23 < p ∧ low < p then eval b p word else 0) +
       sweep eval pattern b cap low ps (remove word (pattern p) ((b*W)%p))
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def trueCell (b p : ℕ) := ∑ e ∈ S.filter (fun e => key e=(b,p)), term e
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def value (b p : ℕ) : ℤ :=
   if 23 < p ∧ stageFloor b < p ∧ p ≤ stageCap b then trueCell b p else 0
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem before_mem {past next : List ℕ} {p q : ℕ} (split : past++p::next=roster) :
     q∈past ↔ q∈descendingPrimes (p-1) := by
   have order : (past++p::next).Pairwise (·<·) := by rw [split]; exact roster_sorted
@@ -1275,8 +1263,6 @@ private theorem before_mem {past next : List ℕ} {p q : ℕ} (split : past++p::
     · omega
     · exact (lt.not_ge ((List.pairwise_cons.mp right).1 q late).le).elim
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem sweep_spec (eval : ℕ → ℕ → ℕ → ℤ) (pattern : ℕ → ℕ)
     (evaluation : ∀ b p word, p.Prime → 23 < p → stageFloor b < p → p ≤ stageCap b →
       (∀ i < W, word.testBit i=true ↔ ∀ q∈descendingPrimes (p-1), ¬q ∣ b*W+i) →
@@ -1329,8 +1315,6 @@ end Astra247824.HardTail.Scan
 namespace Astra247824.HardTail.Scan
 open Finset Leaves
 
-set_option maxRecDepth 2048 in
-set_option maxHeartbeats 240000 in
 private theorem outside (b p : ℕ) (prime : p.Prime) (large : 23 < p)
     (bad : ¬ (stageFloor b < p ∧ p ≤ stageCap b)) : trueCell b p = 0 := by
   have empty : queryDenoms p b=∅ := by
@@ -1339,8 +1323,6 @@ private theorem outside (b p : ℕ) (prime : p.Prime) (large : 23 < p)
     exact bad ⟨floor_of_member prime hd,capped_of_member prime hd⟩
   simp only [trueCell,fibers prime large,empty,image_empty,sum_empty]
 
-set_option maxRecDepth 2048 in
-set_option maxHeartbeats 240000 in
 private theorem block_exact (b : ℕ) : (roster.map (value b)).sum =
     ∑ p ∈ stageSet, trueCell b p := by
   have idx : roster.toFinset = Nat.primesLE 3006 := by
@@ -1361,13 +1343,9 @@ private theorem block_exact (b : ℕ) : (roster.map (value b)).sum =
     exact if_neg (fun h => large h.1)
 
 /- Operational target, independent of the representation of the denominator queries. -/
-set_option maxRecDepth 2048 in
-set_option maxHeartbeats 240000 in
 def total (eval : ℕ → ℕ → ℕ → ℤ) (pattern : ℕ → ℕ) : ℤ :=
   ∑ b ∈ range 28741, sweep eval pattern b (stageCap b) (stageFloor b) roster (2^W-1)
 
-set_option maxRecDepth 2048 in
-set_option maxHeartbeats 240000 in
 theorem h2_iff_sweep (eval : ℕ → ℕ → ℕ → ℤ) (pattern : ℕ → ℕ)
     (evaluation : ∀ b p word, p.Prime → 23 < p → stageFloor b < p → p ≤ stageCap b →
       (∀ i < W, word.testBit i=true ↔ ∀ q∈descendingPrimes (p-1), ¬q ∣ b*W+i) →
@@ -1604,15 +1582,11 @@ A zero denominator word ends its loop immediately. -/
 namespace Astra247824.HardTail.Cells
 open Finset Leaves ArithmeticFunction
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def readBits (f : ℕ → ℤ) : ℕ → ℕ → ℕ → ℤ
   | 0, _, _ => 0
   | n+1, first, word => if word=0 then 0 else
       (if word.testBit 0 then f first else 0) + readBits f n (first+1) (word >>> 1)
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem readBits_eq (f : ℕ → ℤ) (n first word : ℕ) :
     readBits f n first word = ∑ i ∈ range n, if word.testBit i then f (first+i) else 0 := by
   induction n generalizing first word with
@@ -1629,12 +1603,8 @@ private theorem readBits_eq (f : ℕ → ℤ) (n first word : ℕ) :
       intro i _
       simp only [Nat.add_assoc,Nat.add_comm 1 i]
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def window (word first n : ℕ) := (word >>> first) % 2^n
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem readWindow (word first n : ℕ) (f : ℕ → ℤ) :
     readBits f n first (window word first n) =
       ∑ d ∈ Ico first (first+n), if word.testBit d then f d else 0 := by
@@ -1644,21 +1614,15 @@ private theorem readWindow (word first n : ℕ) (f : ℕ → ℤ) :
   simp only [window,Nat.testBit_mod_two_pow,Nat.testBit_shiftRight,decide_eq_true (mem_range.mp hi),Bool.true_and]
 
 /- The public API for the table of positive and negative denominator weights. -/
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def GoodWords (words : ℕ → ℕ × ℕ) := ∀ {p d : ℕ}, p.Prime → 23 < p → p ≤ 3006 → p < d → d ≤ Y →
   ((if (words p).1.testBit d then (1:ℤ) else 0) - (if (words p).2.testBit d then (1:ℤ) else 0)) =
   (if p < d.minFac then -moebius d else 0)
 
 /- Build the rank summary only after at least one denominator survives both bounds. -/
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem read_zero_for_skip (f : ℕ → ℤ) (n first : Nat) : readBits f n first 0 = 0 := by
   cases n <;> simp [readBits]
 
 /- Low zero bits can be discarded together before visiting the next denominator. -/
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem read_skip (f : ℕ → ℤ) (k n first w : Nat)
     (low : ∀ i < k, w.testBit i = false) :
     readBits f (k+n) first w = readBits f n (first+k) (w >>> k) := by
@@ -1678,8 +1642,6 @@ private theorem read_skip (f : ℕ → ℤ) (k n first w : Nat)
       rw [show first+1+k = first+(k+1) by omega, show 1+k = k+1 by omega]
 
 /- The checked remainder makes the skip valid for every candidate position. -/
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def sparseBits (f : ℕ → ℤ) : Nat → Nat → Nat → ℕ → ℤ
   | 0, _, _, _ => 0
   | fuel+1, n, first, w =>
@@ -1692,8 +1654,6 @@ def sparseBits (f : ℕ → ℤ) : Nat → Nat → Nat → ℕ → ℤ
             sparseBits f fuel (n-(k+1)) (first+k+1) (tail >>> 1)
       else readBits f n first w
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem sparseBits_eq (f : ℕ → ℤ) (fuel n first w : Nat) (enough : n ≤ fuel) :
     sparseBits f fuel n first w = readBits f n first w := by
   induction fuel generalizing n first w with
@@ -1733,18 +1693,12 @@ theorem sparseBits_eq (f : ℕ → ℤ) (fuel n first w : Nat) (enough : n ≤ f
 
 
 namespace Jump
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def firstSet (w : Nat) := (w ^^^ (w-1)).log2
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem xor_odd (w : Nat) (nonzero : w≠0) : (w ^^^ (w-1))%2=1 := by
   apply Nat.xor_mod_two_eq_one.mpr
   omega
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem firstSet_correct (w : Nat) (nonzero : w≠0) :
     (∀ i < firstSet w, w.testBit i=false) ∧ w.testBit (firstSet w)=true := by
   induction w using Nat.strongRecOn with
@@ -1776,16 +1730,12 @@ theorem firstSet_correct (w : Nat) (nonzero : w≠0) :
       · rw [Nat.testBit_succ]; exact atBit
 
 /- Visit one surviving denominator on each recursive call. -/
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def jumpBits (f : Nat → Int) : Nat → Nat → Nat → Int
   | 0,_,_ => 0
   | fuel+1, first, w => if w=0 then 0 else
       let k := firstSet w
       f (first+k) + jumpBits f fuel (first+k+1) (w >>> (k+1))
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem zero_lower (w k : Nat) (low : ∀ i<k, w.testBit i=false) : w%(1<<<k)=0 := by
   apply Nat.eq_of_testBit_eq
   intro i
@@ -1793,8 +1743,6 @@ private theorem zero_lower (w k : Nat) (low : ∀ i<k, w.testBit i=false) : w%(1
   · simp [Nat.one_shiftLeft,Nat.testBit_mod_two_pow,inside,low i inside]
   · simp [Nat.one_shiftLeft,Nat.testBit_mod_two_pow,inside]
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem jump_eq (f : Nat → Int) (fuel n first w : Nat) (short : w<2^n) :
     jumpBits f fuel first w = sparseBits f fuel n first w := by
   induction fuel generalizing n first w with
@@ -1825,8 +1773,6 @@ theorem jump_eq (f : Nat → Int) (fuel n first w : Nat) (short : w<2^n) :
       simp only [if_true]
       rw [← Nat.shiftRight_add,ih _ _ _ fits]
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem jumpWindow (f : Nat → Int) (n first word : Nat) :
     jumpBits f n first (window word first n) = readBits f n first (window word first n) :=
   (jump_eq _ _ _ _ _ (Nat.mod_lt _ (Nat.two_pow_pos n))).trans
@@ -1835,8 +1781,6 @@ theorem jumpWindow (f : Nat → Int) (n first word : Nat) :
 
 end Jump
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def eval (words : ℕ → ℕ × ℕ) (b p word : ℕ) : ℤ :=
   let first := queryLow p b + 1
   let n := queryHigh p b + 1 - first
@@ -1848,13 +1792,9 @@ def eval (words : ℕ → ℕ × ℕ) (b p word : ℕ) : ℤ :=
       let rank := fun d => (fastPackedRank word summary (X/(d*p)%W+1) : ℤ)
       Jump.jumpBits rank n first pos - Jump.jumpBits rank n first neg
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem read_zero (f : ℕ → ℤ) (n first : ℕ) : readBits f n first 0=0 := by
   cases n <;> simp [readBits]
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem eval_eq (words : ℕ → ℕ × ℕ) (ok : GoodWords words) (b p word : ℕ)
     (pp : p.Prime) (large : 23 < p) (cap : p ≤ 3006) : eval words b p word=cellValue p b word := by
   let first := queryLow p b+1
@@ -2001,775 +1941,263 @@ private theorem join {f : ℕ → Bool} {k lo : ℕ} (a : tree f k lo = true)
     (b : tree f k (lo+2^k) = true) : tree f (k+1) lo = true := Bool.and_eq_true_iff.mpr ⟨a,b⟩
 
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_0 : PLift (tree valid 9 0 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_1 : PLift (tree valid 9 512 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_2 : PLift (tree valid 9 1024 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_3 : PLift (tree valid 9 1536 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_4 : PLift (tree valid 9 2048 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_5 : PLift (tree valid 9 2560 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_6 : PLift (tree valid 9 3072 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_7 : PLift (tree valid 9 3584 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_8 : PLift (tree valid 9 4096 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_9 : PLift (tree valid 9 4608 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_10 : PLift (tree valid 9 5120 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_11 : PLift (tree valid 9 5632 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_12 : PLift (tree valid 9 6144 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_13 : PLift (tree valid 9 6656 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_14 : PLift (tree valid 9 7168 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_15 : PLift (tree valid 9 7680 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_16 : PLift (tree valid 9 8192 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_17 : PLift (tree valid 9 8704 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_18 : PLift (tree valid 9 9216 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_19 : PLift (tree valid 9 9728 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_20 : PLift (tree valid 9 10240 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_21 : PLift (tree valid 9 10752 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_22 : PLift (tree valid 9 11264 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_23 : PLift (tree valid 9 11776 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_24 : PLift (tree valid 9 12288 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_25 : PLift (tree valid 9 12800 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_26 : PLift (tree valid 9 13312 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_27 : PLift (tree valid 9 13824 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_28 : PLift (tree valid 9 14336 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_29 : PLift (tree valid 9 14848 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_30 : PLift (tree valid 9 15360 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_31 : PLift (tree valid 9 15872 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_32 : PLift (tree valid 9 16384 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_33 : PLift (tree valid 9 16896 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_34 : PLift (tree valid 9 17408 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_35 : PLift (tree valid 9 17920 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_36 : PLift (tree valid 9 18432 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_37 : PLift (tree valid 9 18944 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_38 : PLift (tree valid 9 19456 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_39 : PLift (tree valid 9 19968 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_40 : PLift (tree valid 9 20480 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_41 : PLift (tree valid 9 20992 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_42 : PLift (tree valid 9 21504 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_43 : PLift (tree valid 9 22016 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_44 : PLift (tree valid 9 22528 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_45 : PLift (tree valid 9 23040 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_46 : PLift (tree valid 9 23552 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_47 : PLift (tree valid 9 24064 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_48 : PLift (tree valid 9 24576 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_49 : PLift (tree valid 9 25088 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_50 : PLift (tree valid 9 25600 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_51 : PLift (tree valid 9 26112 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_52 : PLift (tree valid 9 26624 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_53 : PLift (tree valid 9 27136 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_54 : PLift (tree valid 9 27648 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_55 : PLift (tree valid 9 28160 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_56 : PLift (tree valid 9 28672 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_57 : PLift (tree valid 9 29184 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_58 : PLift (tree valid 9 29696 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_59 : PLift (tree valid 9 30208 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_60 : PLift (tree valid 9 30720 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_61 : PLift (tree valid 9 31232 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_62 : PLift (tree valid 9 31744 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_63 : PLift (tree valid 9 32256 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_64 : PLift (tree valid 9 32768 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_65 : PLift (tree valid 9 33280 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_66 : PLift (tree valid 9 33792 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_67 : PLift (tree valid 9 34304 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_68 : PLift (tree valid 9 34816 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_69 : PLift (tree valid 9 35328 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_70 : PLift (tree valid 9 35840 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_71 : PLift (tree valid 9 36352 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_72 : PLift (tree valid 9 36864 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_73 : PLift (tree valid 9 37376 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_74 : PLift (tree valid 9 37888 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_75 : PLift (tree valid 9 38400 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_76 : PLift (tree valid 9 38912 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_77 : PLift (tree valid 9 39424 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_78 : PLift (tree valid 9 39936 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_79 : PLift (tree valid 9 40448 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_80 : PLift (tree valid 9 40960 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_81 : PLift (tree valid 9 41472 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_82 : PLift (tree valid 9 41984 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_83 : PLift (tree valid 9 42496 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_84 : PLift (tree valid 9 43008 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_85 : PLift (tree valid 9 43520 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_86 : PLift (tree valid 9 44032 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_87 : PLift (tree valid 9 44544 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_88 : PLift (tree valid 9 45056 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_89 : PLift (tree valid 9 45568 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_90 : PLift (tree valid 9 46080 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_91 : PLift (tree valid 9 46592 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_92 : PLift (tree valid 9 47104 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_93 : PLift (tree valid 9 47616 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_94 : PLift (tree valid 9 48128 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_95 : PLift (tree valid 9 48640 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_96 : PLift (tree valid 9 49152 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_97 : PLift (tree valid 9 49664 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_98 : PLift (tree valid 9 50176 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_99 : PLift (tree valid 9 50688 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_100 : PLift (tree valid 9 51200 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_101 : PLift (tree valid 9 51712 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_102 : PLift (tree valid 9 52224 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_103 : PLift (tree valid 9 52736 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_104 : PLift (tree valid 9 53248 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_105 : PLift (tree valid 9 53760 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_106 : PLift (tree valid 9 54272 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_107 : PLift (tree valid 9 54784 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_108 : PLift (tree valid 9 55296 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_109 : PLift (tree valid 9 55808 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_110 : PLift (tree valid 9 56320 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_111 : PLift (tree valid 9 56832 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_112 : PLift (tree valid 9 57344 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_113 : PLift (tree valid 9 57856 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_114 : PLift (tree valid 9 58368 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_115 : PLift (tree valid 9 58880 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_116 : PLift (tree valid 9 59392 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_117 : PLift (tree valid 9 59904 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_118 : PLift (tree valid 9 60416 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_119 : PLift (tree valid 9 60928 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_120 : PLift (tree valid 9 61440 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_121 : PLift (tree valid 9 61952 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_122 : PLift (tree valid 9 62464 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_123 : PLift (tree valid 9 62976 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_124 : PLift (tree valid 9 63488 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_125 : PLift (tree valid 9 64000 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_126 : PLift (tree valid 9 64512 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk9_127 : PLift (tree valid 9 65024 = true) := ⟨by decide +kernel⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_0 : PLift (tree valid 10 0 = true) := ⟨join chunk9_0.down chunk9_1.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_1 : PLift (tree valid 10 1024 = true) := ⟨join chunk9_2.down chunk9_3.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_2 : PLift (tree valid 10 2048 = true) := ⟨join chunk9_4.down chunk9_5.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_3 : PLift (tree valid 10 3072 = true) := ⟨join chunk9_6.down chunk9_7.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_4 : PLift (tree valid 10 4096 = true) := ⟨join chunk9_8.down chunk9_9.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_5 : PLift (tree valid 10 5120 = true) := ⟨join chunk9_10.down chunk9_11.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_6 : PLift (tree valid 10 6144 = true) := ⟨join chunk9_12.down chunk9_13.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_7 : PLift (tree valid 10 7168 = true) := ⟨join chunk9_14.down chunk9_15.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_8 : PLift (tree valid 10 8192 = true) := ⟨join chunk9_16.down chunk9_17.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_9 : PLift (tree valid 10 9216 = true) := ⟨join chunk9_18.down chunk9_19.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_10 : PLift (tree valid 10 10240 = true) := ⟨join chunk9_20.down chunk9_21.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_11 : PLift (tree valid 10 11264 = true) := ⟨join chunk9_22.down chunk9_23.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_12 : PLift (tree valid 10 12288 = true) := ⟨join chunk9_24.down chunk9_25.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_13 : PLift (tree valid 10 13312 = true) := ⟨join chunk9_26.down chunk9_27.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_14 : PLift (tree valid 10 14336 = true) := ⟨join chunk9_28.down chunk9_29.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_15 : PLift (tree valid 10 15360 = true) := ⟨join chunk9_30.down chunk9_31.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_16 : PLift (tree valid 10 16384 = true) := ⟨join chunk9_32.down chunk9_33.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_17 : PLift (tree valid 10 17408 = true) := ⟨join chunk9_34.down chunk9_35.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_18 : PLift (tree valid 10 18432 = true) := ⟨join chunk9_36.down chunk9_37.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_19 : PLift (tree valid 10 19456 = true) := ⟨join chunk9_38.down chunk9_39.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_20 : PLift (tree valid 10 20480 = true) := ⟨join chunk9_40.down chunk9_41.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_21 : PLift (tree valid 10 21504 = true) := ⟨join chunk9_42.down chunk9_43.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_22 : PLift (tree valid 10 22528 = true) := ⟨join chunk9_44.down chunk9_45.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_23 : PLift (tree valid 10 23552 = true) := ⟨join chunk9_46.down chunk9_47.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_24 : PLift (tree valid 10 24576 = true) := ⟨join chunk9_48.down chunk9_49.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_25 : PLift (tree valid 10 25600 = true) := ⟨join chunk9_50.down chunk9_51.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_26 : PLift (tree valid 10 26624 = true) := ⟨join chunk9_52.down chunk9_53.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_27 : PLift (tree valid 10 27648 = true) := ⟨join chunk9_54.down chunk9_55.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_28 : PLift (tree valid 10 28672 = true) := ⟨join chunk9_56.down chunk9_57.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_29 : PLift (tree valid 10 29696 = true) := ⟨join chunk9_58.down chunk9_59.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_30 : PLift (tree valid 10 30720 = true) := ⟨join chunk9_60.down chunk9_61.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_31 : PLift (tree valid 10 31744 = true) := ⟨join chunk9_62.down chunk9_63.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_32 : PLift (tree valid 10 32768 = true) := ⟨join chunk9_64.down chunk9_65.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_33 : PLift (tree valid 10 33792 = true) := ⟨join chunk9_66.down chunk9_67.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_34 : PLift (tree valid 10 34816 = true) := ⟨join chunk9_68.down chunk9_69.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_35 : PLift (tree valid 10 35840 = true) := ⟨join chunk9_70.down chunk9_71.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_36 : PLift (tree valid 10 36864 = true) := ⟨join chunk9_72.down chunk9_73.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_37 : PLift (tree valid 10 37888 = true) := ⟨join chunk9_74.down chunk9_75.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_38 : PLift (tree valid 10 38912 = true) := ⟨join chunk9_76.down chunk9_77.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_39 : PLift (tree valid 10 39936 = true) := ⟨join chunk9_78.down chunk9_79.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_40 : PLift (tree valid 10 40960 = true) := ⟨join chunk9_80.down chunk9_81.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_41 : PLift (tree valid 10 41984 = true) := ⟨join chunk9_82.down chunk9_83.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_42 : PLift (tree valid 10 43008 = true) := ⟨join chunk9_84.down chunk9_85.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_43 : PLift (tree valid 10 44032 = true) := ⟨join chunk9_86.down chunk9_87.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_44 : PLift (tree valid 10 45056 = true) := ⟨join chunk9_88.down chunk9_89.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_45 : PLift (tree valid 10 46080 = true) := ⟨join chunk9_90.down chunk9_91.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_46 : PLift (tree valid 10 47104 = true) := ⟨join chunk9_92.down chunk9_93.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_47 : PLift (tree valid 10 48128 = true) := ⟨join chunk9_94.down chunk9_95.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_48 : PLift (tree valid 10 49152 = true) := ⟨join chunk9_96.down chunk9_97.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_49 : PLift (tree valid 10 50176 = true) := ⟨join chunk9_98.down chunk9_99.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_50 : PLift (tree valid 10 51200 = true) := ⟨join chunk9_100.down chunk9_101.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_51 : PLift (tree valid 10 52224 = true) := ⟨join chunk9_102.down chunk9_103.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_52 : PLift (tree valid 10 53248 = true) := ⟨join chunk9_104.down chunk9_105.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_53 : PLift (tree valid 10 54272 = true) := ⟨join chunk9_106.down chunk9_107.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_54 : PLift (tree valid 10 55296 = true) := ⟨join chunk9_108.down chunk9_109.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_55 : PLift (tree valid 10 56320 = true) := ⟨join chunk9_110.down chunk9_111.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_56 : PLift (tree valid 10 57344 = true) := ⟨join chunk9_112.down chunk9_113.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_57 : PLift (tree valid 10 58368 = true) := ⟨join chunk9_114.down chunk9_115.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_58 : PLift (tree valid 10 59392 = true) := ⟨join chunk9_116.down chunk9_117.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_59 : PLift (tree valid 10 60416 = true) := ⟨join chunk9_118.down chunk9_119.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_60 : PLift (tree valid 10 61440 = true) := ⟨join chunk9_120.down chunk9_121.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_61 : PLift (tree valid 10 62464 = true) := ⟨join chunk9_122.down chunk9_123.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_62 : PLift (tree valid 10 63488 = true) := ⟨join chunk9_124.down chunk9_125.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk10_63 : PLift (tree valid 10 64512 = true) := ⟨join chunk9_126.down chunk9_127.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_0 : PLift (tree valid 11 0 = true) := ⟨join chunk10_0.down chunk10_1.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_1 : PLift (tree valid 11 2048 = true) := ⟨join chunk10_2.down chunk10_3.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_2 : PLift (tree valid 11 4096 = true) := ⟨join chunk10_4.down chunk10_5.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_3 : PLift (tree valid 11 6144 = true) := ⟨join chunk10_6.down chunk10_7.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_4 : PLift (tree valid 11 8192 = true) := ⟨join chunk10_8.down chunk10_9.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_5 : PLift (tree valid 11 10240 = true) := ⟨join chunk10_10.down chunk10_11.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_6 : PLift (tree valid 11 12288 = true) := ⟨join chunk10_12.down chunk10_13.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_7 : PLift (tree valid 11 14336 = true) := ⟨join chunk10_14.down chunk10_15.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_8 : PLift (tree valid 11 16384 = true) := ⟨join chunk10_16.down chunk10_17.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_9 : PLift (tree valid 11 18432 = true) := ⟨join chunk10_18.down chunk10_19.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_10 : PLift (tree valid 11 20480 = true) := ⟨join chunk10_20.down chunk10_21.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_11 : PLift (tree valid 11 22528 = true) := ⟨join chunk10_22.down chunk10_23.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_12 : PLift (tree valid 11 24576 = true) := ⟨join chunk10_24.down chunk10_25.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_13 : PLift (tree valid 11 26624 = true) := ⟨join chunk10_26.down chunk10_27.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_14 : PLift (tree valid 11 28672 = true) := ⟨join chunk10_28.down chunk10_29.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_15 : PLift (tree valid 11 30720 = true) := ⟨join chunk10_30.down chunk10_31.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_16 : PLift (tree valid 11 32768 = true) := ⟨join chunk10_32.down chunk10_33.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_17 : PLift (tree valid 11 34816 = true) := ⟨join chunk10_34.down chunk10_35.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_18 : PLift (tree valid 11 36864 = true) := ⟨join chunk10_36.down chunk10_37.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_19 : PLift (tree valid 11 38912 = true) := ⟨join chunk10_38.down chunk10_39.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_20 : PLift (tree valid 11 40960 = true) := ⟨join chunk10_40.down chunk10_41.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_21 : PLift (tree valid 11 43008 = true) := ⟨join chunk10_42.down chunk10_43.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_22 : PLift (tree valid 11 45056 = true) := ⟨join chunk10_44.down chunk10_45.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_23 : PLift (tree valid 11 47104 = true) := ⟨join chunk10_46.down chunk10_47.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_24 : PLift (tree valid 11 49152 = true) := ⟨join chunk10_48.down chunk10_49.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_25 : PLift (tree valid 11 51200 = true) := ⟨join chunk10_50.down chunk10_51.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_26 : PLift (tree valid 11 53248 = true) := ⟨join chunk10_52.down chunk10_53.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_27 : PLift (tree valid 11 55296 = true) := ⟨join chunk10_54.down chunk10_55.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_28 : PLift (tree valid 11 57344 = true) := ⟨join chunk10_56.down chunk10_57.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_29 : PLift (tree valid 11 59392 = true) := ⟨join chunk10_58.down chunk10_59.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_30 : PLift (tree valid 11 61440 = true) := ⟨join chunk10_60.down chunk10_61.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk11_31 : PLift (tree valid 11 63488 = true) := ⟨join chunk10_62.down chunk10_63.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_0 : PLift (tree valid 12 0 = true) := ⟨join chunk11_0.down chunk11_1.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_1 : PLift (tree valid 12 4096 = true) := ⟨join chunk11_2.down chunk11_3.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_2 : PLift (tree valid 12 8192 = true) := ⟨join chunk11_4.down chunk11_5.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_3 : PLift (tree valid 12 12288 = true) := ⟨join chunk11_6.down chunk11_7.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_4 : PLift (tree valid 12 16384 = true) := ⟨join chunk11_8.down chunk11_9.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_5 : PLift (tree valid 12 20480 = true) := ⟨join chunk11_10.down chunk11_11.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_6 : PLift (tree valid 12 24576 = true) := ⟨join chunk11_12.down chunk11_13.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_7 : PLift (tree valid 12 28672 = true) := ⟨join chunk11_14.down chunk11_15.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_8 : PLift (tree valid 12 32768 = true) := ⟨join chunk11_16.down chunk11_17.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_9 : PLift (tree valid 12 36864 = true) := ⟨join chunk11_18.down chunk11_19.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_10 : PLift (tree valid 12 40960 = true) := ⟨join chunk11_20.down chunk11_21.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_11 : PLift (tree valid 12 45056 = true) := ⟨join chunk11_22.down chunk11_23.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_12 : PLift (tree valid 12 49152 = true) := ⟨join chunk11_24.down chunk11_25.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_13 : PLift (tree valid 12 53248 = true) := ⟨join chunk11_26.down chunk11_27.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_14 : PLift (tree valid 12 57344 = true) := ⟨join chunk11_28.down chunk11_29.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk12_15 : PLift (tree valid 12 61440 = true) := ⟨join chunk11_30.down chunk11_31.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk13_0 : PLift (tree valid 13 0 = true) := ⟨join chunk12_0.down chunk12_1.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk13_1 : PLift (tree valid 13 8192 = true) := ⟨join chunk12_2.down chunk12_3.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk13_2 : PLift (tree valid 13 16384 = true) := ⟨join chunk12_4.down chunk12_5.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk13_3 : PLift (tree valid 13 24576 = true) := ⟨join chunk12_6.down chunk12_7.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk13_4 : PLift (tree valid 13 32768 = true) := ⟨join chunk12_8.down chunk12_9.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk13_5 : PLift (tree valid 13 40960 = true) := ⟨join chunk12_10.down chunk12_11.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk13_6 : PLift (tree valid 13 49152 = true) := ⟨join chunk12_12.down chunk12_13.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk13_7 : PLift (tree valid 13 57344 = true) := ⟨join chunk12_14.down chunk12_15.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk14_0 : PLift (tree valid 14 0 = true) := ⟨join chunk13_0.down chunk13_1.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk14_1 : PLift (tree valid 14 16384 = true) := ⟨join chunk13_2.down chunk13_3.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk14_2 : PLift (tree valid 14 32768 = true) := ⟨join chunk13_4.down chunk13_5.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk14_3 : PLift (tree valid 14 49152 = true) := ⟨join chunk13_6.down chunk13_7.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk15_0 : PLift (tree valid 15 0 = true) := ⟨join chunk14_0.down chunk14_1.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk15_1 : PLift (tree valid 15 32768 = true) := ⟨join chunk14_2.down chunk14_3.down⟩
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 private def chunk16_0 : PLift (tree valid 16 0 = true) := ⟨join chunk15_0.down chunk15_1.down⟩
 
 /- Under the hard-edge bounds, the two bits give the exact signed Möbius weight. -/
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1800000 in
 theorem denomWords_correct {p d : ℕ}
     (pp : p.Prime) (hlarge : 23 < p) (_hcap : p ≤ 3006) (hpd : p < d) (hdy : d ≤ 43399) :
     ((if (denomWords p).1.testBit d then (1 : ℤ) else 0) -
@@ -2806,23 +2234,15 @@ literal block cutoffs, checked separately before the expensive mask sweep. -/
 namespace Astra247824.HardTail.Batch
 open Finset
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def block (b cap low : ℕ) : ℤ :=
   Scan.sweep (Cells.eval denomWords) Patterns.word b cap low Scan.roster (2^W-1)
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def score (b : ℕ) : ℤ := if b < 28741 then block b (stageCap b) (stageFloor b) else 0
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def tree : ℕ → ℕ → ℤ
   | 0,i => score i
   | k+1,i => tree k i + tree k (i+2^k)
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem tree_eq (k i : ℕ) : tree k i = ∑ j ∈ range (2^k), score (i+j) := by
   induction k generalizing i with
   | zero => simp [tree]
@@ -2830,8 +2250,6 @@ private theorem tree_eq (k i : ℕ) : tree k i = ∑ j ∈ range (2^k), score (i
     rw [tree,ih,ih,pow_succ,Nat.mul_two,Finset.sum_range_add]
     simp only [Nat.add_assoc]
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem equivalent : OMA.R_OeisA247824_conjecture_2_R1_H1_R1_H2_R1_H2_R1.H2 ↔
     tree 15 0 = 3098980124 := by
   rw [Scan.h2_iff_sweep (Cells.eval denomWords) Patterns.word]
@@ -2851,20 +2269,14 @@ theorem equivalent : OMA.R_OeisA247824_conjecture_2_R1_H1_R1_H2_R1_H2_R1.H2 ↔
   · exact fun p _ => Patterns.word_correct p
 
 /- A batch supplies the square-root cap and the lower prime bound for every successive block. -/
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def paramsOk : ℕ → List (ℕ × ℕ) → Bool
   | _, [] => true
   | i,(cap,low)::cells => (i < 28741 && cap==stageCap i && low==stageFloor i) && paramsOk (i+1) cells
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 def arithmetic : ℕ → List (ℕ × ℕ) → ℤ
   | _, [] => 0
   | i,(cap,low)::cells => block i cap low + arithmetic (i+1) cells
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 private theorem sum_batch (xs : List (ℕ×ℕ)) (i : ℕ) (ok : paramsOk i xs=true) :
     arithmetic i xs = ∑ j ∈ range xs.length, score (i+j) := by
   induction xs generalizing i with
@@ -2876,23 +2288,17 @@ private theorem sum_batch (xs : List (ℕ×ℕ)) (i : ℕ) (ok : paramsOk i xs=t
     simp only [Nat.add_zero,Nat.add_assoc,Nat.add_comm 1]
     rw [show score i = block i (stageCap i) (stageFloor i) from if_pos ok.1.1.1,add_comm]
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem checkedBatch (xs : List (ℕ×ℕ)) (i k : ℕ) (len : xs.length=2^k)
     (ok : paramsOk i xs=true) : tree k i = arithmetic i xs := by
   rw [tree_eq,←len]
   exact (sum_batch xs i ok).symm
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem inactive (k i : ℕ) (out : 28741 ≤ i) : tree k i=0 := by
   rw [tree_eq]
   apply sum_eq_zero
   intro _ _
   exact if_neg (by omega)
 
-set_option maxRecDepth 16384 in
-set_option maxHeartbeats 1200000 in
 theorem join {k i j : ℕ} {a b v : ℤ} (idx : i+2^k=j) (l : tree k i=a)
     (r : tree k j=b) (value : a+b=v) : tree (k+1) i=v := by rw [tree,idx,l,r,value]
 
@@ -3058,538 +2464,266 @@ end Astra247824.HardTail.Slice
 
 
 namespace Astra247824.HardTail.Batch
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_128 : PLift (tree 0 128 = (8448264 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_129 : PLift (tree 0 129 = (8352690 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_128 : PLift (tree 1 128 = (16800954 : ℤ)) := ⟨join (by decide) b_0_128.down b_0_129.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_130 : PLift (tree 0 130 = (8295847 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_131 : PLift (tree 0 131 = (8129303 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_130 : PLift (tree 1 130 = (16425150 : ℤ)) := ⟨join (by decide) b_0_130.down b_0_131.down (by decide)⟩
 private def b_2_128 : PLift (tree 2 128 = (33226104 : ℤ)) := ⟨join (by decide) b_1_128.down b_1_130.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_132 : PLift (tree 0 132 = (7870378 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_133 : PLift (tree 0 133 = (7800994 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_132 : PLift (tree 1 132 = (15671372 : ℤ)) := ⟨join (by decide) b_0_132.down b_0_133.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_134 : PLift (tree 0 134 = (7774061 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_135 : PLift (tree 0 135 = (7481294 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_134 : PLift (tree 1 134 = (15255355 : ℤ)) := ⟨join (by decide) b_0_134.down b_0_135.down (by decide)⟩
 private def b_2_132 : PLift (tree 2 132 = (30926727 : ℤ)) := ⟨join (by decide) b_1_132.down b_1_134.down (by decide)⟩
 private def b_3_128 : PLift (tree 3 128 = (64152831 : ℤ)) := ⟨join (by decide) b_2_128.down b_2_132.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_136 : PLift (tree 0 136 = (7828762 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_137 : PLift (tree 0 137 = (7566721 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_136 : PLift (tree 1 136 = (15395483 : ℤ)) := ⟨join (by decide) b_0_136.down b_0_137.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_138 : PLift (tree 0 138 = (7494538 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_139 : PLift (tree 0 139 = (7258934 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_138 : PLift (tree 1 138 = (14753472 : ℤ)) := ⟨join (by decide) b_0_138.down b_0_139.down (by decide)⟩
 private def b_2_136 : PLift (tree 2 136 = (30148955 : ℤ)) := ⟨join (by decide) b_1_136.down b_1_138.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_140 : PLift (tree 0 140 = (7374976 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_141 : PLift (tree 0 141 = (7270985 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_140 : PLift (tree 1 140 = (14645961 : ℤ)) := ⟨join (by decide) b_0_140.down b_0_141.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_142 : PLift (tree 0 142 = (6962258 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_143 : PLift (tree 0 143 = (7017639 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_142 : PLift (tree 1 142 = (13979897 : ℤ)) := ⟨join (by decide) b_0_142.down b_0_143.down (by decide)⟩
 private def b_2_140 : PLift (tree 2 140 = (28625858 : ℤ)) := ⟨join (by decide) b_1_140.down b_1_142.down (by decide)⟩
 private def b_3_136 : PLift (tree 3 136 = (58774813 : ℤ)) := ⟨join (by decide) b_2_136.down b_2_140.down (by decide)⟩
 def b_4_128 : PLift (tree 4 128 = (122927644 : ℤ)) := ⟨join (by decide) b_3_128.down b_3_136.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_144 : PLift (tree 0 144 = (6860956 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_145 : PLift (tree 0 145 = (6810924 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_144 : PLift (tree 1 144 = (13671880 : ℤ)) := ⟨join (by decide) b_0_144.down b_0_145.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_146 : PLift (tree 0 146 = (6817751 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_147 : PLift (tree 0 147 = (6903234 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_146 : PLift (tree 1 146 = (13720985 : ℤ)) := ⟨join (by decide) b_0_146.down b_0_147.down (by decide)⟩
 private def b_2_144 : PLift (tree 2 144 = (27392865 : ℤ)) := ⟨join (by decide) b_1_144.down b_1_146.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_148 : PLift (tree 0 148 = (6769014 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_149 : PLift (tree 0 149 = (6662921 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_148 : PLift (tree 1 148 = (13431935 : ℤ)) := ⟨join (by decide) b_0_148.down b_0_149.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_150 : PLift (tree 0 150 = (6554451 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_151 : PLift (tree 0 151 = (6479757 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_150 : PLift (tree 1 150 = (13034208 : ℤ)) := ⟨join (by decide) b_0_150.down b_0_151.down (by decide)⟩
 private def b_2_148 : PLift (tree 2 148 = (26466143 : ℤ)) := ⟨join (by decide) b_1_148.down b_1_150.down (by decide)⟩
 private def b_3_144 : PLift (tree 3 144 = (53859008 : ℤ)) := ⟨join (by decide) b_2_144.down b_2_148.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_152 : PLift (tree 0 152 = (6459633 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_153 : PLift (tree 0 153 = (6446966 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_152 : PLift (tree 1 152 = (12906599 : ℤ)) := ⟨join (by decide) b_0_152.down b_0_153.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_154 : PLift (tree 0 154 = (6274638 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_155 : PLift (tree 0 155 = (6208162 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_154 : PLift (tree 1 154 = (12482800 : ℤ)) := ⟨join (by decide) b_0_154.down b_0_155.down (by decide)⟩
 private def b_2_152 : PLift (tree 2 152 = (25389399 : ℤ)) := ⟨join (by decide) b_1_152.down b_1_154.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_156 : PLift (tree 0 156 = (6153623 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_157 : PLift (tree 0 157 = (6118769 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_156 : PLift (tree 1 156 = (12272392 : ℤ)) := ⟨join (by decide) b_0_156.down b_0_157.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_158 : PLift (tree 0 158 = (6043491 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_159 : PLift (tree 0 159 = (5933508 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_158 : PLift (tree 1 158 = (11976999 : ℤ)) := ⟨join (by decide) b_0_158.down b_0_159.down (by decide)⟩
 private def b_2_156 : PLift (tree 2 156 = (24249391 : ℤ)) := ⟨join (by decide) b_1_156.down b_1_158.down (by decide)⟩
 private def b_3_152 : PLift (tree 3 152 = (49638790 : ℤ)) := ⟨join (by decide) b_2_152.down b_2_156.down (by decide)⟩
 def b_4_144 : PLift (tree 4 144 = (103497798 : ℤ)) := ⟨join (by decide) b_3_144.down b_3_152.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_160 : PLift (tree 0 160 = (5965892 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_161 : PLift (tree 0 161 = (5998513 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_160 : PLift (tree 1 160 = (11964405 : ℤ)) := ⟨join (by decide) b_0_160.down b_0_161.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_162 : PLift (tree 0 162 = (5873741 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_163 : PLift (tree 0 163 = (5819381 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_162 : PLift (tree 1 162 = (11693122 : ℤ)) := ⟨join (by decide) b_0_162.down b_0_163.down (by decide)⟩
 private def b_2_160 : PLift (tree 2 160 = (23657527 : ℤ)) := ⟨join (by decide) b_1_160.down b_1_162.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_164 : PLift (tree 0 164 = (5767463 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_165 : PLift (tree 0 165 = (5698101 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_164 : PLift (tree 1 164 = (11465564 : ℤ)) := ⟨join (by decide) b_0_164.down b_0_165.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_166 : PLift (tree 0 166 = (5647763 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_167 : PLift (tree 0 167 = (5590625 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_166 : PLift (tree 1 166 = (11238388 : ℤ)) := ⟨join (by decide) b_0_166.down b_0_167.down (by decide)⟩
 private def b_2_164 : PLift (tree 2 164 = (22703952 : ℤ)) := ⟨join (by decide) b_1_164.down b_1_166.down (by decide)⟩
 private def b_3_160 : PLift (tree 3 160 = (46361479 : ℤ)) := ⟨join (by decide) b_2_160.down b_2_164.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_168 : PLift (tree 0 168 = (5529605 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_169 : PLift (tree 0 169 = (5557978 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_168 : PLift (tree 1 168 = (11087583 : ℤ)) := ⟨join (by decide) b_0_168.down b_0_169.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_170 : PLift (tree 0 170 = (5468226 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_171 : PLift (tree 0 171 = (5325322 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_170 : PLift (tree 1 170 = (10793548 : ℤ)) := ⟨join (by decide) b_0_170.down b_0_171.down (by decide)⟩
 private def b_2_168 : PLift (tree 2 168 = (21881131 : ℤ)) := ⟨join (by decide) b_1_168.down b_1_170.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_172 : PLift (tree 0 172 = (5249395 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_173 : PLift (tree 0 173 = (5276146 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_172 : PLift (tree 1 172 = (10525541 : ℤ)) := ⟨join (by decide) b_0_172.down b_0_173.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_174 : PLift (tree 0 174 = (5379403 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_175 : PLift (tree 0 175 = (5110838 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_174 : PLift (tree 1 174 = (10490241 : ℤ)) := ⟨join (by decide) b_0_174.down b_0_175.down (by decide)⟩
 private def b_2_172 : PLift (tree 2 172 = (21015782 : ℤ)) := ⟨join (by decide) b_1_172.down b_1_174.down (by decide)⟩
 private def b_3_168 : PLift (tree 3 168 = (42896913 : ℤ)) := ⟨join (by decide) b_2_168.down b_2_172.down (by decide)⟩
 private def b_4_160 : PLift (tree 4 160 = (89258392 : ℤ)) := ⟨join (by decide) b_3_160.down b_3_168.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_176 : PLift (tree 0 176 = (5299317 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_177 : PLift (tree 0 177 = (5141540 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_176 : PLift (tree 1 176 = (10440857 : ℤ)) := ⟨join (by decide) b_0_176.down b_0_177.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_178 : PLift (tree 0 178 = (5219909 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_179 : PLift (tree 0 179 = (4930947 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_178 : PLift (tree 1 178 = (10150856 : ℤ)) := ⟨join (by decide) b_0_178.down b_0_179.down (by decide)⟩
 private def b_2_176 : PLift (tree 2 176 = (20591713 : ℤ)) := ⟨join (by decide) b_1_176.down b_1_178.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_180 : PLift (tree 0 180 = (5034859 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_181 : PLift (tree 0 181 = (4749048 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_180 : PLift (tree 1 180 = (9783907 : ℤ)) := ⟨join (by decide) b_0_180.down b_0_181.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_182 : PLift (tree 0 182 = (4844972 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_183 : PLift (tree 0 183 = (4918016 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_182 : PLift (tree 1 182 = (9762988 : ℤ)) := ⟨join (by decide) b_0_182.down b_0_183.down (by decide)⟩
 private def b_2_180 : PLift (tree 2 180 = (19546895 : ℤ)) := ⟨join (by decide) b_1_180.down b_1_182.down (by decide)⟩
 private def b_3_176 : PLift (tree 3 176 = (40138608 : ℤ)) := ⟨join (by decide) b_2_176.down b_2_180.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_184 : PLift (tree 0 184 = (4806467 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_185 : PLift (tree 0 185 = (4701903 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_184 : PLift (tree 1 184 = (9508370 : ℤ)) := ⟨join (by decide) b_0_184.down b_0_185.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_186 : PLift (tree 0 186 = (4759321 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_187 : PLift (tree 0 187 = (4684701 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_186 : PLift (tree 1 186 = (9444022 : ℤ)) := ⟨join (by decide) b_0_186.down b_0_187.down (by decide)⟩
 private def b_2_184 : PLift (tree 2 184 = (18952392 : ℤ)) := ⟨join (by decide) b_1_184.down b_1_186.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_188 : PLift (tree 0 188 = (4574056 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_0_189 : PLift (tree 0 189 = (4531097 : ℤ)) := ⟨by decide +kernel⟩
 private def b_1_188 : PLift (tree 1 188 = (9105153 : ℤ)) := ⟨join (by decide) b_0_188.down b_0_189.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_190 : PLift (tree 1 190 = (9016565 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_188 : PLift (tree 2 188 = (18121718 : ℤ)) := ⟨join (by decide) b_1_188.down b_1_190.down (by decide)⟩
 private def b_3_184 : PLift (tree 3 184 = (37074110 : ℤ)) := ⟨join (by decide) b_2_184.down b_2_188.down (by decide)⟩
 private def b_4_176 : PLift (tree 4 176 = (77212718 : ℤ)) := ⟨join (by decide) b_3_176.down b_3_184.down (by decide)⟩
 def b_5_160 : PLift (tree 5 160 = (166471110 : ℤ)) := ⟨join (by decide) b_4_160.down b_4_176.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_192 : PLift (tree 1 192 = (9174797 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_194 : PLift (tree 1 194 = (9079167 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_192 : PLift (tree 2 192 = (18253964 : ℤ)) := ⟨join (by decide) b_1_192.down b_1_194.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_196 : PLift (tree 1 196 = (8760217 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_198 : PLift (tree 1 198 = (8504042 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_196 : PLift (tree 2 196 = (17264259 : ℤ)) := ⟨join (by decide) b_1_196.down b_1_198.down (by decide)⟩
 private def b_3_192 : PLift (tree 3 192 = (35518223 : ℤ)) := ⟨join (by decide) b_2_192.down b_2_196.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_200 : PLift (tree 1 200 = (8562666 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_202 : PLift (tree 1 202 = (8223755 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_200 : PLift (tree 2 200 = (16786421 : ℤ)) := ⟨join (by decide) b_1_200.down b_1_202.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_204 : PLift (tree 1 204 = (8058655 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_206 : PLift (tree 1 206 = (7923958 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_204 : PLift (tree 2 204 = (15982613 : ℤ)) := ⟨join (by decide) b_1_204.down b_1_206.down (by decide)⟩
 private def b_3_200 : PLift (tree 3 200 = (32769034 : ℤ)) := ⟨join (by decide) b_2_200.down b_2_204.down (by decide)⟩
 private def b_4_192 : PLift (tree 4 192 = (68287257 : ℤ)) := ⟨join (by decide) b_3_192.down b_3_200.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_208 : PLift (tree 1 208 = (7931751 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_210 : PLift (tree 1 210 = (7710458 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_208 : PLift (tree 2 208 = (15642209 : ℤ)) := ⟨join (by decide) b_1_208.down b_1_210.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_212 : PLift (tree 1 212 = (7734416 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_214 : PLift (tree 1 214 = (7720599 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_212 : PLift (tree 2 212 = (15455015 : ℤ)) := ⟨join (by decide) b_1_212.down b_1_214.down (by decide)⟩
 private def b_3_208 : PLift (tree 3 208 = (31097224 : ℤ)) := ⟨join (by decide) b_2_208.down b_2_212.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_216 : PLift (tree 1 216 = (7401133 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_218 : PLift (tree 1 218 = (7345676 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_216 : PLift (tree 2 216 = (14746809 : ℤ)) := ⟨join (by decide) b_1_216.down b_1_218.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_220 : PLift (tree 1 220 = (7278532 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_222 : PLift (tree 1 222 = (7120094 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_220 : PLift (tree 2 220 = (14398626 : ℤ)) := ⟨join (by decide) b_1_220.down b_1_222.down (by decide)⟩
 private def b_3_216 : PLift (tree 3 216 = (29145435 : ℤ)) := ⟨join (by decide) b_2_216.down b_2_220.down (by decide)⟩
 private def b_4_208 : PLift (tree 4 208 = (60242659 : ℤ)) := ⟨join (by decide) b_3_208.down b_3_216.down (by decide)⟩
 def b_5_192 : PLift (tree 5 192 = (128529916 : ℤ)) := ⟨join (by decide) b_4_192.down b_4_208.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_224 : PLift (tree 1 224 = (7154474 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_226 : PLift (tree 1 226 = (7098624 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_224 : PLift (tree 2 224 = (14253098 : ℤ)) := ⟨join (by decide) b_1_224.down b_1_226.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_228 : PLift (tree 1 228 = (6854865 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_230 : PLift (tree 1 230 = (6795612 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_228 : PLift (tree 2 228 = (13650477 : ℤ)) := ⟨join (by decide) b_1_228.down b_1_230.down (by decide)⟩
 private def b_3_224 : PLift (tree 3 224 = (27903575 : ℤ)) := ⟨join (by decide) b_2_224.down b_2_228.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_232 : PLift (tree 1 232 = (6624627 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_234 : PLift (tree 1 234 = (6588590 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_232 : PLift (tree 2 232 = (13213217 : ℤ)) := ⟨join (by decide) b_1_232.down b_1_234.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_236 : PLift (tree 1 236 = (6296633 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_238 : PLift (tree 1 238 = (6315813 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_236 : PLift (tree 2 236 = (12612446 : ℤ)) := ⟨join (by decide) b_1_236.down b_1_238.down (by decide)⟩
 private def b_3_232 : PLift (tree 3 232 = (25825663 : ℤ)) := ⟨join (by decide) b_2_232.down b_2_236.down (by decide)⟩
 private def b_4_224 : PLift (tree 4 224 = (53729238 : ℤ)) := ⟨join (by decide) b_3_224.down b_3_232.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_240 : PLift (tree 1 240 = (6307492 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_242 : PLift (tree 1 242 = (6153099 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_240 : PLift (tree 2 240 = (12460591 : ℤ)) := ⟨join (by decide) b_1_240.down b_1_242.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_244 : PLift (tree 1 244 = (6198472 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_246 : PLift (tree 1 246 = (5960553 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_244 : PLift (tree 2 244 = (12159025 : ℤ)) := ⟨join (by decide) b_1_244.down b_1_246.down (by decide)⟩
 private def b_3_240 : PLift (tree 3 240 = (24619616 : ℤ)) := ⟨join (by decide) b_2_240.down b_2_244.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_248 : PLift (tree 1 248 = (5882937 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_250 : PLift (tree 1 250 = (5624826 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_248 : PLift (tree 2 248 = (11507763 : ℤ)) := ⟨join (by decide) b_1_248.down b_1_250.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_252 : PLift (tree 1 252 = (5749739 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_254 : PLift (tree 1 254 = (5608863 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_252 : PLift (tree 2 252 = (11358602 : ℤ)) := ⟨join (by decide) b_1_252.down b_1_254.down (by decide)⟩
 private def b_3_248 : PLift (tree 3 248 = (22866365 : ℤ)) := ⟨join (by decide) b_2_248.down b_2_252.down (by decide)⟩
 private def b_4_240 : PLift (tree 4 240 = (47485981 : ℤ)) := ⟨join (by decide) b_3_240.down b_3_248.down (by decide)⟩
 def b_5_224 : PLift (tree 5 224 = (101215219 : ℤ)) := ⟨join (by decide) b_4_224.down b_4_240.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_256 : PLift (tree 1 256 = (5561730 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_258 : PLift (tree 1 258 = (5547114 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_256 : PLift (tree 2 256 = (11108844 : ℤ)) := ⟨join (by decide) b_1_256.down b_1_258.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_260 : PLift (tree 1 260 = (5484135 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_262 : PLift (tree 1 262 = (5316482 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_260 : PLift (tree 2 260 = (10800617 : ℤ)) := ⟨join (by decide) b_1_260.down b_1_262.down (by decide)⟩
 private def b_3_256 : PLift (tree 3 256 = (21909461 : ℤ)) := ⟨join (by decide) b_2_256.down b_2_260.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_264 : PLift (tree 1 264 = (5360934 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_266 : PLift (tree 1 266 = (5318896 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_264 : PLift (tree 2 264 = (10679830 : ℤ)) := ⟨join (by decide) b_1_264.down b_1_266.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_268 : PLift (tree 1 268 = (5306776 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_270 : PLift (tree 1 270 = (5210330 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_268 : PLift (tree 2 268 = (10517106 : ℤ)) := ⟨join (by decide) b_1_268.down b_1_270.down (by decide)⟩
 private def b_3_264 : PLift (tree 3 264 = (21196936 : ℤ)) := ⟨join (by decide) b_2_264.down b_2_268.down (by decide)⟩
 private def b_4_256 : PLift (tree 4 256 = (43106397 : ℤ)) := ⟨join (by decide) b_3_256.down b_3_264.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_272 : PLift (tree 1 272 = (5074151 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_274 : PLift (tree 1 274 = (5140080 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_272 : PLift (tree 2 272 = (10214231 : ℤ)) := ⟨join (by decide) b_1_272.down b_1_274.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_276 : PLift (tree 1 276 = (5003845 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_278 : PLift (tree 1 278 = (4842274 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_276 : PLift (tree 2 276 = (9846119 : ℤ)) := ⟨join (by decide) b_1_276.down b_1_278.down (by decide)⟩
 private def b_3_272 : PLift (tree 3 272 = (20060350 : ℤ)) := ⟨join (by decide) b_2_272.down b_2_276.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_280 : PLift (tree 1 280 = (4806739 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_282 : PLift (tree 1 282 = (4903590 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_280 : PLift (tree 2 280 = (9710329 : ℤ)) := ⟨join (by decide) b_1_280.down b_1_282.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_284 : PLift (tree 1 284 = (4891567 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_286 : PLift (tree 1 286 = (4848053 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_284 : PLift (tree 2 284 = (9739620 : ℤ)) := ⟨join (by decide) b_1_284.down b_1_286.down (by decide)⟩
 private def b_3_280 : PLift (tree 3 280 = (19449949 : ℤ)) := ⟨join (by decide) b_2_280.down b_2_284.down (by decide)⟩
 private def b_4_272 : PLift (tree 4 272 = (39510299 : ℤ)) := ⟨join (by decide) b_3_272.down b_3_280.down (by decide)⟩
 private def b_5_256 : PLift (tree 5 256 = (82616696 : ℤ)) := ⟨join (by decide) b_4_256.down b_4_272.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_288 : PLift (tree 1 288 = (4678701 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_1_290 : PLift (tree 1 290 = (4823823 : ℤ)) := ⟨by decide +kernel⟩
 private def b_2_288 : PLift (tree 2 288 = (9502524 : ℤ)) := ⟨join (by decide) b_1_288.down b_1_290.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_292 : PLift (tree 2 292 = (9349172 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_288 : PLift (tree 3 288 = (18851696 : ℤ)) := ⟨join (by decide) b_2_288.down b_2_292.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_296 : PLift (tree 2 296 = (8816666 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_300 : PLift (tree 2 300 = (9054251 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_296 : PLift (tree 3 296 = (17870917 : ℤ)) := ⟨join (by decide) b_2_296.down b_2_300.down (by decide)⟩
 private def b_4_288 : PLift (tree 4 288 = (36722613 : ℤ)) := ⟨join (by decide) b_3_288.down b_3_296.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_304 : PLift (tree 2 304 = (8607570 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_308 : PLift (tree 2 308 = (8333812 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_304 : PLift (tree 3 304 = (16941382 : ℤ)) := ⟨join (by decide) b_2_304.down b_2_308.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_312 : PLift (tree 2 312 = (8384479 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_316 : PLift (tree 2 316 = (8137405 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_312 : PLift (tree 3 312 = (16521884 : ℤ)) := ⟨join (by decide) b_2_312.down b_2_316.down (by decide)⟩
 private def b_4_304 : PLift (tree 4 304 = (33463266 : ℤ)) := ⟨join (by decide) b_3_304.down b_3_312.down (by decide)⟩
 private def b_5_288 : PLift (tree 5 288 = (70185879 : ℤ)) := ⟨join (by decide) b_4_288.down b_4_304.down (by decide)⟩
 def b_6_256 : PLift (tree 6 256 = (152802575 : ℤ)) := ⟨join (by decide) b_5_256.down b_5_288.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_320 : PLift (tree 2 320 = (7726422 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_324 : PLift (tree 2 324 = (7545544 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_320 : PLift (tree 3 320 = (15271966 : ℤ)) := ⟨join (by decide) b_2_320.down b_2_324.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_328 : PLift (tree 2 328 = (7842077 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_332 : PLift (tree 2 332 = (7156458 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_328 : PLift (tree 3 328 = (14998535 : ℤ)) := ⟨join (by decide) b_2_328.down b_2_332.down (by decide)⟩
 private def b_4_320 : PLift (tree 4 320 = (30270501 : ℤ)) := ⟨join (by decide) b_3_320.down b_3_328.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_336 : PLift (tree 2 336 = (7182146 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_340 : PLift (tree 2 340 = (7225090 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_336 : PLift (tree 3 336 = (14407236 : ℤ)) := ⟨join (by decide) b_2_336.down b_2_340.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_344 : PLift (tree 2 344 = (6859696 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_348 : PLift (tree 2 348 = (6909667 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_344 : PLift (tree 3 344 = (13769363 : ℤ)) := ⟨join (by decide) b_2_344.down b_2_348.down (by decide)⟩
 private def b_4_336 : PLift (tree 4 336 = (28176599 : ℤ)) := ⟨join (by decide) b_3_336.down b_3_344.down (by decide)⟩
 private def b_5_320 : PLift (tree 5 320 = (58447100 : ℤ)) := ⟨join (by decide) b_4_320.down b_4_336.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_352 : PLift (tree 2 352 = (6949358 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_356 : PLift (tree 2 356 = (6811611 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_352 : PLift (tree 3 352 = (13760969 : ℤ)) := ⟨join (by decide) b_2_352.down b_2_356.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_360 : PLift (tree 2 360 = (6435968 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_364 : PLift (tree 2 364 = (6351151 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_360 : PLift (tree 3 360 = (12787119 : ℤ)) := ⟨join (by decide) b_2_360.down b_2_364.down (by decide)⟩
 private def b_4_352 : PLift (tree 4 352 = (26548088 : ℤ)) := ⟨join (by decide) b_3_352.down b_3_360.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_368 : PLift (tree 2 368 = (6259605 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_372 : PLift (tree 2 372 = (6342225 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_368 : PLift (tree 3 368 = (12601830 : ℤ)) := ⟨join (by decide) b_2_368.down b_2_372.down (by decide)⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_376 : PLift (tree 2 376 = (6130985 : ℤ)) := ⟨by decide +kernel⟩
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 24000000 in
 private def b_2_380 : PLift (tree 2 380 = (5853861 : ℤ)) := ⟨by decide +kernel⟩
 private def b_3_376 : PLift (tree 3 376 = (11984846 : ℤ)) := ⟨join (by decide) b_2_376.down b_2_380.down (by decide)⟩
 private def b_4_368 : PLift (tree 4 368 = (24586676 : ℤ)) := ⟨join (by decide) b_3_368.down b_3_376.down (by decide)⟩

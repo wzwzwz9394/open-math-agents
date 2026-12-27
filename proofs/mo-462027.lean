@@ -44,9 +44,7 @@ lemma range_eq : dbl.range = par.ker := by
     simp [par, parA, dbl, dblA]
     left; decide
   · intro hx
-    have h0 : ((Multiplicative.toAdd x 0 : ℤ) : ZMod 2) = 0 := by
-      have := congrArg Multiplicative.toAdd hx
-      simpa [par, parA] using this
+    have h0 : ((Multiplicative.toAdd x 0 : ℤ) : ZMod 2) = 0 := by tauto
     rw [ZMod.intCast_zmod_eq_zero_iff_dvd] at h0
     obtain ⟨c, hc⟩ := h0
     refine ⟨Multiplicative.ofAdd (fun i => if i = 0 then c else Multiplicative.toAdd x i), ?_⟩
@@ -77,13 +75,9 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_462027.main) := by
   obtain ⟨φ, ⟨e⟩⟩ := hmain Z4 par.ker (Multiplicative (ZMod 2)) hN hQ
   set g : par.ker ⋊[φ] Multiplicative (ZMod 2) :=
     SemidirectProduct.inr (Multiplicative.ofAdd (1 : ZMod 2)) with hg
-  have hgg : g * g = 1 := by
-    rw [hg, ← map_mul]
-    have : Multiplicative.ofAdd (1 : ZMod 2) * Multiplicative.ofAdd (1 : ZMod 2) = 1 := by
-      decide
-    rw [this, map_one]
+  have hgg : g * g = 1 := by aesop
   have hx : e.symm g = 1 := torsionFree _ (by rw [← map_mul, hgg, map_one])
   have hg1 : g = 1 := by simpa using congrArg e hx
   rw [hg] at hg1
   have := SemidirectProduct.inr_injective (φ := φ) (hg1.trans (map_one _).symm)
-  exact absurd this (by decide)
+  tauto

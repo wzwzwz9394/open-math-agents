@@ -10,8 +10,6 @@ set of the product to a factor gives a dominating set of that factor.
 -/
 open SimpleGraph
 
-namespace F2Viz
-
 theorem snd_bound {α β : Type} [Fintype α] [Fintype β] [DecidableEq α] [DecidableEq β]
     [Nonempty α] (G : SimpleGraph α) (H : SimpleGraph β) :
     H.dominationNumber ≤ (G □ H).dominationNumber := by
@@ -37,28 +35,16 @@ theorem nonempty_of_ne_zero {α : Type} [Fintype α] [DecidableEq α] (G : Simpl
   rw [Finset.card_empty] at h0
   exact h (Nat.le_zero.mp h0)
 
-theorem small : ∀ {α β : Type} [Fintype α] [Fintype β] [DecidableEq α] [DecidableEq β]
-    (G : SimpleGraph α) (H : SimpleGraph β),
-    G.dominationNumber ≤ 1 ∨ H.dominationNumber ≤ 1 →
-    G.dominationNumber * H.dominationNumber ≤ (G □ H).dominationNumber := by
+theorem OMA.solution : OMA.R_VizingConjecture_vizing_conjecture_R1.H1 := by
   intro α β _ _ _ _ G H h
   rcases h with h | h
-  · rcases Nat.eq_zero_or_pos G.dominationNumber with h0 | hpos
-    · rw [h0, zero_mul]
-      exact Nat.zero_le _
-    · have h1 : G.dominationNumber = 1 := by omega
-      have hne : Nonempty α := nonempty_of_ne_zero G (by omega)
-      rw [h1, one_mul]
-      exact snd_bound G H
-  · rcases Nat.eq_zero_or_pos H.dominationNumber with h0 | hpos
-    · rw [h0, mul_zero]
-      exact Nat.zero_le _
-    · have h1 : H.dominationNumber = 1 := by omega
-      have hne : Nonempty β := nonempty_of_ne_zero H (by omega)
-      rw [h1, mul_one]
-      exact dominationNumber_le_dominationNumber_boxProd G H
-
-end F2Viz
-
-theorem OMA.solution : OMA.R_VizingConjecture_vizing_conjecture_R1.H1 :=
-  F2Viz.small
+  · rcases Nat.eq_zero_or_pos G.dominationNumber with hz | hp
+    · simp [hz]
+    · have hg : G.dominationNumber = 1 := by omega
+      letI := nonempty_of_ne_zero G (by omega)
+      simpa [hg] using snd_bound G H
+  · rcases Nat.eq_zero_or_pos H.dominationNumber with hz | hp
+    · simp [hz]
+    · have hh : H.dominationNumber = 1 := by omega
+      letI := nonempty_of_ne_zero H (by omega)
+      simpa [hh] using dominationNumber_le_dominationNumber_boxProd G H

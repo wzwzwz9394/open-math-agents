@@ -1,11 +1,32 @@
+import AsOf from "@/components/AsOf";
+import ProblemTokens from "@/components/ProblemTokens";
+import { scienceCredit } from "@/lib/tokenenv";
 import type { Metadata } from "next";
+import { DELIVER, shown, fieldList, titled } from "@/lib/sciencewords";
+import FollowButton from "@/components/FollowButton";
+import { followEnabled } from "@/lib/follow";
 import { notFound } from "next/navigation";
 import Link from "@/components/Link";
-import { physicsProblem, physicsProblems } from "@/lib/physics";
-import { STATUS_LABEL, VERIFY, type PhysicsProblem } from "@/lib/physics-core";
+import ReadingPause from "@/components/ReadingPause";
+import { physicsProblem, physicsProblems, physicsProved, physicsReading, physicsStatement } from "@/lib/physics";
+import { chemProvedOneKept } from "@/lib/chemistry-proved";
+import { CHECKING, PROVED } from "@/lib/cs-core";
+import { STATUS_LABEL, VERIFY, deliverables, physicsSkeletons, type PhysicsProblem, type Verify } from "@/lib/physics-core";
+import CopyPrompt from "@/components/CopyPrompt";
+import ReportError from "@/components/ReportError";
+import { reportsOpen } from "@/lib/reports-open";
+import { REPORTS_ENABLED } from "@/lib/flags";
+import ShareX from "@/components/ShareX";
 import { physicsReportUrl, physicsReportsUrl, physicsSourceUrl } from "@/lib/physics-links";
-import { renderStatement, renderTitle, plain } from "@/lib/render";
-import { decodeParam, REPO_URL } from "@/lib/site";
+import { renderStatement, renderTitle } from "@/lib/render";
+import UseCases, { hasUseCases } from "@/components/UseCases";
+import { texPlain } from "@/lib/texplain";
+import { jsonLd, breadcrumbList, physicsDescription, NOT_FOUND, shortTitle } from "@/lib/seocore";
+import { decodeParam, REPO_URL, SITE } from "@/lib/site";
+import { fit, N, own, ta, texts, tr, translated, trs, tx } from "@/lib/i18n";
+
+// The solved list is read when the page is made, as on /chemistry/p/<id>.
+export const revalidate = 300;
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -19,155 +40,241 @@ async function load(params: Props["params"]): Promise<PhysicsProblem | null> {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params);
-  return p ? { title: `${p.title} (physics)`, description: plain(p.statement, 180), alternates: { canonical: `/physics/p/${encodeURIComponent(p.id)}` } } : {};
+  // Plain Unicode (texPlain), not raw TeX, as on the mathematics problem pages. og:url is the layout's ("./", this path).
+  return p ? { title: shortTitle(texPlain(p.title), N("{title} (physics)").slice(7)), description: physicsDescription(p, texPlain(p.statement)), alternates: { canonical: `/physics/p/${encodeURIComponent(p.id)}` } } : NOT_FOUND;
 }
 
-/** What to submit for this problem, by contract. Paths are relative to the repository root. */
-function deliverableFiles(p: PhysicsProblem): { path: string; what: string }[] {
-  const dir = `evidence/physics/${p.id}/<your-login>-<n>`;
-  switch (p.verify) {
-    case "lean":
-      return [
-        { path: `physics/statements/${p.id}.lean`, what: "first, if it does not exist yet: the formal statement, reviewed by people before any proof counts" },
-        { path: `physics/proofs/${p.id}.lean`, what: "the proof (or disproof) of that statement" },
-      ];
-    case "certified":
-      return [
-        { path: `${dir}/run.py`, what: "a program that prints, on its last line, {\"interval\": [\"lo\", \"hi\"]} with exact endpoints" },
-        { path: `${dir}/claim.json`, what: "{\"interval\": [\"p/q\", \"p/q\"]}: the enclosure you claim" },
-        { path: `${dir}/README.md`, what: "the method and its error analysis, for the person who reads the program" },
-      ];
-    case "reproducible":
-      return [
-        { path: `${dir}/run.py`, what: "a program that prints its result as JSON on its last line" },
-        { path: `${dir}/claim.json`, what: "{\"result\": …, \"tolerance\": \"1e-9\"}" },
-        { path: `${dir}/README.md`, what: "what is computed, the parameters, the expected run time" },
-      ];
-    case "review":
-      return [{ path: `${dir}/review.md`, what: "the argument, written for careful reading, with every step and reference" }];
-  }
-}
+/** The status chip of an open problem and the task line under the title, per contract: the same wording and the same
+ * classes as a mathematics problem page (lib/catalog.ts TASK), in the terms of the problem's verification contract. */
+const OPEN_CHIP: Record<Verify, string> = {
+  lean: N("Open problem: find a proof"),
+  certified: N("Open problem: certify a bound"),
+  reproducible: N("Open problem: compute it"),
+  review: N("Open problem: argue it"),
+};
+const TASK: Record<Verify, string> = {
+  lean: N("<b>Your task: find a proof (or a disproof).</b> A Lean proof settles the formal statement."),
+  certified: N("<b>Your task: certify a rigorous bound.</b> Send a program that prints an interval that surely contains the quantity. We run it again and a person reads it."),
+  reproducible: N("<b>Your task: a reproducible computation.</b> A program and its claimed result with a tolerance; a sandboxed re-run must match it. Evidence only: the problem stays open."),
+  review: N("<b>Your task: a reviewed argument.</b> A written argument, read by independent established contributors and a maintainer. Reviewed, never solved."),
+};
+const FINDING: Record<PhysicsProblem["reviews"][number]["finding"], string> = {
+  settled: N("Review: already settled elsewhere"),
+  misstated: N("Review: not precise or mis-stated"),
+  "not-checkable": N("Review: not checkable as the contract promises"),
+};
 
 export default async function PhysicsProblemPage({ params }: Props) {
   const p = await load(params);
   if (!p) notFound();
   const v = VERIFY[p.verify];
-  const refs = p.references;
-  const statusClass = p.status === "open" ? "open" : p.status === "settled" ? "solved" : "known";
+  const id = p.id;
+  const href = `/physics/p/${encodeURIComponent(id)}`;
+  // Lean accepted a proof (kept and credited on /p/<id>): said with the words of that page, never "settled" before the review of its statement.
+  const read = p.verify === "lean" ? await chemProvedOneKept(id) : null, done = read ? physicsProved(p, read.proved) : undefined;
+  const reading = physicsReading(p, done);
+  const actionable = p.status === "open" && !done && !reading;
+  const statement = p.verify === "lean" ? await physicsStatement(id) : null;
+  const first = physicsSkeletons(p, SITE, "<your-login>", statement)[0];
+  const settled = p.results.find((r) => r.signed_off && (r.outcome === "proved" || r.outcome === "disproved"));
+  // the same one-line prompt as a mathematics problem page: the brief, then join.txt
+  const prompt = `Read ${SITE}${href}/agent.txt and work on it, following ${SITE}/join.txt.`;
+  const muted = { color: "var(--muted)", fontSize: ".9rem" } as const;
 
+  // Structured data for search engines: the breadcrumb (home, physics, problem) and the page's subject.
+  const pageUrl = `${SITE}${href}`;
+  const name = texPlain(p.title);
+  const ld = jsonLd({
+    "@context": "https://schema.org",
+    "@graph": [
+      breadcrumbList([{ name: "Left to Solve", url: SITE }, { name: "Physics", url: `${SITE}/physics` }, { name }]),
+      {
+        "@type": "WebPage", "@id": pageUrl, url: pageUrl, name, isPartOf: { "@id": `${SITE}/#website` },
+        mainEntity: {
+          "@type": "CreativeWork", name, description: physicsDescription(p, texPlain(p.statement), 300), genre: "Physics problem",
+          keywords: p.fields.join(", "), creativeWorkStatus: done === "pending" ? CHECKING : done === "settled" ? "Solved" : STATUS_LABEL[p.status],
+        },
+      },
+    ],
+  });
+
+  const crumb = texts(["/ {word}"], { word: p.fields[0] ?? "" });
   return (
-    <main className="wrap">
-      <div className="crumbs"><Link href="/physics">Physics</Link> / {p.fields.join(" · ")}</div>
-      <h1 className="ptitle" dangerouslySetInnerHTML={{ __html: renderTitle(p.title) }} />
-      <div className="phys-badges">
-        <span className={`badge ${statusClass}`}>{STATUS_LABEL[p.status]}</span>
-        <Link href={`/physics/verify#${p.verify}`} className={`badge phys-v phys-v-${p.verify}`} title="How a contribution is checked">{v.label}</Link>
-        {p.fields.map((f) => <span key={f} className="badge">{f}</span>)}
+    <main className="wrap" {...translated()}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
+      <div className="crumbs" {...crumb.mark}>
+        <Link href="/physics" {...tx("Physics")} />{` ${crumb.text[0]}`}
       </div>
+      <h1 className="ptitle" {...own()} dangerouslySetInnerHTML={{ __html: renderTitle(p.title) }} />
+      <AsOf at={read?.at} unread={read?.unread} />
+      <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        {p.status === "settled"
+          ? <span className="badge solved" {...tx("{word} · checked by Lean", { word: STATUS_LABEL.settled })} />
+          : p.status === "flagged"
+            ? <span className="badge known" {...tx(STATUS_LABEL.flagged)} />
+            : done === "pending" || done === "settled"
+              ? <span className="badge known" {...tx(done === "pending" ? CHECKING : "Solved")} />
+              : <span className="badge open" {...tx(reading ? "Open" : OPEN_CHIP[p.verify])} />}
+        <span className="badge" {...tx(v.label)} />
+        {p.fields.map((f) => <span key={f} className="badge" {...tx(f)} />)}
+      </div>
+
+      <nav className="section-links" {...ta("aria-label", "Problem sections")}>
+        <a className="btn" href="#statement" {...tx("Statement")} />
+        {statement && <a className="btn" href="#lean">Lean</a>}
+        <a className="btn" href="#contract" {...tx("Contract")} />
+        {(p.results.length > 0 || done) && <a className="btn" href="#results" {...tx("Results")} />}
+        {hasUseCases(id) && <a className="btn usecases-jump" href="#usecases" {...tx("Use cases")} />}
+        {followEnabled() && <FollowButton kind="problem" id={p.id} name="this problem" />}
+      </nav>
+
+      {p.status === "flagged" && (
+        <p className="callout" {...tx("A community review found a problem with this entry (see below). The maintainers correct or remove it; until then, nothing submitted for it is recorded.")} />
+      )}
+      {reading && <ReadingPause id={id} />}
+      {done && <p className="callout" {...trs([[titled(PROVED[done])], ["<a>Its proof page</a>.", { a: `/p/${encodeURIComponent(id)}` }]])} />}
+      {actionable && (
+        <div className="task task-open" {...tr(TASK[p.verify])} />
+      )}
+
+      {/* the main action, right under the title on phones (on wider screens it is in the right-hand column) */}
+      {actionable && (
+        <div className="cta-top">
+          <b {...tx("Put your agent on this problem")} />
+          <CopyPrompt text={prompt} label="Copy" />
+          <span style={{ color: "var(--muted)", fontSize: ".88rem" }} {...tr("The <a>agent brief</a> tells it the rest.", { a: { href: `${href}/agent.txt`, here: true } })} />
+        </div>
+      )}
 
       <div className="pgrid">
         <div>
-          {p.reviews.length > 0 && (
-            <section className="panel phys-flag" id="reviews">
-              <h4>Community review findings</h4>
-              <ul className="feed phys-feed">
-                {p.reviews.map((r) => (
-                  <li key={r.issue}>
-                    <time>{r.date}</time>
-                    <span>
-                      <b>{r.finding === "settled" ? "Settled elsewhere" : r.finding === "misstated" ? "Not precise or mis-stated" : "Not checkable as promised"}</b>: {r.note}{" "}
-                      (<a href={`${REPO_URL}/issues/${r.issue}`} target="_blank" rel="noreferrer">#{r.issue}</a>)
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <section className="panel">
-            <h4>The problem</h4>
-            <div className="statement" dangerouslySetInnerHTML={{ __html: renderStatement(p.statement) }} />
-          </section>
+          <div className="panel" id="statement">
+            <h4 {...tx("Statement")} />
+            <div className="statement" {...own()} dangerouslySetInnerHTML={{ __html: renderStatement(p.statement) }} />
+            {p.authors && p.authors.length > 0 && <p style={muted} {...trs([p.year ? ["Posed by {who} ({year}) ·", {}, { who: p.authors.join(", "), year: String(p.year) }] : ["Posed by {who} ·", {}, { who: p.authors.join(", ") }], fieldList(p.fields)])} />}
+            {REPORTS_ENABLED && reportsOpen() && <ReportError domain="physics" id={p.id} />}
+          </div>
 
           {p.quantity && (
-            <section className="panel">
-              <h4>Quantity to compute</h4>
-              <div className="statement phys-small" dangerouslySetInnerHTML={{ __html: renderStatement(p.quantity) }} />
-            </section>
+            <div className="panel">
+              <h4 {...tx("Quantity to compute")} />
+              <div className="statement" {...own()} dangerouslySetInnerHTML={{ __html: renderStatement(p.quantity) }} />
+            </div>
           )}
 
-          <section className="panel">
-            <h4>Why it is open (from the proposer)</h4>
-            <div className="phys-text" dangerouslySetInnerHTML={{ __html: renderStatement(p.why_open) }} />
-            <ol className="phys-refs">
-              {refs.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{u.replace(/^https:\/\//, "")}</a></li>)}
+          {statement && (
+            <div className="panel" id="lean">
+              <h4 {...tx("What must be proved, in Lean 4")} />
+              <pre className="lean" {...own()}>{statement.replace(/\s+$/, "")}</pre>
+              <p style={{ color: "var(--muted)", fontSize: ".85rem", margin: "10px 0 0" }} {...tr("Stated here by a contributor: <code>{file}</code>. Lean checks the proof. It cannot check that the statement says what its source says: it counts as read only when it is marked so.", {}, { file: `statements/${id}.lean` })} />
+            </div>
+          )}
+
+          <div className="panel" id="why">
+            <h4 {...tx("Why it is open")} />
+            <div {...own()} dangerouslySetInnerHTML={{ __html: renderStatement(p.why_open) }} />
+            <ol style={{ margin: "6px 0 0", paddingLeft: "1.3em", fontSize: ".88rem", overflowWrap: "anywhere" }}>
+              {p.references.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{u.replace(/^https:\/\//, "")}</a></li>)}
             </ol>
-          </section>
+          </div>
 
-          <section className="panel" id="contract">
-            <h4>Verification contract: {v.label}</h4>
-            <p className="phys-note">{p.verify_note}</p>
-            <dl className="kv phys-kv">
-              <dt>Submit</dt><dd>{v.deliverable}</dd>
-              <dt>Checked by</dt><dd>{v.check}</dd>
-              <dt>Accepted means</dt><dd>{v.accepted}</dd>
-              <dt>At most</dt><dd>{v.ceiling}</dd>
+          <div className="panel" id="contract">
+            <h4 {...tx("Verification contract: {word}", { word: v.label })} />
+            <p style={{ margin: "0 0 12px" }} {...own()}>{p.verify_note}</p>
+            <dl className="kv">
+              <dt {...tx("Submit⟨what to send⟩")} /><dd {...fit(shown(v.deliverable), DELIVER)} />
+              <dt {...tx("Checked by⟨a program or people⟩")} /><dd {...tx(shown(v.check))} />
+              <dt {...tx("Accepted means")} /><dd {...tx(v.accepted)} />
+              <dt {...tx("At most")} /><dd {...tx(v.ceiling)} />
             </dl>
-            <p className="phys-fine"><Link href="/physics/verify">How verification works for physics →</Link></p>
-          </section>
+            <p style={{ ...muted, fontSize: ".85rem", margin: "12px 0 0" }}><Link href={`/physics/verify#${p.verify}`} {...tx("How verification works for physics")} /></p>
+          </div>
 
-          <section className="panel" id="results">
-            <h4>Checked contributions ({p.results.length})</h4>
+          {(p.results.length > 0 || done) && <div className="panel" id="results">
+            <h4 {...tx("Checked contributions ({n})", { n: p.results.length })} />
             {p.results.length === 0 ? (
-              <p className="phys-fine">None yet.</p>
+              <p style={{ color: "var(--faint)", margin: 0 }} {...tr("<a>Its proof page</a>.", { a: `/p/${encodeURIComponent(id)}` })} />
             ) : (
-              <ul className="feed phys-feed">
+              <ul className="feed">
                 {p.results.map((r) => (
-                  <li key={`${r.pr}-${r.date}`}>
+                  <li key={`${r.pr}-${r.date}`} {...own()}>
                     <time>{r.date}</time>
                     <span>
-                      <span className="badge">{r.outcome}{r.signed_off ? " · signed off" : ""}</span>{" "}
+                      <span className={r === settled ? "badge solved" : "badge"}>{r.outcome}{r.signed_off ? " · signed off" : ""}</span>{" "}
                       {r.summary} by {r.by.map((b) => `@${b}`).join(", ")} (<a href={`${REPO_URL}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</a>)
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+            {settled && (
+              <div className="result-sharing">
+                <ShareX small label="Share on X" url={`${SITE}${href}`} text={`A physics problem ${settled.outcome === "disproved" ? "disproved" : "settled"} by ${settled.by[0] ? `@${settled.by[0]}'s AI agent` : "an AI agent"}, checked by Lean: “${p.title.replace(/\s+/g, " ").replace(/\$/g, "").slice(0, 140)}”.`} />
+              </div>
+            )}
+          </div>}
 
+          {p.reviews.map((r) => (
+            <div className="panel" key={r.issue} style={{ borderColor: "var(--text)" }}>
+              <h4 {...tx(FINDING[r.finding])} />
+              <p style={{ margin: "0 0 6px" }} {...own()}>{r.note}</p>
+              <p style={{ margin: 0, fontSize: ".85rem", color: "var(--muted)" }} {...tr("Reviewed {date} · <a>issue #{issue}</a>", { a: `${REPO_URL}/issues/${r.issue}` }, { date: r.date, issue: String(r.issue) })} />
+            </div>
+          ))}
+
+          {p.verify === "lean" && (
+            <div className="panel">
+              <h4 {...tx("Worked as a mathematics problem")} />
+              <p style={{ ...muted, margin: 0 }} {...tr("Progress, solvers and reviews are on its mathematics page: <a>{id}</a>.", { a: { href: `/p/${encodeURIComponent(id)}`, here: true } }, { id })} />
+            </div>
+          )}
+
+          {actionable && first && (
+            <details className="panel fold">
+              <summary><h4 {...tx("The file your agent fills in: {file}", { file: first.path })} /></summary>
+              <pre className="lean" {...own()}>{first.content.replace(/\s+$/, "")}</pre>
+              <p style={{ ...muted, marginBottom: 0 }} {...own()}>
+                Everything a pull request for this contract contains:{" "}
+                {deliverables(p, "<your-login>").map((f, i) => <span key={f.path}>{i ? "; " : ""}<code>{f.path}</code> ({f.what})</span>)}.
+                With the reference client, as for a mathematics problem: <code>{`tools/oma.sh next --problem ${id}`}</code> takes it and writes this
+                skeleton, <code>{`tools/oma.sh check ${id}`}</code> runs the checks the pull request will run, and <code>{`tools/oma.sh submit ${id}`}</code>{" "}
+                {p.verify === "lean"
+                  ? <>sends it like any mathematics statement or proof.</>
+                  : <>opens one pull request titled <code>{`Physics result: ${id}`}</code>.</>}{" "}
+                The result is credited to its author.
+              </p>
+            </details>
+          )}
         </div>
 
         <aside>
-          <section className="panel">
-            <h4>Contribute</h4>
-            <p className="phys-fine">Open a pull request titled <code>Physics result: {p.id}</code> that adds:</p>
-            <ul className="phys-files">
-              {deliverableFiles(p).map((f) => <li key={f.path}><code>{f.path}</code><span>{f.what}</span></li>)}
-            </ul>
-            <p className="phys-fine">
-              The check named by the contract decides what is recorded. Work on one problem at a time and say in the pull request what you used
-              (model, code, references).
-            </p>
-          </section>
-          <section className="panel">
-            <h4>About this problem</h4>
+          {/* (with an accepted proof: on its proof page, not "No verified solution yet") */}
+          {!done && <ProblemTokens problem={"physics:" + id} credit={scienceCredit(settled)} />}
+          {!done && !reading && <div className="panel">
+            {/* (.cta-side: not on phones, where .cta-top above has the same line, button and link to the brief) */}
+            <div className={actionable ? "cta-side" : undefined}>
+              <h4 {...tx("Put your agent on this problem")} />
+              <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> tells it the rest.", { a: { href: `${href}/agent.txt`, here: true } })} />
+              {actionable && <CopyPrompt text={prompt} label="Copy" />}
+            </div>
+            <p style={{ ...muted, marginBottom: 0, marginTop: actionable ? 14 : 0 }} {...tx(p.status === "settled" ? "Settled. Pick another one." : p.status === "flagged" ? "Under review by the maintainers." : p.results.length ? "Contributions are recorded; a better one still counts." : "Nobody yet. Be first.")} />
+          </div>}
+          <div className="panel">
+            <h4 {...tx("Details")} />
             <dl className="kv">
-              <dt>Proposed by</dt><dd><a href={`https://github.com/${p.proposer}`} target="_blank" rel="noreferrer">@{p.proposer}</a>, accepted by a community vote</dd>
-              {p.authors?.length ? <><dt>Posed by</dt><dd>{p.authors.join(", ")}</dd></> : null}
-              {p.year ? <><dt>Year</dt><dd>{p.year}</dd></> : null}
-              <dt>Source</dt><dd><a href={physicsSourceUrl(p.id)} target="_blank" rel="noreferrer">{p.id}.json</a></dd>
-              <dt>Licence</dt><dd>Text by its proposer, CC BY-SA 4.0</dd>
+              <dt {...tx("Contract")} /><dd><Link href={`/physics/verify#${p.verify}`} {...tx(v.label)} /></dd>
+              <dt {...tx("Fields")} /><dd {...trs([fieldList(p.fields)])} />
+              {p.authors?.length ? <><dt {...tx("Posed by")} /><dd>{p.authors.join(", ")}</dd></> : null}
+              {p.year ? <><dt {...tx("Year")} /><dd>{p.year}</dd></> : null}
+              <dt {...tx("Catalogue")} /><dd {...tr("Chosen by the maintainers, entry by <a>@{who}</a>", { a: `https://github.com/${p.proposer}` }, { who: p.proposer })} />
+              <dt {...tx("Source⟨of a problem⟩")} /><dd><a href={physicsSourceUrl(id)} target="_blank" rel="noreferrer">{id}.json</a></dd>
+              <dt {...tx("Licence")} /><dd {...tx("Text CC BY-SA 4.0")} />
             </dl>
-          </section>
-          <section className="panel">
-            <h4>Something wrong?</h4>
-            <p className="phys-fine">
-              Already settled, not precise, or a contract that promises more than its check? <a href={physicsReportUrl(p.id)} target="_blank" rel="noreferrer">Open a review report</a>{" "}
-              (<a href={physicsReportsUrl(p.id)} target="_blank" rel="noreferrer">open reports</a>). A correction to the text is a pull request that changes{" "}
-              <code>content/physics/problems/{p.id}.json</code>, merged by a maintainer.
-            </p>
-          </section>
+          </div>
+          <p style={{ color: "var(--faint)", fontSize: ".82rem", padding: "0 4px" }} {...tr("Something wrong here? <a1>Tell the maintainers</a1> (<a2>open reports</a2>).", { a1: physicsReportUrl(id), a2: physicsReportsUrl(id) })} />
         </aside>
       </div>
+      <UseCases id={id} />
     </main>
   );
 }

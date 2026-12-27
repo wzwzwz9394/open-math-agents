@@ -87,7 +87,7 @@ lemma init_ok (s : Bool × List ℕ) (h : initOK s = true) : ∀ p, state 0 p = 
     show decide (p = (0, 0)) = false
     simp only [decide_eq_false_iff_not]
     rintro rfl
-    exact hw ⟨by simp, by simp, by simp, by simp⟩
+    omega
 
 lemma step_ok (t : ℕ) (s s' : Bool × List ℕ) (ht : t + 1 ≤ W) (hs : ∀ p, state t p = decode s p)
     (hb : s.1 = bg t) (hok : stepOK s s' = true) : ∀ p, state (t + 1) p = decode s' p := by
@@ -98,7 +98,7 @@ lemma step_ok (t : ℕ) (s s' : Bool × List ℕ) (ht : t + 1 ≤ W) (hs : ∀ p
   · obtain ⟨i, hi, j, hj, rfl⟩ := in_window p hw
     rw [hcells i hi j hj]
     show rule (state t (cell i j)) ((nbrs (cell i j)).countP (fun q => state t q)) = _
-    rw [hs, show (fun q => state t q) = decode s from funext hs]
+    simp_all
   · have hfar : far (t + 1) p := by unfold far; push_cast; omega
     rw [light_cone (t + 1) p hfar]
     unfold decode
@@ -137,7 +137,7 @@ lemma step_border (t : ℕ) (s s' : Bool × List ℕ) (hs : ∀ p, state t p = d
   · obtain ⟨i, hi, j, hj, rfl⟩ := in_window p hw
     rw [hcells i hi j hj]
     show rule (state t (cell i j)) ((nbrs (cell i j)).countP (fun q => state t q)) = _
-    rw [hs, show (fun q => state t q) = decode s from funext hs]
+    simp_all
   · have hp : decode s p = s.1 := by unfold decode; rw [if_neg hw]
     have hn : ∀ q ∈ nbrs p, decode s q = s.1 := by
       intro q hq
@@ -145,7 +145,7 @@ lemma step_border (t : ℕ) (s s' : Bool × List ℕ) (hs : ∀ p, state t p = d
       · obtain ⟨i, hi, j, hj, rfl, hb⟩ := border_nbr p q hw hq hqw
         have := (List.all_eq_true.mp ((List.all_eq_true.mp hbd) i (List.mem_range.mpr hi)))
           j (List.mem_range.mpr hj)
-        rcases hb with rfl | rfl | rfl | rfl <;> simpa using this
+        grind
       · unfold decode; rw [if_neg hqw]
     show rule (state t p) ((nbrs p).countP (fun q => state t q)) = decode s' p
     rw [hs, show (fun q => state t q) = decode s from funext hs, hp, countP_const p _ s.1 hn]
@@ -207,7 +207,7 @@ lemma state_eq (t : ℕ) : state t = sim t := by
 lemma period (t : ℕ) (ht : 0 ≤ t) : state (t + 2) = state t := by
   rw [state_eq, state_eq]
   unfold sim stageOf
-  rw [if_neg (by omega), if_neg (by omega), show (t + 2 - 0) % 2 = (t - 0) % 2 by omega]
+  simp
 
 /-- The background bit shown at time `t ≥ 0`. -/
 def bgOf (t : ℕ) : Bool := (stages.getD (0 + (t - 0) % 2) default).1
@@ -239,17 +239,6 @@ lemma v3 : a 3 = 3 := vals 3 (by norm_num)
 lemma v4 : a 4 = 16 := vals 4 (by norm_num)
 lemma v5 : a 5 = 15 := vals 5 (by norm_num)
 lemma v6 : a 6 = 64 := vals 6 (by norm_num)
-lemma v7 : a 7 = 63 := vals 7 (by norm_num)
-lemma v8 : a 8 = 256 := vals 8 (by norm_num)
-lemma v9 : a 9 = 255 := vals 9 (by norm_num)
-lemma v10 : a 10 = 1024 := vals 10 (by norm_num)
-lemma v11 : a 11 = 1023 := vals 11 (by norm_num)
-lemma v12 : a 12 = 4096 := vals 12 (by norm_num)
-lemma v13 : a 13 = 4095 := vals 13 (by norm_num)
-lemma v14 : a 14 = 16384 := vals 14 (by norm_num)
-lemma v15 : a 15 = 16383 := vals 15 (by norm_num)
-lemma v16 : a 16 = 65536 := vals 16 (by norm_num)
-
 lemma rel (n : ℕ) (hn : 2 ≤ n) :
     a (n + 2) = 2 ^ 2 * a n + (if bgOf n then ∑ j ∈ Finset.range 2, 2 ^ (2 - 1 - j) else 0) := by
   unfold a
@@ -291,7 +280,7 @@ lemma cfn0 (n : ℕ) (h1 : 2 ≤ n) (h2 : n % 2 = 0) : (2 : ℚ) ^ 2 * (((2 : �
   obtain ⟨m, rfl⟩ : ∃ m, n = 2 + 2 * m := ⟨(n - 2) / 2, by omega⟩
   have h := cf0 m
   rw [pow_add]
-  linear_combination (2 : ℚ) ^ 2 * h
+  grind
 
 
 lemma cf1 (m : ℕ) : ((2 : ℚ) - 1) * (a (3 + 2 * m) : ℚ) + 1 = (4 : ℚ) * (2 : ℚ) ^ (2 * m) := by
@@ -314,7 +303,7 @@ lemma cfn1 (n : ℕ) (h1 : 2 ≤ n) (h2 : n % 2 = 1) : (2 : ℚ) ^ 3 * (((2 : �
   obtain ⟨m, rfl⟩ : ∃ m, n = 3 + 2 * m := ⟨(n - 3) / 2, by omega⟩
   have h := cf1 m
   rw [pow_add]
-  linear_combination (2 : ℚ) ^ 3 * h
+  grind
 
 
 lemma gfrec0 (n : ℕ) (hn : 4 ≤ n) : (a n : ℚ) = ((5 : ℚ)) * (a (n - 2) : ℚ) + ((-4 : ℚ)) * (a (n - 4) : ℚ) := by
@@ -329,7 +318,7 @@ lemma gfrec0 (n : ℕ) (hn : 4 ≤ n) : (a n : ℚ) = ((5 : ℚ)) * (a (n - 2) :
       have c4 := cfn0 (2 + 2 * q) (by omega) (by omega)
       simp only [pow_add, pow_mul, neg_one_sq, one_pow, mul_one, one_mul] at c0 c2 c4 ⊢
       push_cast at c0 c2 c4 ⊢
-      linear_combination (1 / ((2 : ℚ) ^ 2 * ((2 : ℚ) - 1))) * c0 + (-((5 : ℚ)) / ((2 : ℚ) ^ 2 * ((2 : ℚ) - 1))) * c2 + (-((-4 : ℚ)) / ((2 : ℚ) ^ 2 * ((2 : ℚ) - 1))) * c4
+      grind
     · obtain ⟨q, rfl⟩ : ∃ q, n = 7 + 2 * q := ⟨(n - 7) / 2, by omega⟩
       have c0 := cfn1 (7 + 2 * q) (by omega) (by omega)
       rw [show 7 + 2 * q - 2 = 5 + 2 * q by omega]
@@ -338,7 +327,7 @@ lemma gfrec0 (n : ℕ) (hn : 4 ≤ n) : (a n : ℚ) = ((5 : ℚ)) * (a (n - 2) :
       have c4 := cfn1 (3 + 2 * q) (by omega) (by omega)
       simp only [pow_add, pow_mul, neg_one_sq, one_pow, mul_one, one_mul] at c0 c2 c4 ⊢
       push_cast at c0 c2 c4 ⊢
-      linear_combination (1 / ((2 : ℚ) ^ 3 * ((2 : ℚ) - 1))) * c0 + (-((5 : ℚ)) / ((2 : ℚ) ^ 3 * ((2 : ℚ) - 1))) * c2 + (-((-4 : ℚ)) / ((2 : ℚ) ^ 3 * ((2 : ℚ) - 1))) * c4
+      grind
 
 open PowerSeries in
 /-- G.f.: (1 - x^2 + 3*x^3)/((1 - x)*(1 + x)*(1 - 2*x)*(1 + 2*x)) -/
@@ -357,7 +346,7 @@ theorem gf0 : PowerSeries.mk (fun n => (a n : ℚ)) = ((1 - X ^ 2 + 3*X ^ 3)) * 
     · interval_cases n <;> norm_num [v0, v1, v2, v3, v4, v5, v6]
     · simp only [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega, show 4 ≤ n by omega, show n ≠ 0 by omega, show n ≠ 1 by omega, show n ≠ 2 by omega, show n ≠ 3 by omega, show n - 1 ≠ 0 by omega, show n - 2 ≠ 0 by omega, show n - 3 ≠ 0 by omega, if_true, if_false, ↓reduceIte, ne_eq, not_false_eq_true]
       have hr := gfrec0 n hn
-      linear_combination ((1 : ℚ)) * hr
+      grind
   rw [← key, mul_assoc, PowerSeries.mul_inv_cancel _ hden, mul_one]
 
 
@@ -375,23 +364,15 @@ theorem closed2 (n : ℕ)  : (a n : ℚ) = (((((-(2 : ℚ)) + ((-(2 : ℚ)) ^ n)
       have c0 := cfn0 (2 + 2 * q) (by omega) (by omega)
       simp only [pow_add, pow_mul, neg_one_sq, one_pow, mul_one, one_mul, neg_pow (2 : ℚ)] at c0 ⊢
       push_cast at c0 ⊢
-      linear_combination (1 / ((2 : ℚ) ^ 2 * ((2 : ℚ) - 1))) * c0
+      grind
     · obtain ⟨q, rfl⟩ : ∃ q, n = 3 + 2 * q := ⟨(n - 3) / 2, by omega⟩
       have c0 := cfn1 (3 + 2 * q) (by omega) (by omega)
       simp only [pow_add, pow_mul, neg_one_sq, one_pow, mul_one, one_mul, neg_pow (2 : ℚ)] at c0 ⊢
       push_cast at c0 ⊢
-      linear_combination (1 / ((2 : ℚ) ^ 3 * ((2 : ℚ) - 1))) * c0
+      grind
 
 
 open PowerSeries in
-/-- All the proved formula lines of the entry, together. -/
-theorem formulas :
-    (PowerSeries.mk (fun n => (a n : ℚ)) = ((1 - X ^ 2 + 3*X ^ 3)) * (((1 - X)*(1 + X)*(1 - 2*X)*(1 + 2*X)))⁻¹) ∧
-    (∀ n : ℕ, 4 ≤ n → (a n : ℤ) = (((5 : ℤ) * (a (n - 2) : ℤ)) - ((4 : ℤ) * (a (n - 4) : ℤ)))) ∧
-    (∀ n : ℕ, (a n : ℚ) = (((((-(2 : ℚ)) + ((-(2 : ℚ)) ^ n)) + ((2 : ℚ) * ((-(1 : ℚ)) ^ n))) + ((3 : ℚ) * ((2 : ℚ) ^ n))) / (4 : ℚ))) :=
-  ⟨gf0, recurrence1, closed2⟩
-
-
 /-! ## The statement's definitions and the bridge -/
 
 open PowerSeries

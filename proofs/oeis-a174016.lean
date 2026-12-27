@@ -1,14 +1,9 @@
 import OMAStatements.S_oeis_a174016
-import Mathlib
 open PowerSeries OMA.S_oeis_a174016
 
 noncomputable abbrev D := d⁄dX ℚ
 
-lemma d (n : ℕ) [n.AtLeastTwo] : D (no_index (OfNat.ofNat n) : ℚ⟦X⟧) = 0 := by
-  rw [← map_ofNat C n, derivative_C]
-
-lemma o (S V T : ℚ⟦X⟧) (q : T = V * S) :
-    2 * S ^ 2 * V * D T = (2 * S ^ 2 * D V + V * D (S ^ 2)) * T := by
+lemma o (S T : ℚ⟦X⟧) (q : T = S) : 2 * S ^ 2 * D T = D (S ^ 2) * T := by
   rw [q]; simp; ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a174016.main := by
@@ -23,8 +18,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a174016.main := by
   set A := (-1 + 4 * X + S) * (2 - 4 * X)⁻¹ with e
   have q : C 4 * D A - C 24 * D A * X + C 48 * D A * X ^ 2 - C 64 * D A * X ^ 4 - C 48 * A * X ^ 2 + C 32 * A * X ^ 3 =
       C 4 - C 8 * X + C 24 * X ^ 2 - C 32 * X ^ 3 := by
-    have h := o S (1) (A * (2 - 4 * X) - (-1 + 4 * X)) (by rw [e, mul_assoc, PowerSeries.inv_mul_cancel]; ring; simp [map_ofNat])
-    simp [s, R, d, map_ofNat] at h ⊢
+    have h := o S (A * (2 - 4 * X) - (-1 + 4 * X)) (by rw [e, mul_assoc, PowerSeries.inv_mul_cancel]; ring; simp [map_ofNat])
+    simp [s, R, ← map_ofNat C] at h
+    simp only [map_ofNat] at h ⊢
     linear_combination h
   have c := congrArg (coeff (k + 4)) q
   simp [coeff_mul_X_pow', coeff_derivative] at c ⊢

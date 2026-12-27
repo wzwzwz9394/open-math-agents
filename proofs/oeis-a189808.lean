@@ -1,5 +1,9 @@
 import OMAStatements.S_oeis_a189808
-import Mathlib.Tactic
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Tauto
 
 namespace OMA.P_oeis_a189808
 
@@ -13,27 +17,21 @@ private def ptLt {m : ℕ} (p q : Fin 4 × Fin m) : Prop :=
 private instance {m : ℕ} (p q : Fin 4 × Fin m) : Decidable (ptLt p q) := by
   unfold ptLt; infer_instance
 
-private lemma ptLt_trans {m : ℕ} {p q r : Fin 4 × Fin m}
+lemma ptLt_trans {m : ℕ} {p q r : Fin 4 × Fin m}
     (h1 : ptLt p q) (h2 : ptLt q r) : ptLt p r := by
   unfold ptLt at *; omega
 
-private lemma ptLt_irrefl {m : ℕ} (p : Fin 4 × Fin m) : ¬ ptLt p p := by
+lemma ptLt_irrefl {m : ℕ} (p : Fin 4 × Fin m) : ¬ ptLt p p := by
   unfold ptLt; omega
 
-private lemma ptLt_ne {m : ℕ} {p q : Fin 4 × Fin m} (h : ptLt p q) : p ≠ q := by
+lemma ptLt_ne {m : ℕ} {p q : Fin 4 × Fin m} (h : ptLt p q) : p ≠ q := by
   intro heq; subst heq; exact ptLt_irrefl p h
 
-private lemma ptLt_trichotomy {m : ℕ} (p q : Fin 4 × Fin m) :
+lemma ptLt_trichotomy {m : ℕ} (p q : Fin 4 × Fin m) :
     ptLt p q ∨ p = q ∨ ptLt q p := by
-  rcases lt_trichotomy p.2.1 q.2.1 with h | h | h
-  · exact Or.inl (Or.inl h)
-  · rcases lt_trichotomy p.1.1 q.1.1 with h1 | h1 | h1
-    · exact Or.inl (Or.inr ⟨h, h1⟩)
-    · exact Or.inr (Or.inl (Prod.ext (Fin.ext h1) (Fin.ext h)))
-    · exact Or.inr (Or.inr (Or.inr ⟨h.symm, h1⟩))
-  · exact Or.inr (Or.inr (Or.inl h))
+  simp only [ptLt,Prod.ext_iff,Fin.ext_iff];omega
 
-private lemma isRightTriple_symm12 {p q r : ℤ × ℤ}
+lemma isRightTriple_symm12 {p q r : ℤ × ℤ}
     (h : IsRightTriple p q r) : IsRightTriple q p r := by
   unfold IsRightTriple at *
   refine ⟨?_, ?_⟩
@@ -43,7 +41,7 @@ private lemma isRightTriple_symm12 {p q r : ℤ × ℤ}
     · left; linear_combination h2
     · right; right; linear_combination h3
 
-private lemma isRightTriple_symm23 {p q r : ℤ × ℤ}
+lemma isRightTriple_symm23 {p q r : ℤ × ℤ}
     (h : IsRightTriple p q r) : IsRightTriple p r q := by
   unfold IsRightTriple at *
   refine ⟨?_, ?_⟩
@@ -53,7 +51,7 @@ private lemma isRightTriple_symm23 {p q r : ℤ × ℤ}
     · right; right; linear_combination h2
     · right; left; linear_combination h3
 
-private lemma isRightTriple_perm {p q r p' q' r' : ℤ × ℤ}
+lemma isRightTriple_perm {p q r p' q' r' : ℤ × ℤ}
     (h : IsRightTriple p q r)
     (hset : ({p, q, r} : Finset (ℤ × ℤ)) = {p', q', r'})
     (hnd : p' ≠ q' ∧ q' ≠ r' ∧ p' ≠ r') :
@@ -79,7 +77,7 @@ private def isRightTripFin {m : ℕ} (p q r : Fin 4 × Fin m) : Prop :=
 private instance {m : ℕ} (p q r : Fin 4 × Fin m) : Decidable (isRightTripFin p q r) := by
   unfold isRightTripFin IsRightTriple; infer_instance
 
-private lemma A189808_eq_card_ordered (n : ℕ) :
+lemma A189808_eq_card_ordered (n : ℕ) :
     A189808 n =
       (Finset.univ.filter (fun t : (Fin 4 × Fin (n + 1)) × (Fin 4 × Fin (n + 1)) × (Fin 4 × Fin (n + 1)) =>
         isRightTripFin t.1 t.2.1 t.2.2)).card := by
@@ -104,49 +102,24 @@ private lemma A189808_eq_card_ordered (n : ℕ) :
     have hpr2 := ptLt_trans hpq2 hqr2
     have hmem : ∀ x, x ∈ ({p1, q1, r1} : Finset _) ↔ x ∈ ({p2, q2, r2} : Finset _) := by
       intro x; rw [heq]
+    have e1 := (hmem p1).mp (by simp)
+    have e2 := (hmem p2).mpr (by simp)
+    have e3 := (hmem q1).mp (by simp)
+    have e4 := (hmem r1).mp (by simp)
+    have e5 := (hmem r2).mpr (by simp)
+    simp only [Finset.mem_insert,Finset.mem_singleton] at e1 e2 e3 e4 e5
     have hp : p1 = p2 := by
-      have h1 := (hmem p1).mp (by simp)
-      have h2 := (hmem p2).mpr (by simp)
-      simp only [Finset.mem_insert, Finset.mem_singleton] at h1 h2
-      have hle1 : p1 = p2 ∨ ptLt p2 p1 := by
-        rcases h1 with rfl | rfl | rfl
-        · exact Or.inl rfl
-        · exact Or.inr hpq2
-        · exact Or.inr hpr2
-      have hle2 : p2 = p1 ∨ ptLt p1 p2 := by
-        rcases h2 with rfl | rfl | rfl
-        · exact Or.inl rfl
-        · exact Or.inr hpq1
-        · exact Or.inr hpr1
-      rcases hle1 with h | h
-      · exact h
-      · rcases hle2 with h' | h'
-        · exact h'.symm
-        · exfalso; exact ptLt_irrefl p2 (ptLt_trans h h')
-    subst hp
+      unfold ptLt at *
+      simp only [Prod.ext_iff,Fin.ext_iff] at e1 e2 ⊢
+      omega
+    subst p2
     have hr : r1 = r2 := by
-      have h1 := (hmem r1).mp (by simp)
-      have h2 := (hmem r2).mpr (by simp)
-      simp only [Finset.mem_insert, Finset.mem_singleton] at h1 h2
-      rcases h1 with h1 | h1 | rfl
-      · exfalso; exact ptLt_ne hpr1 h1.symm
-      · rcases h2 with h2 | h2 | h2
-        · exfalso; exact ptLt_ne hpr2 h2.symm
-        · exfalso
-          have ha : ptLt r1 r2 := by rw [h1]; exact hqr2
-          have hb : ptLt r2 r1 := by rw [h2]; exact hqr1
-          exact ptLt_irrefl r1 (ptLt_trans ha hb)
-        · exact h2.symm
-      · rfl
-    subst hr
-    have hq : q1 = q2 := by
-      have h1 := (hmem q1).mp (by simp)
-      simp only [Finset.mem_insert, Finset.mem_singleton] at h1
-      rcases h1 with h | h | h
-      · exfalso; exact ptLt_ne hpq1 h.symm
-      · exact h
-      · exfalso; exact ptLt_ne hqr1 h
-    subst hq; rfl
+      unfold ptLt at *
+      simp only [Prod.ext_iff,Fin.ext_iff] at e4 e5 ⊢
+      omega
+    subst r2
+    have hq : q1 = q2 := e3.resolve_left (ptLt_ne hpq1).symm |>.resolve_right (ptLt_ne hqr1)
+    subst q2; rfl
   · intro S hS
     simp only [Finset.mem_filter, Finset.mem_powersetCard, Finset.subset_univ, true_and] at hS
     rcases hS with ⟨hcard, p, _, q, _, r, _, hSeq, hrt⟩
@@ -215,12 +188,12 @@ private def spanSpace (w : ℕ) : Finset (Fin 4 × (Fin 4 × ℕ) × Fin 4) :=
 private def spanCount (w : ℕ) : ℕ :=
   ((spanSpace w).filter (isSpanRight w)).card
 
-private lemma mem_spanSpace {w : ℕ} {t : Fin 4 × (Fin 4 × ℕ) × Fin 4} :
+lemma mem_spanSpace {w : ℕ} {t : Fin 4 × (Fin 4 × ℕ) × Fin 4} :
     t ∈ spanSpace w ↔ t.2.1.2 ≤ w := by
   simp only [spanSpace, Finset.mem_product, Finset.mem_univ, Finset.mem_range, true_and, and_true]
   omega
 
-private lemma A189808_eq_sum_spanCount (n : ℕ) :
+lemma A189808_eq_sum_spanCount (n : ℕ) :
     A189808 n = ∑ w ∈ Finset.range (n + 1), (n + 1 - w) * spanCount w := by
   rw [A189808_eq_card_ordered]
   have hsum : ∑ w ∈ Finset.range (n + 1), (n + 1 - w) * spanCount w =
@@ -305,15 +278,14 @@ private lemma A189808_eq_sum_spanCount (n : ℕ) :
 
 /-! ### Part 2: Exact values of `spanCount w` -/
 
-private lemma spanCount_small :
+lemma spanCount_small :
     spanCount 0 = 0 ∧ spanCount 1 = 28 ∧ spanCount 2 = 38 ∧
     spanCount 3 = 40 ∧ spanCount 4 = 36 ∧ spanCount 5 = 40 ∧
     spanCount 6 = 26 ∧ spanCount 7 = 32 ∧ spanCount 8 = 24 ∧
     spanCount 9 = 24 ∧ spanCount 10 = 28 := by
-  refine ⟨by decide, by decide, by decide, by decide, by decide,
-    by decide, by decide, by decide, by decide, by decide, by decide⟩
+  repeat' constructor <;> decide
 
-private lemma spanCount_ge11 (w : ℕ) (hw : 11 ≤ w) : spanCount w = 24 := by
+lemma spanCount_ge11 (w : ℕ) (hw : 11 ≤ w) : spanCount w = 24 := by
   have hclass : ∀ t : Fin 4 × (Fin 4 × ℕ) × Fin 4,
       isSpanRight w t ↔
         (t.2.1.2 = 0 ∧ t.1.1 < t.2.1.1.1 ∧ (t.2.2 = t.1 ∨ t.2.2 = t.2.1.1)) ∨
@@ -463,7 +435,7 @@ private lemma spanCount_ge11 (w : ℕ) (hw : 11 ≤ w) : spanCount w = 24 := by
 
 /-! ### Part 3: Third difference identity and rational generating function -/
 
-private lemma A189808_step (n : ℕ) :
+lemma A189808_step (n : ℕ) :
     A189808 (n + 1) = A189808 n + ∑ w ∈ Finset.range (n + 2), spanCount w := by
   rw [A189808_eq_sum_spanCount (n + 1), A189808_eq_sum_spanCount n]
   conv_lhs => rw [Finset.sum_range_succ]
@@ -477,7 +449,7 @@ private lemma A189808_step (n : ℕ) :
   have h1 : n + 1 + 1 - w = (n + 1 - w) + 1 := by omega
   rw [h1]; ring
 
-private lemma A189808_third_diff (n : ℕ) (hn : 3 ≤ n) :
+lemma A189808_third_diff (n : ℕ) (hn : 3 ≤ n) :
     (A189808 n : ℤ) - 3 * A189808 (n - 1) + 3 * A189808 (n - 2) - A189808 (n - 3) =
       (spanCount n : ℤ) - spanCount (n - 1) := by
   have h1 := congrArg (Nat.cast (R := ℤ)) (A189808_step (n - 1))
@@ -496,23 +468,7 @@ private lemma A189808_third_diff (n : ℕ) (hn : 3 ≤ n) :
     rw [Finset.sum_range_succ]
   linarith
 
-private lemma coeff_X_pow_mul_eq (k : ℕ) (f : PowerSeries ℤ) (n : ℕ) :
-    PowerSeries.coeff n (PowerSeries.X ^ k * f) =
-      if k ≤ n then PowerSeries.coeff (n - k) f else 0 := by
-  rw [PowerSeries.coeff_mul]
-  split_ifs with hk
-  · rw [Finset.sum_eq_single (k, n - k)]
-    · rw [PowerSeries.coeff_X_pow, if_pos rfl, one_mul]
-    · intro p hp hne
-      rw [Finset.mem_antidiagonal] at hp
-      have hne1 : p.1 ≠ k := fun h => hne (Prod.ext h (by omega))
-      rw [PowerSeries.coeff_X_pow, if_neg hne1, zero_mul]
-    · intro hnot; exfalso; apply hnot; rw [Finset.mem_antidiagonal]; omega
-  · apply Finset.sum_eq_zero
-    intro p hp; rw [Finset.mem_antidiagonal] at hp
-    rw [PowerSeries.coeff_X_pow, if_neg (by omega), zero_mul]
-
-private lemma A189808_gf :
+lemma A189808_gf :
     (1 - PowerSeries.X) ^ 3 *
       PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (A189808 n : ℤ)) =
       2 * PowerSeries.X *
@@ -534,17 +490,11 @@ private lemma A189808_gf :
       PowerSeries.C 4 * PowerSeries.X ^ 5 - PowerSeries.C 14 * PowerSeries.X ^ 6 +
       PowerSeries.C 6 * PowerSeries.X ^ 7 - PowerSeries.C 8 * PowerSeries.X ^ 8 +
       PowerSeries.C 4 * PowerSeries.X ^ 10 - PowerSeries.C 4 * PowerSeries.X ^ 11 := by
-    have h2 : PowerSeries.C (2 : ℤ) = (2 : PowerSeries ℤ) := rfl
-    have h4 : PowerSeries.C (4 : ℤ) = (4 : PowerSeries ℤ) := rfl
-    have h6 : PowerSeries.C (6 : ℤ) = (6 : PowerSeries ℤ) := rfl
-    have h8 : PowerSeries.C (8 : ℤ) = (8 : PowerSeries ℤ) := rfl
-    have h10 : PowerSeries.C (10 : ℤ) = (10 : PowerSeries ℤ) := rfl
-    have h14 : PowerSeries.C (14 : ℤ) = (14 : PowerSeries ℤ) := rfl
-    have h28 : PowerSeries.C (28 : ℤ) = (28 : PowerSeries ℤ) := rfl
-    rw [h2, h4, h6, h8, h10, h14, h28]; ring
+    simp only [map_ofNat]
+    ring
   rw [hlhs, hrhs]
   ext n
-  simp only [map_add, map_sub, PowerSeries.coeff_C_mul, coeff_X_pow_mul_eq,
+  simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow_mul',
     PowerSeries.coeff_X_pow, PowerSeries.coeff_X]
   obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := spanCount_small
   have h11 : spanCount 11 = 24 := spanCount_ge11 11 (le_refl _)

@@ -1,467 +1,207 @@
 import OMAStatements.S_oeis_a207389
 
+
 /-!
-Proof of the conjectured generating function and recurrence of A207389 (n X 6 binary arrays
-avoiding 0 0 1 and 0 1 0 horizontally and 0 0 1 and 1 1 0 vertically).
+A207389: 0/1 arrays with n rows and 6 columns avoiding two patterns along the rows and two down the columns.
+The allowed rows are listed as numbers (L), and the arrays are built row by row: the number of ways to go on only
+depends on the last two rows (G, count). That count is linear in the previous one, so the recurrence only needs
+one finite check, over all pairs of last rows (rec); the claimed one and the generating function follow from it.
 
-Read the array row by row. The horizontal condition is a condition `RowOK` on each row and the
-vertical condition is a condition `ColOK` on each three consecutive rows, so `avoids` is the
-conjunction of these (`avoids_iff`). Removing the first row (`good_cons`) gives a transfer
-recursion: if `T m x y` counts the ways to continue the rows `x, y` by `m` more rows, then
-`T (m + 1) x y = Sum_z [RowOK x and ColOK x y z] T m y z`, and `a (m + 2) = Sum_{x, y} T m x y`.
-
-Exactly 21 rows of length 6 satisfy `RowOK`; they are listed by their codes (bit `j` of the code
-is the entry of column `j`) in `codes`, and `H` is the transfer recursion on pairs of indices of
-valid rows. For every pair `(p, q)`, `360 * H m p q` is a polynomial `P (typ p q) m` of degree at
-most 6 in `m`, one of 36 explicit polynomials (`typ`, `cf`). This is proved by induction on `m`;
-the step reduces to seven identities between coefficients for each pair (a finite check).
-Summing over the 441 pairs gives `360 a(n) = Q(n - 2)` for `n ≥ 2` with an explicit sextic `Q`;
-this also holds for `n = 1` since `a 1 = 21`. The recurrence and the generating function follow by
-comparing coefficients.
+It replaces a longer proof of the same statement in this repository. Apache License 2.0.
 -/
 
-namespace OMA.Helpers
+open OMA.S_oeis_a207389 PowerSeries
 
-open OMA.S_oeis_a207389 Finset
+/-- A row m, read in binary, followed by the positions of its zeros. -/
+private def code (m : ℕ) : ℕ := m + 2 ^ 6 * (2 ^ 6 - 1 - m)
 
-/-- A row of the array. -/
-abbrev Row := Fin 6 → Fin 2
+/-- The codes of the rows without horizontal pattern. -/
+private def L : List ℕ := [4032, 3969, 3843, 3654, 3591, 3213, 3150, 3087, 2331, 2205, 2142, 2079, 1197, 1134, 1071, 630, 567, 315, 189, 126, 63]
 
-/-- Entry `j` of a row as a natural number (`0` outside the row). -/
-def g (x : Row) (j : ℕ) : ℕ := if h : j < 6 then (x ⟨j, h⟩ : ℕ) else 0
+/-- No vertical pattern in three rows, given by their codes; the code 0 stands for a row outside the array. -/
+private def ok (p q r : ℕ) : Prop := (p >>> 6) &&& (q >>> 6) &&& r &&& 63 = 0 ∧ p &&& q &&& (r >>> 6) &&& 63 = 0
 
-/-- The horizontal condition on one row. -/
-def RowOK (x : Row) : Prop :=
-  ∀ j < 4, (g x j, g x (j + 1), g x (j + 2)) ≠ (0, 0, 1) ∧
-    (g x j, g x (j + 1), g x (j + 2)) ≠ (0, 1, 0)
-
-/-- The vertical condition on three consecutive rows. -/
-def ColOK (x y z : Row) : Prop :=
-  ∀ j < 6, (g x j, g y j, g z j) ≠ (0, 0, 1) ∧ (g x j, g y j, g z j) ≠ (1, 1, 0)
-
-instance decRowOK (x : Row) : Decidable (RowOK x) := by
-  unfold RowOK
+private instance (p q r : ℕ) : Decidable (ok p q r) := by
+  unfold ok
   infer_instance
 
-instance decColOK (x y z : Row) : Decidable (ColOK x y z) := by
-  unfold ColOK
+/-- The number of ways to add n rows below the rows p and q. -/
+private noncomputable def G (n : ℕ) : ℕ → ℕ → ℕ :=
+  n.rec (fun _ _ => 1) fun _ f p q => (L.map fun r => (if ok p q r then 1 else 0) * f q r).sum
+
+/-- The number whose binary digits are the row x. -/
+private def m (x : Fin 6 → Fin 2) : ℕ := Nat.ofBits fun j => x j = 1
+
+private def H (m : ℕ) : Prop := ∀ j < 4, (m.testBit j, m.testBit (j + 1), m.testBit (j + 2)) ≠ (false, false, true) ∧ (m.testBit j, m.testBit (j + 1), m.testBit (j + 2)) ≠ (false, true, false)
+
+private instance (m : ℕ) : Decidable (H m) := by
+  unfold H
   infer_instance
 
-/-- Every row satisfies `RowOK` and every three consecutive rows satisfy `ColOK`. -/
-def Good {m : ℕ} (A : Fin m → Row) : Prop :=
-  (∀ i : Fin m, RowOK (A i)) ∧
-    ∀ (i : ℕ) (h : i + 2 < m), ColOK (A ⟨i, by omega⟩) (A ⟨i + 1, by omega⟩) (A ⟨i + 2, h⟩)
+private theorem m_lt (x : Fin 6 → Fin 2) : m x < 2 ^ 6 := Nat.ofBits_lt_two_pow _
 
-theorem get_eq {r : ℕ} (x : Fin r → Row) (i j : ℕ) (hi : i < r) :
-    OMA.S_oeis_a207389.get x i j = g (x ⟨i, hi⟩) j := by
-  unfold OMA.S_oeis_a207389.get g
-  by_cases hj : j < 6
-  · rw [dif_pos ⟨hi, hj⟩, dif_pos hj]
-  · rw [dif_neg (fun h => hj h.2), dif_neg hj]
+private theorem bits : ∀ m < 2 ^ 6, ∀ j < 6, (code m).testBit j = m.testBit j ∧ (code m).testBit (6 + j) = !m.testBit j := by decide +kernel
 
-theorem avoids_iff {r : ℕ} (x : Fin r → Row) : avoids x = true ↔ Good x := by
-  unfold avoids Good
-  rw [decide_eq_true_iff]
+private theorem sum_row (g : ℕ → ℕ) : ∑ x : Fin 6 → Fin 2, (if H (m x) then g (code (m x)) else 0) = (L.map g).sum := by
+  have h1 : ∀ m < 2 ^ 6, H m → code m ∈ L := by decide +kernel
+  have h2 : ∀ u ∈ L, code (u % 2 ^ 6) = u ∧ H (u % 2 ^ 6) := by decide +kernel
+  have e (u : ℕ) : m (fun j => if u.testBit j then 1 else 0) = u % 2 ^ 6 := Nat.eq_of_testBit_eq fun j => by
+    rw [m, Nat.testBit_ofBits, Nat.testBit_mod_two_pow]
+    by_cases h : j < 6 <;> simp [h]
+  rw [← Finset.sum_filter, ← List.sum_toFinset g (by decide)]
+  refine Finset.sum_bij' (fun x _ => code (m x)) (fun u _ j => if u.testBit j then 1 else 0) ?_ ?_ ?_ ?_ fun _ _ => rfl
+  · exact fun x hx => List.mem_toFinset.2 (h1 _ (m_lt x) (Finset.mem_filter.1 hx).2)
+  · exact fun u hu => Finset.mem_filter.2 ⟨Finset.mem_univ _, by rw [e]; exact (h2 u (List.mem_toFinset.1 hu)).2⟩
+  · refine fun x _ => funext fun j => ?_
+    rw [(bits _ (m_lt x) j j.2).1, m, Nat.testBit_ofBits_lt _ _ j.2]
+    rcases Fin.exists_fin_two.1 ⟨x j, rfl⟩ with h | h <;> simp [h]
+  · intro u hu
+    rw [e, (h2 u (List.mem_toFinset.1 hu)).1]
+
+/-- The codes of p, q and the rows of x. -/
+private def s {n : ℕ} (p q : ℕ) (x : Fin n → Fin 6 → Fin 2) : ℕ → ℕ
+  | 0 => p
+  | 1 => q
+  | i + 2 => if h : i < n then code (m (x ⟨i, h⟩)) else 0
+
+private theorem count (n p q : ℕ) : ((Finset.univ : Finset (Fin n → Fin 6 → Fin 2)).filter fun x => (∀ i, H (m (x i))) ∧
+    ∀ i < n, ok (s p q x i) (s p q x (i + 1)) (s p q x (i + 2))).card = G n p q := by
+  induction n generalizing p q with
+  | zero => simp [G]
+  | succ n ih =>
+    change _ = (L.map fun r => (if ok p q r then 1 else 0) * G n q r).sum
+    rw [← sum_row, Finset.card_filter, ← (Fin.consEquiv fun _ => Fin 6 → Fin 2).sum_comp, Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun r _ => ?_
+    have t (y : Fin n → Fin 6 → Fin 2) (i : ℕ) : s p q (Fin.cons r y : Fin (n + 1) → Fin 6 → Fin 2) (i + 1) = s q (code (m r)) y i := by
+      rcases i with _ | _ | i
+      · rfl
+      · rfl
+      · by_cases h : i < n
+        · simp only [s, h, Nat.add_lt_add_right h 1, dif_pos]; rfl
+        · simp only [s, h, show ¬ i + 1 < n + 1 by omega, dif_neg, not_false_eq_true]
+    rw [← ih, Finset.card_filter]
+    have u (y : Fin n → Fin 6 → Fin 2) : ((∀ i, H (m ((Fin.cons r y : Fin (n + 1) → Fin 6 → Fin 2) i))) ∧
+        ∀ i < n + 1, ok (s p q (Fin.cons r y : Fin (n + 1) → Fin 6 → Fin 2) i) (s p q (Fin.cons r y : Fin (n + 1) → Fin 6 → Fin 2) (i + 1))
+          (s p q (Fin.cons r y : Fin (n + 1) → Fin 6 → Fin 2) (i + 2))) ↔ (H (m r) ∧ ok p q (code (m r))) ∧ (∀ i, H (m (y i))) ∧
+        ∀ i < n, ok (s q (code (m r)) y i) (s q (code (m r)) y (i + 1)) (s q (code (m r)) y (i + 2)) := by
+      rw [Fin.forall_fin_succ, Nat.forall_lt_succ_left]
+      simp only [t, show ∀ i, i + 1 + 2 = i + 2 + 1 from fun _ => rfl]
+      exact and_and_and_comm
+    refine (Finset.sum_congr rfl fun y _ => if_congr (u y) rfl rfl).trans ?_
+    by_cases h : H (m r) <;> by_cases o : ok p q (code (m r)) <;> simp [h, o]
+
+private theorem and0 (a b d : ℕ) : a &&& b &&& d &&& 63 = 0 ↔ ∀ j < 6, ¬(a.testBit j ∧ b.testBit j ∧ d.testBit j) := by
+  have e (j : ℕ) : (a &&& b &&& d &&& 63).testBit j = (((a.testBit j && b.testBit j) && d.testBit j) && decide (j < 6)) := by
+    rw [show 63 = 2 ^ 6 - 1 by rfl, Nat.testBit_and, Nat.testBit_and, Nat.testBit_and, Nat.testBit_two_pow_sub_one]
   constructor
-  · rintro ⟨h1, h2⟩
-    refine ⟨fun i j hj => ?_, fun i hi j hj => ?_⟩
-    · have h := h1 i.val i.isLt j (by omega)
-      rw [get_eq x i.val j i.isLt, get_eq x i.val (j + 1) i.isLt,
-        get_eq x i.val (j + 2) i.isLt] at h
-      exact h
-    · have h := h2 i (by omega) j hj
-      rw [get_eq x i j (by omega), get_eq x (i + 1) j (by omega), get_eq x (i + 2) j hi] at h
-      exact h
-  · rintro ⟨h1, h2⟩
-    refine ⟨fun i hi j hj => ?_, fun i hi j hj => ?_⟩
-    · rw [get_eq x i j hi, get_eq x i (j + 1) hi, get_eq x i (j + 2) hi]
-      exact h1 ⟨i, hi⟩ j (by omega)
-    · rw [get_eq x i j (by omega), get_eq x (i + 1) j (by omega),
-        get_eq x (i + 2) j (by omega)]
-      exact h2 i (by omega) j hj
+  · intro h j hj k
+    have := e j
+    simp [h, hj, k] at this
+  · refine fun h => Nat.eq_of_testBit_eq fun j => ?_
+    rw [e, Nat.zero_testBit]
+    by_cases hj : j < 6
+    · have := h j hj
+      simp_all
+    · simp [hj]
 
-theorem good_cons {m : ℕ} (x : Row) (A : Fin (m + 2) → Row) :
-    Good (Fin.cons x A : Fin (m + 3) → Row) ↔
-      RowOK x ∧ ColOK x (A ⟨0, by omega⟩) (A ⟨1, by omega⟩) ∧ Good A := by
-  constructor
-  · rintro ⟨h1, h2⟩
-    have h0 := h1 (⟨0, by omega⟩ : Fin (m + 3))
-    have hc := h2 0 (by omega)
-    refine ⟨h0, hc, fun i => h1 i.succ, fun i hi => ?_⟩
-    have h3 := h2 (i + 1) (by omega)
-    exact h3
-  · rintro ⟨hx, hc, h1, h2⟩
-    refine ⟨fun i => ?_, fun i hi => ?_⟩
-    · rcases i with ⟨_ | k, hk⟩
-      · exact hx
-      · exact h1 ⟨k, by omega⟩
-    · cases i with
-      | zero => exact hc
-      | succ i =>
-        have h3 := h2 i (by omega)
-        exact h3
+private theorem get_eq {n : ℕ} (x : Fin n → Fin 6 → Fin 2) {i j : ℕ} (hi : i < n) (hj : j < 6) :
+    get x i j = ((m (x ⟨i, hi⟩)).testBit j).toNat := by
+  rw [OMA.S_oeis_a207389.get, dif_pos ⟨hi, hj⟩, m, Nat.testBit_ofBits_lt _ _ hj]
+  rcases Fin.exists_fin_two.1 ⟨x ⟨i, hi⟩ ⟨j, hj⟩, rfl⟩ with h | h <;> simp [h]
 
-/-- The number of `m`-row arrays satisfying `Good`. -/
-noncomputable def cnt (m : ℕ) : ℕ := by
-  classical
-  exact ∑ A : Fin m → Row, if Good A then 1 else 0
+private theorem a_eq (n : ℕ) : a n = G n 0 0 := by
+  rw [← count, a]
+  refine congrArg (fun k : ℕ => (k : ℤ)) (congrArg _ (Finset.filter_congr fun x _ => ?_))
+  rw [avoids, decide_eq_true_iff]
+  refine and_congr ⟨fun h i j hj => ?_, fun h i hi j hj => ?_⟩ ⟨fun h i hi => ?_, fun h i hi j hj => ?_⟩
+  · have := h i i.2 j hj
+    rw [get_eq x i.2 (by omega), get_eq x i.2 (by omega), get_eq x i.2 (by omega)] at this
+    revert this
+    generalize Nat.testBit _ _ = a, Nat.testBit _ (j + 1) = b, Nat.testBit _ (j + 2) = c
+    revert a b c
+    decide
+  · have := h ⟨i, hi⟩ j hj
+    rw [get_eq x hi (by omega), get_eq x hi (by omega), get_eq x hi (by omega)]
+    revert this
+    generalize Nat.testBit _ j = a, Nat.testBit _ (j + 1) = b, Nat.testBit _ (j + 2) = c
+    revert a b c
+    decide
+  · rcases i with _ | _ | i
+    · simp [ok, s]
+    · simp [ok, s]
+    · simp only [s, show i < n by omega, show i + 1 < n by omega, hi, dif_pos, ok, and0, ← forall₂_and]
+      intro j hj
+      have := h i (by omega) j hj
+      rw [get_eq x (by omega) hj, get_eq x (by omega) hj, get_eq x hi hj] at this
+      simp only [Nat.testBit_shiftRight, bits _ (m_lt _) j hj]
+      revert this
+      generalize Nat.testBit _ _ = a, Nat.testBit (m (x ⟨i + 1, _⟩)) _ = b, Nat.testBit (m (x ⟨i + 2, _⟩)) _ = c
+      revert a b c
+      decide
+  · have := h (i + 2) (by omega)
+    simp only [s, show i < n by omega, show i + 1 < n by omega, show i + 2 < n by omega, dif_pos, ok, and0, ← forall₂_and] at this
+    have := this j hj
+    rw [get_eq x (by omega) hj, get_eq x (by omega) hj, get_eq x (by omega) hj]
+    simp only [Nat.testBit_shiftRight, bits _ (m_lt _) j hj] at this
+    revert this
+    generalize Nat.testBit _ _ = a, Nat.testBit (m (x ⟨i + 1, _⟩)) _ = b, Nat.testBit (m (x ⟨i + 2, _⟩)) _ = c
+    revert a b c
+    decide
 
-theorem a_eq_cnt (n : ℕ) : a n = (cnt n : ℤ) := by
-  classical
-  unfold a cnt
-  congr 1
-  rw [Finset.card_filter]
-  exact Finset.sum_congr rfl fun A _ => if_congr (avoids_iff A) rfl rfl
+private theorem G_succ (n p q : ℕ) : (G (n + 1) p q : ℤ) = ∑ r ∈ L.toFinset, (if ok p q r then 1 else 0) * (G n q r : ℤ) := by
+  rw [List.sum_toFinset _ (by decide)]
+  change (((L.map fun r => (if ok p q r then 1 else 0) * G n q r).sum : ℕ) : ℤ) = _
+  rw [Nat.cast_list_sum, List.map_map]
+  congr 2
+  funext r
+  simp
 
-/-- The number of ways to continue the rows `x, y` by `m` more rows. -/
-noncomputable def T (m : ℕ) (x y : Row) : ℕ := by
-  classical
-  exact ∑ B : Fin m → Row, if Good (Fin.cons x (Fin.cons y B) : Fin (m + 2) → Row) then 1 else 0
+set_option maxHeartbeats 2000000 in
+private theorem rec (n : ℕ) : ∀ p ∈ 0 :: L, ∀ q ∈ 0 :: L, (G (n + 8) p q - 7 * G (n + 7) p q + 21 * G (n + 6) p q - 35 * G (n + 5) p q + 35 * G (n + 4) p q - 21 * G (n + 3) p q + 7 * G (n + 2) p q - G (n + 1) p q : ℤ) = 0 := by
+  induction n with
+  | zero => decide +kernel
+  | succ n ih =>
+    intro p _ q hq
+    simp only [add_right_comm n 1, G_succ _ p q, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+    refine Finset.sum_eq_zero fun r hr => ?_
+    linear_combination (if ok p q r then 1 else 0) * ih q hq r (List.mem_cons_of_mem _ (List.mem_toFinset.1 hr))
 
-theorem T_zero (x y : Row) : T 0 x y = if RowOK x ∧ RowOK y then 1 else 0 := by
-  classical
-  unfold T
-  rw [Fintype.sum_unique]
-  refine if_congr ?_ rfl rfl
-  constructor
-  · rintro ⟨h1, -⟩
-    have h0 := h1 (⟨0, by omega⟩ : Fin 2)
-    have h1' := h1 (⟨1, by omega⟩ : Fin 2)
-    exact ⟨h0, h1'⟩
-  · rintro ⟨hx, hy⟩
-    refine ⟨fun i => ?_, fun i hi => by omega⟩
-    rcases i with ⟨_ | _ | k, hk⟩
-    · exact hx
-    · exact hy
-    · omega
+private def v : List ℤ := [0, 21, 441, 2307, 7561, 19319, 42167, 82477]
 
-theorem T_succ (m : ℕ) (x y : Row) :
-    T (m + 1) x y = ∑ z : Row, if RowOK x ∧ ColOK x y z then T m y z else 0 := by
-  classical
-  unfold T
-  rw [Fintype.sum_equiv (Fin.consEquiv fun _ => Row).symm _
-    (fun p => if Good (Fin.cons x (Fin.cons y (Fin.cons p.1 p.2)) : Fin (m + 3) → Row)
-      then 1 else 0) (fun B => by simp), Fintype.sum_prod_type]
-  refine Finset.sum_congr rfl fun z _ => ?_
-  by_cases hv : RowOK x ∧ ColOK x y z
-  · rw [if_pos hv]
-    refine Finset.sum_congr rfl fun B _ => if_congr ?_ rfl rfl
-    rw [good_cons]
-    exact ⟨fun h => h.2.2, fun h => ⟨hv.1, hv.2, h⟩⟩
-  · rw [if_neg hv]
-    refine Finset.sum_eq_zero fun B _ => if_neg ?_
-    rw [good_cons]
-    exact fun h => hv ⟨h.1, h.2.1⟩
+private theorem v_eq : ∀ n < 8, 0 < n → (G n 0 0 : ℤ) = v[n]! := by decide +kernel
 
-theorem T_bad_left (m : ℕ) (y z : Row) (hy : ¬ RowOK y) : T m y z = 0 := by
-  classical
-  unfold T
-  refine Finset.sum_eq_zero fun B _ => if_neg fun h => hy ?_
-  have h0 := h.1 (⟨0, by omega⟩ : Fin (m + 2))
-  exact h0
+private theorem a_rec (m : ℕ) : a (m + 8) = 7 * a (m + 7) - 21 * a (m + 6) + 35 * a (m + 5) - 35 * a (m + 4) + 21 * a (m + 3) - 7 * a (m + 2) + a (m + 1) := by
+  have := rec m 0 (by simp) 0 (by simp)
+  simp only [a_eq, Nat.add_assoc, Nat.reduceAdd] at *
+  linear_combination this
 
-theorem T_bad_right (m : ℕ) (y z : Row) (hz : ¬ RowOK z) : T m y z = 0 := by
-  classical
-  unfold T
-  refine Finset.sum_eq_zero fun B _ => if_neg fun h => hz ?_
-  have h0 := h.1 (⟨1, by omega⟩ : Fin (m + 2))
-  exact h0
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 2000000 in
+private theorem gf : mk (fun n => if n < 1 then 0 else (a n : ℚ)) * (-X ^ 7 + 7 * X ^ 6 - 21 * X ^ 5 + 35 * X ^ 4 - 35 * X ^ 3 + 21 * X ^ 2 - 7 * X + 1) = 3 * X ^ 7 - 36 * X ^ 6 + 139 * X ^ 5 - 62 * X ^ 4 - 339 * X ^ 3 + 294 * X ^ 2 + 21 * X := by
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
+      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
+    rw [← map_ofNat C, coeff_C_mul]
+  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
+    simpa using coeff_X_pow_mul' φ 1 n
+  ext n
+  simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, map_neg, neg_mul, e, x, coeff_X_pow_mul', coeff_mk,
+    coeff_X_pow, coeff_X, coeff_one]
+  by_cases h : n < 8
+  · have w (k) (hk : k < 8) : (if k < 1 then 0 else (a k : ℚ)) = ((v[k]! : ℤ) : ℚ) := by
+      split_ifs with g
+      · rw [show k = 0 by omega]; rfl
+      · exact congrArg _ ((a_eq k).trans (v_eq k hk (by omega)))
+    simp only [w _ h, w _ ((Nat.sub_le n _).trans_lt h)]
+    clear w
+    norm_cast
+    revert n
+    decide +kernel
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    simp [a_rec m] <;> ring
 
-theorem cnt_eq (m : ℕ) : cnt (m + 2) = ∑ x : Row, ∑ y : Row, T m x y := by
-  classical
-  unfold cnt
-  rw [Fintype.sum_equiv (Fin.consEquiv fun _ => Row).symm _
-    (fun p => if Good (Fin.cons p.1 p.2 : Fin (m + 2) → Row) then 1 else 0) (fun A => by simp),
-    Fintype.sum_prod_type]
-  refine Finset.sum_congr rfl fun x _ => ?_
-  rw [Fintype.sum_equiv (Fin.consEquiv fun _ => Row).symm _
-    (fun p => if Good (Fin.cons x (Fin.cons p.1 p.2) : Fin (m + 2) → Row) then 1 else 0)
-    (fun A => by simp), Fintype.sum_prod_type]
-  rfl
-
-/-- The codes of the 21 rows satisfying `RowOK` (bit `j` of a code is the entry of column `j`). -/
-def codes : List ℕ := [0, 1, 3, 6, 7, 13, 14, 15, 27, 29, 30, 31, 45, 46, 47, 54, 55, 59, 61, 62, 63]
-
-/-- The valid row with index `c`. -/
-def vr (c : Fin 21) : Row := fun j => ⟨codes.getD c.val 0 / 2 ^ j.val % 2, Nat.mod_lt _ (by norm_num)⟩
-
-theorem vr_injective : Function.Injective vr := by
-  decide +kernel
-
-theorem vr_ok : ∀ c : Fin 21, RowOK (vr c) := by
-  decide +kernel
-
-theorem vr_complete : ∀ x : Row, RowOK x → ∃ c : Fin 21, vr c = x := by
-  decide +kernel
-
-theorem sum_valid {M : Type*} [AddCommMonoid M] (f : Row → M) :
-    (∑ x : Row, if RowOK x then f x else 0) = ∑ c : Fin 21, f (vr c) := by
-  rw [← Finset.sum_filter]
-  have himg : (Finset.univ.filter RowOK) = Finset.univ.image vr := by
-    ext x
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image]
-    constructor
-    · exact vr_complete x
-    · rintro ⟨c, rfl⟩
-      exact vr_ok c
-  rw [himg, Finset.sum_image vr_injective.injOn]
-
-/-- `ColOK` on indices of valid rows. -/
-def cb (p q w : Fin 21) : Bool := decide (ColOK (vr p) (vr q) (vr w))
-
-/-- The transfer recursion on indices of valid rows. -/
-def H : ℕ → Fin 21 → Fin 21 → ℕ
-  | 0, _, _ => 1
-  | m + 1, p, q => ∑ w : Fin 21, if cb p q w then H m q w else 0
-
-theorem T_eq_H (m : ℕ) : ∀ p q : Fin 21, T m (vr p) (vr q) = H m p q := by
-  induction m with
-  | zero =>
-    intro p q
-    rw [T_zero, if_pos ⟨vr_ok p, vr_ok q⟩]
-    rfl
-  | succ m ih =>
-    intro p q
-    rw [T_succ]
-    have h1 : ∀ z : Row, (if RowOK (vr p) ∧ ColOK (vr p) (vr q) z then T m (vr q) z else 0) =
-        if RowOK z then (if ColOK (vr p) (vr q) z then T m (vr q) z else 0) else 0 := by
-      intro z
-      by_cases hz : RowOK z
-      · rw [if_pos hz]
-        exact if_congr ⟨fun h => h.2, fun h => ⟨vr_ok p, h⟩⟩ rfl rfl
-      · rw [if_neg hz, T_bad_right m _ _ hz]
-        simp
-    rw [Finset.sum_congr rfl fun z _ => h1 z, sum_valid]
-    simp only [H]
-    refine Finset.sum_congr rfl fun w _ => ?_
-    rw [ih q w]
-    exact if_congr (by simp [cb]) rfl rfl
-
-theorem cnt_eq_H (m : ℕ) : cnt (m + 2) = ∑ p : Fin 21, ∑ q : Fin 21, H m p q := by
-  rw [cnt_eq]
-  have e1 : ∀ x : Row, (∑ y : Row, T m x y) = ∑ q : Fin 21, T m x (vr q) := by
-    intro x
-    rw [← sum_valid]
-    refine Finset.sum_congr rfl fun y _ => ?_
-    by_cases hy : RowOK y
-    · rw [if_pos hy]
-    · rw [if_neg hy, T_bad_right m x y hy]
-  have e2 : (∑ x : Row, ∑ q : Fin 21, T m x (vr q)) =
-      ∑ p : Fin 21, ∑ q : Fin 21, T m (vr p) (vr q) := by
-    rw [← sum_valid (fun x => ∑ q : Fin 21, T m x (vr q))]
-    refine Finset.sum_congr rfl fun x _ => ?_
-    by_cases hx : RowOK x
-    · rw [if_pos hx]
-    · rw [if_neg hx]
-      exact Finset.sum_eq_zero fun q _ => T_bad_left m x _ hx
-  rw [Finset.sum_congr rfl fun x _ => e1 x, e2]
-  exact Finset.sum_congr rfl fun p _ => Finset.sum_congr rfl fun q _ => T_eq_H m p q
-
-theorem cnt_one : cnt 1 = 21 := by
-  classical
-  unfold cnt
-  rw [Fintype.sum_equiv (Equiv.funUnique (Fin 1) Row) _ (fun x => if RowOK x then 1 else 0)
-    (fun A => ?_)]
-  · rw [sum_valid]
-    simp
-  · refine if_congr ⟨fun h => h.1 default, fun h => ⟨fun i => ?_, fun i hi => by omega⟩⟩ rfl rfl
-    rw [Subsingleton.elim i default]
-    exact h
-
-/-- The type of each pair of indices of valid rows. -/
-def typs : List (List ℕ) := [[0, 1, 2, 1, 3, 2, 2, 4, 5, 5, 5, 6, 5, 5, 7, 2, 8, 9, 10, 11, 12], [1, 0, 1, 3, 2, 1, 13, 3, 2, 2, 14, 4, 2, 15, 8, 11, 5, 5, 16, 17, 18], [2, 1, 0, 2, 1, 3, 16, 2, 1, 13, 19, 3, 11, 20, 5, 16, 2, 2, 21, 22, 23], [1, 3, 2, 0, 1, 16, 1, 24, 19, 25, 2, 26, 25, 2, 26, 1, 24, 27, 28, 29, 30], [3, 2, 1, 1, 0, 2, 24, 1, 3, 16, 26, 2, 16, 26, 2, 24, 1, 31, 32, 30, 29], [2, 1, 3, 16, 2, 0, 2, 1, 16, 1, 26, 24, 1, 26, 24, 28, 32, 33, 24, 34, 35], [2, 13, 16, 1, 24, 2, 0, 1, 16, 26, 1, 24, 26, 1, 24, 29, 30, 33, 34, 24, 35], [4, 3, 2, 24, 1, 1, 1, 0, 2, 24, 24, 1, 24, 24, 1, 30, 29, 26, 35, 35, 24], [5, 2, 1, 19, 3, 16, 16, 2, 0, 2, 2, 1, 33, 33, 26, 25, 16, 1, 26, 26, 24], [5, 2, 13, 25, 16, 1, 26, 24, 2, 0, 2, 1, 24, 34, 35, 25, 16, 26, 1, 26, 24], [5, 14, 19, 2, 26, 26, 1, 24, 2, 2, 0, 1, 34, 24, 35, 2, 26, 26, 26, 1, 24], [6, 4, 3, 26, 2, 24, 24, 1, 1, 1, 1, 0, 35, 35, 24, 26, 2, 24, 24, 24, 1], [5, 2, 11, 25, 16, 1, 26, 24, 33, 24, 34, 35, 0, 2, 1, 25, 16, 16, 1, 26, 24], [5, 15, 20, 2, 26, 26, 1, 24, 33, 34, 24, 35, 2, 0, 1, 2, 26, 16, 26, 1, 24], [7, 8, 5, 26, 2, 24, 24, 1, 26, 35, 35, 24, 1, 1, 0, 26, 2, 2, 24, 24, 1], [2, 11, 16, 1, 24, 28, 29, 30, 25, 25, 2, 26, 25, 2, 26, 0, 1, 16, 16, 1, 24], [8, 5, 2, 24, 1, 32, 30, 29, 16, 16, 26, 2, 16, 26, 2, 1, 0, 2, 2, 24, 1], [9, 5, 2, 27, 31, 33, 33, 26, 1, 26, 26, 24, 16, 16, 2, 16, 2, 0, 2, 2, 1], [10, 16, 21, 28, 32, 24, 34, 35, 26, 1, 26, 24, 1, 26, 24, 16, 2, 2, 0, 2, 1], [11, 17, 22, 29, 30, 34, 24, 35, 26, 26, 1, 24, 26, 1, 24, 1, 24, 2, 2, 0, 1], [12, 18, 23, 30, 29, 35, 35, 24, 24, 24, 24, 1, 24, 24, 1, 24, 1, 1, 1, 1, 0]]
-
-/-- The coefficients (constant term first) of the 36 polynomials `P t`. -/
-def cfs : List (List ℤ) := [[360, 0, 0, 0, 0, 0, 0], [360, 360, 0, 0, 0, 0, 0], [360, 540, 180, 0, 0, 0, 0], [360, 840, 540, 60, 0, 0, 0], [360, 1110, 1065, 330, 15, 0, 0], [360, 660, 360, 60, 0, 0, 0], [360, 1362, 1665, 795, 135, 3, 0], [360, 1272, 1500, 705, 120, 3, 0], [360, 990, 885, 270, 15, 0, 0], [360, 750, 525, 150, 15, 0, 0], [360, 840, 690, 240, 30, 0, 0], [360, 960, 870, 300, 30, 0, 0], [360, 1746, 2809, 1965, 610, 69, 1], [360, 1080, 1050, 360, 30, 0, 0], [360, 1296, 1620, 855, 180, 9, 0], [360, 1206, 1455, 765, 165, 9, 0], [360, 780, 540, 120, 0, 0, 0], [360, 1608, 2656, 2055, 760, 117, 4], [360, 1464, 1950, 1050, 210, 6, 0], [360, 1050, 1035, 390, 45, 0, 0], [360, 930, 855, 330, 45, 0, 0], [360, 1392, 1890, 1110, 270, 18, 0], [360, 1446, 2025, 1230, 315, 24, 0], [360, 1200, 1230, 420, 30, 0, 0], [360, 720, 360, 0, 0, 0, 0], [360, 990, 1005, 450, 75, 0, 0], [360, 900, 720, 180, 0, 0, 0], [360, 1422, 1995, 1245, 345, 33, 0], [360, 1416, 2070, 1410, 450, 54, 0], [360, 960, 720, 120, 0, 0, 0], [360, 1320, 1680, 840, 120, 0, 0], [360, 1170, 1215, 450, 45, 0, 0], [360, 1200, 1350, 600, 90, 0, 0], [360, 1140, 1320, 660, 120, 0, 0], [360, 1260, 1620, 900, 180, 0, 0], [360, 1080, 1080, 360, 0, 0, 0]]
-
-/-- The type of the pair `(p, q)`. -/
-def typ (p q : Fin 21) : ℕ := (typs.getD p.val []).getD q.val 0
-
-/-- Coefficient of `m ^ k` in `P t m`. -/
-def cf (t k : ℕ) : ℤ := (cfs.getD t []).getD k 0
-
-/-- `360` times the number of continuations by `m` rows of a pair of type `t`. -/
-def P (t : ℕ) (m : ℤ) : ℤ :=
-  cf t 0 + cf t 1 * m + cf t 2 * m ^ 2 + cf t 3 * m ^ 3 + cf t 4 * m ^ 4 + cf t 5 * m ^ 5 +
-    cf t 6 * m ^ 6
-
-/-- The sum, over the continuations `w` of the pair `(p, q)`, of the coefficient `k` of the type
-of `(q, w)`. -/
-def S (p q : Fin 21) (k : ℕ) : ℤ := ∑ w : Fin 21, if cb p q w then cf (typ q w) k else 0
-
-theorem step6 : ∀ p q : Fin 21, S p q 6 = cf (typ p q) 6 := by
-  decide +kernel
-
-theorem step5 : ∀ p q : Fin 21, S p q 5 = 6 * cf (typ p q) 6 + cf (typ p q) 5 := by
-  decide +kernel
-
-theorem step4 : ∀ p q : Fin 21,
-    S p q 4 = 15 * cf (typ p q) 6 + 5 * cf (typ p q) 5 + cf (typ p q) 4 := by
-  decide +kernel
-
-theorem step3 : ∀ p q : Fin 21,
-    S p q 3 = 20 * cf (typ p q) 6 + 10 * cf (typ p q) 5 + 4 * cf (typ p q) 4 + cf (typ p q) 3 := by
-  decide +kernel
-
-theorem step2 : ∀ p q : Fin 21,
-    S p q 2 = 15 * cf (typ p q) 6 + 10 * cf (typ p q) 5 + 6 * cf (typ p q) 4 +
-      3 * cf (typ p q) 3 + cf (typ p q) 2 := by
-  decide +kernel
-
-theorem step1 : ∀ p q : Fin 21,
-    S p q 1 = 6 * cf (typ p q) 6 + 5 * cf (typ p q) 5 + 4 * cf (typ p q) 4 +
-      3 * cf (typ p q) 3 + 2 * cf (typ p q) 2 + cf (typ p q) 1 := by
-  decide +kernel
-
-theorem step0 : ∀ p q : Fin 21,
-    S p q 0 = cf (typ p q) 6 + cf (typ p q) 5 + cf (typ p q) 4 + cf (typ p q) 3 +
-      cf (typ p q) 2 + cf (typ p q) 1 + cf (typ p q) 0 := by
-  decide +kernel
-
-theorem base_facts : ∀ p q : Fin 21, cf (typ p q) 0 = 360 := by
-  decide +kernel
-
-theorem H_closed (m : ℕ) : ∀ p q : Fin 21, 360 * (H m p q : ℤ) = P (typ p q) m := by
-  induction m with
-  | zero =>
-    intro p q
-    simp only [H, P, base_facts p q]
-    push_cast
-    ring
-  | succ m ih =>
-    intro p q
-    have hsum : 360 * (H (m + 1) p q : ℤ) =
-        ∑ w : Fin 21, if cb p q w then P (typ q w) m else 0 := by
-      rw [H]
-      push_cast
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun w _ => ?_
-      split_ifs
-      · exact ih q w
-      · simp
-    rw [hsum]
-    have hP : ∀ w : Fin 21, (if cb p q w then P (typ q w) m else 0) =
-        (if cb p q w then cf (typ q w) 0 else 0) +
-        (if cb p q w then cf (typ q w) 1 else 0) * (m : ℤ) +
-        (if cb p q w then cf (typ q w) 2 else 0) * (m : ℤ) ^ 2 +
-        (if cb p q w then cf (typ q w) 3 else 0) * (m : ℤ) ^ 3 +
-        (if cb p q w then cf (typ q w) 4 else 0) * (m : ℤ) ^ 4 +
-        (if cb p q w then cf (typ q w) 5 else 0) * (m : ℤ) ^ 5 +
-        (if cb p q w then cf (typ q w) 6 else 0) * (m : ℤ) ^ 6 := by
-      intro w
-      split_ifs <;> simp [P]
-    simp only [hP, Finset.sum_add_distrib, ← Finset.sum_mul]
-    have e : ∀ k : ℕ, (∑ w : Fin 21, if cb p q w then cf (typ q w) k else 0) = S p q k :=
-      fun k => rfl
-    rw [e 0, e 1, e 2, e 3, e 4, e 5, e 6, step0, step1, step2, step3, step4, step5, step6]
-    unfold P
-    push_cast
-    ring
-
-theorem sum_facts :
-    (∑ p : Fin 21, ∑ q : Fin 21, cf (typ p q) 0) = 158760 ∧
-    (∑ p : Fin 21, ∑ q : Fin 21, cf (typ p q) 1) = 325092 ∧
-    (∑ p : Fin 21, ∑ q : Fin 21, cf (typ p q) 2) = 246850 ∧
-    (∑ p : Fin 21, ∑ q : Fin 21, cf (typ p q) 3) = 85590 ∧
-    (∑ p : Fin 21, ∑ q : Fin 21, cf (typ p q) 4) = 13420 ∧
-    (∑ p : Fin 21, ∑ q : Fin 21, cf (typ p q) 5) = 798 ∧
-    (∑ p : Fin 21, ∑ q : Fin 21, cf (typ p q) 6) = 10 := by
-  decide +kernel
-
-/-- `360 a(m + 2)` as a polynomial in `m`. -/
-def Q (m : ℚ) : ℚ :=
-  158760 + 325092 * m + 246850 * m ^ 2 + 85590 * m ^ 3 + 13420 * m ^ 4 + 798 * m ^ 5 +
-    10 * m ^ 6
-
-theorem closed_two (m : ℕ) : 360 * (a (m + 2) : ℚ) = Q m := by
-  have h : 360 * (a (m + 2) : ℤ) =
-      ∑ p : Fin 21, ∑ q : Fin 21, P (typ p q) m := by
-    rw [a_eq_cnt, cnt_eq_H]
-    push_cast
-    simp only [Finset.mul_sum, H_closed m]
-  have h2 : (∑ p : Fin 21, ∑ q : Fin 21, P (typ p q) m) =
-      158760 + 325092 * (m : ℤ) + 246850 * (m : ℤ) ^ 2 + 85590 * (m : ℤ) ^ 3 +
-        13420 * (m : ℤ) ^ 4 + 798 * (m : ℤ) ^ 5 + 10 * (m : ℤ) ^ 6 := by
-    simp only [P, Finset.sum_add_distrib, ← Finset.sum_mul]
-    obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := sum_facts
-    rw [h0, h1, h2, h3, h4, h5, h6]
-  rw [h2] at h
-  have h3 : ((360 * (a (m + 2) : ℤ) : ℤ) : ℚ) = ((158760 + 325092 * (m : ℤ) +
-      246850 * (m : ℤ) ^ 2 + 85590 * (m : ℤ) ^ 3 + 13420 * (m : ℤ) ^ 4 + 798 * (m : ℤ) ^ 5 +
-      10 * (m : ℤ) ^ 6 : ℤ) : ℚ) := by
-    rw [h]
-  push_cast at h3
-  rw [h3, Q]
-
-theorem closedQ (n : ℕ) (hn : 1 ≤ n) : (a n : ℚ) = Q ((n : ℚ) - 2) / 360 := by
-  rcases Nat.lt_or_ge n 2 with h | h
-  · obtain rfl : n = 1 := by omega
-    rw [a_eq_cnt, cnt_one, Q]
-    norm_num
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-    have := closed_two m
-    push_cast
-    rw [show (m : ℚ) + 2 - 2 = m by ring]
-    linarith
-
-theorem recurrence (n : ℕ) (hn : 8 ≤ n) :
-    (a n : ℚ) = 7 * a (n - 1) - 21 * a (n - 2) + 35 * a (n - 3) - 35 * a (n - 4) +
-      21 * a (n - 5) - 7 * a (n - 6) + a (n - 7) := by
-  rw [closedQ n (by omega), closedQ (n - 1) (by omega), closedQ (n - 2) (by omega),
-    closedQ (n - 3) (by omega), closedQ (n - 4) (by omega), closedQ (n - 5) (by omega),
-    closedQ (n - 6) (by omega), closedQ (n - 7) (by omega)]
-  push_cast [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega,
-    show 4 ≤ n by omega, show 5 ≤ n by omega, show 6 ≤ n by omega, show 7 ≤ n by omega]
-  unfold Q
-  ring
-
-open PowerSeries in
-theorem gen_fun :
-    PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 7 : PowerSeries ℚ) =
-      X * (21 + 294 * X - 339 * X ^ 2 - 62 * X ^ 3 + 139 * X ^ 4 - 36 * X ^ 5 + 3 * X ^ 6) := by
-  set F : ℕ → ℚ := fun n => if n < 1 then 0 else (a n : ℚ) with hF
-  have key : PowerSeries.mk F * ((1 - X) ^ 7 : PowerSeries ℚ) =
-      C 1 * (PowerSeries.mk F * X ^ 0) - C 7 * (PowerSeries.mk F * X ^ 1) +
-        C 21 * (PowerSeries.mk F * X ^ 2) - C 35 * (PowerSeries.mk F * X ^ 3) +
-        C 35 * (PowerSeries.mk F * X ^ 4) - C 21 * (PowerSeries.mk F * X ^ 5) +
-        C 7 * (PowerSeries.mk F * X ^ 6) - C 1 * (PowerSeries.mk F * X ^ 7) := by
-    simp only [map_one, map_ofNat]
-    ring
-  have hrhs : (X : PowerSeries ℚ) *
-      (21 + 294 * X - 339 * X ^ 2 - 62 * X ^ 3 + 139 * X ^ 4 - 36 * X ^ 5 + 3 * X ^ 6) =
-      C 21 * X ^ 1 + C 294 * X ^ 2 - C 339 * X ^ 3 - C 62 * X ^ 4 + C 139 * X ^ 5 -
-        C 36 * X ^ 6 + C 3 * X ^ 7 := by
-    simp only [map_ofNat]
-    ring
-  rw [key, hrhs]
-  ext k
-  simp only [map_sub, map_add, coeff_C_mul_X_pow]
-  simp only [coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-  by_cases hk : k < 8
-  · interval_cases k <;> norm_num [hF, closedQ, Q]
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 8 := ⟨k - 8, by omega⟩
-    simp only [show 0 ≤ j + 8 by omega, show 1 ≤ j + 8 by omega, show 2 ≤ j + 8 by omega,
-      show 3 ≤ j + 8 by omega, show 4 ≤ j + 8 by omega, show 5 ≤ j + 8 by omega,
-      show 6 ≤ j + 8 by omega, show 7 ≤ j + 8 by omega,
-      show j + 8 - 0 = j + 8 by omega, show j + 8 - 1 = j + 7 by omega,
-      show j + 8 - 2 = j + 6 by omega, show j + 8 - 3 = j + 5 by omega,
-      show j + 8 - 4 = j + 4 by omega, show j + 8 - 5 = j + 3 by omega,
-      show j + 8 - 6 = j + 2 by omega, show j + 8 - 7 = j + 1 by omega,
-      show ¬ (j + 8 = 1) by omega, show ¬ (j + 8 = 2) by omega, show ¬ (j + 8 = 3) by omega,
-      show ¬ (j + 8 = 4) by omega, show ¬ (j + 8 = 5) by omega, show ¬ (j + 8 = 6) by omega,
-      show ¬ (j + 8 = 7) by omega,
-      show ¬ (j + 8 < 1) by omega, show ¬ (j + 7 < 1) by omega, show ¬ (j + 6 < 1) by omega,
-      show ¬ (j + 5 < 1) by omega, show ¬ (j + 4 < 1) by omega, show ¬ (j + 3 < 1) by omega,
-      show ¬ (j + 2 < 1) by omega, show ¬ (j + 1 < 1) by omega,
-      if_true, if_false, hF]
-    rw [closedQ (j + 8) (by omega), closedQ (j + 7) (by omega), closedQ (j + 6) (by omega),
-      closedQ (j + 5) (by omega), closedQ (j + 4) (by omega), closedQ (j + 3) (by omega),
-      closedQ (j + 2) (by omega), closedQ (j + 1) (by omega)]
-    push_cast
-    unfold Q
-    ring
-
-end OMA.Helpers
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a207389.main :=
-  ⟨OMA.Helpers.gen_fun, OMA.Helpers.recurrence⟩
+theorem OMA.solution : type_of% @OMA.S_oeis_a207389.main := by
+  refine ⟨?_, ?_⟩
+  · linear_combination gf
+  · intro n h
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    exact_mod_cast a_rec m

@@ -1,6 +1,7 @@
 import DocPage from "@/components/DocPage";
+import { NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { listDocs, readDoc } from "@/lib/md";
 type P = { params: Promise<{ slug: string }> };
 export function generateStaticParams() { return listDocs("papers").map((d) => ({ slug: d.slug })); }
-export async function generateMetadata({ params }: P) { const d = readDoc("papers", (await params).slug); return d ? { title: d.title, description: d.summary } : {}; }
+export async function generateMetadata({ params }: P) { const d = readDoc("papers", (await params).slug); return d ? { title: shortTitle(d.title), description: d.summary } : NOT_FOUND; }
 export default async function Page({ params }: P) { return <DocPage section="papers" slug={(await params).slug} back={["/papers", "Papers"]} />; }

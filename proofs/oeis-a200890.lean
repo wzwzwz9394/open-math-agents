@@ -1,416 +1,283 @@
 import OMAStatements.S_oeis_a200890
 
-namespace OMA.P_oeis_a200890
 
-open OMA.S_oeis_a200890
+/-!
+A200890: arrays x of length 7 with entries 0..n and no i with x(i) < x(i+1) > x(i+2). Only the level sets, the
+positions where x is below v, matter: such an i shows at the step from v = x(i+1) to v + 1, as a condition on the two
+level sets (ok, good_iff). So the arrays are counted by chains of sets of positions (F, card_Y), one step for each
+value. The count is linear in the previous one, so the recurrence only needs a finite check at the start of the
+chain (rec), and the generating function follows from it.
 
-private def P {m : ℕ} (x : Fin 7 → Fin m) : Prop :=
-  ∀ i : Fin 5, ¬(x ⟨i.1, by omega⟩ < x ⟨i.1 + 1, by omega⟩ ∧ x ⟨i.1 + 2, by omega⟩ < x ⟨i.1 + 1, by omega⟩)
+It replaces a longer proof of the same statement in this repository. Apache License 2.0.
+-/
 
-private instance {m : ℕ} (x : Fin 7 → Fin m) : Decidable (P x) := by
-  unfold P; infer_instance
+open OMA.S_oeis_a200890 PowerSeries
 
-private lemma P_comp {r m : ℕ} (f : Fin r ↪o Fin m) (y : Fin 7 → Fin r) :
-    P (f ∘ y) ↔ P y := by
-  unfold P
-  simp only [Function.comp_apply, f.lt_iff_lt]
+/-- Sum of g (2 ^ k * u + s) over all k-bit numbers s whose bits are contained in those of t. -/
+private noncomputable def z (g : ℕ → ℕ) (t k : ℕ) : ℕ → ℕ :=
+  k.rec g fun k f u => Nat.add (f (Nat.mul 2 u)) (bif t.testBit k then f (Nat.succ (Nat.mul 2 u)) else 0)
 
-private def cnt (m : ℕ) : ℕ :=
-  Fintype.card {x : Fin 7 → Fin m // P x}
+private theorem z_eq (g : ℕ → ℕ) (t k u : ℕ) :
+    z g t k u = ∑ s ∈ Finset.range (2 ^ k), if ∀ i < k, s.testBit i → t.testBit i then g (2 ^ k * u + s) else 0 := by
+  induction k generalizing u with
+  | zero => simp [z]
+  | succ k ih =>
+    rw [show z g t (k + 1) u = z g t k (2 * u) + bif t.testBit k then z g t k (2 * u + 1) else 0 from rfl, ih, ih, pow_succ, mul_two, Finset.sum_range_add]
+    congr 1
+    · refine Finset.sum_congr rfl fun s hs => ?_
+      have hs := Finset.mem_range.1 hs
+      simp only [Nat.forall_lt_succ_right]
+      simp [Nat.testBit_lt_two_pow hs, show (2 ^ k + 2 ^ k) * u = 2 ^ k * (2 * u) by ring]
+    · cases h : t.testBit k
+      · refine (Finset.sum_eq_zero fun s hs => if_neg fun q => ?_).symm
+        have := q k (by omega)
+        rw [Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow (Finset.mem_range.1 hs), h] at this
+        simp at this
+      · refine Finset.sum_congr rfl fun s hs => ?_
+        rw [show (2 ^ k + 2 ^ k) * u + (2 ^ k + s) = 2 ^ k * (2 * u + 1) + s by ring]
+        refine if_congr ?_ rfl rfl
+        rw [Nat.forall_lt_succ_right, h]
+        simp only [implies_true, and_true]
+        exact forall₂_congr fun i hi => by rw [Nat.testBit_two_pow_add_gt hi]
 
-private def surjCnt (r : ℕ) : ℕ :=
-  Fintype.card {y : Fin 7 → Fin r // Function.Surjective y ∧ P y}
+/-- The condition on two consecutive level sets (sets of positions, read in binary). -/
+private def ok (s t : ℕ) : Prop := ∀ i < 5, ¬(s.testBit i ∧ ((s ^^^ t) >>> 1).testBit i ∧ (s >>> 2).testBit i)
 
-private lemma cnt_eq_sum_choose (m : ℕ) :
-    cnt m = ∑ r ∈ Finset.range 8, surjCnt r * Nat.choose m r := by
-  unfold cnt
-  let φ : (Σ r : Fin 8, {S : Finset (Fin m) // S.card = r.1} ×
-        {y : Fin 7 → Fin r.1 // Function.Surjective y ∧ P y}) →
-      {x : Fin 7 → Fin m // P x} :=
-    fun ⟨_, ⟨S, hS⟩, ⟨y, _, hy⟩⟩ => ⟨(S.orderEmbOfFin hS) ∘ y, (P_comp (S.orderEmbOfFin hS) y).mpr hy⟩
-  have hφ_img : ∀ (r : Fin 8) (S : Finset (Fin m)) (hS : S.card = r.1)
-      (y : Fin 7 → Fin r.1) (_hsurj : Function.Surjective y),
-      Finset.univ.image ((S.orderEmbOfFin hS) ∘ y) = S := by
-    intro r S hS y hsurj
-    ext v
-    simp only [Finset.mem_image, Finset.mem_univ, true_and, Function.comp_apply]
-    constructor
-    · rintro ⟨i, rfl⟩; exact Finset.orderEmbOfFin_mem S hS (y i)
-    · intro hv
-      have hmem : v ∈ Set.range (S.orderEmbOfFin hS) := by rw [Finset.range_orderEmbOfFin]; exact hv
-      rcases hmem with ⟨j, rfl⟩
-      rcases hsurj j with ⟨i, rfl⟩
-      exact ⟨i, rfl⟩
-  have hbij : Function.Bijective φ := by
-    constructor
-    · rintro ⟨⟨r1, hr1⟩, ⟨S1, hS1⟩, ⟨y1, hs1, hy1⟩⟩ ⟨⟨r2, hr2⟩, ⟨S2, hS2⟩, ⟨y2, hs2, hy2⟩⟩ heq
-      have hfun : (S1.orderEmbOfFin hS1) ∘ y1 = (S2.orderEmbOfFin hS2) ∘ y2 := congrArg Subtype.val heq
-      have hS_eq : S1 = S2 := by
-        rw [← hφ_img ⟨r1, hr1⟩ S1 hS1 y1 hs1, ← hφ_img ⟨r2, hr2⟩ S2 hS2 y2 hs2, hfun]
-      subst hS_eq
-      have hr_eq : r1 = r2 := hS1.symm.trans hS2
-      subst hr_eq
-      congr 1
-      refine Prod.ext rfl ?_
-      apply Subtype.ext; funext i
-      exact (S1.orderEmbOfFin hS1).injective (congrFun hfun i)
-    · rintro ⟨x, hx⟩
-      obtain ⟨S, hS_eq⟩ : ∃ S : Finset (Fin m), S = Finset.univ.image x := ⟨_, rfl⟩
-      have hSle : S.card ≤ 7 := by
-        rw [hS_eq]
-        calc (Finset.univ.image x).card ≤ (Finset.univ : Finset (Fin 7)).card := Finset.card_image_le
-          _ = 7 := Fintype.card_fin 7
-      have hmem : ∀ i : Fin 7, x i ∈ S := fun i => hS_eq.symm ▸ Finset.mem_image_of_mem x (Finset.mem_univ i)
-      let iso := S.orderIsoOfFin rfl
-      let y : Fin 7 → Fin S.card := fun i => iso.symm ⟨x i, hmem i⟩
-      have hcomp : (S.orderEmbOfFin rfl) ∘ y = x := by
-        funext i
-        rw [Function.comp_apply, Finset.orderEmbOfFin]
-        exact congrArg Subtype.val (iso.apply_symm_apply ⟨x i, hmem i⟩)
-      have hsurj : Function.Surjective y := by
-        intro j
-        have hj : (iso j).1 ∈ Finset.univ.image x := hS_eq ▸ (iso j).2
-        rcases Finset.mem_image.mp hj with ⟨i, _, hi⟩
-        refine ⟨i, ?_⟩
-        dsimp [y]; apply iso.injective; rw [iso.apply_symm_apply]; exact Subtype.ext hi
-      have hPy : P y := (P_comp (S.orderEmbOfFin rfl) y).mp (hcomp.symm ▸ hx)
-      exact ⟨⟨⟨S.card, by omega⟩, ⟨S, rfl⟩, ⟨y, hsurj, hPy⟩⟩, Subtype.ext hcomp⟩
-  let e := (Equiv.ofBijective φ hbij).symm
-  rw [Fintype.card_congr e, Fintype.card_sigma]
-  rw [Fin.sum_univ_eq_sum_range (fun r => Fintype.card ({S : Finset (Fin m) // S.card = r} × {y : Fin 7 → Fin r // Function.Surjective y ∧ P y}))]
-  apply Finset.sum_congr rfl; intro r _
-  rw [Fintype.card_prod, mul_comm]
-  congr 1
-  rw [Fintype.card_subtype]
-  have hpc : Finset.univ.filter (fun S : Finset (Fin m) => S.card = r) = Finset.powersetCard r (Finset.univ : Finset (Fin m)) := by
-    ext S; simp [Finset.mem_powersetCard]
-  rw [hpc, Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin]
+private instance (s t : ℕ) : Decidable (ok s t) := by
+  unfold ok
+  infer_instance
 
-private def Δ (g : ℕ → ℤ) (m : ℕ) : ℤ := g (m + 1) - g m
+/-- Zero exactly when the condition holds. -/
+private def w (s t : ℕ) : ℕ := s &&& ((s ^^^ t) >>> 1) &&& (s >>> 2) &&& 31
 
-private lemma delta_iter_add (d : ℕ) (f g : ℕ → ℤ) (m : ℕ) :
-    (Δ^[d]) (fun x => f x + g x) m = (Δ^[d]) f m + (Δ^[d]) g m := by
-  induction d generalizing f g m with
-  | zero => rfl
-  | succ d ih =>
-    rw [Function.iterate_succ_apply, Function.iterate_succ_apply, Function.iterate_succ_apply]
-    have hfun : Δ (fun x => f x + g x) = fun x => Δ f x + Δ g x := by
-      funext x; simp only [Δ]; ring
-    rw [hfun, ih]
+private theorem w_eq (s t : ℕ) : w s t = 0 ↔ ok s t := by
+  have e (j : ℕ) : (w s t).testBit j = (((s.testBit j && ((s ^^^ t) >>> 1).testBit j) && (s >>> 2).testBit j) && decide (j < 5)) := by
+    rw [w, show 31 = 2 ^ 5 - 1 by rfl, Nat.testBit_and, Nat.testBit_and, Nat.testBit_and, Nat.testBit_two_pow_sub_one]
+  constructor
+  · intro h j hj k
+    have := e j
+    rw [h, k.1, k.2.1, k.2.2] at this
+    simp [hj] at this
+  · refine fun h => Nat.eq_of_testBit_eq fun j => ?_
+    rw [e, Nat.zero_testBit]
+    by_cases hj : j < 5
+    · by_contra g
+      simp only [Bool.not_eq_false, Bool.and_eq_true] at g
+      exact h j hj ⟨g.1.1.1, g.1.1.2, g.1.2⟩
+    · simp [hj]
 
-private lemma delta_iter_const_mul (d : ℕ) (c : ℤ) (f : ℕ → ℤ) (m : ℕ) :
-    (Δ^[d]) (fun x => c * f x) m = c * (Δ^[d]) f m := by
-  induction d generalizing f m with
-  | zero => rfl
-  | succ d ih =>
-    rw [Function.iterate_succ_apply, Function.iterate_succ_apply]
-    have hfun : Δ (fun x => c * f x) = fun x => c * Δ f x := by
-      funext x; simp only [Δ]; ring
-    rw [hfun, ih]
+/-- The number of chains of n + 1 level sets that end in t. -/
+private noncomputable def F (n : ℕ) : ℕ → ℕ :=
+  n.rec (fun t => if t = 0 then 1 else 0) fun _ f t => z (fun s => Nat.mul (f s) (Nat.sub 1 (w s t))) t 7 0
 
-private lemma delta_iter_zero (d : ℕ) (m : ℕ) :
-    (Δ^[d]) (fun _ => (0 : ℤ)) m = 0 := by
-  induction d generalizing m with
-  | zero => rfl
-  | succ d ih =>
-    rw [Function.iterate_succ_apply]
-    have hfun : Δ (fun _ => (0 : ℤ)) = fun _ => (0 : ℤ) := by funext x; simp [Δ]
-    rw [hfun, ih]
+private theorem F_succ (k : ℕ) (hk : k = 7) (n t : ℕ) : F (n + 1) t =
+    ∑ s ∈ Finset.range (2 ^ k), if ∀ i < k, s.testBit i → t.testBit i then if ok s t then F n s else 0 else 0 := by
+  subst hk
+  have e (s) : F n s * (1 - w s t) = if ok s t then F n s else 0 := by
+    split_ifs with h
+    · simp [(w_eq s t).2 h]
+    · rw [Nat.sub_eq_zero_of_le (Nat.one_le_iff_ne_zero.2 fun g => h ((w_eq s t).1 g)), mul_zero]
+  rw [show F (n + 1) t = z (fun s => F n s * (1 - w s t)) t 7 0 from rfl, z_eq]
+  simp only [e, mul_zero, zero_add]
 
-private lemma delta_iter_sum {ι : Type*} (s : Finset ι) (d : ℕ) (f : ι → ℕ → ℤ) (m : ℕ) :
-    (Δ^[d]) (fun x => ∑ i ∈ s, f i x) m = ∑ i ∈ s, (Δ^[d]) (f i) m := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [delta_iter_zero]
-  | insert a s ha ih =>
-    have hfun : (fun x => ∑ i ∈ insert a s, f i x) = fun x => f a x + ∑ i ∈ s, f i x := by
-      funext x; exact Finset.sum_insert ha
-    rw [hfun, delta_iter_add, ih, Finset.sum_insert ha]
+/-- The positions where x is below v. -/
+private def lev (x : Fin 7 → ℕ) (v : ℕ) : ℕ := Nat.ofBits fun k => decide (x k < v)
 
-private lemma delta_iter_choose_eq_zero (r d : ℕ) (hr : r < d) (m : ℕ) :
-    (Δ^[d]) (fun x => (Nat.choose x r : ℤ)) m = 0 := by
-  induction d generalizing r m with
-  | zero => omega
-  | succ d ih =>
-    rw [Function.iterate_succ_apply]
-    cases r with
-    | zero =>
-      have hfun : Δ (fun x => (Nat.choose x 0 : ℤ)) = fun _ => (0 : ℤ) := by
-        funext x; simp [Δ]
-      rw [hfun, delta_iter_zero]
-    | succ r =>
-      have hfun : Δ (fun x => (Nat.choose x (r + 1) : ℤ)) = fun x => (Nat.choose x r : ℤ) := by
-        funext x; simp only [Δ, Nat.choose_succ_succ]; push_cast; ring
-      rw [hfun]
-      exact ih r (by omega) m
+private theorem lev_bit (x : Fin 7 → ℕ) (v : ℕ) (k : Fin 7) : (lev x v).testBit k = decide (x k < v) :=
+  Nat.testBit_ofBits_lt _ _ k.2
 
-private lemma delta_iter_cnt_eq_zero (m : ℕ) :
-    (Δ^[8]) (fun x => (cnt x : ℤ)) m = 0 := by
-  have hfun : (fun x => (cnt x : ℤ)) = fun x => ∑ r ∈ Finset.range 8, (surjCnt r : ℤ) * (Nat.choose x r : ℤ) := by
-    funext x; rw [cnt_eq_sum_choose]; push_cast; rfl
-  rw [hfun, delta_iter_sum]
-  apply Finset.sum_eq_zero; intro r hr
-  rw [Finset.mem_range] at hr
-  rw [delta_iter_const_mul, delta_iter_choose_eq_zero r 8 (by omega) m, mul_zero]
+private theorem ext {s t : ℕ} (hs : s < 2 ^ 7) (ht : t < 2 ^ 7) (h : ∀ k : Fin 7, s.testBit k = t.testBit k) : s = t :=
+  Nat.eq_of_testBit_eq fun i => if hi : i < 7 then h ⟨i, hi⟩ else by
+    have := Nat.pow_le_pow_right two_pos (not_lt.1 hi)
+    rw [Nat.testBit_lt_two_pow (hs.trans_le this), Nat.testBit_lt_two_pow (ht.trans_le this)]
 
-private lemma delta_expand (g : ℕ → ℤ) (m : ℕ) :
-    (Δ^[8]) g m = g (m + 8) - 8 * g (m + 7) + 28 * g (m + 6) - 56 * g (m + 5) + 70 * g (m + 4) - 56 * g (m + 3) + 28 * g (m + 2) - 8 * g (m + 1) + g m := by
-  simp only [Function.iterate_succ_apply', Function.iterate_zero, id, Δ]
-  ring
+/-- The arrays with values below n on t and equal to n elsewhere whose level sets satisfy the condition. -/
+private def Y (n t : ℕ) : Finset (Fin 7 → ℕ) :=
+  (Fintype.piFinset fun k : Fin 7 => if t.testBit k then Finset.range n else {n}).filter fun x => ∀ v < n, ok (lev x v) (lev x (v + 1))
 
--- Fast DP to evaluate cnt (n + 1) for n = 1..8
-private def prefixValid {m r : ℕ} (x : Fin r → Fin m) : Prop :=
-  ∀ i : Fin (r - 2), ¬(x ⟨i.1, by omega⟩ < x ⟨i.1 + 1, by omega⟩ ∧ x ⟨i.1 + 2, by omega⟩ < x ⟨i.1 + 1, by omega⟩)
+private theorem mem (n t : ℕ) (x : Fin 7 → ℕ) : x ∈ Y n t ↔ (∀ k : Fin 7, if t.testBit k then x k < n else x k = n) ∧
+    ∀ v < n, ok (lev x v) (lev x (v + 1)) := by
+  rw [Y, Finset.mem_filter, Fintype.mem_piFinset]
+  exact and_congr_left fun _ => forall_congr' fun k => by split_ifs <;> simp
 
-private instance {m r : ℕ} (x : Fin r → Fin m) : Decidable (prefixValid x) := by
-  unfold prefixValid; infer_instance
+private theorem lt (x : Fin 7 → ℕ) (v : ℕ) : lev x v < 2 ^ 7 := Nat.ofBits_lt_two_pow _
 
-private def dp (m : ℕ) : ℕ → Fin m → Bool → ℕ
-  | 0, _, inc => if inc then 0 else 1
-  | r + 1, u, inc =>
-      ∑ v : Fin m, if decide (v.1 < u.1) = inc then
-        dp m r v false + (if u.1 < v.1 then 0 else dp m r v true)
-      else 0
+private theorem up {a b : Bool} {y n : ℕ} (h : b = true → a = true) (hy : if b then y < n else y = n) :
+    min (if a then y else n + 1) n = min y n ∧ decide ((if a then y else n + 1) < n) = b ∧
+      (if a then (if a then y else n + 1) < n + 1 else (if a then y else n + 1) = n + 1) ∧ decide ((if a then y else n + 1) < n + 1) = a := by
+  cases a <;> cases b <;> simp at * <;> omega
 
-private lemma dp_correct (m : ℕ) (r : ℕ) :
-    ∀ (u : Fin m) (inc : Bool),
-      Fintype.card {x : Fin (r + 1) → Fin m //
-        prefixValid x ∧ x (Fin.last r) = u ∧
-        (if _h : r = 0 then false else decide ((x ⟨r - 1, by omega⟩).1 < (x (Fin.last r)).1)) = inc} =
-      dp m r u inc := by
-  induction r with
+private theorem down {a : Bool} {x n : ℕ} (h : if a then x < n + 1 else x = n + 1) :
+    (if decide (x < n) then min x n < n else min x n = n) ∧ (if a then min x n else n + 1) = x := by
+  cases a <;> simp at * <;> omega
+
+private theorem key {x y : Fin 7 → ℕ} {n v : ℕ} (e : ∀ k, min (x k) n = min (y k) n) (hv : v ≤ n) : lev x v = lev y v := by
+  refine ext (lt _ _) (lt _ _) fun k => ?_
+  rw [lev_bit, lev_bit, decide_eq_decide]
+  have := e k
+  omega
+
+private theorem top {n t : ℕ} (ht : t < 2 ^ 7) {x : Fin 7 → ℕ} (hx : x ∈ Y (n + 1) t) : lev x (n + 1) = t := ext (lt _ _) ht fun k => by
+  have := ((mem _ _ _).1 hx).1 k
+  rw [lev_bit]
+  cases h : t.testBit k <;> rw [h] at this <;> simp at * <;> omega
+
+private theorem fib {n s t : ℕ} (hs : s < 2 ^ 7) (ht : t < 2 ^ 7) (h : ∀ k < 7, s.testBit k → t.testBit k) (o : ok s t) :
+    ((Y (n + 1) t).filter fun x => lev x n = s).card = (Y n s).card := by
+  refine Finset.card_nbij' (fun x k => min (x k) n) (fun y k => if t.testBit k then y k else n + 1) ?_ ?_ ?_ ?_
+  · intro x hx
+    obtain ⟨g, rfl⟩ := Finset.mem_filter.1 (Finset.mem_coe.1 hx)
+    have hx := (mem _ _ _).1 g
+    refine (mem _ _ _).2 ⟨fun k => ?_, fun v hv => ?_⟩
+    · rw [lev_bit]
+      exact (down (hx.1 k)).1
+    · rw [key (y := x) (n := n) (by simp) hv.le, key (y := x) (n := n) (by simp) hv]
+      exact hx.2 v (by omega)
+  · intro y hy
+    have hy := (mem _ _ _).1 (Finset.mem_coe.1 hy)
+    have e (k : Fin 7) := up (h k k.2) (hy.1 k)
+    have l : lev (fun k => if t.testBit k then y k else n + 1) n = s := ext (lt _ _) hs fun k => (lev_bit _ _ _).trans (e k).2.1
+    have u : lev (fun k => if t.testBit k then y k else n + 1) (n + 1) = t := ext (lt _ _) ht fun k => (lev_bit _ _ _).trans (e k).2.2.2
+    refine Finset.mem_filter.2 ⟨(mem _ _ _).2 ⟨fun k => (e k).2.2.1, fun v hv => ?_⟩, l⟩
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hv with hv | rfl
+    · rw [key (y := y) (fun k => (e k).1) hv.le, key (y := y) (fun k => (e k).1) hv]
+      exact hy.2 v hv
+    · rwa [l, u]
+  · intro x hx
+    have hx := (mem _ _ _).1 (Finset.mem_filter.1 (Finset.mem_coe.1 hx)).1
+    exact funext fun k => (down (hx.1 k)).2
+  · intro y hy
+    have hy := (mem _ _ _).1 (Finset.mem_coe.1 hy)
+    refine funext fun k => (up (h k k.2) (hy.1 k)).1.trans (min_eq_left ?_)
+    have := hy.1 k
+    split_ifs at this <;> omega
+
+private theorem card_Y (n t : ℕ) (ht : t < 2 ^ 7) : (Y n t).card = F n t := by
+  induction n generalizing t with
   | zero =>
-    intro u inc
-    simp only [dp, ↓reduceDIte]
-    by_cases hinc : inc = true
-    · subst hinc; simp only [↓reduceIte, Fintype.card_eq_zero_iff]
-      exact ⟨fun ⟨_, _, _, h⟩ => by simp at h⟩
-    · have hf : inc = false := by cases inc <;> simp_all
-      subst hf; simp only [Bool.false_eq_true, ↓reduceIte]
-      refine Fintype.card_eq_one_iff.mpr ⟨⟨fun _ => u, fun i => i.elim0, rfl, trivial⟩, fun ⟨x, _, hu, _⟩ => ?_⟩
-      apply Subtype.ext; funext i; fin_cases i; exact hu
-  | succ r ih =>
-    intro u inc
-    simp only [dp]
-    let S := {x : Fin (r + 2) → Fin m //
-      prefixValid x ∧ x (Fin.last (r + 1)) = u ∧
-      decide ((x ⟨r, by omega⟩).1 < (x (Fin.last (r + 1))).1) = inc}
-    have hLHS : Fintype.card {x : Fin (r + 2) → Fin m //
-        prefixValid x ∧ x (Fin.last (r + 1)) = u ∧
-        (if h : r + 1 = 0 then false else decide ((x ⟨r + 1 - 1, by omega⟩).1 < (x (Fin.last (r + 1))).1)) = inc} =
-        Fintype.card S := by
-      refine Fintype.card_congr ⟨fun ⟨x, h1, h2, h3⟩ => ⟨x, h1, h2, by simpa using h3⟩,
-        fun ⟨x, h1, h2, h3⟩ => ⟨x, h1, h2, by simpa using h3⟩, fun ⟨_, _, _, _⟩ => rfl, fun ⟨_, _, _, _⟩ => rfl⟩
-    rw [hLHS]
-    let e : S ≃ Σ v : Fin m, Σ b : Bool,
-        {y : Fin (r + 1) → Fin m //
-          prefixValid y ∧ y (Fin.last r) = v ∧
-          (if h : r = 0 then false else decide ((y ⟨r - 1, by omega⟩).1 < (y (Fin.last r)).1)) = b ∧
-          decide (v.1 < u.1) = inc ∧
-          (b = true → ¬(u.1 < v.1))} :=
-      { toFun := fun ⟨x, hpx, hlast, hinc⟩ =>
-          let y : Fin (r + 1) → Fin m := fun i => x i.castSucc
-          let v : Fin m := y (Fin.last r)
-          let b : Bool := if h : r = 0 then false else decide ((y ⟨r - 1, by omega⟩).1 < (y (Fin.last r)).1)
-          have hpy : prefixValid y := fun i => hpx ⟨i.1, by omega⟩
-          have hcond : b = true → ¬(u.1 < v.1) := by
-            intro hb hforb
-            by_cases hr0 : r = 0
-            · simp [b, hr0] at hb
-            · simp only [b, hr0, ↓reduceDIte, decide_eq_true_eq] at hb
-              have h := hpx ⟨r - 1, by omega⟩
-              have e0 : x ⟨r - 1, by omega⟩ = y ⟨r - 1, by omega⟩ := rfl
-              have e1 : x ⟨r - 1 + 1, by omega⟩ = v := by
-                have : (⟨r - 1 + 1, by omega⟩ : Fin (r + 2)) = (Fin.last r).castSucc := by ext; simp [Fin.last]; omega
-                rw [this]
-              have e2 : x ⟨r - 1 + 2, by omega⟩ = u := by
-                have : (⟨r - 1 + 2, by omega⟩ : Fin (r + 2)) = Fin.last (r + 1) := by ext; simp [Fin.last]; omega
-                rw [this]; exact hlast
-              rw [e0, e1, e2] at h
-              exact h ⟨hb, hforb⟩
-          ⟨v, b, ⟨y, hpy, rfl, rfl, by
-            have hv : x ⟨r, by omega⟩ = v := rfl
-            rw [hv, hlast] at hinc; exact hinc, hcond⟩⟩
-        invFun := fun ⟨v, b, ⟨y, hpy, hyv, hyb, hvu, hcond⟩⟩ =>
-          let x : Fin (r + 2) → Fin m := Fin.snoc y u
-          have hpx : prefixValid x := by
-            by_cases hr0 : r = 0
-            · subst hr0; intro i; exact i.elim0
-            · intro i
-              by_cases hlt : i.1 < r - 1
-              · have := hpy ⟨i.1, by omega⟩
-                have h0 : (⟨i.1, by omega⟩ : Fin (r + 2)) = (⟨i.1, by omega⟩ : Fin (r + 1)).castSucc := rfl
-                have h1 : (⟨i.1 + 1, by omega⟩ : Fin (r + 2)) = (⟨i.1 + 1, by omega⟩ : Fin (r + 1)).castSucc := rfl
-                have h2 : (⟨i.1 + 2, by omega⟩ : Fin (r + 2)) = (⟨i.1 + 2, by omega⟩ : Fin (r + 1)).castSucc := rfl
-                dsimp [x]; rw [h0, h1, h2, Fin.snoc_castSucc, Fin.snoc_castSucc, Fin.snoc_castSucc]
-                exact this
-              · have hi_eq : i.1 = r - 1 := by omega
-                have h0 : (⟨i.1, by omega⟩ : Fin (r + 2)) = (⟨r - 1, by omega⟩ : Fin (r + 1)).castSucc := by ext; simp; omega
-                have h1' : (⟨i.1 + 1, by omega⟩ : Fin (r + 2)) = (Fin.last r).castSucc := by ext; simp [Fin.last]; omega
-                have h2' : (⟨i.1 + 2, by omega⟩ : Fin (r + 2)) = Fin.last (r + 1) := by ext; simp [Fin.last]; omega
-                dsimp [x]; rw [h0, h1', h2', Fin.snoc_castSucc, Fin.snoc_castSucc, Fin.snoc_last]
-                intro ⟨h1, h2⟩
-                have hb : b = true := by
-                  rw [← hyb, dif_neg hr0, decide_eq_true_eq]; exact h1
-                rw [hyv] at h2
-                exact hcond hb h2
-          ⟨x, hpx, by simp [x], by
-            have h1 : x ⟨r, by omega⟩ = v := by
-              have : (⟨r, by omega⟩ : Fin (r + 2)) = (Fin.last r).castSucc := rfl
-              dsimp [x]; rw [this, Fin.snoc_castSucc, hyv]
-            have h2 : x (Fin.last (r + 1)) = u := by simp [x]
-            rw [h1, h2]; exact hvu⟩
-        left_inv := fun ⟨x, _, hlast, _⟩ => by
-          apply Subtype.ext; funext i; refine Fin.lastCases ?_ ?_ i
-          · simp [hlast]
-          · intro j; simp
-        right_inv := fun ⟨v, b, ⟨y, _, hyv, hyb, _, _⟩⟩ => by
-          have hy : (fun i : Fin (r + 1) => (Fin.snoc y u : Fin (r + 2) → Fin m) i.castSucc) = y := by funext i; simp
-          have hv : (fun i : Fin (r + 1) => (Fin.snoc y u : Fin (r + 2) → Fin m) i.castSucc) (Fin.last r) = v := by
-            rw [hy]; exact hyv
-          refine Sigma.ext hv ?_
-          subst hv
-          have hb : (if h : r = 0 then false else decide (((Fin.snoc y u : Fin (r + 2) → Fin m) (⟨r - 1, by omega⟩ : Fin (r + 1)).castSucc).1 < ((Fin.snoc y u : Fin (r + 2) → Fin m) (Fin.last r).castSucc).1)) = b := by
-            by_cases hr0 : r = 0
-            · simpa [hr0] using hyb
-            · simp only [hr0, ↓reduceDIte, Fin.snoc_castSucc] at hyb ⊢; exact hyb
-          refine heq_of_eq (Sigma.ext hb ?_)
-          subst hb
-          apply heq_of_eq; apply Subtype.ext; exact hy }
-    rw [Fintype.card_congr e, Fintype.card_sigma]
-    apply Finset.sum_congr rfl; intro v _
-    rw [Fintype.card_sigma, Fintype.sum_bool]
-    by_cases hvu : decide (v.1 < u.1) = inc
-    · rw [if_pos hvu, add_comm]
-      congr 1
-      · rw [← ih v false]
-        refine Fintype.card_congr ⟨fun ⟨y, h1, h2, h3, _, _⟩ => ⟨y, h1, h2, h3⟩,
-          fun ⟨y, h1, h2, h3⟩ => ⟨y, h1, h2, h3, hvu, by simp⟩,
-          fun ⟨_, _, _, _, _, _⟩ => rfl, fun ⟨_, _, _, _⟩ => rfl⟩
-      · by_cases hforb : u.1 < v.1
-        · rw [if_pos hforb, Fintype.card_eq_zero_iff]
-          exact ⟨fun ⟨_, _, _, _, _, hc⟩ => hc rfl hforb⟩
-        · rw [if_neg hforb, ← ih v true]
-          refine Fintype.card_congr ⟨fun ⟨y, h1, h2, h3, _, _⟩ => ⟨y, h1, h2, h3⟩,
-            fun ⟨y, h1, h2, h3⟩ => ⟨y, h1, h2, h3, hvu, fun _ => hforb⟩,
-            fun ⟨_, _, _, _, _, _⟩ => rfl, fun ⟨_, _, _, _⟩ => rfl⟩
-    · rw [if_neg hvu]
-      have hz : ∀ b : Bool, Fintype.card {y : Fin (r + 1) → Fin m //
-          prefixValid y ∧ y (Fin.last r) = v ∧
-          (if h : r = 0 then false else decide ((y ⟨r - 1, by omega⟩).1 < (y (Fin.last r)).1)) = b ∧
-          decide (v.1 < u.1) = inc ∧
-          (b = true → ¬(u.1 < v.1))} = 0 := by
-        intro b; rw [Fintype.card_eq_zero_iff]; exact ⟨fun ⟨_, _, _, _, h, _⟩ => hvu h⟩
-      rw [hz true, hz false]
+    change _ = if t = 0 then 1 else 0
+    split_ifs with h
+    · refine Finset.card_eq_one.2 ⟨0, Finset.ext fun x => ?_⟩
+      simp [mem, h, funext_iff]
+    · refine Finset.card_eq_zero.2 (Finset.eq_empty_of_forall_notMem fun x hx => h (ext ht (by norm_num) fun k => ?_))
+      have := ((mem _ _ _).1 hx).1 k
+      by_contra e
+      simp_all
+  | succ n ih =>
+    rw [F_succ _ rfl, Finset.card_eq_sum_card_fiberwise (f := fun x => lev x n) (t := Finset.range (2 ^ 7)) fun x _ => by simpa using lt x n]
+    refine Finset.sum_congr rfl fun s hs => ?_
+    have hs := Finset.mem_range.1 hs
+    split_ifs with h o
+    · rw [fib hs ht h o, ih s hs]
+    · refine Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 fun x hx e => o ?_)
+      rw [← e, ← top ht hx]
+      exact ((mem _ _ _).1 hx).2 n (by omega)
+    · refine Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 fun x hx e => h fun i hi q => ?_)
+      rw [← e, lev_bit x n ⟨i, hi⟩] at q
+      rw [← top ht hx, lev_bit x _ ⟨i, hi⟩]
+      simp at *
+      omega
 
-private lemma cnt_eq_dp (m : ℕ) :
-    cnt m = ∑ u : Fin m, (dp m 6 u false + dp m 6 u true) := by
-  unfold cnt
-  have hp_iff : ∀ x : Fin 7 → Fin m, P x ↔ prefixValid x := fun _ => Iff.rfl
-  let e : {x : Fin 7 → Fin m // P x} ≃
-      Σ u : Fin m, Σ b : Bool,
-        {x : Fin 7 → Fin m //
-          prefixValid x ∧ x (Fin.last 6) = u ∧
-          (if h : 6 = 0 then false else decide ((x ⟨6 - 1, by omega⟩).1 < (x (Fin.last 6)).1)) = b} :=
-    { toFun := fun ⟨x, hx⟩ => ⟨x (Fin.last 6), _, ⟨x, (hp_iff x).mp hx, rfl, rfl⟩⟩
-      invFun := fun ⟨_, _, ⟨x, hx, _, _⟩⟩ => ⟨x, (hp_iff x).mpr hx⟩
-      left_inv := fun _ => rfl
-      right_inv := fun ⟨u, b, ⟨x, _, hu, hb⟩⟩ => by
-        subst hu; subst hb; rfl }
-  rw [Fintype.card_congr e, Fintype.card_sigma]
-  apply Finset.sum_congr rfl; intro u _
-  rw [Fintype.card_sigma, Fintype.sum_bool, add_comm, dp_correct m 6 u false, dp_correct m 6 u true]
+private theorem full : ∀ k < 7, (127 : ℕ).testBit k = true := by decide
 
-private lemma a_eq_cnt (n : ℕ) (hn : 1 ≤ n) : a n = cnt (n + 1) := by
-  unfold a cnt; rw [if_neg (by omega)]
-  refine Fintype.card_congr ⟨fun ⟨x, hx⟩ => ⟨x, hx⟩, fun ⟨x, hx⟩ => ⟨x, hx⟩, fun _ => rfl, fun _ => rfl⟩
+private theorem good_iff (n : ℕ) (x : Fin 7 → Fin (n + 1)) :
+    isValid n x ↔ ∀ v < n + 1, ok (lev (fun k => x k) v) (lev (fun k => x k) (v + 1)) := by
+  have b (j v : ℕ) (h : j < 7) : (lev (fun k => x k) v).testBit j = decide ((x ⟨j, h⟩ : ℕ) < v) := lev_bit _ v ⟨j, h⟩
+  have c (i v : ℕ) (hi : i < 5) : (lev (fun k => x k) v).testBit i ∧ ((lev (fun k => x k) v ^^^ lev (fun k => x k) (v + 1)) >>> 1).testBit i ∧
+      ((lev (fun k => x k) v) >>> 2).testBit i ↔ (x ⟨i, by omega⟩ : ℕ) < v ∧ (x ⟨i + 1, by omega⟩ : ℕ) = v ∧ (x ⟨i + 2, by omega⟩ : ℕ) < v := by
+    rw [Nat.testBit_shiftRight, Nat.testBit_shiftRight, Nat.add_comm 1, Nat.add_comm 2, Nat.testBit_xor, b i v (by omega), b (i + 1) v (by omega),
+      b (i + 1) (v + 1) (by omega), b (i + 2) _ (by omega)]
+    simp
+    omega
+  constructor
+  · intro h v _ i hi q
+    have := h ⟨i, hi⟩
+    have := (c i v hi).1 q
+    simp only [Fin.lt_def] at *
+    omega
+  · intro h i q
+    simp only [Fin.lt_def] at q
+    exact h (x ⟨i + 1, by omega⟩) (x _).2 i i.2 ((c i _ i.2).2 (by omega))
 
-private lemma a_eq_dp (n : ℕ) (hn : 1 ≤ n) :
-    a n = ∑ u : Fin (n + 1), (dp (n + 1) 6 u false + dp (n + 1) 6 u true) := by
-  rw [a_eq_cnt n hn, cnt_eq_dp]
+/-- The count, for n > 0. -/
+private noncomputable def b (n : ℕ) : ℤ := F (n + 1) 127
 
-private lemma a_zero : a 0 = 0 := by unfold a; simp
+private theorem ab (n : ℕ) : (a (n + 1) : ℤ) = b (n + 1) := by
+  rw [b, ← card_Y _ _ (by norm_num), a, if_neg (by omega), Fintype.card_subtype]
+  norm_cast
+  refine Finset.card_nbij (fun x k => (x k : ℕ)) ?_ ?_ ?_
+  · intro x hx
+    rw [Finset.mem_coe, mem]
+    refine ⟨fun k => ?_, (good_iff _ x).1 (by simpa using hx)⟩
+    rw [if_pos (full k k.2)]
+    exact (x k).2
+  · intro x _ y _ h
+    funext k
+    exact Fin.ext (congrFun h k)
+  · intro y hy
+    have hy := (mem _ _ _).1 hy
+    have l (k : Fin 7) : y k < n + 1 + 1 := by
+      have := hy.1 k
+      rwa [if_pos (full k k.2)] at this
+    exact ⟨fun k => ⟨y k, l k⟩, by simpa [good_iff] using hy.2, rfl⟩
 
-private lemma a_val_1 : a 1 = 65 := by rw [a_eq_dp 1 (by omega)]; decide
-private lemma a_val_2 : a 2 = 704 := by rw [a_eq_dp 2 (by omega)]; decide
-private lemma a_val_3 : a 3 = 3823 := by rw [a_eq_dp 3 (by omega)]; decide
-private lemma a_val_4 : a 4 = 14288 := by rw [a_eq_dp 4 (by omega)]; decide
-private lemma a_val_5 : a 5 = 42182 := by rw [a_eq_dp 5 (by omega)]; decide
-private lemma a_val_6 : a 6 = 105813 := by rw [a_eq_dp 6 (by omega)]; decide
-private lemma a_val_7 : a 7 = 235538 := by rw [a_eq_dp 7 (by omega)]; decide
-private lemma a_val_8 : a 8 = 478467 := by rw [a_eq_dp 8 (by omega)]; decide
+set_option maxHeartbeats 2000000 in
+private theorem rec (n t : ℕ) (ht : t < 2 ^ 7) : (F (n + 8) t - 8 * F (n + 7) t + 28 * F (n + 6) t - 56 * F (n + 5) t + 70 * F (n + 4) t - 56 * F (n + 3) t + 28 * F (n + 2) t - 8 * F (n + 1) t + F n t : ℤ) = 0 := by
+  induction n generalizing t with
+  | zero => revert t; decide +kernel
+  | succ n ih =>
+    simp only [add_right_comm n 1, F_succ _ rfl _ t, Nat.cast_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+    refine Finset.sum_eq_zero fun s hs => ?_
+    split_ifs
+    · exact ih s (Finset.mem_range.1 hs)
+    all_goals simp
 
-private lemma coeff_X_pow_mul_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (PowerSeries.X ^ j * f) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  induction j generalizing n with
-  | zero => simp
-  | succ j ih =>
-    rw [pow_succ', mul_assoc]
-    cases n with
-    | zero => simp
-    | succ m =>
-      rw [PowerSeries.coeff_succ_X_mul, ih m]
-      split_ifs with h1 h2
-      · simp [Nat.succ_sub_succ]
-      · omega
-      · omega
-      · rfl
+private def v : List ℤ := [0, 65, 704, 3823, 14288, 42182, 105813, 235538, 478467]
 
-private lemma coeff_mul_X_pow_eq (f : PowerSeries ℚ) (j n : ℕ) :
-    PowerSeries.coeff n (f * PowerSeries.X ^ j) = if j ≤ n then PowerSeries.coeff (n - j) f else 0 := by
-  rw [mul_comm]; exact coeff_X_pow_mul_eq f j n
+private theorem v_eq : ∀ n < 9, 0 < n → b n = v[n]! := by
+  unfold b
+  decide +kernel
 
-theorem solution : type_of% @OMA.S_oeis_a200890.main := by
-  have hrec : ∀ n : ℕ, 8 < n →
-      (a n : ℤ) = 8 * (a (n - 1) : ℤ) - 28 * (a (n - 2) : ℤ) + 56 * (a (n - 3) : ℤ) - 70 * (a (n - 4) : ℤ) + 56 * (a (n - 5) : ℤ) - 28 * (a (n - 6) : ℤ) + 8 * (a (n - 7) : ℤ) - (a (n - 8) : ℤ) := by
-    intro n hn
-    have h0 := delta_iter_cnt_eq_zero (n - 8 + 1)
-    rw [delta_expand] at h0
-    have hcnt : ∀ j : ℕ, j ≤ 8 → cnt (n - 8 + 1 + (8 - j)) = a (n - j) := by
-      intro j hj
-      rw [a_eq_cnt (n - j) (by omega)]
-      congr 1; omega
-    simp only [hcnt 0 (by omega), hcnt 1 (by omega), hcnt 2 (by omega), hcnt 3 (by omega), hcnt 4 (by omega), hcnt 5 (by omega), hcnt 6 (by omega), hcnt 7 (by omega), hcnt 8 (by omega),
-      Nat.sub_zero] at h0
-    linarith
-  refine ⟨?_, hrec⟩
+private theorem b_rec (m : ℕ) : b (m + 9) = 8 * b (m + 8) - 28 * b (m + 7) + 56 * b (m + 6) - 70 * b (m + 5) + 56 * b (m + 4) - 28 * b (m + 3) + 8 * b (m + 2) - b (m + 1) := by
+  have := rec (m + 2) 127 (by norm_num)
+  simp only [b, Nat.add_assoc, Nat.reduceAdd] at *
+  linear_combination this
+
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 2000000 in
+private theorem gf : mk (fun n => if n < 1 then 0 else (b n : ℚ)) * (X ^ 8 - 8 * X ^ 7 + 28 * X ^ 6 - 56 * X ^ 5 + 70 * X ^ 4 - 56 * X ^ 3 + 28 * X ^ 2 - 8 * X + 1) = -X ^ 8 + 8 * X ^ 7 - 27 * X ^ 6 + 48 * X ^ 5 - 224 * X ^ 4 + 11 * X ^ 3 + 184 * X ^ 2 + 65 * X := by
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
+      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
+    rw [← map_ofNat C, coeff_C_mul]
+  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
+    simpa using coeff_X_pow_mul' φ 1 n
   ext n
-  have hexp : (1 - (PowerSeries.X : PowerSeries ℚ)) ^ 8 = 1 - PowerSeries.C 8 * PowerSeries.X ^ 1 + PowerSeries.C 28 * PowerSeries.X ^ 2 - PowerSeries.C 56 * PowerSeries.X ^ 3 + PowerSeries.C 70 * PowerSeries.X ^ 4 - PowerSeries.C 56 * PowerSeries.X ^ 5 + PowerSeries.C 28 * PowerSeries.X ^ 6 - PowerSeries.C 8 * PowerSeries.X ^ 7 + PowerSeries.X ^ 8 := by
-    simp only [map_ofNat]; ring
-  rw [hexp]
-  have hR : (PowerSeries.X : PowerSeries ℚ) * (65 + 184 * PowerSeries.X + 11 * PowerSeries.X ^ 2 - 224 * PowerSeries.X ^ 3 + 48 * PowerSeries.X ^ 4 - 27 * PowerSeries.X ^ 5 + 8 * PowerSeries.X ^ 6 - PowerSeries.X ^ 7) = PowerSeries.C 65 * PowerSeries.X ^ 1 + PowerSeries.C 184 * PowerSeries.X ^ 2 + PowerSeries.C 11 * PowerSeries.X ^ 3 - PowerSeries.C 224 * PowerSeries.X ^ 4 + PowerSeries.C 48 * PowerSeries.X ^ 5 - PowerSeries.C 27 * PowerSeries.X ^ 6 + PowerSeries.C 8 * PowerSeries.X ^ 7 - PowerSeries.X ^ 8 := by
-    simp only [map_ofNat]; ring
-  rw [hR]
-  have hc : ∀ (c : ℚ) (j : ℕ), PowerSeries.coeff n (PowerSeries.mk (fun m => (a m : ℚ)) * (PowerSeries.C c * PowerSeries.X ^ j)) =
-      c * if j ≤ n then (a (n - j) : ℚ) else 0 := by
-    intro c j
-    rw [mul_comm (PowerSeries.C c), ← mul_assoc, mul_comm _ (PowerSeries.C c),
-        PowerSeries.coeff_C_mul, coeff_mul_X_pow_eq, PowerSeries.coeff_mk]
-  have hX : ∀ (j : ℕ), PowerSeries.coeff n (PowerSeries.mk (fun m => (a m : ℚ)) * PowerSeries.X ^ j) =
-      if j ≤ n then (a (n - j) : ℚ) else 0 := by
-    intro j; rw [coeff_mul_X_pow_eq, PowerSeries.coeff_mk]
-  simp only [mul_add, mul_sub, mul_one, map_add, map_sub, PowerSeries.coeff_mk, hc, hX,
-    PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow]
-  rcases n with _ | _ | _ | _ | _ | _ | _ | _ | _ | m
-  · simp [a_zero]
-  · simp [a_zero, a_val_1]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5, a_val_6]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5, a_val_6, a_val_7]; try norm_num
-  · simp [a_zero, a_val_1, a_val_2, a_val_3, a_val_4, a_val_5, a_val_6, a_val_7, a_val_8]; try norm_num
-  · have hgt : 8 < m + 9 := by omega
-    have hr := hrec (m + 9) hgt
-    have hrq : (a (m + 9) : ℚ) = 8 * (a (m + 8) : ℚ) - 28 * (a (m + 7) : ℚ) + 56 * (a (m + 6) : ℚ) - 70 * (a (m + 5) : ℚ) + 56 * (a (m + 4) : ℚ) - 28 * (a (m + 3) : ℚ) + 8 * (a (m + 2) : ℚ) - (a (m + 1) : ℚ) := by
-      exact_mod_cast hr
-    simp only [show 1 ≤ m + 9 by omega, show 2 ≤ m + 9 by omega, show 3 ≤ m + 9 by omega, show 4 ≤ m + 9 by omega, show 5 ≤ m + 9 by omega, show 6 ≤ m + 9 by omega, show 7 ≤ m + 9 by omega, show 8 ≤ m + 9 by omega, ↓reduceIte,
-      show m + 9 - 1 = m + 8 by omega, show m + 9 - 2 = m + 7 by omega, show m + 9 - 3 = m + 6 by omega, show m + 9 - 4 = m + 5 by omega, show m + 9 - 5 = m + 4 by omega, show m + 9 - 6 = m + 3 by omega, show m + 9 - 7 = m + 2 by omega, show m + 9 - 8 = m + 1 by omega,
-      show ¬(m + 9 = 1) by omega, show ¬(m + 9 = 2) by omega, show ¬(m + 9 = 3) by omega, show ¬(m + 9 = 4) by omega, show ¬(m + 9 = 5) by omega, show ¬(m + 9 = 6) by omega, show ¬(m + 9 = 7) by omega, show ¬(m + 9 = 8) by omega]
-    linarith
+  simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, map_neg, neg_mul, e, x, coeff_X_pow_mul', coeff_mk,
+    coeff_X_pow, coeff_X, coeff_one]
+  by_cases h : n < 9
+  · have w (k) (hk : k < 9) : (if k < 1 then 0 else (b k : ℚ)) = ((v[k]! : ℤ) : ℚ) := by
+      split_ifs with g
+      · rw [show k = 0 by omega]; rfl
+      · exact congrArg _ (v_eq k hk (by omega))
+    simp only [w _ h, w _ ((Nat.sub_le n _).trans_lt h)]
+    clear w
+    norm_cast
+    revert n
+    decide +kernel
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    simp [b_rec m] <;> ring
 
-end OMA.P_oeis_a200890
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a200890.main :=
-  OMA.P_oeis_a200890.solution
+theorem OMA.solution : type_of% @OMA.S_oeis_a200890.main := by
+  have e : (mk fun n => (a n : ℚ)) = mk fun n => if n < 1 then 0 else (b n : ℚ) := by
+    ext n
+    rw [coeff_mk, coeff_mk]
+    rcases n with _ | n
+    · simp [a]
+    · rw [if_neg (by omega), ← ab, Int.cast_natCast]
+  refine ⟨?_, fun n h => ?_⟩
+  · rw [e]
+    linear_combination gf
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    have z := b_rec m
+    rw [← ab (m + 8), ← ab (m + 7), ← ab (m + 6), ← ab (m + 5), ← ab (m + 4), ← ab (m + 3), ← ab (m + 2), ← ab (m + 1), ← ab (m + 0)] at z
+    exact z

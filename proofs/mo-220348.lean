@@ -8,29 +8,18 @@ def locations : Fin 6 → Plane :=
   ![0, axis 0, -(axis 0), axis 1, -(axis 1), axis 0 + axis 1]
 
 theorem two_norm_le (p a : Plane) : 2 * ‖p‖ ≤ ‖p - a‖ + ‖p + a‖ := by
-  have h := norm_add_le (p - a) (p + a)
-  have h₂ : p - a + (p + a) = (2 : ℝ) • p := by
-    rw [two_smul]
-    abel
-  calc
-    2 * ‖p‖ = ‖(2 : ℝ) • p‖ := by norm_num [norm_smul]
-    _ ≤ _ := h₂ ▸ h
+  simpa [← two_smul ℝ p, norm_smul, sub_add_add_cancel] using norm_add_le (p - a) (p + a)
 
 theorem zero_coordinate_of_axis_equality (p : Plane) (i j : Fin 2) (hij : j ≠ i)
     (h : 2 * ‖p‖ = ‖p - axis i‖ + ‖p + axis i‖) : p j = 0 := by
-  have h₂ : p - axis i + (p + axis i) = (2 : ℝ) • p := by
-    rw [two_smul]
-    abel
   have heq : ‖p - axis i + (p + axis i)‖ = ‖p - axis i‖ + ‖p + axis i‖ := by
-    rw [h₂, norm_smul, show ‖(2 : ℝ)‖ = 2 by norm_num]
-    exact h
+    rw [sub_add_add_cancel, ← two_smul ℝ, norm_smul]; simpa using h
   have hc := congrArg (fun v : Plane => v j) ((norm_add_eq_iff_real).mp heq)
   simp [axis, hij] at hc
   by_contra hn
-  have hnorm : ‖p + axis i‖ = ‖p - axis i‖ := hc.resolve_right hn
-  have hvec := eq_of_norm_eq_of_norm_add_eq hnorm.symm heq
-  have hv := congrArg (fun v : Plane => v i) hvec
-  simp [axis] at hv
+  have hv := congrArg (fun v : Plane => v i)
+    (eq_of_norm_eq_of_norm_add_eq (hc.resolve_right hn).symm heq)
+  simp at hv
   linarith
 
 theorem four_norm_lt (p : Plane) :
@@ -39,22 +28,14 @@ theorem four_norm_lt (p : Plane) :
   have h₁ := two_norm_le p (axis 1)
   by_contra! h
   have e₀ : 2 * ‖p‖ = ‖p - axis 0‖ + ‖p + axis 0‖ := by linarith
-  have e₁ : 2 * ‖p‖ = ‖p - axis 1‖ + ‖p + axis 1‖ := by linarith
   have hy := zero_coordinate_of_axis_equality p 0 1 (by decide) e₀
-  have hx := zero_coordinate_of_axis_equality p 1 0 (by decide) e₁
-  have hp : p = 0 := by
+  have hx := zero_coordinate_of_axis_equality p 1 0 (by decide) (by linarith)
+  obtain rfl : p = 0 := by
     ext i
     fin_cases i
     · simpa using hx
     · simpa using hy
-  subst p
-  have he : axis 0 ≠ 0 := by
-    intro hzero
-    have hv := congrArg (fun v : Plane => v 0) hzero
-    simp [axis] at hv
-  have hpos := norm_pos_iff.mpr he
-  simp at e₀
-  linarith
+  norm_num [axis] at e₀
 
 theorem OMA.solution : type_of% @OMA.S_mo_220348.main := by
   refine ⟨locations, ?_, ?_⟩

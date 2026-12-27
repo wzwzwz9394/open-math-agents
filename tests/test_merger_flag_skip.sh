@@ -38,12 +38,16 @@ new_head=$(row 4003 "$SHB" 1 success 'check-proof #7')
 other_pr=$(row 4004 "$SHA" 1 success 'check-proof #8')
 remerge=$(row 4005 "$SHA" 1 success 'check-proof #7' remerge)
 odd_batch=$(row "b7-${SHB:0:12}" "$SHA" 3 success 'batch #7' batch)
-ALL=("$held_check" "$held_fail" "$held_batch" "$held_batch_r" "$new_head" "$other_pr" "$remerge" "$odd_batch")
-KEEP=("$new_head" "$other_pr" "$remerge" "$odd_batch")
+# A distinct conclusion keeps the malformed check out of ordinary duplicate removal.
+odd_check=$(row run-4006 "$SHA" 1 cancelled 'check-proof #7')
+zero_retry=$(row "b7-${SHA:0:12}-r0" "$SHA" 3 success 'batch #7' batch)
+odd_retry=$(row "b7-${SHA:0:12}-r2x" "$SHA" 3 success 'batch #7' batch)
+KEEP=("$new_head" "$other_pr" "$remerge" "$odd_batch" "$odd_check" "$zero_retry" "$odd_retry")
+ALL=("$held_check" "$held_fail" "$held_batch" "$held_batch_r" "${KEEP[@]}")
 load() {  # the production path: spool -> next.tsv -> load_sorted_merger_queue
   ( cd "$ROOT" && : > next.tsv && for r in "$@"; do printf '1\t7\t%s\n' "$r" >> next.tsv; done )
   touch "$ROOT/spool.c"; printf '%s\n' "$ROOT/spool.c" > "$ROOT/spool.list"
-  QL=(); QI=0; DROPPED=0; NOW=$(date -u +%s)   # the dispatcher sets NOW every pass
+  QL=(); QI=0; DROPPED=0; NOW=${TEST_NOW:-$(date -u +%s)}
   pushd "$ROOT" >/dev/null; load_sorted_merger_queue; popd >/dev/null
 }
 has() { local r; for r in "${QL[@]}"; do [[ $r == "$1" ]] && return 0; done; return 1; }
@@ -56,6 +60,19 @@ expect_skip() {  # $1 how many skipped; the kept rows are always there
   [[ ! -e "$ROOT/spool.c" ]] || fail "$2: spool not consumed"
 }
 expect_skip 4 "unchanged since the hold"
+# A recovered worker owns its saved row until it finishes. A saved writer turn
+# also blocks later writers for the same file until that worker retires it.
+mkdir -p "$ROOT/review-rows" "$ROOT/writer-turns"
+echo "$held_check" > "$ROOT/review-rows/4001.1"
+turn="$ROOT/writer-turns/b7-${SHA:0:12}-r2.3"
+printf '7\tproofs/mo-1.lean\n' > "$turn"
+if python3 -I "$root/tools/merger_turn.py" writer "$ROOT/writer-turns" 8 proofs/mo-1.lean; then
+  fail "expected the older writer turn to block the same file"
+fi
+load "${ALL[@]}"
+[[ $FLAG_SKIPPED == 2 ]] && has "$held_check" && has "$held_batch_r" || fail "skipped a row that still owns a turn"
+rm "$ROOT/review-rows/4001.1" "$turn"
+expect_skip 4 "finished turns"
 # a review file changes but mo-1 stays flagged (a flag added elsewhere, its own entry edited): the hold would recur
 review '"mo-1": {"reason": "vacuous"}, "oeis-a1": {}, "mo-2": {}'
 expect_skip 4 "open_review.json changed, mo-1 still flagged"
@@ -92,26 +109,25 @@ expect_skip 0 "proof of the id on main"
 git -C "$ROOT/base" rm -q proofs/mo-1.lean; commit undo; flaghold_note "$ROOT" 7 "$SHA" mo-1
 # the safety recheck: at most 6 h after the hold (OMA_FLAGHOLD_RECHECK)
 read -r v pr head id or cr pf t < "$ROOT/flaghold/7.$SHA.ctx"
-printf 'v1 7 %s mo-1 %s %s %s %s\n' "$SHA" "$or" "$cr" "$pf" $(( NOW - 21590 )) > "$ROOT/flaghold/7.$SHA.ctx"
-expect_skip 4 "just under 6 h after the hold"
-printf 'v1 7 %s mo-1 %s %s %s %s\n' "$SHA" "$or" "$cr" "$pf" $(( NOW - 21610 )) > "$ROOT/flaghold/7.$SHA.ctx"
-expect_skip 0 "6 h after the hold"
-flaghold_note "$ROOT" 7 "$SHA" mo-1
-OMA_FLAGHOLD_RECHECK=0 expect_skip 0 "recheck interval 0 turns skipping off"
+TEST_NOW=$((t - 1)) expect_skip 0 "hold timestamp one second ahead"
+TEST_NOW=$((t + 21599)) expect_skip 4 "one second before 6 h"
+TEST_NOW=$((t + 21600)) expect_skip 0 "6 h after the hold"
+OMA_FLAGHOLD_RECHECK=60 TEST_NOW=$((t + 59)) expect_skip 4 "one second before configured recheck"
+OMA_FLAGHOLD_RECHECK=60 TEST_NOW=$((t + 60)) expect_skip 0 "at configured recheck"
+OMA_FLAGHOLD_RECHECK=0 TEST_NOW=$t expect_skip 0 "recheck interval 0 turns skipping off"
 expect_skip 4 "default interval"
 # a head with its verdict is never skipped (verdict() retires its run)
 touch "$ROOT/done/pr.7.$SHA"; load "${ALL[@]}"; rm "$ROOT/done/pr.7.$SHA"
 [[ $FLAG_SKIPPED == 0 && ${#QL[@]} == ${#ALL[@]} ]] || fail "skipped a head with its verdict"
 rm -f "$ROOT/done/"*
-# records that do not match their file name, malformed ones, and a future time are ignored
+# records that do not match their file name or are malformed are ignored
 good=$(cat "$ROOT/flaghold/7.$SHA.ctx")
 cp "$ROOT/flaghold/7.$SHA.ctx" "$ROOT/flaghold/8.$SHA.ctx"; mv "$ROOT/flaghold/7.$SHA.ctx" "$ROOT/keep"
 expect_skip 0 "record under another PR's name"
 rm "$ROOT/flaghold/8.$SHA.ctx"
 printf '%s extra\n' "$good" > "$ROOT/flaghold/7.$SHA.ctx"; expect_skip 0 "nine fields"
 sed "s/ mo-1 / mo-1\/x /" "$ROOT/keep" > "$ROOT/flaghold/7.$SHA.ctx"; expect_skip 0 "bad id"
-printf 'v1 7 %s mo-1 %s %s %s %s\n' "$SHA" "$or" "$cr" "$pf" $(( NOW + 600 )) > "$ROOT/flaghold/7.$SHA.ctx"
-expect_skip 0 "time in the future"
+sed 's/^v1 /v2 /' "$ROOT/keep" > "$ROOT/flaghold/7.$SHA.ctx"; expect_skip 0 "unknown version"
 mv "$ROOT/keep" "$ROOT/flaghold/7.$SHA.ctx"; expect_skip 4 "restored"
 # no readable main: nothing skipped, and the queue still loads
 mv "$ROOT/base/.git" "$ROOT/git-away"; expect_skip 0 "main unreadable"; mv "$ROOT/git-away" "$ROOT/base/.git"
@@ -121,7 +137,7 @@ expect_skip 0 "filter failed"; unset -f awk
 expect_skip 4 "filter back"
 
 # --- verdict(): the context is saved after both kinds of hold and dropped on release (as in test_merger_flag_hold.sh)
-eval "$(sed -n '/^verdict() {/,/^}/p' "$root/tools/merger_loop.sh")"
+eval "$(sed -n '/^tracked_credit_intent() {/,/^refresh   #/{ /^refresh   #/d; p; }' "$root/tools/merger_loop.sh")"
 rm -rf "$ROOT/flaghold"; B="$ROOT/base_1"; mkdir -p "$B/tools"
 cat > "$B/tools/verdict_one.sh" <<'SH'
 echo run >> "$MARK"
@@ -190,4 +206,48 @@ git -C "$ROOT/base" push -q --force origin "$c:refs/heads/merger-state" 2>/dev/n
 runner old
 state_load > /dev/null || fail "old checkpoint refused"
 [[ ! -e "$ROOT/flaghold" ]] || fail "holds out of nowhere"
+
+# A cold runner can see a held row before it has the archived batch artifact.
+# Its successor still needs the original URL to recover the verdict after release.
+REPO=test/repo
+runner archive
+mkdir -p "$ROOT/base/content" "$ROOT/flaghold"
+review '"mo-1": {}'
+echo mo-1 > "$ROOT/flaghold/7.$SHA"
+flaghold_note "$ROOT" 7 "$SHA" mo-1
+vid="b7-${SHA:0:12}"
+verdict_time=$(( $(date +%s) - 86400 ))
+printf -v target '%s\t%s\t3\thttps://github.com/%s/actions/runs/42#pr-7-%.12s\t%s\tsuccess\tbatch #7\tbatch' \
+  "$vid" "$SHA" "$REPO" "$SHA" "$(iso "$verdict_time")"
+printf '%s\n' "$target" > "$ROOT/queue.tsv"
+state_save >/dev/null
+runner paused
+mkdir -p "$ROOT/base/.github" "$ROOT/base/content"
+review '"mo-1": {}'
+cp "$root/tools/batch_handover.py" "$ROOT/base/tools/"
+echo "42 $END" > "$ROOT/base/.github/merger-batch-recovery"
+state_load >/dev/null
+load "$(cat "$ROOT/queue.tsv")"
+[[ $FLAG_SKIPPED == 1 && ${#QL[@]} == 0 && ! -e "$ROOT/batch/$vid/verdict.json" ]] || fail "expected a cold, held row"
+printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > "$ROOT/queue.tsv"
+state_save >/dev/null
+runner released
+state_load >/dev/null
+grep -Fxq "$target" "$ROOT/restored-queue.tsv" || fail "second handover lost the archived verdict target"
+[[ ! -e "$ROOT/done/$vid.3" && ! -e "$ROOT/done/pr.7.$SHA" ]] || fail "hold produced a receipt"
+mkdir -p "$ROOT/base/.github" "$ROOT/base/content" "$ROOT/batchv/historical/42" "$ROOT/bin"
+review '"another": {}'
+cp "$root/tools/batch_handover.py" "$ROOT/base/tools/"
+echo "42 $END" > "$ROOT/base/.github/merger-batch-recovery"
+printf '{"pr":7,"head":"%s","t":%s,"verdict":"accepted"}\n' "$SHA" "$verdict_time" > "$ROOT/batchv/historical/42/19.jsonl"
+printf '%s\trefs/pull/7/head\n%s\trefs/pull/7/merge\n' "$SHA" "$SHB" > "$ROOT/refs"
+printf '#!/bin/sh\nexit 1\n' > "$ROOT/bin/gh"
+printf '#!/bin/sh\n[ "$1" = ls-remote ] && cat "$ROOT/refs"\n' > "$ROOT/bin/git"
+chmod +x "$ROOT/bin/"{git,gh}
+start=$(date +%s)
+PATH="$ROOT/bin:$PATH" REPO="$REPO" START="$start" FLOOR=$((start - 10800)) bash "$root/tools/batch_verdicts.sh" >/dev/null
+[[ $(cat "$ROOT/batch/$vid/pr.txt") == 7 ]] && jq -e '.verdict == "accepted"' "$ROOT/batch/$vid/verdict.json" >/dev/null ||
+  fail "original verdict did not rehydrate after release"
+load "$target"
+[[ $FLAG_SKIPPED == 0 && ${QL[0]:-} == "$target" ]] || fail "restored verdict still held after release"
 echo 'Verified flagged-hold skipping: saved after each hold, skipped while unchanged, released on every change, kept over a hand-over.'

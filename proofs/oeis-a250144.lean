@@ -1,5 +1,11 @@
 import OMAStatements.S_oeis_a250144
 
+/-!
+# oeis-a250144
+
+Shortened from the previously accepted proof by removing declarations it does not use.
+-/
+
 namespace OMA.S_oeis_a250144
 
 open PowerSeries
@@ -138,12 +144,6 @@ theorem card_by_head {j : ℕ} (Q : (Fin (k + 1) → Fin j) → Prop) [Decidable
     · show Fin.cons v (Fin.tail g) = g
       rw [← h0, Fin.cons_self_tail]
 
-/-- The number of surjective patterns g : Fin (k + 1) → Fin j with the property and g 0 = v. -/
-def pcs (j : ℕ) (v : Fin j) : ℕ :=
-  (Finset.univ.filter (fun h : Fin k → Fin j =>
-    Function.Surjective (Fin.cons v h : Fin (k + 1) → Fin j) ∧
-      P (fun i => ((Fin.cons v h : Fin (k + 1) → Fin j) i : ℕ)))).card
-
 end Head
 
 lemma ch2 (n : ℕ) : ((n + 1).choose 2 : ℚ) = (n + 1) * n / 2 := by
@@ -213,55 +213,6 @@ lemma hP : ∀ (m : ℕ) (e₁ e₂ : Fin m ↪o ℕ) (g : Fin 7 → Fin m),
     ← e₂.monotone.map_min, OrderEmbedding.le_iff_le]
 
 section DPCount
-
-/-- The windows (a, b, c), (b, c, d), ... of a list of numbers all pass WN. -/
-def wins3 (WN : ℕ → ℕ → ℕ → Bool) : List ℕ → Bool
-  | a :: b :: c :: t => WN a b c && wins3 WN (b :: c :: t)
-  | _ => true
-
-/-- The windows (a, b, h 0), (b, h 0, h 1), ... of a sequence h continuing a, b all pass WN. -/
-def chain3 {N : ℕ} (WN : ℕ → ℕ → ℕ → Bool) : (L : ℕ) → ℕ → ℕ → (Fin L → Fin N) → Bool
-  | 0, _, _, _ => true
-  | L + 1, a, b, h => WN a b (h 0) && chain3 WN L b (h 0) (Fin.tail h)
-
-lemma chain3_wins {N : ℕ} (WN : ℕ → ℕ → ℕ → Bool) : ∀ (L : ℕ) (a b : ℕ) (h : Fin L → Fin N),
-    chain3 WN L a b h = wins3 WN (a :: b :: List.ofFn (fun i => (h i : ℕ)))
-  | 0, a, b, h => by simp [chain3, wins3]
-  | L + 1, a, b, h => by
-    rw [chain3, chain3_wins WN L, List.ofFn_succ, wins3]
-    rfl
-
-/-- The number of sequences h : Fin L → Fin N continuing a, b whose windows pass WN. The kernel
-evaluates each value dp3 WN N L a b once, so the work is about N^3 L. -/
-def dp3 (WN : ℕ → ℕ → ℕ → Bool) (N : ℕ) : (L : ℕ) → Fin N → Fin N → ℕ
-  | 0, _, _ => 1
-  | L + 1, a, b => ∑ v : Fin N, if WN a b v = true then dp3 WN N L b v else 0
-
-theorem dp3_eq (WN : ℕ → ℕ → ℕ → Bool) (N : ℕ) : ∀ (L : ℕ) (a b : Fin N),
-    dp3 WN N L a b = (Finset.univ.filter (fun h : Fin L → Fin N => chain3 WN L a b h = true)).card
-  | 0, a, b => by
-    rw [dp3]
-    have hu : (Finset.univ : Finset (Fin 0 → Fin N)) = {Fin.elim0} := by
-      ext g
-      simp only [Finset.mem_univ, Finset.mem_singleton, true_iff]
-      funext i
-      exact i.elim0
-    rw [hu, Finset.filter_singleton]
-    simp [chain3]
-  | L + 1, a, b => by
-    rw [dp3, card_by_head]
-    refine Finset.sum_congr rfl (fun v _ => ?_)
-    split_ifs with hW
-    · rw [dp3_eq WN N L b v]
-      congr 1
-      ext h
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, chain3, Fin.cons_zero, Fin.tail_cons,
-        hW, Bool.true_and]
-    · symm
-      rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-      rintro h - hc
-      simp only [chain3, Fin.cons_zero, Bool.and_eq_true] at hc
-      exact hW hc.1
 
 /-- Windows of four. -/
 def wins4 (WN : ℕ → ℕ → ℕ → ℕ → Bool) : List ℕ → Bool
@@ -337,7 +288,7 @@ def WN (a b c d : ℕ) : Bool := Nat.ble (med a b c) (med b c d)
 
 lemma hW (x : Fin 7 → ℕ) : good x ↔ wins4 WN (List.ofFn x) = true := by
   rw [show List.ofFn x = [x 0, x 1, x 2, x 3, x 4, x 5, x 6] from rfl]
-  simp [good, wins4, WN, Nat.ble_eq, and_assoc]
+  simp [good, wins4, WN, Nat.ble_eq]
 
 lemma av0 : a 0 = 1 := by
   unfold a
@@ -413,22 +364,16 @@ lemma values : a 1 = 68 ∧ a 2 = 900 ∧ a 3 = 5696 ∧ a 4 = 24125 ∧ a 5 = 7
   · rw [← Nat.cast_inj (R := ℚ), a_eq]
     norm_num
 
-/-- Barker's recurrence, for n > 8. -/
-theorem recurrence (n : ℕ) (hn : 8 < n) :
-    (a n : ℤ) = 8 * a (n - 1) - 28 * a (n - 2) + 56 * a (n - 3) - 70 * a (n - 4) + 56 * a (n - 5) - 28 * a (n - 6) + 8 * a (n - 7) - a (n - 8) := by
-  obtain ⟨q, rfl⟩ : ∃ q, n = q + 9 := ⟨n - 9, by omega⟩
-  simp only [show q + 9 - 1 = q + 8 by omega, show q + 9 - 2 = q + 7 by omega, show q + 9 - 3 = q +
-    6 by omega, show q + 9 - 4 = q + 5 by omega, show q + 9 - 5 = q + 4 by omega, show q + 9 - 6 =
-    q + 3 by omega, show q + 9 - 7 = q + 2 by omega, show q + 9 - 8 = q + 1 by omega]
-  have h : (a (q + 9) : ℚ) = 8 * a (q + 8) - 28 * a (q + 7) + 56 * a (q + 6) - 70 * a (q + 5) + 56 * a (q + 4) - 28 * a (q + 3) + 8 * a (q + 2) - a (q + 1) := by
-    rw [a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq, a_eq]
-    push_cast
-    ring
-  exact_mod_cast h
+end OMA.S_oeis_a250144
 
-/-- Barker's g.f., as A(x) (1 - x)^8 = N(x) in Z[[x]]. -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 8 =
-    X * (68 + 356 * X + 400 * X ^ 2 - 51 * X ^ 3 + 48 * X ^ 4 - 28 * X ^ 5 + 8 * X ^ 6 - X ^ 7) := by
+open PowerSeries OMA.S_oeis_a250144 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a250144.main := by
+  have recn (n : ℕ) (hn : 8 < n) :
+    (a n : ℤ) = 8 * a (n - 1) - 28 * a (n - 2) + 56 * a (n - 3) - 70 * a (n - 4) + 56 * a (n - 5) - 28 * a (n - 6) + 8 * a (n - 7) - a (n - 8) := by
+    qify
+    simp (disch := omega) only [a_eq,Nat.cast_sub,Nat.cast_ofNat]
+    ring
+  refine ⟨recn, ?_⟩
   set A : ℤ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) with hA
   have e1 : A * (1 - X) ^ 8 =
       A - C 8 * (A * X ^ 1) + C 28 * (A * X ^ 2) - C 56 * (A * X ^ 3) + C 70 * (A * X ^ 4) - C 56 *
@@ -445,36 +390,6 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X
   have v := values
   rcases Nat.lt_or_ge n 9 with hn | hn
   · interval_cases n <;> simp_all
-  · obtain ⟨q, rfl⟩ : ∃ q, n = q + 9 := ⟨n - 9, by omega⟩
-    have h := recurrence (q + 9) (by omega)
-    simp only [show q + 9 - 1 = q + 8 by omega, show q + 9 - 2 = q + 7 by omega, show q + 9 - 3 =
-      q + 6 by omega, show q + 9 - 4 = q + 5 by omega, show q + 9 - 5 = q + 4 by omega, show q + 9 -
-      6 = q + 3 by omega, show q + 9 - 7 = q + 2 by omega, show q + 9 - 8 = q + 1 by omega] at h ⊢
-    simp only [show ¬ q + 9 = 0 by omega, show ¬ q + 8 = 0 by omega, show ¬ q + 7 = 0 by omega, show
-      ¬ q + 6 = 0 by omega, show ¬ q + 5 = 0 by omega, show ¬ q + 4 = 0 by omega, show ¬ q + 3 = 0
-      by omega, show ¬ q + 2 = 0 by omega, show ¬ q + 1 = 0 by omega, show 1 ≤ q + 9 by omega, show
-      2 ≤ q + 9 by omega, show 3 ≤ q + 9 by omega, show 4 ≤ q + 9 by omega, show 5 ≤ q + 9 by omega,
-      show 6 ≤ q + 9 by omega, show 7 ≤ q + 9 by omega, show 8 ≤ q + 9 by omega, show ¬ q + 9 = 1 by
-      omega, show ¬ q + 9 = 2 by omega, show ¬ q + 9 = 3 by omega, show ¬ q + 9 = 4 by omega, show ¬
-      q + 9 = 5 by omega, show ¬ q + 9 = 6 by omega, show ¬ q + 9 = 7 by omega, show ¬ q + 9 = 8 by
-      omega, if_true, if_false]
-    rw [h]
+  · simp (disch := omega) only [if_pos, if_neg]
+    rw [recn n (by omega)]
     ring
-
-/-- Hardin's empirical formula, for all n. -/
-theorem empirical (n : ℕ) : (a n : ℚ) = (10 / 63) * n ^ 7 + (163 / 90) * n ^ 6 + (1421 / 180) * n ^ 5 + (625 / 36) * n ^ 4 + (751 / 36) * n ^ 3 + (2489 / 180) * n ^ 2 + (178 / 35) * n + 1 := by
-  rw [a_eq]
-  ring
-
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    (∀ n : ℕ, 8 < n →
-      (a n : ℤ) = 8 * a (n - 1) - 28 * a (n - 2) + 56 * a (n - 3) - 70 * a (n - 4) + 56 * a (n - 5) - 28 * a (n - 6) + 8 * a (n - 7) - a (n - 8)) ∧
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 8 =
-      X * (68 + 356 * X + 400 * X ^ 2 - 51 * X ^ 3 + 48 * X ^ 4 - 28 * X ^ 5 + 8 * X ^ 6 - X ^ 7) :=
-  ⟨recurrence, gf⟩
-
-end OMA.S_oeis_a250144
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a250144.main :=
-  OMA.S_oeis_a250144.conjecture

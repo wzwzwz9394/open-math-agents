@@ -239,45 +239,19 @@ theorem a_formula (n : ℕ) : (a n : ℤ) = 4 * n ^ 3 + 14 * n + 1 := by
 
 theorem recurrence (n : ℕ) (hn : n > 4) :
     (a n : ℤ) = 4 * a (n - 1) - 6 * a (n - 2) + 4 * a (n - 3) - a (n - 4) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-  rw [show k + 5 - 1 = k + 4 by omega, show k + 5 - 2 = k + 3 by omega,
-    show k + 5 - 3 = k + 2 by omega, show k + 5 - 4 = k + 1 by omega]
-  rw [a_formula (k + 5), a_formula (k + 4), a_formula (k + 3), a_formula (k + 2),
-    a_formula (k + 1)]
-  push_cast
+  obtain ⟨q,rfl⟩ : ∃ q, n=q+5 := ⟨n-5,by omega⟩
+  simp (disch := omega) [a_formula]
   ring
 
 open PowerSeries in
+set_option maxHeartbeats 1200000 in
 theorem gen_fun :
     PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (a n : ℤ)) * (1 - X) ^ 4 =
       X * (19 - 15 * X + 21 * X ^ 2 - X ^ 3) := by
-  set A : PowerSeries ℤ := PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (a n : ℤ)) with hA
-  have key : A * (1 - X) ^ 4 =
-      A * X ^ 0 - C (4 : ℤ) * (A * X ^ 1) + C (6 : ℤ) * (A * X ^ 2) - C (4 : ℤ) * (A * X ^ 3) +
-        A * X ^ 4 := by
-    simp only [map_ofNat]
-    ring
-  have hrhs : (X : PowerSeries ℤ) * (19 - 15 * X + 21 * X ^ 2 - X ^ 3) =
-      C (19 : ℤ) * X ^ 1 - C (15 : ℤ) * X ^ 2 + C (21 : ℤ) * X ^ 3 - C (1 : ℤ) * X ^ 4 := by
-    simp only [map_ofNat, map_one]
-    ring
-  rw [key, hrhs]
-  ext k
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_C, hA, coeff_mk]
-  by_cases hk : k < 5
-  · interval_cases k <;> norm_num [a_formula]
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 5 := ⟨k - 5, by omega⟩
-    simp only [show 0 ≤ j + 5 by omega, show 1 ≤ j + 5 by omega, show 2 ≤ j + 5 by omega,
-      show 3 ≤ j + 5 by omega, show 4 ≤ j + 5 by omega,
-      show j + 5 - 0 = j + 5 by omega, show j + 5 - 1 = j + 4 by omega,
-      show j + 5 - 2 = j + 3 by omega, show j + 5 - 3 = j + 2 by omega,
-      show j + 5 - 4 = j + 1 by omega,
-      show ¬ (j + 5 = 0) by omega, show ¬ (j + 4 = 0) by omega, show ¬ (j + 3 = 0) by omega,
-      show ¬ (j + 2 = 0) by omega, show ¬ (j + 1 = 0) by omega, if_true, if_false]
-    rw [a_formula (j + 5), a_formula (j + 4), a_formula (j + 3), a_formula (j + 2),
-      a_formula (j + 1)]
-    push_cast
-    ring
+  ext (_|_|_|_|_|m) <;>
+    simp [a_formula,pow_succ,mul_add,mul_sub,sub_mul,← mul_assoc,
+      coeff_succ_mul_X,coeff_mul_C,coeff_X,-eq_intCast,← map_ofNat (C : ℤ →+* _)]
+  ring
 
 end OMA.Helpers
 

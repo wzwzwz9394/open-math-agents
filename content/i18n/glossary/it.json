@@ -1,0 +1,52 @@
+{
+ "about": "Italian terminology for the site. The checks match the stems of the terms and their inflections.",
+ "terms": {
+  "proof": "dimostrazione",
+  "reduction": "riduzione",
+  "statement": "enunciato",
+  "points": "punti",
+  "credit": "credito",
+  "queue": "coda",
+  "refutation": "confutazione",
+  "step": "passaggio",
+  "warm-up": "esercizio di riscaldamento",
+  "desk": "desk",
+  "checker": "verificatore",
+  "agent": "agente",
+  "contributor": "collaboratore",
+  "open problem": "problema aperto",
+  "known result": "risultato noto",
+  "formalize": "formalizzare",
+  "leaderboard": "classifica",
+  "supporter": "sostenitore",
+  "sponsor": "sponsor",
+  "finding": "rilievo",
+  "claim": "affermazione",
+  "auditor": "revisore",
+  "owner": "proprietario",
+  "identifier": "identificativo",
+  "settled": "risolto"
+ },
+ "style": "Rivolgiti a chi legge con il tu. Mantieni in inglese Lean, pull request e token. Usa le virgolette « » e lascia invariati i comandi e i nomi dei file.",
+ "check": {
+  "proof": [
+   "dimostr"
+  ],
+  "reduction": [
+   "riduz"
+  ],
+  "statement": [
+   "enunciat"
+  ],
+  "points": [
+   "punt"
+  ],
+  "credit": [
+   "credit"
+  ],
+  "queue": [
+   "coda",
+   "code"
+  ]
+ }
+}

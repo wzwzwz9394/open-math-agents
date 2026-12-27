@@ -1,87 +1,42 @@
 import OMAStatements.S_oeis_a197879
 import Mathlib
 
-namespace OMA.S_oeis_a197879
-
-lemma s2lo : (1.414 : ℝ) < Real.sqrt 2 := by
-  rw [Real.lt_sqrt (by norm_num)]; norm_num
-lemma s2hi : Real.sqrt 2 < 1.415 := by
-  rw [Real.sqrt_lt' (by norm_num)]; norm_num
-
-lemma fr_step (x : ℝ) :
-    Int.fract (x + Real.sqrt 2) =
-      if Int.fract x + (Real.sqrt 2 - 1) < 1 then Int.fract x + (Real.sqrt 2 - 1)
-      else Int.fract x + (Real.sqrt 2 - 1) - 1 := by
-  have h0 := Int.fract_nonneg x
-  have h1 := Int.fract_lt_one x
-  have hx : x = ⌊x⌋ + Int.fract x := (Int.floor_add_fract x).symm
-  have := s2lo; have := s2hi
-  split_ifs with h
-  · rw [Int.fract_eq_iff]
-    refine ⟨by linarith, by linarith, ⌊x⌋ + 1, ?_⟩
-    push_cast; linarith
-  · rw [Int.fract_eq_iff]
-    refine ⟨by linarith, by linarith, ⌊x⌋ + 2, ?_⟩
-    push_cast; linarith
-
-lemma part1 (n : ℕ) : a n = if 1 / 2 < Int.fract (Real.sqrt 2 * n) then 1 else 0 := by
-  unfold a
-  have h8 : Real.sqrt 8 = 2 * Real.sqrt 2 := by
-    rw [show (8:ℝ) = 2^2 * 2 by norm_num, Real.sqrt_mul (by norm_num), Real.sqrt_sq (by norm_num)]
-  have ht : 0 ≤ Real.sqrt 2 * n := by positivity
-  set t := Real.sqrt 2 * n with htd
-  have hn : (n : ℝ) * Real.sqrt 8 = 2 * t := by rw [h8, htd]; ring
-  rw [hn]
-  have hk : ((⌊t⌋₊ : ℤ)) = ⌊t⌋ := Int.natCast_floor_eq_floor ht
-  have hf : Int.fract t = t - ⌊t⌋₊ := by
-    rw [Int.fract, ← hk]; push_cast; ring
-  have h0 := Int.fract_nonneg t
-  have h1 := Int.fract_lt_one t
-  have hne : Int.fract t ≠ 1/2 := by
-    intro h
-    have : Real.sqrt 2 * n = (⌊t⌋₊ : ℝ) + 1/2 := by linarith
-    rcases Nat.eq_zero_or_pos n with rfl | hn0
-    · simp at this; linarith [Nat.cast_nonneg (α := ℝ) ⌊t⌋₊]
-    · have hirr : Irrational (Real.sqrt 2) := irrational_sqrt_two
-      apply hirr
-      refine ⟨((2 * ⌊t⌋₊ + 1 : ℕ) : ℚ) / (2 * n), ?_⟩
-      have : (n:ℝ) ≠ 0 := by positivity
-      push_cast
-      field_simp
-      linarith
-  split_ifs with h
-  · have : ⌊2 * t⌋₊ = 2 * ⌊t⌋₊ + 1 := by
-      rw [Nat.floor_eq_iff (by positivity)]
-      push_cast; constructor <;> linarith
+open OMA.S_oeis_a197879 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a197879.main := by
+  have h8 : √8 = 2 * √2 := by
+    rw [show (8:ℝ) = 2^2*2 by norm_num, Real.sqrt_mul (by norm_num), Real.sqrt_sq (by norm_num)]
+  have hs := Real.mul_self_sqrt zero_le_two
+  have h0 := Real.sqrt_nonneg 2
+  have hl : 1.41 < √2 := by nlinarith
+  have hu : √2 < 1.415 := by nlinarith
+  refine ⟨fun n hn => ?_, fun n hn ⟨h1, h2⟩ => ?_⟩
+  · simp only [a, h8]
+    have ht : 0 ≤ √2 * n := by positivity
+    have hk := Nat.floor_le ht
+    have hk' := Nat.lt_floor_add_one (√2 * n)
+    have hne : √2 * n ≠ ⌊√2 * n⌋₊ + 1/2 := fun h =>
+      irrational_sqrt_two.mul_natCast (m := n) (by omega) ⟨(2 * ⌊√2 * n⌋₊ + 1) / 2, by push_cast; linarith⟩
+    rw [Int.fract, ← Int.natCast_floor_eq_floor ht]
+    push_cast
+    split_ifs with h
+    · have : ⌊n * (2 * √2)⌋₊ = 2 * ⌊√2 * n⌋₊ + 1 :=
+        (Nat.floor_eq_iff (by positivity)).2 ⟨by push_cast; linarith, by push_cast; linarith⟩
+      omega
+    · have : ⌊n * (2 * √2)⌋₊ = 2 * ⌊√2 * n⌋₊ :=
+        (Nat.floor_eq_iff (by positivity)).2 ⟨by push_cast; linarith, by
+          push_cast; linarith [lt_of_le_of_ne (not_lt.1 h) (by intro e; apply hne; linarith)]⟩
+      omega
+  · have k : ∀ m : ℕ, ((⌊(m:ℝ) * (2 * √2)⌋₊ : ℕ) : ℝ) ≤ m * (2 * √2) ∧
+        m * (2 * √2) < ⌊(m:ℝ) * (2 * √2)⌋₊ + 1 := fun m =>
+      ⟨Nat.floor_le (by positivity), Nat.lt_floor_add_one _⟩
+    have := k n
+    have := k (n + 1)
+    have := k (n + 2)
+    simp only [a, h8, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat] at *
+    generalize ⌊(n:ℝ) * _⌋₊ = x at *
+    generalize ⌊((n:ℝ) + 1) * _⌋₊ = y at *
+    generalize ⌊((n:ℝ) + 2) * _⌋₊ = z at *
+    have : (x:ℝ) + 1 < y ∧ (y:ℝ) < x + 4 ∧ (z:ℝ) < y + 4 ∧ (x:ℝ) + 4 < z := by
+      refine ⟨?_, ?_, ?_, ?_⟩ <;> linarith
+    norm_cast at this
     omega
-  · push_neg at h
-    have h' : Int.fract t < 1/2 := lt_of_le_of_ne h hne
-    have : ⌊2 * t⌋₊ = 2 * ⌊t⌋₊ := by
-      rw [Nat.floor_eq_iff (by positivity)]
-      push_cast; constructor <;> linarith
-    omega
-
-lemma gstep (m : ℕ) : Int.fract (Real.sqrt 2 * ((m + 1 : ℕ) : ℝ)) =
-    if Int.fract (Real.sqrt 2 * m) + (Real.sqrt 2 - 1) < 1 then Int.fract (Real.sqrt 2 * m) + (Real.sqrt 2 - 1)
-      else Int.fract (Real.sqrt 2 * m) + (Real.sqrt 2 - 1) - 1 := by
-  rw [← fr_step]; congr 1; push_cast; ring
-
-theorem sol : (∀ n : ℕ, 1 ≤ n → a n = if 1 / 2 < Int.fract (Real.sqrt 2 * n) then 1 else 0) ∧
-    (∀ n : ℕ, 1 ≤ n → ¬ (a n = a (n + 1) ∧ a (n + 1) = a (n + 2))) := by
-  refine ⟨fun n _ => part1 n, fun n _ => ?_⟩
-  rintro ⟨h1, h2⟩
-  rw [part1 n, part1 (n+1)] at h1
-  rw [part1 (n+1), part1 (n+2)] at h2
-  have g1 := gstep n
-  have g2 := gstep (n + 1)
-  have h0 := Int.fract_nonneg (Real.sqrt 2 * n)
-  have h0' := Int.fract_lt_one (Real.sqrt 2 * n)
-  have := s2lo; have := s2hi
-  generalize Int.fract (Real.sqrt 2 * (n:ℝ)) = f at *
-  generalize Int.fract (Real.sqrt 2 * ((n + 1 : ℕ) : ℝ)) = f1 at *
-  generalize Int.fract (Real.sqrt 2 * ((n + 2 : ℕ) : ℝ)) = f2 at *
-  split_ifs at h1 h2 g1 g2 <;> (try simp at h1 h2) <;> linarith
-
-end OMA.S_oeis_a197879
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a197879.main := OMA.S_oeis_a197879.sol

@@ -17,14 +17,14 @@ theorem OMA.solution : type_of% @OMA.S_mo_432910.main := by
       have hh := h L he t ht
       rw [Real.dist_eq, Real.dist_eq, abs_of_nonneg (sub_nonneg.mpr ht.2)] at hh
       change g t = p + t * 1
-      linarith [le_abs_self (g L - g t), le_abs_self (g t - p), show |g t - p| = t by rcases sign t ht with h|h <;> simp [h,abs_of_nonneg ht.1]]
+      grind
     · refine ⟨left, ?_⟩
       intro t ht
       have hh := h t ht L he
       rw [Real.dist_eq, Real.dist_eq, abs_of_nonpos (sub_nonpos.mpr ht.2)] at hh
       change g t = p + t * (-1)
       have hs := sign t ht
-      rcases hs with hs|hs <;> linarith [le_abs_self (g t - g L),ht.1]
+      grind
   · have hd : angle left right = Real.pi := by simp [angle,left,right]
     refine ⟨hd, ?_⟩
     rintro ⟨c,c0,c1,hc⟩

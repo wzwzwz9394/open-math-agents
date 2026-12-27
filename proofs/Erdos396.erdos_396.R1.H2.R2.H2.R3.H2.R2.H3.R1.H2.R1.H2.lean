@@ -6,30 +6,26 @@ open scoped Classical
 
 namespace OMAA6deSqSieve
 
-theorem step (T m : ℕ) (hm : 1 ≤ m) : T / (m+1)^2 + T / (m+1) ≤ T / m := by
-  rw [Nat.le_div_iff_mul_le hm]
-  have hb : T / (m+1) * (m+1) ≤ T := Nat.div_mul_le_self T (m+1)
-  have ha : T / (m+1)^2 * (m+1) ≤ T / (m+1) := by
-    rw [pow_two, ← Nat.div_div_eq_div_mul]
-    exact Nat.div_mul_le_self _ (m+1)
-  generalize T / (m+1)^2 = a at *
-  generalize T / (m+1) = b at *
-  have e1 : a * (m+1) = a*m + a := by ring
-  have e2 : b * (m+1) = b*m + b := by ring
-  have e3 : (a + b) * m = a*m + b*m := by ring
-  omega
+-- shorter proof of `bound` adapted from merged proofs/Erdos396.erdos_396.R3.H2.R1.H2.R2.H3.R1.H2.R1.H2.R1.H2.lean
+theorem sq_step (T m : ℕ) (hm : 1 ≤ m) : T / (m+1)^2 + T / (m+1) ≤ T / m := by
+  rw [Nat.le_div_iff_mul_le hm, sq, ← Nat.div_div_eq_div_mul]
+  have := Nat.div_mul_le_self T (m+1)
+  have := Nat.div_mul_le_self (T/(m+1)) (m+1)
+  generalize T/(m+1)/(m+1) = x at *
+  generalize T/(m+1) = y at *
+  nlinarith
 
-theorem tele (T B : ℕ) (hB : 1 ≤ B) :
+theorem sq_tele (T B : ℕ) (hB : 1 ≤ B) :
     ∀ M, B ≤ M → (∑ m ∈ Ioc B M, T / m^2) + T / M ≤ T / B := by
   intro M hM
   induction M, hM using Nat.le_induction with
   | base => simp
   | succ M hBM ih =>
     rw [Finset.sum_Ioc_succ_top hBM]
-    have := step T M (le_trans hB hBM)
+    have := sq_step T M (le_trans hB hBM)
     omega
 
-theorem key (A p i u d : ℕ) (hp : p.Prime) (hcop : Nat.Coprime (p^2) A) (hA : i + 1 ≤ A)
+theorem sq_key (A p i u d : ℕ) (hp : p.Prime) (hcop : Nat.Coprime (p^2) A) (hA : i + 1 ≤ A)
     (hu : p^2 ∣ A*(u+1)-1-i) (hv : p^2 ∣ A*(u+d+1)-1-i) (h : u/p^2 = (u+d)/p^2) : d = 0 := by
   have hq : 0 < p^2 := pow_pos hp.pos 2
   have e1 : A*(u+d+1) = A*(u+1) + A*d := by ring
@@ -42,7 +38,7 @@ theorem key (A p i u d : ℕ) (hp : p.Prime) (hcop : Nat.Coprime (p^2) A) (hA : 
   have : e' = 0 := by omega
   simp [this]
 
-theorem card_res (T A p i : ℕ) (hp : p.Prime) (hcop : Nat.Coprime (p^2) A) (hA : i + 1 ≤ A) :
+theorem sq_card_res (T A p i : ℕ) (hp : p.Prime) (hcop : Nat.Coprime (p^2) A) (hA : i + 1 ≤ A) :
     ((range T).filter (fun u => p^2 ∣ A*(u+1)-1-i)).card ≤ T / p^2 + 1 := by
   have hq : 0 < p^2 := pow_pos hp.pos 2
   calc ((range T).filter (fun u => p^2 ∣ A*(u+1)-1-i)).card
@@ -53,14 +49,9 @@ theorem card_res (T A p i : ℕ) (hp : p.Prime) (hcop : Nat.Coprime (p^2) A) (hA
           exact Nat.lt_succ_of_le (Nat.div_le_div_right hu.1.le)
         · intro u hu v hv huv
           simp only [coe_filter, Set.mem_setOf_eq, mem_range] at hu hv
-          simp only at huv
-          rcases le_total u v with huv' | huv'
-          · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le huv'
-            have := key A p i u d hp hcop hA hu.2 (by simpa [Nat.add_assoc] using hv.2) huv
-            simp [this]
-          · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le huv'
-            have := key A p i v d hp hcop hA hv.2 (by simpa [Nat.add_assoc] using hu.2) huv.symm
-            simp [this]
+          rcases le_total u v with h | h <;> obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
+          · simp [sq_key A p i u d hp hcop hA hu.2 (by simpa [Nat.add_assoc] using hv.2) huv]
+          · simp [sq_key A p i v d hp hcop hA hv.2 (by simpa [Nat.add_assoc] using hu.2) huv.symm]
     _ = T / p^2 + 1 := card_range _
 
 theorem bound (k C B A T : ℕ) (hBA : B ≤ A) (hBk : 2*C*(k+1)+k+2 ≤ B)
@@ -84,18 +75,8 @@ theorem bound (k C B A T : ℕ) (hBA : B ≤ A) (hBk : 2*C*(k+1)+k+2 ≤ B)
     omega
   have hsum : ∑ p ∈ Ioc B s, (T / p^2) + (s - B) ≤ T / B + s := by
     by_cases hBs : B ≤ s
-    · have h1 := tele T B (by omega) s hBs
-      have h2 : s - B ≤ s := Nat.sub_le s B
-      generalize (∑ p ∈ Ioc B s, (T / p^2)) = X at *
-      generalize s - B = Y at *
-      generalize T / s = Z at *
-      generalize T / B = W at *
-      omega
-    · rw [Finset.Ioc_eq_empty_of_le (by omega)]
-      simp only [sum_empty]
-      have h3 : s - B = 0 := by omega
-      rw [h3]
-      exact Nat.zero_le _
+    · have := sq_tele T B (by omega) s hBs; have := Nat.sub_le s B; generalize T / s = Z at *; omega
+    · rw [Finset.Ioc_eq_empty_of_le (by omega), sum_empty]; generalize T / B = W; omega
   have hcard : ((range T).filter (fun u => ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ A*(u+1)-1-i)).card
       ≤ (k+1) * (T / B + s) := by
     calc _ ≤ _ := card_le_card hsub
@@ -109,7 +90,7 @@ theorem bound (k C B A T : ℕ) (hBA : B ≤ A) (hBk : 2*C*(k+1)+k+2 ≤ B)
           refine (sum_le_sum ?_).trans (sum_le_sum_of_subset (filter_subset _ _))
           intro p hp
           rw [mem_filter, mem_Ioc] at hp
-          exact card_res T A p i hp.2 (Nat.Coprime.pow_left 2 (hcop p hp.2 hp.1.1)) (by omega)
+          exact sq_card_res T A p i hp.2 (Nat.Coprime.pow_left 2 (hcop p hp.2 hp.1.1)) (by omega)
       _ = (k+1) * (∑ p ∈ Ioc B s, (T / p^2) + (s - B)) := by
           rw [sum_const, card_range, smul_eq_mul, sum_add_distrib, sum_const, Nat.card_Ioc,
             smul_eq_mul, mul_one]

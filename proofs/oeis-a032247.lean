@@ -4,6 +4,7 @@ namespace OMA.Proof_oeis_a032247
 
 open OMA.S_oeis_a032247
 open Classical
+open Finset DihedralGroup
 
 private noncomputable instance instFintypeBlackSubset (n k : ℕ) [NeZero n] :
     Fintype (BlackSubset n k) := by
@@ -16,7 +17,7 @@ private lemma smul_blackSubset_mem {n k : ℕ} (g : DihedralGroup n)
     (S : BlackSubset n k) (x : ZMod n) :
     x ∈ (g • S).1 ↔ g⁻¹ • x ∈ S.1 := by
   change x ∈ S.1.image (fun y => g • y) ↔ g⁻¹ • x ∈ S.1
-  simp only [Finset.mem_image]
+  simp only [mem_image]
   constructor
   · rintro ⟨y, hy, rfl⟩
     simpa [inv_smul_smul] using hy
@@ -30,10 +31,10 @@ private noncomputable def geomSer (d : ℕ) : PowerSeries ℚ :=
 
 private lemma coeff_X_pow_mul_lt {d n : ℕ} (hn : n < d) (p : PowerSeries ℚ) :
     (PowerSeries.X ^ d * p).coeff n = 0 := by
-  rw [PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+  rw [PowerSeries.coeff_mul, Nat.sum_antidiagonal_eq_sum_range_succ
     (fun i j => (PowerSeries.X ^ d).coeff i * p.coeff j) n]
-  refine Finset.sum_eq_zero fun i hi => ?_
-  rw [Finset.mem_range] at hi
+  refine sum_eq_zero fun i hi => ?_
+  rw [mem_range] at hi
   rw [PowerSeries.coeff_X_pow, if_neg (by omega), zero_mul]
 
 private lemma coeff_X_pow_mul_ge {d n : ℕ} (hd : d ≤ n) (p : PowerSeries ℚ) :
@@ -109,9 +110,9 @@ private lemma geomSer_pow_coeff (d r m : ℕ) (hd : 1 ≤ d) :
     rw [PowerSeries.coeff_mk]
     split_ifs <;> simp
   | succ r ih =>
-    rw [pow_succ, PowerSeries.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+    rw [pow_succ, PowerSeries.coeff_mul, Nat.sum_antidiagonal_eq_sum_range_succ
       (fun i j => ((geomSer d) ^ (r + 1)).coeff i * (geomSer d).coeff j) m]
-    have hterm : ∀ i ∈ Finset.range (m + 1),
+    have hterm : ∀ i ∈ range (m + 1),
         ((geomSer d) ^ (r + 1)).coeff i * (geomSer d).coeff (m - i) =
           if d ∣ i ∧ d ∣ m - i then (Nat.choose (i / d + r) r : ℚ) else 0 := by
       intro i hi
@@ -119,30 +120,30 @@ private lemma geomSer_pow_coeff (d r m : ℕ) (hd : 1 ≤ d) :
       dsimp [geomSer]
       rw [PowerSeries.coeff_mk]
       by_cases h1 : d ∣ i <;> by_cases h2 : d ∣ m - i <;> simp [h1, h2]
-    rw [Finset.sum_congr rfl hterm]
+    rw [sum_congr rfl hterm]
     by_cases hdm : d ∣ m
     · rw [if_pos hdm]
       rcases hdm with ⟨q, rfl⟩
       have hq_div : d * q / d = q := Nat.mul_div_right q (by omega)
       rw [hq_div]
-      have hd_iff : ∀ i ∈ Finset.range (d * q + 1),
+      have hd_iff : ∀ i ∈ range (d * q + 1),
           (d ∣ i ∧ d ∣ d * q - i) ↔ d ∣ i := by
         intro i hi
-        rw [Finset.mem_range] at hi
+        rw [mem_range] at hi
         refine ⟨fun h => h.1, fun hdi => ⟨hdi, ?_⟩⟩
         rcases hdi with ⟨j, rfl⟩
         exact ⟨q - j, by rw [Nat.mul_sub_left_distrib]⟩
-      have hsum1 : ∑ i ∈ Finset.range (d * q + 1),
+      have hsum1 : ∑ i ∈ range (d * q + 1),
             (if d ∣ i ∧ d ∣ d * q - i then (Nat.choose (i / d + r) r : ℚ) else 0) =
-          ∑ i ∈ (Finset.range (d * q + 1)).filter (fun i => d ∣ i), (Nat.choose (i / d + r) r : ℚ) := by
-        rw [Finset.sum_filter]
-        refine Finset.sum_congr rfl fun i hi => ?_
+          ∑ i ∈ (range (d * q + 1)).filter (fun i => d ∣ i), (Nat.choose (i / d + r) r : ℚ) := by
+        rw [sum_filter]
+        refine sum_congr rfl fun i hi => ?_
         simp only [hd_iff i hi]
       rw [hsum1]
-      have hfilt : (Finset.range (d * q + 1)).filter (fun i => d ∣ i) =
-          (Finset.range (q + 1)).image (fun j => d * j) := by
+      have hfilt : (range (d * q + 1)).filter (fun i => d ∣ i) =
+          (range (q + 1)).image (fun j => d * j) := by
         ext i
-        simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_image]
+        simp only [mem_filter, mem_range, mem_image]
         constructor
         · rintro ⟨hi, j, rfl⟩
           refine ⟨j, ?_, rfl⟩
@@ -153,18 +154,18 @@ private lemma geomSer_pow_coeff (d r m : ℕ) (hd : 1 ≤ d) :
           refine ⟨?_, j, rfl⟩
           have : j ≤ q := by omega
           nlinarith
-      rw [hfilt, Finset.sum_image]
-      · have hsimp : ∑ j ∈ Finset.range (q + 1), (Nat.choose ((d * j) / d + r) r : ℚ) =
-            ∑ j ∈ Finset.range (q + 1), (Nat.choose (j + r) r : ℚ) := by
-          refine Finset.sum_congr rfl fun j _ => ?_
+      rw [hfilt, sum_image]
+      · have hsimp : ∑ j ∈ range (q + 1), (Nat.choose ((d * j) / d + r) r : ℚ) =
+            ∑ j ∈ range (q + 1), (Nat.choose (j + r) r : ℚ) := by
+          refine sum_congr rfl fun j _ => ?_
           rw [Nat.mul_div_right j (by omega)]
         rw [hsimp, ← Nat.cast_sum, Nat.sum_range_add_choose]
         simp [Nat.add_assoc]
       · intro a _ b _ hab
         exact Nat.eq_of_mul_eq_mul_left (by omega) hab
     · rw [if_neg hdm]
-      refine Finset.sum_eq_zero fun i hi => ?_
-      rw [Finset.mem_range] at hi
+      refine sum_eq_zero fun i hi => ?_
+      rw [mem_range] at hi
       rw [if_neg]
       rintro ⟨h1, h2⟩
       apply hdm
@@ -203,7 +204,7 @@ private lemma gf_X_coeff {k n : ℕ} (hk : 1 ≤ k) (hn : k ≤ n) :
       ∑ d ∈ k.divisors,
         (Nat.totient d : ℚ) *
           (if d ∣ n then ((k : ℚ) / (n : ℚ)) * (Nat.choose (n / d) (k / d) : ℚ) else 0) := by
-    refine Finset.sum_congr rfl fun d hd => ?_
+    refine sum_congr rfl fun d hd => ?_
     have hdk : d ∣ k := Nat.dvd_of_mem_divisors hd
     have hd1 : 1 ≤ d := Nat.pos_of_mem_divisors hd
     have hkd_pos : 1 ≤ k / d := Nat.div_pos (Nat.le_of_dvd hk hdk) hd1
@@ -261,8 +262,8 @@ private lemma gf_X_coeff {k n : ℕ} (hk : 1 ≤ k) (hn : k ≤ n) :
           (if d ∣ n then ((k : ℚ) / (n : ℚ)) * (Nat.choose (n / d) (k / d) : ℚ) else 0) =
       ((k : ℚ) / (n : ℚ)) *
         ∑ d ∈ k.divisors, (Nat.totient d : ℚ) * (if d ∣ n then (Nat.choose (n / d) (k / d) : ℚ) else 0) := by
-    rw [Finset.mul_sum]
-    refine Finset.sum_congr rfl fun d _ => ?_
+    rw [mul_sum]
+    refine sum_congr rfl fun d _ => ?_
     split_ifs <;> ring
   rw [hpull]
   have hk_ne : (k : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
@@ -355,7 +356,7 @@ private lemma gf_X_sq_coeff {k n : ℕ} (hk : 1 ≤ k) :
       rw [hrefl (k / 2) (n - 2 * k), if_pos h2sub, hdiv_eq]
       congr 2
       rw [map_sum, map_sum]
-      refine Finset.sum_congr rfl fun d hd => ?_
+      refine sum_congr rfl fun d hd => ?_
       have hd1 : 1 ≤ d := Nat.pos_of_mem_divisors hd
       have hdk : d ∣ k := Nat.dvd_of_mem_divisors hd
       have hkd1 : 1 ≤ k / d := Nat.div_pos (Nat.le_of_dvd hk hdk) hd1
@@ -371,7 +372,7 @@ private lemma gf_X_sq_coeff {k n : ℕ} (hk : 1 ≤ k) :
       have hsum0 : (∑ d ∈ k.divisors, (PowerSeries.C (Nat.totient d : ℚ) *
           ((1 - (PowerSeries.X ^ 2) ^ d) ^ (k / d))⁻¹)).coeff (n - 2 * k) = 0 := by
         rw [map_sum]
-        refine Finset.sum_eq_zero fun d hd => ?_
+        refine sum_eq_zero fun d hd => ?_
         have hd1 : 1 ≤ d := Nat.pos_of_mem_divisors hd
         have hdk : d ∣ k := Nat.dvd_of_mem_divisors hd
         have hkd1 : 1 ≤ k / d := Nat.div_pos (Nat.le_of_dvd hk hdk) hd1
@@ -384,29 +385,29 @@ private lemma gf_X_sq_coeff {k n : ℕ} (hk : 1 ≤ k) :
 /-! ## Section 2: Burnside formula for chiral bracelets -/
 
 private noncomputable def rotHom (n : ℕ) : Multiplicative (ZMod n) →* DihedralGroup n where
-  toFun g := DihedralGroup.r (Multiplicative.toAdd g)
+  toFun g := r (Multiplicative.toAdd g)
   map_one' := rfl
-  map_mul' _ _ := (DihedralGroup.r_mul_r _ _).symm
+  map_mul' _ _ := (r_mul_r _ _).symm
 
 private noncomputable def chiralCount (n k : ℕ) [NeZero n] : ℕ :=
   Fintype.card {q : Quotient (MulAction.orbitRel (DihedralGroup n) (BlackSubset n k)) //
     HasNoReflection q}
 
 private lemma sr_conj_r {n : ℕ} (i j : ZMod n) :
-    DihedralGroup.r j * DihedralGroup.sr i * (DihedralGroup.r j)⁻¹ = DihedralGroup.sr (i - 2 * j) := by
-  have hinv : (DihedralGroup.r j)⁻¹ = DihedralGroup.r (-j) := rfl
-  rw [hinv, DihedralGroup.r_mul_sr, DihedralGroup.sr_mul_r]
+    r j * sr i * (r j)⁻¹ = sr (i - 2 * j) := by
+  have hinv : (r j)⁻¹ = r (-j) := rfl
+  rw [hinv, r_mul_sr, sr_mul_r]
   congr 1; ring
 
 private lemma sr_conj_sr {n : ℕ} (i j : ZMod n) :
-    DihedralGroup.sr j * DihedralGroup.sr i * (DihedralGroup.sr j)⁻¹ = DihedralGroup.sr (2 * j - i) := by
-  have hinv : (DihedralGroup.sr j)⁻¹ = DihedralGroup.sr j := rfl
-  rw [hinv, DihedralGroup.sr_mul_sr, DihedralGroup.r_mul_sr]
+    sr j * sr i * (sr j)⁻¹ = sr (2 * j - i) := by
+  have hinv : (sr j)⁻¹ = sr j := rfl
+  rw [hinv, sr_mul_sr, r_mul_sr]
   congr 1; ring
 
 private lemma hasNoReflection_iff {n k : ℕ} (S : BlackSubset n k) :
     HasNoReflection (⟦S⟧ : Quotient (MulAction.orbitRel (DihedralGroup n) (BlackSubset n k))) ↔
-      ∀ i : ZMod n, DihedralGroup.sr i • S ≠ S := by
+      ∀ i : ZMod n, sr i • S ≠ S := by
   constructor
   · intro h i
     exact h S rfl i
@@ -418,25 +419,25 @@ private lemma hasNoReflection_iff {n k : ℕ} (S : BlackSubset n k) :
     rw [← hg] at heq
     cases g with
     | r j =>
-      have hfix : DihedralGroup.sr (i + 2 * j) • S = S := by
-        have hg' : DihedralGroup.sr (i + 2 * j) = (DihedralGroup.r j)⁻¹ * DihedralGroup.sr i * DihedralGroup.r j := by
-          have hinv : (DihedralGroup.r j)⁻¹ = DihedralGroup.r (-j) := rfl
-          rw [hinv, DihedralGroup.r_mul_sr, DihedralGroup.sr_mul_r]
+      have hfix : sr (i + 2 * j) • S = S := by
+        have hg' : sr (i + 2 * j) = (r j)⁻¹ * sr i * r j := by
+          have hinv : (r j)⁻¹ = r (-j) := rfl
+          rw [hinv, r_mul_sr, sr_mul_r]
           congr 1; ring
         rw [hg', mul_smul, mul_smul, heq, inv_smul_smul]
       exact h (i + 2 * j) hfix
     | sr j =>
-      have hfix : DihedralGroup.sr (2 * j - i) • S = S := by
-        have hg' : DihedralGroup.sr (2 * j - i) = (DihedralGroup.sr j)⁻¹ * DihedralGroup.sr i * DihedralGroup.sr j := by
-          have hinv : (DihedralGroup.sr j)⁻¹ = DihedralGroup.sr j := rfl
-          rw [hinv, DihedralGroup.sr_mul_sr, DihedralGroup.r_mul_sr]
+      have hfix : sr (2 * j - i) • S = S := by
+        have hg' : sr (2 * j - i) = (sr j)⁻¹ * sr i * sr j := by
+          have hinv : (sr j)⁻¹ = sr j := rfl
+          rw [hinv, sr_mul_sr, r_mul_sr]
           congr 1; ring
         rw [hg', mul_smul, mul_smul, heq, inv_smul_smul]
       exact h (2 * j - i) hfix
 
 private lemma isAperiodic_iff {n k : ℕ} (S : BlackSubset n k) :
     IsAperiodicOrbit (⟦S⟧ : Quotient (MulAction.orbitRel (DihedralGroup n) (BlackSubset n k))) ↔
-      ∀ i : ZMod n, i ≠ 0 → DihedralGroup.r i • S ≠ S := by
+      ∀ i : ZMod n, i ≠ 0 → r i • S ≠ S := by
   constructor
   · intro h i hi
     exact h S rfl i hi
@@ -448,26 +449,26 @@ private lemma isAperiodic_iff {n k : ℕ} (S : BlackSubset n k) :
     rw [← hg] at heq
     cases g with
     | r j =>
-      have hfix : DihedralGroup.r i • S = S := by
-        have hg' : DihedralGroup.r i = (DihedralGroup.r j)⁻¹ * DihedralGroup.r i * DihedralGroup.r j := by
-          have hinv : (DihedralGroup.r j)⁻¹ = DihedralGroup.r (-j) := rfl
-          rw [hinv, DihedralGroup.r_mul_r, DihedralGroup.r_mul_r]
+      have hfix : r i • S = S := by
+        have hg' : r i = (r j)⁻¹ * r i * r j := by
+          have hinv : (r j)⁻¹ = r (-j) := rfl
+          rw [hinv, r_mul_r, r_mul_r]
           congr 1; ring
         rw [hg', mul_smul, mul_smul, heq, inv_smul_smul]
       exact h i hi hfix
     | sr j =>
-      have hfix : DihedralGroup.r (-i) • S = S := by
-        have hg' : DihedralGroup.r (-i) = (DihedralGroup.sr j)⁻¹ * DihedralGroup.r i * DihedralGroup.sr j := by
-          have hinv : (DihedralGroup.sr j)⁻¹ = DihedralGroup.sr j := rfl
-          rw [hinv, DihedralGroup.sr_mul_r, DihedralGroup.sr_mul_sr]
+      have hfix : r (-i) • S = S := by
+        have hg' : r (-i) = (sr j)⁻¹ * r i * sr j := by
+          have hinv : (sr j)⁻¹ = sr j := rfl
+          rw [hinv, sr_mul_r, sr_mul_sr]
           congr 1; ring
         rw [hg', mul_smul, mul_smul, heq, inv_smul_smul]
       exact h (-i) (neg_ne_zero.mpr hi) hfix
 
 private lemma burnside_chiralCount (n k : ℕ) [NeZero n] :
-    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i)) +
+    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (sr i)) +
       2 * n * chiralCount n k =
-    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.r i)) := by
+    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (r i)) := by
   let : MulAction (Multiplicative (ZMod n)) (BlackSubset n k) :=
     MulAction.compHom (BlackSubset n k) (rotHom n)
   let OC := Quotient (MulAction.orbitRel (Multiplicative (ZMod n)) (BlackSubset n k))
@@ -482,20 +483,20 @@ private lemma burnside_chiralCount (n k : ℕ) [NeZero n] :
   rw [hcardC] at hburnC
   rw [hcardD] at hburnD
   have hsum_C : ∑ g : Multiplicative (ZMod n), Fintype.card (MulAction.fixedBy (BlackSubset n k) g) =
-      ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.r i)) := by
+      ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (r i)) := by
     refine Fintype.sum_equiv Multiplicative.toAdd _ _ fun g => ?_
     rfl
   have hsum_D : ∑ g : DihedralGroup n, Fintype.card (MulAction.fixedBy (BlackSubset n k) g) =
-      (∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.r i))) +
-      (∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i))) := by
+      (∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (r i))) +
+      (∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (sr i))) := by
     let heqv : DihedralGroup n ≃ ZMod n ⊕ ZMod n :=
-      { toFun := fun | DihedralGroup.r i => Sum.inl i | DihedralGroup.sr i => Sum.inr i
-        invFun := fun | Sum.inl i => DihedralGroup.r i | Sum.inr i => DihedralGroup.sr i
+      { toFun := fun | r i => Sum.inl i | sr i => Sum.inr i
+        invFun := fun | Sum.inl i => r i | Sum.inr i => sr i
         left_inv := fun g => by cases g <;> rfl
         right_inv := fun s => by cases s <;> rfl }
     rw [Fintype.sum_equiv heqv _ (fun s => match s with
-        | Sum.inl i => Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.r i))
-        | Sum.inr i => Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i)))
+        | Sum.inl i => Fintype.card (MulAction.fixedBy (BlackSubset n k) (r i))
+        | Sum.inr i => Fintype.card (MulAction.fixedBy (BlackSubset n k) (sr i)))
       (fun g => by dsimp only [heqv]; cases g <;> rfl)]
     rw [Fintype.sum_sum_type]
   -- Now relate Fintype.card OC = Fintype.card OD + chiralCount n k!
@@ -511,22 +512,22 @@ private lemma burnside_chiralCount (n k : ℕ) [NeZero n] :
     | h S =>
       by_cases hnr : HasNoReflection (⟦S⟧ : OD)
       · rw [if_pos hnr]
-        have hc0 : (⟦S⟧ : OC) ≠ (⟦DihedralGroup.sr (0 : ZMod n) • S⟧ : OC) := by
+        have hc0 : (⟦S⟧ : OC) ≠ (⟦sr (0 : ZMod n) • S⟧ : OC) := by
           intro heq
           rcases Quotient.exact heq with ⟨g, hg⟩
-          have hg' : DihedralGroup.r (Multiplicative.toAdd g) • (DihedralGroup.sr (0 : ZMod n) • S) = S := hg
-          have hfix : DihedralGroup.sr (-Multiplicative.toAdd g) • S = S := by
-            have hmul : DihedralGroup.r (Multiplicative.toAdd g) * DihedralGroup.sr (0 : ZMod n) =
-                DihedralGroup.sr (-Multiplicative.toAdd g) := by
-              rw [DihedralGroup.r_mul_sr, zero_sub]
+          have hg' : r (Multiplicative.toAdd g) • (sr (0 : ZMod n) • S) = S := hg
+          have hfix : sr (-Multiplicative.toAdd g) • S = S := by
+            have hmul : r (Multiplicative.toAdd g) * sr (0 : ZMod n) =
+                sr (-Multiplicative.toAdd g) := by
+              rw [r_mul_sr, zero_sub]
             rw [← hmul, mul_smul]
             exact hg'
           exact (hasNoReflection_iff S).mp hnr _ hfix
-        have heq_set : (Finset.univ : Finset {c : OC // π c = (⟦S⟧ : OD)}) =
-            {⟨⟦S⟧, rfl⟩, ⟨⟦DihedralGroup.sr (0 : ZMod n) • S⟧,
-              Quotient.sound ⟨DihedralGroup.sr (0 : ZMod n), rfl⟩⟩} := by
+        have heq_set : (univ : Finset {c : OC // π c = (⟦S⟧ : OD)}) =
+            {⟨⟦S⟧, rfl⟩, ⟨⟦sr (0 : ZMod n) • S⟧,
+              Quotient.sound ⟨sr (0 : ZMod n), rfl⟩⟩} := by
           ext ⟨c, hc⟩
-          simp only [Finset.mem_univ, Finset.mem_insert, Finset.mem_singleton, Subtype.ext_iff, true_iff]
+          simp only [mem_univ, mem_insert, mem_singleton, Subtype.ext_iff, true_iff]
           induction c using Quotient.inductionOn' with
           | h S' =>
             have hrel : MulAction.orbitRel (DihedralGroup n) (BlackSubset n k) S' S := Quotient.exact hc
@@ -537,21 +538,21 @@ private lemma burnside_chiralCount (n k : ℕ) [NeZero n] :
               exact Quotient.sound ⟨Multiplicative.ofAdd j, rfl⟩
             | sr j =>
               right
-              have hg : DihedralGroup.r (-j) • (DihedralGroup.sr (0 : ZMod n) • S) = DihedralGroup.sr j • S := by
-                rw [← mul_smul, DihedralGroup.r_mul_sr, zero_sub, neg_neg]
+              have hg : r (-j) • (sr (0 : ZMod n) • S) = sr j • S := by
+                rw [← mul_smul, r_mul_sr, zero_sub, neg_neg]
               exact Quotient.sound ⟨Multiplicative.ofAdd (-j), hg⟩
-        rw [← Finset.card_univ, heq_set, Finset.card_pair]
+        rw [← card_univ, heq_set, card_pair]
         intro heq_sub
         exact hc0 (congrArg Subtype.val heq_sub)
       · rw [if_neg hnr]
-        have hfix : ∃ i : ZMod n, DihedralGroup.sr i • S = S := by
+        have hfix : ∃ i : ZMod n, sr i • S = S := by
           by_contra hnone
           push Not at hnone
           exact hnr ((hasNoReflection_iff S).mpr hnone)
         rcases hfix with ⟨i, hi⟩
-        have heq_set : (Finset.univ : Finset {c : OC // π c = (⟦S⟧ : OD)}) = {⟨⟦S⟧, rfl⟩} := by
+        have heq_set : (univ : Finset {c : OC // π c = (⟦S⟧ : OD)}) = {⟨⟦S⟧, rfl⟩} := by
           ext ⟨c, hc⟩
-          simp only [Finset.mem_singleton, Subtype.ext_iff]
+          simp only [mem_singleton, Subtype.ext_iff]
           constructor
           · intro _
             induction c using Quotient.inductionOn' with
@@ -561,32 +562,32 @@ private lemma burnside_chiralCount (n k : ℕ) [NeZero n] :
               cases g with
               | r j => exact Quotient.sound ⟨Multiplicative.ofAdd j, rfl⟩
               | sr j =>
-                have hrot : DihedralGroup.r (i - j) • S = DihedralGroup.sr j • S := by
-                  calc DihedralGroup.r (i - j) • S
-                      = DihedralGroup.r (i - j) • (DihedralGroup.sr i • S) := by rw [hi]
-                    _ = (DihedralGroup.r (i - j) * DihedralGroup.sr i) • S := (mul_smul _ _ _).symm
-                    _ = DihedralGroup.sr j • S := by
-                      rw [DihedralGroup.r_mul_sr]
+                have hrot : r (i - j) • S = sr j • S := by
+                  calc r (i - j) • S
+                      = r (i - j) • (sr i • S) := by rw [hi]
+                    _ = (r (i - j) * sr i) • S := (mul_smul _ _ _).symm
+                    _ = sr j • S := by
+                      rw [r_mul_sr]
                       congr 2; ring
                 exact Quotient.sound ⟨Multiplicative.ofAdd (i - j), hrot⟩
-          · intro _; exact Finset.mem_univ _
-        rw [← Finset.card_univ, heq_set, Finset.card_singleton]
+          · intro _; exact mem_univ _
+        rw [← card_univ, heq_set, card_singleton]
   have hOC_eq : Fintype.card OC = Fintype.card OD + chiralCount n k := by
     rw [hfiber_sum]
     have h1 : ∑ q : OD, Fintype.card {c : OC // π c = q} =
         ∑ q : OD, (1 + if HasNoReflection q then 1 else 0) :=
-      Finset.sum_congr rfl fun q _ => hfiber_card q
-    rw [h1, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, smul_eq_mul, mul_one]
+      sum_congr rfl fun q _ => hfiber_card q
+    rw [h1, sum_add_distrib, sum_const, card_univ, smul_eq_mul, mul_one]
     congr 1
     dsimp [chiralCount]
-    rw [Fintype.card_subtype, Finset.card_filter]
+    rw [Fintype.card_subtype, card_filter]
   rw [hsum_C] at hburnC
   rw [hsum_D] at hburnD
   rw [hOC_eq] at hburnC
   nlinarith
 
 private lemma rot_fixedBy_card (n k : ℕ) [NeZero n] (i : ZMod n) :
-    Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.r i)) =
+    Fintype.card (MulAction.fixedBy (BlackSubset n k) (r i)) =
       if addOrderOf i ∣ k then (n / addOrderOf i).choose (k / addOrderOf i) else 0 := by
   let d := addOrderOf i
   let H : AddSubgroup (ZMod n) := AddSubgroup.zmultiples i
@@ -608,7 +609,7 @@ private lemma rot_fixedBy_card (n k : ℕ) [NeZero n] (i : ZMod n) :
       rfl
     rw [hQidx]
     exact Nat.eq_div_of_mul_eq_right (by omega) hidx
-  have hfiber_card : ∀ q : Q, (Finset.univ.filter (fun x : ZMod n => (x : Q) = q)).card = d := by
+  have hfiber_card : ∀ q : Q, (univ.filter (fun x : ZMod n => (x : Q) = q)).card = d := by
     intro q
     induction q using QuotientAddGroup.induction_on with
     | H x₀ =>
@@ -621,14 +622,14 @@ private lemma rot_fixedBy_card (n k : ℕ) [NeZero n] (i : ZMod n) :
       rw [← Fintype.card_coe]
       simpa [hH_card] using Fintype.card_congr heqv
   have hmem_inv : ∀ (S : BlackSubset n k),
-      (DihedralGroup.r i • S = S) ↔
+      (r i • S = S) ↔
         ∀ x y : ZMod n, (x : Q) = (y : Q) → (x ∈ S.1 ↔ y ∈ S.1) := by
     intro S
-    have hr_iff : (DihedralGroup.r i • S = S) ↔ ∀ x : ZMod n, x ∈ S.1 ↔ x + i ∈ S.1 := by
-      have himg : ∀ x : ZMod n, x ∈ (DihedralGroup.r i • S).1 ↔ x + i ∈ S.1 := by
+    have hr_iff : (r i • S = S) ↔ ∀ x : ZMod n, x ∈ S.1 ↔ x + i ∈ S.1 := by
+      have himg : ∀ x : ZMod n, x ∈ (r i • S).1 ↔ x + i ∈ S.1 := by
         intro x
         change x ∈ S.1.image (fun y => y - i) ↔ x + i ∈ S.1
-        simp only [Finset.mem_image]
+        simp only [mem_image]
         exact ⟨fun ⟨y, hy, hyx⟩ => by rw [← hyx, sub_add_cancel]; exact hy,
           fun hx => ⟨x + i, hx, add_sub_cancel_right x i⟩⟩
       constructor
@@ -665,27 +666,27 @@ private lemma rot_fixedBy_card (n k : ℕ) [NeZero n] (i : ZMod n) :
       refine ⟨1, ?_⟩
       simp
   have hlift_card : ∀ T : Finset Q,
-      (Finset.univ.filter (fun x : ZMod n => (x : Q) ∈ T)).card = T.card * d := by
+      (univ.filter (fun x : ZMod n => (x : Q) ∈ T)).card = T.card * d := by
     intro T
-    have hbij : Finset.univ.filter (fun x : ZMod n => (x : Q) ∈ T) =
-        T.biUnion (fun q => Finset.univ.filter (fun x : ZMod n => (x : Q) = q)) := by
+    have hbij : univ.filter (fun x : ZMod n => (x : Q) ∈ T) =
+        T.biUnion (fun q => univ.filter (fun x : ZMod n => (x : Q) = q)) := by
       ext x; simp
-    rw [hbij, Finset.card_biUnion]
+    rw [hbij, card_biUnion]
     · simp [hfiber_card]
     · intro q₁ _ q₂ _ hne
-      rw [Function.onFun, Finset.disjoint_left]
+      rw [Function.onFun, disjoint_left]
       intro x hx1 hx2
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx1 hx2
+      simp only [mem_filter, mem_univ, true_and] at hx1 hx2
       exact hne (hx1.symm.trans hx2)
   by_cases hdk : d ∣ k
   · rw [if_pos hdk]
-    have heqv : MulAction.fixedBy (BlackSubset n k) (DihedralGroup.r i) ≃
+    have heqv : MulAction.fixedBy (BlackSubset n k) (r i) ≃
         {T : Finset Q // T.card = k / d} :=
       { toFun := fun S => ⟨S.1.1.image QuotientAddGroup.mk, by
           have hinv := (hmem_inv S.1).mp S.2
-          have hpre : S.1.1 = Finset.univ.filter (fun x : ZMod n => (x : Q) ∈ S.1.1.image QuotientAddGroup.mk) := by
+          have hpre : S.1.1 = univ.filter (fun x : ZMod n => (x : Q) ∈ S.1.1.image QuotientAddGroup.mk) := by
             ext x
-            simp only [Finset.mem_filter, Finset.mem_univ, Finset.mem_image, true_and]
+            simp only [mem_filter, mem_univ, mem_image, true_and]
             constructor
             · intro hx; exact ⟨x, hx, rfl⟩
             · rintro ⟨y, hy, hyx⟩; exact (hinv y x hyx).mp hy
@@ -693,55 +694,55 @@ private lemma rot_fixedBy_card (n k : ℕ) [NeZero n] (i : ZMod n) :
           rw [hpre, hlift_card] at hc
           exact Nat.eq_div_of_mul_eq_left (by omega) hc⟩
         invFun := fun T =>
-          let S' : BlackSubset n k := ⟨Finset.univ.filter (fun x : ZMod n => (x : Q) ∈ T.1), by
+          let S' : BlackSubset n k := ⟨univ.filter (fun x : ZMod n => (x : Q) ∈ T.1), by
             rw [hlift_card, T.2]
             exact Nat.div_mul_cancel hdk⟩
           ⟨S', by
-            change DihedralGroup.r i • S' = S'
+            change r i • S' = S'
             rw [hmem_inv]
             intro x y hxy
-            simp only [S', Finset.mem_filter, Finset.mem_univ, true_and, hxy]⟩
+            simp only [S', mem_filter, mem_univ, true_and, hxy]⟩
         left_inv := fun S => by
           apply Subtype.ext; apply Subtype.ext
           ext x
           have hinv := (hmem_inv S.1).mp S.2
-          simp only [Finset.mem_filter, Finset.mem_univ, Finset.mem_image, true_and]
+          simp only [mem_filter, mem_univ, mem_image, true_and]
           constructor
           · rintro ⟨y, hy, hyx⟩; exact (hinv y x hyx).mp hy
           · intro hx; exact ⟨x, hx, rfl⟩
         right_inv := fun T => by
           apply Subtype.ext
           ext q
-          simp only [Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and]
+          simp only [mem_image, mem_filter, mem_univ, true_and]
           constructor
           · rintro ⟨x, hx, rfl⟩; exact hx
           · intro hq
             induction q using QuotientAddGroup.induction_on with
             | H x => exact ⟨x, hq, rfl⟩ }
     rw [Fintype.card_congr heqv]
-    have heqv2 : {T : Finset Q // T.card = k / d} ≃ ↥(Finset.powersetCard (k / d) (Finset.univ : Finset Q)) :=
-      { toFun := fun T => ⟨T.1, Finset.mem_powersetCard.mpr ⟨Finset.subset_univ _, T.2⟩⟩
-        invFun := fun T => ⟨T.1, (Finset.mem_powersetCard.mp T.2).2⟩
+    have heqv2 : {T : Finset Q // T.card = k / d} ≃ ↥(powersetCard (k / d) (univ : Finset Q)) :=
+      { toFun := fun T => ⟨T.1, mem_powersetCard.mpr ⟨subset_univ _, T.2⟩⟩
+        invFun := fun T => ⟨T.1, (mem_powersetCard.mp T.2).2⟩
         left_inv := fun _ => rfl
         right_inv := fun _ => rfl }
-    rw [Fintype.card_congr heqv2, Fintype.card_coe, Finset.card_powersetCard, Finset.card_univ, hQ_card]
+    rw [Fintype.card_congr heqv2, Fintype.card_coe, card_powersetCard, card_univ, hQ_card]
   · rw [if_neg hdk]
     rw [Fintype.card_eq_zero_iff]
     refine ⟨fun S => ?_⟩
     have hinv := (hmem_inv S.1).mp S.2
-    have hpre : S.1.1 = Finset.univ.filter (fun x : ZMod n => (x : Q) ∈ S.1.1.image QuotientAddGroup.mk) := by
+    have hpre : S.1.1 = univ.filter (fun x : ZMod n => (x : Q) ∈ S.1.1.image QuotientAddGroup.mk) := by
       ext x
-      simp only [Finset.mem_filter, Finset.mem_univ, Finset.mem_image, true_and]
+      simp only [mem_filter, mem_univ, mem_image, true_and]
       exact ⟨fun hx => ⟨x, hx, rfl⟩, fun ⟨y, hy, hyx⟩ => (hinv y x hyx).mp hy⟩
     have hc := S.1.2
     rw [hpre, hlift_card] at hc
     exact hdk ⟨(S.1.1.image QuotientAddGroup.mk).card, by linarith⟩
 
 private lemma sum_rot_fixedBy (n k : ℕ) [NeZero n] :
-    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.r i)) =
+    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n k) (r i)) =
       ∑ d ∈ n.divisors, Nat.totient d * (if d ∣ k then (n / d).choose (k / d) else 0) := by
   have hn_pos : 0 < n := NeZero.pos n
-  have hmaps : ∀ i ∈ (Finset.univ : Finset (ZMod n)), addOrderOf i ∈ n.divisors := by
+  have hmaps : ∀ i ∈ (univ : Finset (ZMod n)), addOrderOf i ∈ n.divisors := by
     intro i _
     rw [Nat.mem_divisors]
     refine ⟨?_, NeZero.ne n⟩
@@ -750,27 +751,27 @@ private lemma sum_rot_fixedBy (n k : ℕ) [NeZero n] :
     rw [hcard, Nat.card_eq_fintype_card, ZMod.card] at hidx
     exact ⟨_, hidx.symm⟩
   have hfib : ∀ i : ZMod n,
-      Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.r i)) =
+      Fintype.card (MulAction.fixedBy (BlackSubset n k) (r i)) =
         (fun d => if d ∣ k then (n / d).choose (k / d) else 0) (addOrderOf i) :=
     fun i => rot_fixedBy_card n k i
-  rw [Finset.sum_congr rfl (fun i _ => hfib i)]
-  rw [← Finset.sum_fiberwise_of_maps_to hmaps]
-  refine Finset.sum_congr rfl fun d hd => ?_
+  rw [sum_congr rfl (fun i _ => hfib i)]
+  rw [← sum_fiberwise_of_maps_to hmaps]
+  refine sum_congr rfl fun d hd => ?_
   have hd_dvd : d ∣ n := Nat.dvd_of_mem_divisors hd
   have hd_pos : 0 < d := Nat.pos_of_mem_divisors hd
-  have hconst : ∑ i ∈ Finset.univ.filter (fun i : ZMod n => addOrderOf i = d),
+  have hconst : ∑ i ∈ univ.filter (fun i : ZMod n => addOrderOf i = d),
         (if addOrderOf i ∣ k then (n / addOrderOf i).choose (k / addOrderOf i) else 0) =
-      ∑ _i ∈ Finset.univ.filter (fun i : ZMod n => addOrderOf i = d),
+      ∑ _i ∈ univ.filter (fun i : ZMod n => addOrderOf i = d),
         (if d ∣ k then (n / d).choose (k / d) else 0) :=
-    Finset.sum_congr rfl fun i hi => by rw [(Finset.mem_filter.mp hi).2]
-  rw [hconst, Finset.sum_const, smul_eq_mul]
+    sum_congr rfl fun i hi => by rw [(mem_filter.mp hi).2]
+  rw [hconst, sum_const, smul_eq_mul]
   congr 1
   -- Count #{i : ZMod n | addOrderOf i = d} = Nat.totient d
-  have hcard_eq : ((Finset.univ : Finset (ZMod n)).filter (fun i => addOrderOf i = d)).card =
-      ((Finset.range d).filter (Nat.Coprime d)).card := by
-    refine Finset.card_bij (fun i _ => i.val / (n / d)) ?_ ?_ ?_
+  have hcard_eq : ((univ : Finset (ZMod n)).filter (fun i => addOrderOf i = d)).card =
+      ((range d).filter (Nat.Coprime d)).card := by
+    refine card_bij (fun i _ => i.val / (n / d)) ?_ ?_ ?_
     · intro i hi
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
+      simp only [mem_filter, mem_univ, true_and] at hi
       have hi_ord : n / n.gcd i.val = d := by
         have h1 := ZMod.addOrderOf_coe i.val (NeZero.ne n)
         rw [ZMod.natCast_zmod_val i] at h1
@@ -794,9 +795,9 @@ private lemma sum_rot_fixedBy (n k : ℕ) [NeZero n] :
         conv_lhs at hg => arg 1; rw [← hmul_eq]
         rw [Nat.gcd_mul_left] at hg
         exact Nat.mul_left_cancel hnd_pos (by rw [hg, mul_one])
-      exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hc_lt, hcop⟩
+      exact mem_filter.mpr ⟨mem_range.mpr hc_lt, hcop⟩
     · intro i₁ hi₁ i₂ hi₂ heq
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi₁ hi₂
+      simp only [mem_filter, mem_univ, true_and] at hi₁ hi₂
       have hgcd1 : n.gcd i₁.val = n / d := by
         have h1 := ZMod.addOrderOf_coe i₁.val (NeZero.ne n)
         rw [ZMod.natCast_zmod_val i₁] at h1
@@ -816,14 +817,14 @@ private lemma sum_rot_fixedBy (n k : ℕ) [NeZero n] :
       apply ZMod.val_injective
       rw [← Nat.mul_div_cancel' hd1, ← Nat.mul_div_cancel' hd2, heq]
     · intro c hc
-      simp only [Finset.mem_filter, Finset.mem_range] at hc
+      simp only [mem_filter, mem_range] at hc
       have hnd_pos : 0 < n / d := Nat.div_pos (Nat.le_of_dvd hn_pos hd_dvd) hd_pos
       have hmul_eq : n / d * d = n := Nat.div_mul_cancel hd_dvd
       have hval_lt : n / d * c < n := by
         calc n / d * c < n / d * d := Nat.mul_lt_mul_of_pos_left hc.1 hnd_pos
           _ = n := hmul_eq
       refine ⟨((n / d * c : ℕ) : ZMod n), ?_, ?_⟩
-      · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      · simp only [mem_filter, mem_univ, true_and]
         have hdiv_d : n / (n / d) = d := by
           conv_lhs => arg 1; rw [← hmul_eq]
           rw [Nat.mul_div_cancel_left d hnd_pos]
@@ -835,64 +836,64 @@ private lemma sum_rot_fixedBy (n k : ℕ) [NeZero n] :
   rw [hcard_eq, Nat.totient_eq_card_coprime]
 
 private lemma sr_fixedBy_equiv (n k : ℕ) [NeZero n] (i : ZMod n) :
-    let F := Finset.univ.filter (fun x : ZMod n => i - x = x)
-    let P := Finset.univ.filter (fun x : ZMod n => x.val < (i - x).val)
+    let F := univ.filter (fun x : ZMod n => i - x = x)
+    let P := univ.filter (fun x : ZMod n => x.val < (i - x).val)
     F.card + 2 * P.card = n ∧
-      Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i)) =
-        ∑ a ∈ Finset.range (F.card + 1),
+      Fintype.card (MulAction.fixedBy (BlackSubset n k) (sr i)) =
+        ∑ a ∈ range (F.card + 1),
           if (k - a) % 2 = 0 ∧ a ≤ k then F.card.choose a * P.card.choose ((k - a) / 2) else 0 := by
   intro F P
   let P' := P.image (fun x : ZMod n => i - x)
   have hP'_mem : ∀ x : ZMod n, x ∈ P' ↔ (i - x).val < x.val := by
     intro x
-    simp only [P', Finset.mem_image]
+    simp only [P', mem_image]
     constructor
     · rintro ⟨y, hy, rfl⟩
-      simp only [P, Finset.mem_filter, Finset.mem_univ, true_and] at hy
+      simp only [P, mem_filter, mem_univ, true_and] at hy
       simpa [sub_sub_cancel] using hy
     · intro hx
       refine ⟨i - x, ?_, sub_sub_cancel i x⟩
-      simp only [P, Finset.mem_filter, Finset.mem_univ, true_and]
+      simp only [P, mem_filter, mem_univ, true_and]
       simpa [sub_sub_cancel] using hx
   have hP'_card : P'.card = P.card :=
-    Finset.card_image_of_injective P (fun x y h => by simpa using congrArg (fun z => i - z) h)
+    card_image_of_injective P (fun x y h => by simpa using congrArg (fun z => i - z) h)
   have hdisjFP : Disjoint F P := by
-    rw [Finset.disjoint_left]
+    rw [disjoint_left]
     intro x hxF hxP
-    simp only [F, P, Finset.mem_filter, Finset.mem_univ, true_and] at hxF hxP
+    simp only [F, P, mem_filter, mem_univ, true_and] at hxF hxP
     rw [hxF] at hxP; omega
   have hdisjFP' : Disjoint F P' := by
-    rw [Finset.disjoint_left]
+    rw [disjoint_left]
     intro x hxF hxP'
     rw [hP'_mem] at hxP'
-    simp only [F, Finset.mem_filter, Finset.mem_univ, true_and] at hxF
+    simp only [F, mem_filter, mem_univ, true_and] at hxF
     rw [hxF] at hxP'; omega
   have hdisjPP' : Disjoint P P' := by
-    rw [Finset.disjoint_left]
+    rw [disjoint_left]
     intro x hxP hxP'
     rw [hP'_mem] at hxP'
-    simp only [P, Finset.mem_filter, Finset.mem_univ, true_and] at hxP
+    simp only [P, mem_filter, mem_univ, true_and] at hxP
     omega
-  have hunion : F ∪ P ∪ P' = Finset.univ := by
+  have hunion : F ∪ P ∪ P' = univ := by
     ext x
-    simp only [Finset.mem_union, Finset.mem_univ, iff_true]
+    simp only [mem_union, mem_univ, iff_true]
     rcases lt_trichotomy x.val (i - x).val with hlt | heq | hgt
-    · exact Or.inl (Or.inr (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hlt⟩))
-    · exact Or.inl (Or.inl (Finset.mem_filter.mpr ⟨Finset.mem_univ _, (ZMod.val_injective n heq).symm⟩))
+    · exact Or.inl (Or.inr (mem_filter.mpr ⟨mem_univ _, hlt⟩))
+    · exact Or.inl (Or.inl (mem_filter.mpr ⟨mem_univ _, (ZMod.val_injective n heq).symm⟩))
     · exact Or.inr ((hP'_mem x).mpr hgt)
   have htot : F.card + 2 * P.card = n := by
     have hu := congrArg Finset.card hunion
-    rw [Finset.card_union_of_disjoint (Finset.disjoint_union_left.mpr ⟨hdisjFP', hdisjPP'⟩),
-      Finset.card_union_of_disjoint hdisjFP, hP'_card, Finset.card_univ, ZMod.card] at hu
+    rw [card_union_of_disjoint (disjoint_union_left.mpr ⟨hdisjFP', hdisjPP'⟩),
+      card_union_of_disjoint hdisjFP, hP'_card, card_univ, ZMod.card] at hu
     omega
   refine ⟨htot, ?_⟩
   have hsr_iff : ∀ S : BlackSubset n k,
-      (DihedralGroup.sr i • S = S) ↔ ∀ x : ZMod n, x ∈ S.1 ↔ i - x ∈ S.1 := by
+      (sr i • S = S) ↔ ∀ x : ZMod n, x ∈ S.1 ↔ i - x ∈ S.1 := by
     intro S
-    have himg : ∀ x : ZMod n, x ∈ (DihedralGroup.sr i • S).1 ↔ i - x ∈ S.1 := by
+    have himg : ∀ x : ZMod n, x ∈ (sr i • S).1 ↔ i - x ∈ S.1 := by
       intro x
       change x ∈ S.1.image (fun y => i - y) ↔ i - x ∈ S.1
-      simp only [Finset.mem_image]
+      simp only [mem_image]
       exact ⟨fun ⟨y, hy, hyx⟩ => by rw [← hyx, sub_sub_cancel]; exact hy,
         fun hx => ⟨i - x, hx, sub_sub_cancel i x⟩⟩
     constructor
@@ -902,42 +903,42 @@ private lemma sr_fixedBy_equiv (n k : ℕ) [NeZero n] (i : ZMod n) :
     · intro h
       apply Subtype.ext; ext x
       exact (himg x).trans (h x).symm
-  have hsum_fib : Fintype.card (MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i)) =
+  have hsum_fib : Fintype.card (MulAction.fixedBy (BlackSubset n k) (sr i)) =
       ∑ a : Fin (F.card + 1),
-        Fintype.card {S : MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i) //
+        Fintype.card {S : MulAction.fixedBy (BlackSubset n k) (sr i) //
           (S.1.1 ∩ F).card = a.1} := by
-    let f : MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i) → Fin (F.card + 1) := fun S =>
-      ⟨(S.1.1 ∩ F).card, Nat.lt_succ_of_le (Finset.card_le_card Finset.inter_subset_right)⟩
+    let f : MulAction.fixedBy (BlackSubset n k) (sr i) → Fin (F.card + 1) := fun S =>
+      ⟨(S.1.1 ∩ F).card, Nat.lt_succ_of_le (card_le_card inter_subset_right)⟩
     rw [Fintype.card_congr (Equiv.sigmaFiberEquiv f).symm, Fintype.card_sigma]
-    refine Finset.sum_congr rfl fun a _ =>
+    refine sum_congr rfl fun a _ =>
       Fintype.card_congr (Equiv.subtypeEquivRight fun _ => Fin.ext_iff)
   have hsum_range : ∑ a : Fin (F.card + 1),
-        Fintype.card {S : MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i) //
+        Fintype.card {S : MulAction.fixedBy (BlackSubset n k) (sr i) //
           (S.1.1 ∩ F).card = a.1} =
-      ∑ a ∈ Finset.range (F.card + 1),
-        Fintype.card {S : MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i) //
+      ∑ a ∈ range (F.card + 1),
+        Fintype.card {S : MulAction.fixedBy (BlackSubset n k) (sr i) //
           (S.1.1 ∩ F).card = a} :=
-    Finset.sum_bij (fun a _ => a.1)
-      (fun a _ => Finset.mem_range.mpr a.2)
+    sum_bij (fun a _ => a.1)
+      (fun a _ => mem_range.mpr a.2)
       (fun _ _ _ _ h => Fin.ext h)
-      (fun a ha => ⟨⟨a, Finset.mem_range.mp ha⟩, Finset.mem_univ _, rfl⟩)
+      (fun a ha => ⟨⟨a, mem_range.mp ha⟩, mem_univ _, rfl⟩)
       (fun _ _ => Fintype.card_congr (Equiv.refl _))
   rw [hsum_fib, hsum_range]
-  refine Finset.sum_congr rfl fun a ha => ?_
-  rw [Finset.mem_range] at ha
+  refine sum_congr rfl fun a ha => ?_
+  rw [mem_range] at ha
   by_cases hcond : (k - a) % 2 = 0 ∧ a ≤ k
   · rw [if_pos hcond]
-    have heqv : {S : MulAction.fixedBy (BlackSubset n k) (DihedralGroup.sr i) // (S.1.1 ∩ F).card = a} ≃
+    have heqv : {S : MulAction.fixedBy (BlackSubset n k) (sr i) // (S.1.1 ∩ F).card = a} ≃
         ↥(F.powersetCard a) × ↥(P.powersetCard ((k - a) / 2)) :=
       { toFun := fun ⟨S, ha_eq⟩ =>
           let A := S.1.1 ∩ F
           let B := S.1.1 ∩ P
-          have hAS : A ⊆ F := Finset.inter_subset_right
-          have hBS : B ⊆ P := Finset.inter_subset_right
+          have hAS : A ⊆ F := inter_subset_right
+          have hBS : B ⊆ P := inter_subset_right
           have hB' : (B.image (fun x => i - x)) = S.1.1 ∩ P' := by
             ext x
             dsimp only [B, P']
-            simp only [Finset.mem_image, Finset.mem_inter]
+            simp only [mem_image, mem_inter]
             have hinv := (hsr_iff S.1).mp S.2
             constructor
             · rintro ⟨y, ⟨hyS, hyP⟩, rfl⟩
@@ -948,65 +949,65 @@ private lemma sr_fixedBy_equiv (n k : ℕ) [NeZero n] (i : ZMod n) :
           have hpart : S.1.1 = A ∪ B ∪ B.image (fun x => i - x) := by
             rw [hB']
             ext x
-            have hxU : x ∈ F ∪ P ∪ P' := by rw [hunion]; exact Finset.mem_univ x
-            simp only [A, B, Finset.mem_union, Finset.mem_inter] at hxU ⊢
+            have hxU : x ∈ F ∪ P ∪ P' := by rw [hunion]; exact mem_univ x
+            simp only [A, B, mem_union, mem_inter] at hxU ⊢
             tauto
           have hcard_eq : k = A.card + 2 * B.card := by
             have hc := S.1.2.symm
             rw [hpart] at hc
-            have hd1 : Disjoint A B := Finset.disjoint_of_subset_left hAS (Finset.disjoint_of_subset_right hBS hdisjFP)
+            have hd1 : Disjoint A B := disjoint_of_subset_left hAS (disjoint_of_subset_right hBS hdisjFP)
             have hd2 : Disjoint (A ∪ B) (B.image (fun x => i - x)) := by
               rw [hB']
-              exact Finset.disjoint_union_left.mpr
-                ⟨Finset.disjoint_of_subset_left hAS (Finset.disjoint_of_subset_right Finset.inter_subset_right hdisjFP'),
-                 Finset.disjoint_of_subset_left hBS (Finset.disjoint_of_subset_right Finset.inter_subset_right hdisjPP')⟩
+              exact disjoint_union_left.mpr
+                ⟨disjoint_of_subset_left hAS (disjoint_of_subset_right inter_subset_right hdisjFP'),
+                 disjoint_of_subset_left hBS (disjoint_of_subset_right inter_subset_right hdisjPP')⟩
             have himg_card : (B.image (fun x => i - x)).card = B.card :=
-              Finset.card_image_of_injective B (fun x y h => by simpa using congrArg (fun z => i - z) h)
-            rw [Finset.card_union_of_disjoint hd2, Finset.card_union_of_disjoint hd1, himg_card] at hc
+              card_image_of_injective B (fun x y h => by simpa using congrArg (fun z => i - z) h)
+            rw [card_union_of_disjoint hd2, card_union_of_disjoint hd1, himg_card] at hc
             omega
           have hb_card : B.card = (k - a) / 2 := by
             rw [ha_eq] at hcard_eq
             omega
-          ⟨⟨A, Finset.mem_powersetCard.mpr ⟨hAS, ha_eq⟩⟩,
-           ⟨B, Finset.mem_powersetCard.mpr ⟨hBS, hb_card⟩⟩⟩
+          ⟨⟨A, mem_powersetCard.mpr ⟨hAS, ha_eq⟩⟩,
+           ⟨B, mem_powersetCard.mpr ⟨hBS, hb_card⟩⟩⟩
         invFun := fun ⟨A, B⟩ =>
-          have hA := Finset.mem_powersetCard.mp A.2
-          have hB := Finset.mem_powersetCard.mp B.2
+          have hA := mem_powersetCard.mp A.2
+          have hB := mem_powersetCard.mp B.2
           have hd1 : Disjoint A.1 B.1 :=
-            Finset.disjoint_of_subset_left hA.1 (Finset.disjoint_of_subset_right hB.1 hdisjFP)
-          have hB'sub : B.1.image (fun x => i - x) ⊆ P' := Finset.image_subset_image hB.1
+            disjoint_of_subset_left hA.1 (disjoint_of_subset_right hB.1 hdisjFP)
+          have hB'sub : B.1.image (fun x => i - x) ⊆ P' := image_subset_image hB.1
           have hd2 : Disjoint (A.1 ∪ B.1) (B.1.image (fun x => i - x)) :=
-            Finset.disjoint_union_left.mpr
-              ⟨Finset.disjoint_of_subset_left hA.1 (Finset.disjoint_of_subset_right hB'sub hdisjFP'),
-               Finset.disjoint_of_subset_left hB.1 (Finset.disjoint_of_subset_right hB'sub hdisjPP')⟩
+            disjoint_union_left.mpr
+              ⟨disjoint_of_subset_left hA.1 (disjoint_of_subset_right hB'sub hdisjFP'),
+               disjoint_of_subset_left hB.1 (disjoint_of_subset_right hB'sub hdisjPP')⟩
           have himg_card : (B.1.image (fun x => i - x)).card = B.1.card :=
-            Finset.card_image_of_injective B.1 (fun x y h => by simpa using congrArg (fun z => i - z) h)
+            card_image_of_injective B.1 (fun x y h => by simpa using congrArg (fun z => i - z) h)
           have hinterA : (A.1 ∪ B.1 ∪ B.1.image (fun x => i - x)) ∩ F = A.1 := by
             ext x
-            simp only [Finset.mem_inter, Finset.mem_union]
+            simp only [mem_inter, mem_union]
             constructor
             · rintro ⟨(hxA | hxB) | hxB', hxF⟩
               · exact hxA
-              · exfalso; exact Finset.disjoint_left.mp hdisjFP hxF (hB.1 hxB)
-              · exfalso; exact Finset.disjoint_left.mp hdisjFP' hxF (hB'sub hxB')
+              · exfalso; exact disjoint_left.mp hdisjFP hxF (hB.1 hxB)
+              · exfalso; exact disjoint_left.mp hdisjFP' hxF (hB'sub hxB')
             · intro hxA; exact ⟨Or.inl (Or.inl hxA), hA.1 hxA⟩
           let S' : BlackSubset n k := ⟨A.1 ∪ B.1 ∪ B.1.image (fun x => i - x), by
-            rw [Finset.card_union_of_disjoint hd2, Finset.card_union_of_disjoint hd1, himg_card, hA.2, hB.2]
+            rw [card_union_of_disjoint hd2, card_union_of_disjoint hd1, himg_card, hA.2, hB.2]
             omega⟩
           ⟨⟨S', by
-            change DihedralGroup.sr i • S' = S'
+            change sr i • S' = S'
             rw [hsr_iff]
             intro x
             dsimp only [S']
-            simp only [Finset.mem_union, Finset.mem_image]
+            simp only [mem_union, mem_image]
             constructor
             · rintro ((hxA | hxB) | ⟨y, hyB, rfl⟩)
-              · have hxF : i - x = x := (Finset.mem_filter.mp (hA.1 hxA)).2
+              · have hxF : i - x = x := (mem_filter.mp (hA.1 hxA)).2
                 rw [hxF]; exact Or.inl (Or.inl hxA)
               · exact Or.inr ⟨x, hxB, rfl⟩
               · rw [sub_sub_cancel]; exact Or.inl (Or.inr hyB)
             · rintro ((hxA | hxB) | ⟨y, hyB, hyx⟩)
-              · have hxF : i - (i - x) = i - x := (Finset.mem_filter.mp (hA.1 hxA)).2
+              · have hxF : i - (i - x) = i - x := (mem_filter.mp (hA.1 hxA)).2
                 rw [sub_sub_cancel] at hxF
                 exact Or.inl (Or.inl (hxF ▸ hxA))
               · exact Or.inr ⟨i - x, hxB, sub_sub_cancel i x⟩
@@ -1017,9 +1018,9 @@ private lemma sr_fixedBy_equiv (n k : ℕ) [NeZero n] (i : ZMod n) :
           apply Subtype.ext; apply Subtype.ext; apply Subtype.ext
           have hinv := (hsr_iff S.1).mp S.2
           ext x
-          simp only [Finset.mem_union, Finset.mem_inter, Finset.mem_image]
-          have hxU : x ∈ F ∪ P ∪ P' := by rw [hunion]; exact Finset.mem_univ x
-          simp only [Finset.mem_union] at hxU
+          simp only [mem_union, mem_inter, mem_image]
+          have hxU : x ∈ F ∪ P ∪ P' := by rw [hunion]; exact mem_univ x
+          simp only [mem_union] at hxU
           constructor
           · rintro ((⟨hxS, _⟩ | ⟨hxS, _⟩) | ⟨y, ⟨hyS, _⟩, rfl⟩)
             · exact hxS
@@ -1029,41 +1030,41 @@ private lemma sr_fixedBy_equiv (n k : ℕ) [NeZero n] (i : ZMod n) :
             rcases hxU with (hxF | hxP) | hxP'
             · exact Or.inl (Or.inl ⟨hxS, hxF⟩)
             · exact Or.inl (Or.inr ⟨hxS, hxP⟩)
-            · rcases Finset.mem_image.mp hxP' with ⟨y, hyP, rfl⟩
+            · rcases mem_image.mp hxP' with ⟨y, hyP, rfl⟩
               exact Or.inr ⟨y, ⟨(hinv y).mpr hxS, hyP⟩, rfl⟩
         right_inv := fun ⟨A, B⟩ => by
-          have hA := Finset.mem_powersetCard.mp A.2
-          have hB := Finset.mem_powersetCard.mp B.2
-          have hB'sub : B.1.image (fun x => i - x) ⊆ P' := Finset.image_subset_image hB.1
+          have hA := mem_powersetCard.mp A.2
+          have hB := mem_powersetCard.mp B.2
+          have hB'sub : B.1.image (fun x => i - x) ⊆ P' := image_subset_image hB.1
           have hinterA : (A.1 ∪ B.1 ∪ B.1.image (fun x => i - x)) ∩ F = A.1 := by
-            ext x; simp only [Finset.mem_inter, Finset.mem_union]
+            ext x; simp only [mem_inter, mem_union]
             constructor
             · rintro ⟨(hxA | hxB) | hxB', hxF⟩
               · exact hxA
-              · exfalso; exact Finset.disjoint_left.mp hdisjFP hxF (hB.1 hxB)
-              · exfalso; exact Finset.disjoint_left.mp hdisjFP' hxF (hB'sub hxB')
+              · exfalso; exact disjoint_left.mp hdisjFP hxF (hB.1 hxB)
+              · exfalso; exact disjoint_left.mp hdisjFP' hxF (hB'sub hxB')
             · intro hxA; exact ⟨Or.inl (Or.inl hxA), hA.1 hxA⟩
           have hinterB : (A.1 ∪ B.1 ∪ B.1.image (fun x => i - x)) ∩ P = B.1 := by
-            ext x; simp only [Finset.mem_inter, Finset.mem_union]
+            ext x; simp only [mem_inter, mem_union]
             constructor
             · rintro ⟨(hxA | hxB) | hxB', hxP⟩
-              · exfalso; exact Finset.disjoint_left.mp hdisjFP (hA.1 hxA) hxP
+              · exfalso; exact disjoint_left.mp hdisjFP (hA.1 hxA) hxP
               · exact hxB
-              · exfalso; exact Finset.disjoint_left.mp hdisjPP' hxP (hB'sub hxB')
+              · exfalso; exact disjoint_left.mp hdisjPP' hxP (hB'sub hxB')
             · intro hxB; exact ⟨Or.inl (Or.inr hxB), hB.1 hxB⟩
           ext <;> dsimp only
           · rw [hinterA]
           · rw [hinterB] }
     rw [Fintype.card_congr heqv, Fintype.card_prod, Fintype.card_coe, Fintype.card_coe,
-      Finset.card_powersetCard, Finset.card_powersetCard]
+      card_powersetCard, card_powersetCard]
   · rw [if_neg hcond, Fintype.card_eq_zero_iff]
     refine ⟨fun ⟨S, ha_eq⟩ => ?_⟩
     let A := S.1.1 ∩ F
     let B := S.1.1 ∩ P
-    have hAS : A ⊆ F := Finset.inter_subset_right
-    have hBS : B ⊆ P := Finset.inter_subset_right
+    have hAS : A ⊆ F := inter_subset_right
+    have hBS : B ⊆ P := inter_subset_right
     have hB' : (B.image (fun x => i - x)) = S.1.1 ∩ P' := by
-      ext x; dsimp only [B, P']; simp only [Finset.mem_image, Finset.mem_inter]
+      ext x; dsimp only [B, P']; simp only [mem_image, mem_inter]
       have hinv := (hsr_iff S.1).mp S.2
       constructor
       · rintro ⟨y, ⟨hyS, hyP⟩, rfl⟩; exact ⟨(hinv y).mp hyS, ⟨y, hyP, rfl⟩⟩
@@ -1072,33 +1073,33 @@ private lemma sr_fixedBy_equiv (n k : ℕ) [NeZero n] (i : ZMod n) :
         simpa [← hyx, sub_sub_cancel] using hyP
     have hpart : S.1.1 = A ∪ B ∪ B.image (fun x => i - x) := by
       rw [hB']; ext x
-      have hxU : x ∈ F ∪ P ∪ P' := by rw [hunion]; exact Finset.mem_univ x
-      simp only [A, B, Finset.mem_union, Finset.mem_inter] at hxU ⊢
+      have hxU : x ∈ F ∪ P ∪ P' := by rw [hunion]; exact mem_univ x
+      simp only [A, B, mem_union, mem_inter] at hxU ⊢
       tauto
     have hcard_eq : k = A.card + 2 * B.card := by
       have hc := S.1.2.symm
       rw [hpart] at hc
-      have hd1 : Disjoint A B := Finset.disjoint_of_subset_left hAS (Finset.disjoint_of_subset_right hBS hdisjFP)
+      have hd1 : Disjoint A B := disjoint_of_subset_left hAS (disjoint_of_subset_right hBS hdisjFP)
       have hd2 : Disjoint (A ∪ B) (B.image (fun x => i - x)) := by
         rw [hB']
-        exact Finset.disjoint_union_left.mpr
-          ⟨Finset.disjoint_of_subset_left hAS (Finset.disjoint_of_subset_right Finset.inter_subset_right hdisjFP'),
-           Finset.disjoint_of_subset_left hBS (Finset.disjoint_of_subset_right Finset.inter_subset_right hdisjPP')⟩
+        exact disjoint_union_left.mpr
+          ⟨disjoint_of_subset_left hAS (disjoint_of_subset_right inter_subset_right hdisjFP'),
+           disjoint_of_subset_left hBS (disjoint_of_subset_right inter_subset_right hdisjPP')⟩
       have himg_card : (B.image (fun x => i - x)).card = B.card :=
-        Finset.card_image_of_injective B (fun x y h => by simpa using congrArg (fun z => i - z) h)
-      rw [Finset.card_union_of_disjoint hd2, Finset.card_union_of_disjoint hd1, himg_card] at hc
+        card_image_of_injective B (fun x y h => by simpa using congrArg (fun z => i - z) h)
+      rw [card_union_of_disjoint hd2, card_union_of_disjoint hd1, himg_card] at hc
       omega
     have hAa : A.card = a := ha_eq
     exact hcond ⟨by omega, by omega⟩
 
 private lemma sr_fixedPts_card (n : ℕ) [NeZero n] (i : ZMod n) :
-    let F := Finset.univ.filter (fun x : ZMod n => i - x = x)
+    let F := univ.filter (fun x : ZMod n => i - x = x)
     (¬ 2 ∣ n → F.card = 1) ∧
     (2 ∣ n → F.card = if 2 ∣ i.val then 2 else 0) := by
   intro F
   have hmem : ∀ x : ZMod n, x ∈ F ↔ 2 * x = i := by
     intro x
-    simp only [F, Finset.mem_filter, Finset.mem_univ, true_and]
+    simp only [F, mem_filter, mem_univ, true_and]
     constructor
     · intro h; calc 2 * x = x + x := two_mul x
         _ = x + (i - x) := by conv_lhs => rhs; rw [← h]
@@ -1111,7 +1112,7 @@ private lemma sr_fixedPts_card (n : ℕ) [NeZero n] (i : ZMod n) :
       rw [← Nat.cast_ofNat, ← Nat.cast_mul, hmul, Nat.cast_add, ZMod.natCast_self, zero_add, Nat.cast_one]
     have hF_eq : F = {(((n + 1) / 2 : ℕ) : ZMod n) * i} := by
       ext x
-      rw [hmem, Finset.mem_singleton]
+      rw [hmem, mem_singleton]
       constructor
       · intro hx
         calc x = 1 * x := (one_mul x).symm
@@ -1121,7 +1122,7 @@ private lemma sr_fixedPts_card (n : ℕ) [NeZero n] (i : ZMod n) :
       · rintro rfl
         calc 2 * ((((n + 1) / 2 : ℕ) : ZMod n) * i) = ((2 : ZMod n) * (((n + 1) / 2 : ℕ) : ZMod n)) * i := by ring
           _ = i := by rw [h2inv, one_mul]
-    rw [hF_eq, Finset.card_singleton]
+    rw [hF_eq, card_singleton]
   · rcases heven with ⟨m, rfl⟩
     have hm_pos : 0 < m := by
       have := NeZero.pos (2 * m); omega
@@ -1132,7 +1133,7 @@ private lemma sr_fixedPts_card (n : ℕ) [NeZero n] (i : ZMod n) :
         have := ZMod.val_lt i; omega
       have hF_eq : F = {(a : ZMod (2 * m)), ((a + m : ℕ) : ZMod (2 * m))} := by
         ext x
-        rw [hmem, Finset.mem_insert, Finset.mem_singleton]
+        rw [hmem, mem_insert, mem_singleton]
         constructor
         · intro hx
           have hval := congrArg ZMod.val hx
@@ -1161,15 +1162,15 @@ private lemma sr_fixedPts_card (n : ℕ) [NeZero n] (i : ZMod n) :
               Nat.mod_eq_of_lt (by omega : a + m < 2 * m)]
             rw [show (a + m) + (a + m) = 2 * a + (2 * m) * 1 by ring, Nat.add_mul_mod_self_left,
               ha, Nat.mod_eq_of_lt (by omega : 2 * a < 2 * m)]
-      rw [hF_eq, Finset.card_pair]
+      rw [hF_eq, card_pair]
       intro heq
       have hv := congrArg ZMod.val heq
       rw [ZMod.val_natCast, ZMod.val_natCast, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at hv
       omega
     · rw [if_neg h2i]
-      rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+      rw [card_eq_zero, filter_eq_empty_iff]
       intro x _ hxF
-      have hx2 : 2 * x = i := (hmem x).mp (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hxF⟩)
+      have hx2 : 2 * x = i := (hmem x).mp (mem_filter.mpr ⟨mem_univ _, hxF⟩)
       have hval := congrArg ZMod.val hx2
       rw [two_mul x, ZMod.val_add] at hval
       apply h2i
@@ -1177,16 +1178,16 @@ private lemma sr_fixedPts_card (n : ℕ) [NeZero n] (i : ZMod n) :
       exact (Nat.dvd_mod_iff (by omega)).mpr ⟨x.val, by omega⟩
 
 private lemma refl_fixedBy_6 (n : ℕ) [NeZero n] :
-    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n 6) (DihedralGroup.sr i)) =
+    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n 6) (sr i)) =
       n * (n / 2).choose 3 := by
   have hterm : ∀ i : ZMod n,
-      Fintype.card (MulAction.fixedBy (BlackSubset n 6) (DihedralGroup.sr i)) = (n / 2).choose 3 := by
+      Fintype.card (MulAction.fixedBy (BlackSubset n 6) (sr i)) = (n / 2).choose 3 := by
     intro i
     obtain ⟨htot, hsum⟩ := sr_fixedBy_equiv n 6 i
     have hf := sr_fixedPts_card n i
     dsimp only at htot hsum hf
-    set F := Finset.univ.filter (fun x : ZMod n => i - x = x)
-    set P := Finset.univ.filter (fun x : ZMod n => x.val < (i - x).val)
+    set F := univ.filter (fun x : ZMod n => i - x = x)
+    set P := univ.filter (fun x : ZMod n => x.val < (i - x).val)
     rw [hsum]
     by_cases h2n : 2 ∣ n
     · have hf2 := hf.2 h2n
@@ -1194,7 +1195,7 @@ private lemma refl_fixedBy_6 (n : ℕ) [NeZero n] :
       · rw [if_pos h2i] at hf2
         rw [hf2] at htot ⊢
         have hP : P.card = n / 2 - 1 := by omega
-        simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+        simp only [sum_range_succ, sum_range_zero, zero_add]
         norm_num [hP]
         have hn2 : 1 ≤ n / 2 := by
           rcases h2n with ⟨m, rfl⟩
@@ -1208,22 +1209,22 @@ private lemma refl_fixedBy_6 (n : ℕ) [NeZero n] :
     · have hf1 := hf.1 h2n
       rw [hf1] at htot ⊢
       have hP : P.card = n / 2 := by omega
-      simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+      simp only [sum_range_succ, sum_range_zero, zero_add]
       norm_num [hP]
-  rw [Finset.sum_congr rfl (fun i _ => hterm i), Finset.sum_const, Finset.card_univ, ZMod.card, smul_eq_mul]
+  rw [sum_congr rfl (fun i _ => hterm i), sum_const, card_univ, ZMod.card, smul_eq_mul]
 
 private lemma refl_fixedBy_3 (n : ℕ) [NeZero n] :
-    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n 3) (DihedralGroup.sr i)) =
+    ∑ i : ZMod n, Fintype.card (MulAction.fixedBy (BlackSubset n 3) (sr i)) =
       n * ((n - 1) / 2) := by
   have hterm : ∀ i : ZMod n,
-      Fintype.card (MulAction.fixedBy (BlackSubset n 3) (DihedralGroup.sr i)) =
+      Fintype.card (MulAction.fixedBy (BlackSubset n 3) (sr i)) =
         if 2 ∣ n then (if 2 ∣ i.val then 2 * (n / 2 - 1) else 0) else (n - 1) / 2 := by
     intro i
     obtain ⟨htot, hsum⟩ := sr_fixedBy_equiv n 3 i
     have hf := sr_fixedPts_card n i
     dsimp only at htot hsum hf
-    set F := Finset.univ.filter (fun x : ZMod n => i - x = x)
-    set P := Finset.univ.filter (fun x : ZMod n => x.val < (i - x).val)
+    set F := univ.filter (fun x : ZMod n => i - x = x)
+    set P := univ.filter (fun x : ZMod n => x.val < (i - x).val)
     rw [hsum]
     by_cases h2n : 2 ∣ n
     · rw [if_pos h2n]
@@ -1232,7 +1233,7 @@ private lemma refl_fixedBy_3 (n : ℕ) [NeZero n] :
       · rw [if_pos h2i] at hf2 ⊢
         rw [hf2] at htot ⊢
         have hP : P.card = n / 2 - 1 := by omega
-        simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+        simp only [sum_range_succ, sum_range_zero, zero_add]
         norm_num [hP]
       · rw [if_neg h2i] at hf2 ⊢
         rw [hf2]
@@ -1241,23 +1242,23 @@ private lemma refl_fixedBy_3 (n : ℕ) [NeZero n] :
       have hf1 := hf.1 h2n
       rw [hf1] at htot ⊢
       have hP : P.card = (n - 1) / 2 := by omega
-      simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add]
+      simp only [sum_range_succ, sum_range_zero, zero_add]
       norm_num [hP]
-  rw [Finset.sum_congr rfl (fun i _ => hterm i)]
+  rw [sum_congr rfl (fun i _ => hterm i)]
   by_cases h2n : 2 ∣ n
   · simp only [if_pos h2n]
     rcases h2n with ⟨m, rfl⟩
     have hm_pos : 0 < m := by have := NeZero.pos (2 * m); omega
-    rw [← Finset.sum_filter (p := fun i : ZMod (2 * m) => 2 ∣ i.val)]
-    have hcard_even : (Finset.univ.filter (fun i : ZMod (2 * m) => 2 ∣ i.val)).card = m := by
-      trans (Finset.univ : Finset (Fin m)).card
-      · refine Finset.card_bij (fun (i : ZMod (2 * m)) _ => (⟨i.val / 2, by have := ZMod.val_lt i; omega⟩ : Fin m)) ?_ ?_ ?_
+    rw [← sum_filter (p := fun i : ZMod (2 * m) => 2 ∣ i.val)]
+    have hcard_even : (univ.filter (fun i : ZMod (2 * m) => 2 ∣ i.val)).card = m := by
+      trans (univ : Finset (Fin m)).card
+      · refine card_bij (fun (i : ZMod (2 * m)) _ => (⟨i.val / 2, by have := ZMod.val_lt i; omega⟩ : Fin m)) ?_ ?_ ?_
         · intro i hi
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
+          simp only [mem_filter, mem_univ, true_and] at hi
           have := ZMod.val_lt i
-          exact Finset.mem_univ (⟨i.val / 2, by omega⟩ : Fin m)
+          exact mem_univ (⟨i.val / 2, by omega⟩ : Fin m)
         · intro i₁ hi₁ i₂ hi₂ heq
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi₁ hi₂
+          simp only [mem_filter, mem_univ, true_and] at hi₁ hi₂
           have h1 : (⟨i₁.val / 2, by have := ZMod.val_lt i₁; omega⟩ : Fin m).val =
               (⟨i₂.val / 2, by have := ZMod.val_lt i₂; omega⟩ : Fin m).val := congrArg Fin.val heq
           dsimp only at h1
@@ -1265,17 +1266,17 @@ private lemma refl_fixedBy_3 (n : ℕ) [NeZero n] :
           omega
         · intro a _
           refine ⟨((2 * a.1 : ℕ) : ZMod (2 * m)), ?_, ?_⟩
-          · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+          · simp only [mem_filter, mem_univ, true_and]
             rw [ZMod.val_natCast, Nat.mod_eq_of_lt (by have := a.2; omega)]
             exact dvd_mul_right 2 a.1
           · apply Fin.ext; dsimp only
             rw [ZMod.val_natCast, Nat.mod_eq_of_lt (by have := a.2; omega)]
             omega
-      · rw [Finset.card_univ, Fintype.card_fin]
-    rw [Finset.sum_const, hcard_even, smul_eq_mul]
+      · rw [card_univ, Fintype.card_fin]
+    rw [sum_const, hcard_even, smul_eq_mul]
     rw [show 2 * m / 2 = m by omega, show (2 * m - 1) / 2 = m - 1 by omega]
     ring
-  · simp only [if_neg h2n, Finset.sum_const, Finset.card_univ, ZMod.card, smul_eq_mul]
+  · simp only [if_neg h2n, sum_const, card_univ, ZMod.card, smul_eq_mul]
 
 private lemma chiralCount_eq_gf_coeff (n k : ℕ) [NeZero n] (hk : k = 3 ∨ k = 6) :
     (chiralCount n k : ℚ) = (gf k PowerSeries.X).coeff n := by
@@ -1284,7 +1285,7 @@ private lemma chiralCount_eq_gf_coeff (n k : ℕ) [NeZero n] (hk : k = 3 ∨ k =
   · rw [gf_X_coeff_lt hlt]
     have hemp : IsEmpty (BlackSubset n k) := by
       refine ⟨fun S => ?_⟩
-      have hle : S.1.card ≤ Fintype.card (ZMod n) := Finset.card_le_univ S.1
+      have hle : S.1.card ≤ Fintype.card (ZMod n) := card_le_univ S.1
       rw [ZMod.card, S.2] at hle
       omega
     have hemp_q : IsEmpty (Quotient (MulAction.orbitRel (DihedralGroup n) (BlackSubset n k))) :=
@@ -1305,10 +1306,10 @@ private lemma chiralCount_eq_gf_coeff (n k : ℕ) [NeZero n] (hk : k = 3 ∨ k =
           if a ∣ k then Nat.totient a * (n / a).choose (k / a) else 0 := fun a _ => by split_ifs <;> ring
       have h2 : ∀ a ∈ k.divisors, Nat.totient a * (if a ∣ n then (n / a).choose (k / a) else 0) =
           if a ∣ n then Nat.totient a * (n / a).choose (k / a) else 0 := fun a _ => by split_ifs <;> ring
-      rw [Finset.sum_congr rfl h1, Finset.sum_congr rfl h2, ← Finset.sum_filter, ← Finset.sum_filter]
+      rw [sum_congr rfl h1, sum_congr rfl h2, ← sum_filter, ← sum_filter]
       congr 1
       ext d
-      simp only [Finset.mem_filter, Nat.mem_divisors]
+      simp only [mem_filter, Nat.mem_divisors]
       exact ⟨fun ⟨⟨hdn, hn0⟩, hdk⟩ => ⟨⟨hdk, by omega⟩, hdn⟩,
         fun ⟨⟨hdk, _⟩, hdn⟩ => ⟨⟨hdn, NeZero.ne n⟩, hdk⟩⟩
     rw [hsum_inter] at hburn
@@ -1341,31 +1342,31 @@ private lemma chiralCount_eq_gf_coeff (n k : ℕ) [NeZero n] (hk : k = 3 ∨ k =
 private lemma coset1_has_refl {n : ℕ} [NeZero n] {H : AddSubgroup (ZMod n)}
     (S : BlackSubset n 6) (hH : Fintype.card H = 6)
     (hinv : ∀ x y : ZMod n, (x : ZMod n ⧸ H) = (y : ZMod n ⧸ H) → (x ∈ S.1 ↔ y ∈ S.1)) :
-    ∃ i : ZMod n, DihedralGroup.sr i • S = S := by
-  have hne : S.1.Nonempty := Finset.card_pos.mp (by rw [S.2]; omega)
+    ∃ i : ZMod n, sr i • S = S := by
+  have hne : S.1.Nonempty := card_pos.mp (by rw [S.2]; omega)
   obtain ⟨c, hc⟩ := hne
-  have hsub : Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H)) ⊆ S.1 := by
+  have hsub : univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H)) ⊆ S.1 := by
     intro x hx
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx
+    simp only [mem_filter, mem_univ, true_and] at hx
     exact (hinv c x hx.symm).mp hc
-  have hfib_card : (Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H))).card = 6 := by
-    have heqv : {x : ZMod n // x ∈ Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H))} ≃ H :=
+  have hfib_card : (univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H))).card = 6 := by
+    have heqv : {x : ZMod n // x ∈ univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H))} ≃ H :=
       { toFun := fun x => ⟨-c + x.1, by
           rw [← QuotientAddGroup.eq]
-          exact (Finset.mem_filter.mp x.2).2.symm⟩
-        invFun := fun h => ⟨c + h.1, Finset.mem_filter.mpr ⟨Finset.mem_univ _, by
+          exact (mem_filter.mp x.2).2.symm⟩
+        invFun := fun h => ⟨c + h.1, mem_filter.mpr ⟨mem_univ _, by
           rw [QuotientAddGroup.eq, show -(c + h.1) + c = -h.1 by ring]
           exact H.neg_mem h.2⟩⟩
         left_inv := fun x => by ext; simp
         right_inv := fun h => by ext; simp }
     rw [← Fintype.card_coe, Fintype.card_congr heqv, hH]
-  have hSeq : S.1 = Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H)) :=
-    (Finset.eq_of_subset_of_card_le hsub (by rw [S.2, hfib_card])).symm
+  have hSeq : S.1 = univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H)) :=
+    (eq_of_subset_of_card_le hsub (by rw [S.2, hfib_card])).symm
   refine ⟨2 * c, ?_⟩
   apply Subtype.ext; ext x
   change x ∈ S.1.image (fun y => 2 * c - y) ↔ x ∈ S.1
   rw [hSeq]
-  simp only [Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and]
+  simp only [mem_image, mem_filter, mem_univ, true_and]
   have hsym : ∀ y : ZMod n, (y : ZMod n ⧸ H) = (c : ZMod n ⧸ H) ↔ ((2 * c - y : ZMod n) : ZMod n ⧸ H) = (c : ZMod n ⧸ H) := by
     intro y
     rw [QuotientAddGroup.eq, QuotientAddGroup.eq]
@@ -1379,45 +1380,45 @@ private lemma coset1_has_refl {n : ℕ} [NeZero n] {H : AddSubgroup (ZMod n)}
 private lemma coset2_has_refl {n : ℕ} [NeZero n] {H : AddSubgroup (ZMod n)}
     (S : BlackSubset n 6) (hH : Fintype.card H = 3)
     (hinv : ∀ x y : ZMod n, (x : ZMod n ⧸ H) = (y : ZMod n ⧸ H) → (x ∈ S.1 ↔ y ∈ S.1)) :
-    ∃ i : ZMod n, DihedralGroup.sr i • S = S := by
-  have hfib_card : ∀ c : ZMod n, (Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H))).card = 3 := by
+    ∃ i : ZMod n, sr i • S = S := by
+  have hfib_card : ∀ c : ZMod n, (univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H))).card = 3 := by
     intro c
-    have heqv : {x : ZMod n // x ∈ Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H))} ≃ H :=
+    have heqv : {x : ZMod n // x ∈ univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c : ZMod n ⧸ H))} ≃ H :=
       { toFun := fun x => ⟨-c + x.1, by
           rw [← QuotientAddGroup.eq]
-          exact (Finset.mem_filter.mp x.2).2.symm⟩
-        invFun := fun h => ⟨c + h.1, Finset.mem_filter.mpr ⟨Finset.mem_univ _, by
+          exact (mem_filter.mp x.2).2.symm⟩
+        invFun := fun h => ⟨c + h.1, mem_filter.mpr ⟨mem_univ _, by
           rw [QuotientAddGroup.eq, show -(c + h.1) + c = -h.1 by ring]
           exact H.neg_mem h.2⟩⟩
         left_inv := fun x => by ext; simp
         right_inv := fun h => by ext; simp }
     rw [← Fintype.card_coe, Fintype.card_congr heqv, hH]
-  obtain ⟨c₁, hc₁⟩ := Finset.card_pos.mp (by rw [S.2]; omega : 0 < S.1.card)
-  let C₁ := Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c₁ : ZMod n ⧸ H))
+  obtain ⟨c₁, hc₁⟩ := card_pos.mp (by rw [S.2]; omega : 0 < S.1.card)
+  let C₁ := univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c₁ : ZMod n ⧸ H))
   have hC₁sub : C₁ ⊆ S.1 := fun x hx =>
-    (hinv c₁ x (by dsimp only [C₁] at hx; exact (Finset.mem_filter.mp hx).2.symm)).mp hc₁
+    (hinv c₁ x (by dsimp only [C₁] at hx; exact (mem_filter.mp hx).2.symm)).mp hc₁
   have hSdiff : 0 < (S.1 \ C₁).card := by
-    rw [Finset.card_sdiff_of_subset hC₁sub, S.2, hfib_card]; omega
-  obtain ⟨c₂, hc₂⟩ := Finset.card_pos.mp hSdiff
-  have hc₂S := (Finset.mem_sdiff.mp hc₂).1
-  have hc₂C₁ := (Finset.mem_sdiff.mp hc₂).2
-  let C₂ := Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c₂ : ZMod n ⧸ H))
+    rw [card_sdiff_of_subset hC₁sub, S.2, hfib_card]; omega
+  obtain ⟨c₂, hc₂⟩ := card_pos.mp hSdiff
+  have hc₂S := (mem_sdiff.mp hc₂).1
+  have hc₂C₁ := (mem_sdiff.mp hc₂).2
+  let C₂ := univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = (c₂ : ZMod n ⧸ H))
   have hC₂sub : C₂ ⊆ S.1 := fun x hx =>
-    (hinv c₂ x (by dsimp only [C₂] at hx; exact (Finset.mem_filter.mp hx).2.symm)).mp hc₂S
+    (hinv c₂ x (by dsimp only [C₂] at hx; exact (mem_filter.mp hx).2.symm)).mp hc₂S
   have hdisj : Disjoint C₁ C₂ := by
-    rw [Finset.disjoint_left]
+    rw [disjoint_left]
     intro x hx1 hx2
     apply hc₂C₁
-    simp only [C₁, C₂, Finset.mem_filter, Finset.mem_univ, true_and] at hx1 hx2 ⊢
+    simp only [C₁, C₂, mem_filter, mem_univ, true_and] at hx1 hx2 ⊢
     exact hx2.symm.trans hx1
   have hSeq : S.1 = C₁ ∪ C₂ := by
-    refine (Finset.eq_of_subset_of_card_le (Finset.union_subset hC₁sub hC₂sub) ?_).symm
-    rw [Finset.card_union_of_disjoint hdisj, hfib_card, hfib_card, S.2]
+    refine (eq_of_subset_of_card_le (union_subset hC₁sub hC₂sub) ?_).symm
+    rw [card_union_of_disjoint hdisj, hfib_card, hfib_card, S.2]
   refine ⟨c₁ + c₂, ?_⟩
   apply Subtype.ext; ext x
   change x ∈ S.1.image (fun y => (c₁ + c₂) - y) ↔ x ∈ S.1
   rw [hSeq]
-  simp only [Finset.mem_image, Finset.mem_union, C₁, C₂, Finset.mem_filter, Finset.mem_univ, true_and]
+  simp only [mem_image, mem_union, C₁, C₂, mem_filter, mem_univ, true_and]
   have hswap1 : ∀ y : ZMod n, (y : ZMod n ⧸ H) = (c₁ : ZMod n ⧸ H) ↔
       ((c₁ + c₂ - y : ZMod n) : ZMod n ⧸ H) = (c₂ : ZMod n ⧸ H) := by
     intro y
@@ -1441,18 +1442,18 @@ private lemma coset2_has_refl {n : ℕ} [NeZero n] {H : AddSubgroup (ZMod n)}
         sub_sub_cancel (c₁ + c₂) x⟩
 
 private lemma chiral_nonaperiodic_implies_half {n : ℕ} [NeZero n] (S : BlackSubset n 6)
-    (hnr : ∀ i : ZMod n, DihedralGroup.sr i • S ≠ S)
-    (hnap : ∃ i : ZMod n, i ≠ 0 ∧ DihedralGroup.r i • S = S) :
-    2 ∣ n ∧ DihedralGroup.r ((n / 2 : ℕ) : ZMod n) • S = S := by
+    (hnr : ∀ i : ZMod n, sr i • S ≠ S)
+    (hnap : ∃ i : ZMod n, i ≠ 0 ∧ r i • S = S) :
+    2 ∣ n ∧ r ((n / 2 : ℕ) : ZMod n) • S = S := by
   let H : AddSubgroup (ZMod n) :=
-    { carrier := {j : ZMod n | DihedralGroup.r j • S = S}
+    { carrier := {j : ZMod n | r j • S = S}
       zero_mem' := one_smul (DihedralGroup n) S
       add_mem' := fun {a b} ha hb => by
-        show DihedralGroup.r (a + b) • S = S
-        rw [← DihedralGroup.r_mul_r, mul_smul, hb, ha]
+        show r (a + b) • S = S
+        rw [← r_mul_r, mul_smul, hb, ha]
       neg_mem' := fun {a} ha => by
-        show DihedralGroup.r (-a) • S = S
-        have hinv : DihedralGroup.r (-a) = (DihedralGroup.r a)⁻¹ := rfl
+        show r (-a) • S = S
+        have hinv : r (-a) = (r a)⁻¹ := rfl
         rw [hinv]
         exact inv_smul_eq_iff.mpr ha.symm }
   rcases hnap with ⟨i₀, hi0_ne, hi0_mem⟩
@@ -1466,27 +1467,27 @@ private lemma chiral_nonaperiodic_implies_half {n : ℕ} [NeZero n] (S : BlackSu
   have hinv : ∀ x y : ZMod n, (x : ZMod n ⧸ H) = (y : ZMod n ⧸ H) → (x ∈ S.1 ↔ y ∈ S.1) := by
     intro x y hxy
     rw [QuotientAddGroup.eq] at hxy
-    have hmem : DihedralGroup.r (-x + y) • S = S := hxy
+    have hmem : r (-x + y) • S = S := hxy
     have hy : y = x + (-x + y) := by ring
     rw [hy]
-    have himg : ∀ z : ZMod n, DihedralGroup.r z • S = S → ∀ w : ZMod n, w ∈ S.1 ↔ w + z ∈ S.1 := by
+    have himg : ∀ z : ZMod n, r z • S = S → ∀ w : ZMod n, w ∈ S.1 ↔ w + z ∈ S.1 := by
       intro z hz w
-      have h' : w ∈ (DihedralGroup.r z • S).1 ↔ w ∈ S.1 := by rw [hz]
+      have h' : w ∈ (r z • S).1 ↔ w ∈ S.1 := by rw [hz]
       change w ∈ S.1.image (fun u => u - z) ↔ w ∈ S.1 at h'
-      simp only [Finset.mem_image] at h'
+      simp only [mem_image] at h'
       have him : (∃ u ∈ S.1, u - z = w) ↔ w + z ∈ S.1 :=
         ⟨fun ⟨u, hu, huw⟩ => by rw [← huw, sub_add_cancel]; exact hu,
          fun hw => ⟨w + z, hw, add_sub_cancel_right w z⟩⟩
       rw [← him, h']
     exact himg (-x + y) hmem x
   have hfib_card : ∀ q : ZMod n ⧸ H,
-      (Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = q)).card = Fintype.card H := by
+      (univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = q)).card = Fintype.card H := by
     intro q
     induction q using QuotientAddGroup.induction_on with
     | H x =>
-      have heqv : {y : ZMod n // y ∈ Finset.univ.filter (fun y : ZMod n => (y : ZMod n ⧸ H) = (x : ZMod n ⧸ H))} ≃ H :=
-        ⟨fun y => ⟨-x + y.1, by rw [← QuotientAddGroup.eq]; exact (Finset.mem_filter.mp y.2).2.symm⟩,
-         fun h => ⟨x + h.1, Finset.mem_filter.mpr ⟨Finset.mem_univ _, by
+      have heqv : {y : ZMod n // y ∈ univ.filter (fun y : ZMod n => (y : ZMod n ⧸ H) = (x : ZMod n ⧸ H))} ≃ H :=
+        ⟨fun y => ⟨-x + y.1, by rw [← QuotientAddGroup.eq]; exact (mem_filter.mp y.2).2.symm⟩,
+         fun h => ⟨x + h.1, mem_filter.mpr ⟨mem_univ _, by
            rw [QuotientAddGroup.eq, show -(x + h.1) + x = -h.1 by ring]
            exact H.neg_mem h.2⟩⟩,
          fun y => by ext; simp, fun h => by ext; simp⟩
@@ -1494,20 +1495,20 @@ private lemma chiral_nonaperiodic_implies_half {n : ℕ} [NeZero n] (S : BlackSu
       exact Fintype.card_congr heqv
   have hH_dvd_6 : Fintype.card H ∣ 6 := by
     let T : Finset (ZMod n ⧸ H) := S.1.image QuotientAddGroup.mk
-    have hpre : S.1 = T.biUnion (fun q => Finset.univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = q)) := by
+    have hpre : S.1 = T.biUnion (fun q => univ.filter (fun x : ZMod n => (x : ZMod n ⧸ H) = q)) := by
       ext x
-      simp only [T, Finset.mem_biUnion, Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and]
+      simp only [T, mem_biUnion, mem_image, mem_filter, mem_univ, true_and]
       constructor
       · intro hx; exact ⟨(x : ZMod n ⧸ H), ⟨x, hx, rfl⟩, rfl⟩
       · rintro ⟨q, ⟨y, hy, rfl⟩, hxy⟩; exact (hinv y x hxy.symm).mp hy
     have hc := S.2
-    rw [hpre, Finset.card_biUnion] at hc
-    · simp only [hfib_card, Finset.sum_const, smul_eq_mul] at hc
+    rw [hpre, card_biUnion] at hc
+    · simp only [hfib_card, sum_const, smul_eq_mul] at hc
       exact ⟨T.card, by linarith⟩
     · intro q₁ _ q₂ _ hne
-      rw [Function.onFun, Finset.disjoint_left]
+      rw [Function.onFun, disjoint_left]
       intro x hx1 hx2
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx1 hx2
+      simp only [mem_filter, mem_univ, true_and] at hx1 hx2
       exact hne (hx1.symm.trans hx2)
   have hH_le6 : Fintype.card H ≤ 6 := Nat.le_of_dvd (by decide) hH_dvd_6
   have hH_ne6 : Fintype.card H ≠ 6 := by
@@ -1559,14 +1560,14 @@ private lemma chiral_nonaperiodic_implies_half {n : ℕ} [NeZero n] (S : BlackSu
 
 private noncomputable def castDihedral (m : ℕ) : DihedralGroup (2 * m) →* DihedralGroup m where
   toFun
-    | DihedralGroup.r i => DihedralGroup.r (ZMod.castHom (dvd_mul_left m 2) (ZMod m) i)
-    | DihedralGroup.sr i => DihedralGroup.sr (ZMod.castHom (dvd_mul_left m 2) (ZMod m) i)
+    | r i => r (ZMod.castHom (dvd_mul_left m 2) (ZMod m) i)
+    | sr i => sr (ZMod.castHom (dvd_mul_left m 2) (ZMod m) i)
   map_one' := by
-    change DihedralGroup.r (ZMod.castHom (dvd_mul_left m 2) (ZMod m) 0) = DihedralGroup.r 0
+    change r (ZMod.castHom (dvd_mul_left m 2) (ZMod m) 0) = r 0
     simp
   map_mul' g₁ g₂ := by
-    cases g₁ <;> cases g₂ <;> simp [DihedralGroup.r_mul_r, DihedralGroup.r_mul_sr,
-      DihedralGroup.sr_mul_r, DihedralGroup.sr_mul_sr]
+    cases g₁ <;> cases g₂ <;> simp [r_mul_r, r_mul_sr,
+      sr_mul_r, sr_mul_sr]
 
 private lemma chiralCount_eq_of_eq {n₁ n₂ : ℕ} [NeZero n₁] [NeZero n₂] (h : n₁ = n₂) (k : ℕ) :
     chiralCount n₁ k = chiralCount n₂ k := by
@@ -1593,11 +1594,11 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
         ∑ q : Quotient (MulAction.orbitRel (DihedralGroup n) (BlackSubset n 6)),
           ((if IsAperiodicOrbit q ∧ HasNoReflection q then 1 else 0) +
           (if ¬ IsAperiodicOrbit q ∧ HasNoReflection q then 1 else 0)) := by
-      refine Finset.sum_congr rfl fun q _ => ?_
+      refine sum_congr rfl fun q _ => ?_
       by_cases ha : IsAperiodicOrbit q <;> by_cases hnr : HasNoReflection q <;> simp [ha, hnr]
     rw [Fintype.card_subtype, Fintype.card_subtype, Fintype.card_subtype]
-    simp only [Finset.card_filter]
-    rw [hsum, Finset.sum_add_distrib]
+    simp only [card_filter]
+    rw [hsum, sum_add_distrib]
   rw [hsplit]
   congr 1
   by_cases hn2 : 2 ∣ n
@@ -1624,13 +1625,13 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
       rw [hπ_val, ZMod.val_natCast, Nat.mod_eq_of_lt (by omega : y.val < 2 * m),
         Nat.mod_eq_of_lt hylt]
     have hπ_fib : ∀ y : ZMod m,
-        (Finset.univ.filter (fun x : ZMod (2 * m) => π x = y)).card = 2 := by
+        (univ.filter (fun x : ZMod (2 * m) => π x = y)).card = 2 := by
       intro y
       have hylt : y.val < m := ZMod.val_lt y
-      have heq : Finset.univ.filter (fun x : ZMod (2 * m) => π x = y) =
+      have heq : univ.filter (fun x : ZMod (2 * m) => π x = y) =
           {(y.val : ZMod (2 * m)), ((y.val + m : ℕ) : ZMod (2 * m))} := by
         ext x
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert, Finset.mem_singleton]
+        simp only [mem_filter, mem_univ, true_and, mem_insert, mem_singleton]
         constructor
         · intro hx
           have hv : x.val % m = y.val := by
@@ -1665,20 +1666,20 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
           Nat.mod_eq_of_lt (by omega : y.val < 2 * m),
           Nat.mod_eq_of_lt (by omega : y.val + m < 2 * m)] at hv
         omega
-      rw [heq, Finset.card_pair hne]
+      rw [heq, card_pair hne]
     let liftT : BlackSubset m 3 → BlackSubset (2 * m) 6 := fun T =>
-      ⟨Finset.univ.filter (fun x : ZMod (2 * m) => π x ∈ T.1), by
-        have hbi : Finset.univ.filter (fun x : ZMod (2 * m) => π x ∈ T.1) =
-            T.1.biUnion (fun y => Finset.univ.filter (fun x : ZMod (2 * m) => π x = y)) := by
+      ⟨univ.filter (fun x : ZMod (2 * m) => π x ∈ T.1), by
+        have hbi : univ.filter (fun x : ZMod (2 * m) => π x ∈ T.1) =
+            T.1.biUnion (fun y => univ.filter (fun x : ZMod (2 * m) => π x = y)) := by
           ext x
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_biUnion]
+          simp only [mem_filter, mem_univ, true_and, mem_biUnion]
           exact ⟨fun hx => ⟨π x, hx, rfl⟩, fun ⟨y, hy, hxy⟩ => hxy ▸ hy⟩
-        rw [hbi, Finset.card_biUnion]
-        · simp only [hπ_fib, Finset.sum_const, smul_eq_mul, T.2]
+        rw [hbi, card_biUnion]
+        · simp only [hπ_fib, sum_const, smul_eq_mul, T.2]
         · intro y₁ _ y₂ _ hne
-          rw [Function.onFun, Finset.disjoint_left]
+          rw [Function.onFun, disjoint_left]
           intro x hx1 hx2
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx1 hx2
+          simp only [mem_filter, mem_univ, true_and] at hx1 hx2
           exact hne (hx1.symm.trans hx2)⟩
     have hπ_act : ∀ (g : DihedralGroup (2 * m)) (x : ZMod (2 * m)),
         π (dihedralActZMod (2 * m) g x) = dihedralActZMod m (castDihedral m g) (π x) := by
@@ -1691,10 +1692,10 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
       cases g with
       | r i =>
         obtain ⟨i', hi'⟩ := hπ_surj i
-        exact ⟨DihedralGroup.r i', by dsimp [castDihedral]; rw [← hi']; rfl⟩
+        exact ⟨r i', by dsimp [castDihedral]; rw [← hi']; rfl⟩
       | sr i =>
         obtain ⟨i', hi'⟩ := hπ_surj i
-        exact ⟨DihedralGroup.sr i', by dsimp [castDihedral]; rw [← hi']; rfl⟩
+        exact ⟨sr i', by dsimp [castDihedral]; rw [← hi']; rfl⟩
     have hlift_smul : ∀ (g : DihedralGroup (2 * m)) (T : BlackSubset m 3),
         g • liftT T = liftT (castDihedral m g • T) := by
       intro g T
@@ -1702,8 +1703,8 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
       change x ∈ (g • liftT T).1 ↔ x ∈ (liftT (castDihedral m g • T)).1
       rw [smul_blackSubset_mem]
       dsimp only [liftT]
-      rw [Finset.mem_filter, Finset.mem_filter]
-      simp only [Finset.mem_univ, true_and]
+      rw [mem_filter, mem_filter]
+      simp only [mem_univ, true_and]
       have hact : g⁻¹ • x = dihedralActZMod (2 * m) g⁻¹ x := rfl
       rw [hact, hπ_act g⁻¹ x, map_inv]
       change (castDihedral m g)⁻¹ • π x ∈ T.1 ↔ π x ∈ (castDihedral m g • T).1
@@ -1723,7 +1724,7 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
       · intro h j hjt
         obtain ⟨j', hj'⟩ := hπ_surj j
         apply h j'
-        rw [hlift_smul, show castDihedral m (DihedralGroup.sr j') = DihedralGroup.sr j by
+        rw [hlift_smul, show castDihedral m (sr j') = sr j by
           dsimp [castDihedral]; rw [← hj']; rfl]
         exact congrArg liftT hjt
       · intro h j' hj'
@@ -1741,18 +1742,18 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
         rw [ZMod.val_natCast, Nat.mod_eq_of_lt (by omega : m < 2 * m), ZMod.val_zero] at hv
         omega
       exact h0 hm_ne (by
-        rw [hlift_smul, show castDihedral m (DihedralGroup.r (m : ZMod (2 * m))) = 1 by
-          change DihedralGroup.r (π (m : ZMod (2 * m))) = DihedralGroup.r 0
+        rw [hlift_smul, show castDihedral m (r (m : ZMod (2 * m))) = 1 by
+          change r (π (m : ZMod (2 * m))) = r 0
           rw [hπ_m], one_smul])
     have hsurj_lift : ∀ S : BlackSubset (2 * m) 6,
-        DihedralGroup.r (m : ZMod (2 * m)) • S = S → ∃ T : BlackSubset m 3, liftT T = S := by
+        r (m : ZMod (2 * m)) • S = S → ∃ T : BlackSubset m 3, liftT T = S := by
       intro S hmS
       have hinv_m : ∀ x : ZMod (2 * m), x ∈ S.1 ↔ x + (m : ZMod (2 * m)) ∈ S.1 := by
         intro x
-        have h1 : x ∈ (DihedralGroup.r (m : ZMod (2 * m)) • S).1 ↔ x ∈ S.1 := by rw [hmS]
+        have h1 : x ∈ (r (m : ZMod (2 * m)) • S).1 ↔ x ∈ S.1 := by rw [hmS]
         rw [smul_blackSubset_mem] at h1
-        have hinv : (DihedralGroup.r (m : ZMod (2 * m)))⁻¹ • x = x + (m : ZMod (2 * m)) := by
-          change dihedralActZMod (2 * m) (DihedralGroup.r (-(m : ZMod (2 * m)))) x = x + (m : ZMod (2 * m))
+        have hinv : (r (m : ZMod (2 * m)))⁻¹ • x = x + (m : ZMod (2 * m)) := by
+          change dihedralActZMod (2 * m) (r (-(m : ZMod (2 * m)))) x = x + (m : ZMod (2 * m))
           simp [dihedralActZMod]
         rw [hinv] at h1
         exact h1.symm
@@ -1785,26 +1786,26 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
               exact sub_eq_iff_eq_add.mp hdm
             exact this ▸ (hinv_m x').mp hx'
       have hbi_S : S.1 = (S.1.image π).biUnion
-          (fun y => Finset.univ.filter (fun x : ZMod (2 * m) => π x = y)) := by
+          (fun y => univ.filter (fun x : ZMod (2 * m) => π x = y)) := by
         ext x
-        simp only [Finset.mem_biUnion, Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and]
+        simp only [mem_biUnion, mem_image, mem_filter, mem_univ, true_and]
         rw [hπ_in x]
         constructor
         · rintro ⟨x', hx', hxx'⟩; exact ⟨π x', ⟨x', hx', rfl⟩, hxx'.symm⟩
         · rintro ⟨y, ⟨x', hx', rfl⟩, hyx⟩; exact ⟨x', hx', hyx.symm⟩
       have hcard_img : (S.1.image π).card = 3 := by
         have h6 : S.1.card = 6 := S.2
-        rw [hbi_S, Finset.card_biUnion] at h6
-        · simp only [hπ_fib, Finset.sum_const, smul_eq_mul] at h6
+        rw [hbi_S, card_biUnion] at h6
+        · simp only [hπ_fib, sum_const, smul_eq_mul] at h6
           omega
         · intro y₁ _ y₂ _ hne
-          rw [Function.onFun, Finset.disjoint_left]
+          rw [Function.onFun, disjoint_left]
           intro x hx1 hx2
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx1 hx2
+          simp only [mem_filter, mem_univ, true_and] at hx1 hx2
           exact hne (hx1.symm.trans hx2)
       refine ⟨⟨S.1.image π, hcard_img⟩, ?_⟩
       apply Subtype.ext; ext x
-      simp only [liftT, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image]
+      simp only [liftT, mem_filter, mem_univ, true_and, mem_image]
       exact (hπ_in x).symm
     let Q6 := Quotient (MulAction.orbitRel (DihedralGroup (2 * m)) (BlackSubset (2 * m) 6))
     let Q3 := Quotient (MulAction.orbitRel (DihedralGroup m) (BlackSubset m 3))
@@ -1839,7 +1840,7 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
       · rintro ⟨q, hnap, hnr⟩
         induction q using Quotient.inductionOn' with
         | h S =>
-          have hnap' : ∃ i : ZMod (2 * m), i ≠ 0 ∧ DihedralGroup.r i • S = S := by
+          have hnap' : ∃ i : ZMod (2 * m), i ≠ 0 ∧ r i • S = S := by
             by_contra hnone
             push Not at hnone
             exact hnap ((isAperiodic_iff S).mpr hnone)
@@ -1855,7 +1856,7 @@ private lemma chiralCount_6_split (n : ℕ) [NeZero n] :
     refine ⟨fun ⟨q, hnap, hnr⟩ => ?_⟩
     induction q using Quotient.inductionOn' with
     | h S =>
-      have hnap' : ∃ i : ZMod n, i ≠ 0 ∧ DihedralGroup.r i • S = S := by
+      have hnap' : ∃ i : ZMod n, i ≠ 0 ∧ r i • S = S := by
         by_contra hnone
         push Not at hnone
         exact hnap ((isAperiodic_iff S).mpr hnone)

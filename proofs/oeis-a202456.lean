@@ -110,239 +110,136 @@ theorem sum_cons (m : ℕ) (f : List (Fin 10) → ℕ) :
   rw [← (Fin.consEquiv fun _ => Fin 10).sum_comp, Fintype.sum_prod_type]
   simp [List.ofFn_succ]
 
-/-- The continuations by m rows of the column condition from the rows a, b, c. -/
-def G (a b c : Fin 10) (m : ℕ) : ℕ :=
-  ∑ y : Fin m → Fin 10, if chainC (a :: b :: c :: List.ofFn y) = true then 1 else 0
+-- Source: The row inclusion criterion is adapted from proofs/oeis-a202457.lean.
+lemma win_le (b0 b1 b2 b3 : Bool) :
+    win b0 b1 b2 ≤ win b1 b2 b3 ↔ (b0 = true → b1 = true ∧ b2 = true ∧ b3 = true) := by
+  revert b0 b1 b2 b3
+  decide
 
-theorem G_zero (a b c : Fin 10) : G a b c 0 = 1 := by
-  simp [G, chainC]
+/-- The 1-set of row a lies in that of row b. -/
+def subT (a b : Fin 10) : Bool := decide (∀ j, R a j = true → R b j = true)
 
-theorem G_succ (a b c : Fin 10) (m : ℕ) :
-    G a b c (m + 1) = ∑ d : Fin 10, if step4C a b c d = true then G b c d m else 0 := by
-  unfold G
-  rw [sum_cons m (fun l => if chainC (a :: b :: c :: l) = true then 1 else 0)]
-  apply Finset.sum_congr rfl
-  intro d _
-  by_cases hd : step4C a b c d = true
-  · rw [if_pos hd]
+lemma step4C_eq (a b c d : Fin 10) : step4C a b c d = (subT a b && subT a c && subT a d) := by
+  unfold subT
+  unfold step4C step4
+  simp only [win_le]
+  rw [Bool.eq_iff_iff]
+  simp only [Bool.and_eq_true, decide_eq_true_eq]
+  constructor
+  · intro h
+    exact ⟨⟨fun j hj => (h j hj).1, fun j hj => (h j hj).2.1⟩, fun j hj => (h j hj).2.2⟩
+  · rintro ⟨⟨h1, h2⟩, h3⟩ j hj
+    exact ⟨h1 j hj, h2 j hj, h3 j hj⟩
+
+lemma sub_trans {a b c : Fin 10} (u : subT a b) (v : subT b c) : subT a c := by
+  simp only [subT,decide_eq_true_eq] at *
+  exact fun j h => v j (u j h)
+
+/-- Once a fourth later row exists, the comparison against the next row
+and validity of the tail imply the remaining two comparisons by transitivity. -/
+lemma peel (a b c d e : Fin 10) (l : List (Fin 10)) :
+    chainC (a :: b :: c :: d :: e :: l) = (subT a b && chainC (b :: c :: d :: e :: l)) := by
+  rw [chainC, chainC,step4C_eq,step4C_eq, Bool.eq_iff_iff]
+  simp only [Bool.and_eq_true]
+  constructor
+  · exact fun h => ⟨h.1.1.1,h.2⟩
+  · rintro ⟨u,⟨⟨v,w⟩,x⟩,y⟩
+    exact ⟨⟨⟨u,sub_trans u v⟩,sub_trans u w⟩,⟨⟨v,w⟩,x⟩,y⟩
+
+/-- For a fixed first row, the last three rows are independent at the base case. -/
+def W : ℕ → Fin 10 → ℕ
+  | 0, a => (∑ b, if subT a b then 1 else 0)^3
+  | m+1, a => ∑ b, if subT a b then W m b else 0
+
+lemma W_step (m : ℕ) (a : Fin 10) :
+    W (m+1) a = ∑ b, if subT a b then W m b else 0 := by rw [W]
+
+lemma W_count (m : ℕ) (a : Fin 10) :
+    (∑ x : Fin (m+3) → Fin 10, if chainC (a :: List.ofFn x) then 1 else 0) = W m a := by
+  induction m generalizing a with
+  | zero =>
+    rw [sum_cons 2 (fun l => if chainC (a :: l) then 1 else 0), W, pow_succ,pow_two,
+      mul_assoc, Finset.sum_mul]
     apply Finset.sum_congr rfl
-    intro y _
-    simp only [chainC, hd, Bool.true_and]
-  · rw [if_neg hd]
-    apply Finset.sum_eq_zero
-    intro y _
-    have hd' := Bool.eq_false_iff.mpr hd
-    simp [chainC, hd']
+    intro b _
+    rw [sum_cons 1 (fun l => if chainC (a :: b :: l) then 1 else 0)]
+    by_cases u : subT a b
+    · rw [if_pos u,one_mul,Finset.sum_mul]
+      apply Finset.sum_congr rfl
+      intro c _
+      rw [sum_cons 0 (fun l => if chainC (a :: b :: c :: l) then 1 else 0)]
+      by_cases v : subT a c <;> simp [chainC,step4C_eq,u,v]
+    · simp [List.ofFn_succ,chainC,step4C_eq,u]
+  | succ m ih =>
+    rw [sum_cons (m+3) (fun l => if chainC (a :: l) then 1 else 0), W]
+    apply Finset.sum_congr rfl
+    intro b _
+    rw [← ih b]
+    by_cases u : subT a b
+    · rw [if_pos u]
+      apply Finset.sum_congr rfl
+      intro x _
+      simp only [List.ofFn_succ, peel,u,Bool.true_and]
+    · simp [List.ofFn_succ,peel,u]
 
-/-- The total count over the first three rows. -/
-def T (m : ℕ) : ℕ := ∑ a : Fin 10, ∑ b : Fin 10, ∑ c : Fin 10, G a b c m
+def T : ℕ → ℕ
+  | 0 => 1000
+  | m+1 => ∑ a, W m a
 
 theorem a_T (m : ℕ) : a (m + 1) = T m := by
   rw [a_codes, Finset.card_filter]
-  rw [show m + 1 + 2 = (m + 2) + 1 from rfl, sum_cons (m + 2) (fun l => if chainC l = true then 1 else 0)]
-  unfold T G
-  apply Finset.sum_congr rfl
-  intro a _
-  rw [sum_cons (m + 1) (fun l => if chainC (a :: l) = true then 1 else 0)]
-  apply Finset.sum_congr rfl
-  intro b _
-  rw [sum_cons m (fun l => if chainC (a :: b :: l) = true then 1 else 0)]
+  cases m with
+  | zero => simp [T,List.ofFn_succ,chainC]
+  | succ m =>
+    rw [sum_cons (m+3) (fun l => if chainC l then 1 else 0), T]
+    exact Finset.sum_congr rfl (fun a _ => W_count m a)
 
-/-- A table lookup. -/
-def look (t : List (List (List ℕ))) (a b c : Fin 10) : ℕ := ((t.getD a.val []).getD b.val []).getD c.val 0
-abbrev s : List ℕ := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-
-/-- The table of G_1. -/
-def t1 : List (List (List ℕ)) :=
-  [[[10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10, 10, 10, 10, 10]], [s, [0, 6, 0, 6, 0, 6, 0, 6, 6, 6], s, [0, 6, 0, 6, 0, 6, 0, 6, 6, 6], s, [0, 6, 0, 6, 0, 6, 0, 6, 6, 6], s, [0, 6, 0, 6, 0, 6, 0, 6, 6, 6], [0, 6, 0, 6, 0, 6, 0, 6, 6, 6], [0, 6, 0, 6, 0, 6, 0, 6, 6, 6]], [s, s, [0, 0, 6, 6, 0, 0, 6, 6, 6, 6], [0, 0, 6, 6, 0, 0, 6, 6, 6, 6], s, s, [0, 0, 6, 6, 0, 0, 6, 6, 6, 6], [0, 0, 6, 6, 0, 0, 6, 6, 6, 6], [0, 0, 6, 6, 0, 0, 6, 6, 6, 6], [0, 0, 6, 6, 0, 0, 6, 6, 6, 6]], [s, s, s, [0, 0, 0, 4, 0, 0, 0, 4, 4, 4], s, s, s, [0, 0, 0, 4, 0, 0, 0, 4, 4, 4], [0, 0, 0, 4, 0, 0, 0, 4, 4, 4], [0, 0, 0, 4, 0, 0, 0, 4, 4, 4]], [s, s, s, s, [0, 0, 0, 0, 6, 6, 6, 6, 6, 6], [0, 0, 0, 0, 6, 6, 6, 6, 6, 6], [0, 0, 0, 0, 6, 6, 6, 6, 6, 6], [0, 0, 0, 0, 6, 6, 6, 6, 6, 6], [0, 0, 0, 0, 6, 6, 6, 6, 6, 6], [0, 0, 0, 0, 6, 6, 6, 6, 6, 6]], [s, s, s, s, s, [0, 0, 0, 0, 0, 4, 0, 4, 4, 4], s, [0, 0, 0, 0, 0, 4, 0, 4, 4, 4], [0, 0, 0, 0, 0, 4, 0, 4, 4, 4], [0, 0, 0, 0, 0, 4, 0, 4, 4, 4]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 4, 4, 4, 4], [0, 0, 0, 0, 0, 0, 4, 4, 4, 4], [0, 0, 0, 0, 0, 0, 4, 4, 4, 4], [0, 0, 0, 0, 0, 0, 4, 4, 4, 4]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 3, 3, 3], [0, 0, 0, 0, 0, 0, 0, 3, 3, 3], [0, 0, 0, 0, 0, 0, 0, 3, 3, 3]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 2, 2], [0, 0, 0, 0, 0, 0, 0, 0, 2, 2]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-/-- The table of G_2. -/
-def t2 : List (List (List ℕ)) :=
-  [[[100, 100, 100, 100, 100, 100, 100, 100, 100, 100], [0, 36, 0, 36, 0, 36, 0, 36, 36, 36], [0, 0, 36, 36, 0, 0, 36, 36, 36, 36], [0, 0, 0, 16, 0, 0, 0, 16, 16, 16], [0, 0, 0, 0, 36, 36, 36, 36, 36, 36], [0, 0, 0, 0, 0, 16, 0, 16, 16, 16], [0, 0, 0, 0, 0, 0, 16, 16, 16, 16], [0, 0, 0, 0, 0, 0, 0, 9, 9, 9], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, [0, 36, 0, 36, 0, 36, 0, 36, 36, 36], s, [0, 0, 0, 16, 0, 0, 0, 16, 16, 16], s, [0, 0, 0, 0, 0, 16, 0, 16, 16, 16], s, [0, 0, 0, 0, 0, 0, 0, 9, 9, 9], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, [0, 0, 36, 36, 0, 0, 36, 36, 36, 36], [0, 0, 0, 16, 0, 0, 0, 16, 16, 16], s, s, [0, 0, 0, 0, 0, 0, 16, 16, 16, 16], [0, 0, 0, 0, 0, 0, 0, 9, 9, 9], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, [0, 0, 0, 16, 0, 0, 0, 16, 16, 16], s, s, s, [0, 0, 0, 0, 0, 0, 0, 9, 9, 9], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, [0, 0, 0, 0, 36, 36, 36, 36, 36, 36], [0, 0, 0, 0, 0, 16, 0, 16, 16, 16], [0, 0, 0, 0, 0, 0, 16, 16, 16, 16], [0, 0, 0, 0, 0, 0, 0, 9, 9, 9], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, [0, 0, 0, 0, 0, 16, 0, 16, 16, 16], s, [0, 0, 0, 0, 0, 0, 0, 9, 9, 9], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 16, 16, 16, 16], [0, 0, 0, 0, 0, 0, 0, 9, 9, 9], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 9, 9, 9], [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 4, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-/-- The table of G_3. -/
-def t3 : List (List (List ℕ)) :=
-  [[[1000, 216, 216, 64, 216, 64, 64, 27, 8, 1], [0, 216, 0, 64, 0, 64, 0, 27, 8, 1], [0, 0, 216, 64, 0, 0, 64, 27, 8, 1], [0, 0, 0, 64, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 216, 64, 64, 27, 8, 1], [0, 0, 0, 0, 0, 64, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 64, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, [0, 216, 0, 64, 0, 64, 0, 27, 8, 1], s, [0, 0, 0, 64, 0, 0, 0, 27, 8, 1], s, [0, 0, 0, 0, 0, 64, 0, 27, 8, 1], s, [0, 0, 0, 0, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, [0, 0, 216, 64, 0, 0, 64, 27, 8, 1], [0, 0, 0, 64, 0, 0, 0, 27, 8, 1], s, s, [0, 0, 0, 0, 0, 0, 64, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, [0, 0, 0, 64, 0, 0, 0, 27, 8, 1], s, s, s, [0, 0, 0, 0, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, [0, 0, 0, 0, 216, 64, 64, 27, 8, 1], [0, 0, 0, 0, 0, 64, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 64, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, [0, 0, 0, 0, 0, 64, 0, 27, 8, 1], s, [0, 0, 0, 0, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 64, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 27, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 8, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-/-- The table of G_4. -/
-def t4 : List (List (List ℕ)) :=
-  [[[1876, 380, 380, 100, 380, 100, 100, 36, 9, 1], [0, 380, 0, 100, 0, 100, 0, 36, 9, 1], [0, 0, 380, 100, 0, 0, 100, 36, 9, 1], [0, 0, 0, 100, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 380, 100, 100, 36, 9, 1], [0, 0, 0, 0, 0, 100, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 100, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, [0, 380, 0, 100, 0, 100, 0, 36, 9, 1], s, [0, 0, 0, 100, 0, 0, 0, 36, 9, 1], s, [0, 0, 0, 0, 0, 100, 0, 36, 9, 1], s, [0, 0, 0, 0, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, [0, 0, 380, 100, 0, 0, 100, 36, 9, 1], [0, 0, 0, 100, 0, 0, 0, 36, 9, 1], s, s, [0, 0, 0, 0, 0, 0, 100, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, [0, 0, 0, 100, 0, 0, 0, 36, 9, 1], s, s, s, [0, 0, 0, 0, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, [0, 0, 0, 0, 380, 100, 100, 36, 9, 1], [0, 0, 0, 0, 0, 100, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 100, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, [0, 0, 0, 0, 0, 100, 0, 36, 9, 1], s, [0, 0, 0, 0, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 100, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 36, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 9, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-/-- The table of G_5. -/
-def t5 : List (List (List ℕ)) :=
-  [[[3362, 626, 626, 146, 626, 146, 146, 46, 10, 1], [0, 626, 0, 146, 0, 146, 0, 46, 10, 1], [0, 0, 626, 146, 0, 0, 146, 46, 10, 1], [0, 0, 0, 146, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 626, 146, 146, 46, 10, 1], [0, 0, 0, 0, 0, 146, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 146, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, [0, 626, 0, 146, 0, 146, 0, 46, 10, 1], s, [0, 0, 0, 146, 0, 0, 0, 46, 10, 1], s, [0, 0, 0, 0, 0, 146, 0, 46, 10, 1], s, [0, 0, 0, 0, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, [0, 0, 626, 146, 0, 0, 146, 46, 10, 1], [0, 0, 0, 146, 0, 0, 0, 46, 10, 1], s, s, [0, 0, 0, 0, 0, 0, 146, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, [0, 0, 0, 146, 0, 0, 0, 46, 10, 1], s, s, s, [0, 0, 0, 0, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, [0, 0, 0, 0, 626, 146, 146, 46, 10, 1], [0, 0, 0, 0, 0, 146, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 146, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, [0, 0, 0, 0, 0, 146, 0, 46, 10, 1], s, [0, 0, 0, 0, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 146, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 46, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 10, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-/-- The table of G_6. -/
-def t6 : List (List (List ℕ)) :=
-  [[[5735, 975, 975, 203, 975, 203, 203, 57, 11, 1], [0, 975, 0, 203, 0, 203, 0, 57, 11, 1], [0, 0, 975, 203, 0, 0, 203, 57, 11, 1], [0, 0, 0, 203, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 975, 203, 203, 57, 11, 1], [0, 0, 0, 0, 0, 203, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 203, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, [0, 975, 0, 203, 0, 203, 0, 57, 11, 1], s, [0, 0, 0, 203, 0, 0, 0, 57, 11, 1], s, [0, 0, 0, 0, 0, 203, 0, 57, 11, 1], s, [0, 0, 0, 0, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, [0, 0, 975, 203, 0, 0, 203, 57, 11, 1], [0, 0, 0, 203, 0, 0, 0, 57, 11, 1], s, s, [0, 0, 0, 0, 0, 0, 203, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, [0, 0, 0, 203, 0, 0, 0, 57, 11, 1], s, s, s, [0, 0, 0, 0, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, [0, 0, 0, 0, 975, 203, 203, 57, 11, 1], [0, 0, 0, 0, 0, 203, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 203, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, [0, 0, 0, 0, 0, 203, 0, 57, 11, 1], s, [0, 0, 0, 0, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 203, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 57, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 11, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-/-- The table of G_7. -/
-def t7 : List (List (List ℕ)) :=
-  [[[9338, 1450, 1450, 272, 1450, 272, 272, 69, 12, 1], [0, 1450, 0, 272, 0, 272, 0, 69, 12, 1], [0, 0, 1450, 272, 0, 0, 272, 69, 12, 1], [0, 0, 0, 272, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 1450, 272, 272, 69, 12, 1], [0, 0, 0, 0, 0, 272, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 272, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, [0, 1450, 0, 272, 0, 272, 0, 69, 12, 1], s, [0, 0, 0, 272, 0, 0, 0, 69, 12, 1], s, [0, 0, 0, 0, 0, 272, 0, 69, 12, 1], s, [0, 0, 0, 0, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, [0, 0, 1450, 272, 0, 0, 272, 69, 12, 1], [0, 0, 0, 272, 0, 0, 0, 69, 12, 1], s, s, [0, 0, 0, 0, 0, 0, 272, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, [0, 0, 0, 272, 0, 0, 0, 69, 12, 1], s, s, s, [0, 0, 0, 0, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, [0, 0, 0, 0, 1450, 272, 272, 69, 12, 1], [0, 0, 0, 0, 0, 272, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 272, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, [0, 0, 0, 0, 0, 272, 0, 69, 12, 1], s, [0, 0, 0, 0, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 272, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 69, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 12, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-/-- The table of G_8. -/
-def t8 : List (List (List ℕ)) :=
-  [[[14586, 2076, 2076, 354, 2076, 354, 354, 82, 13, 1], [0, 2076, 0, 354, 0, 354, 0, 82, 13, 1], [0, 0, 2076, 354, 0, 0, 354, 82, 13, 1], [0, 0, 0, 354, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 2076, 354, 354, 82, 13, 1], [0, 0, 0, 0, 0, 354, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 354, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, [0, 2076, 0, 354, 0, 354, 0, 82, 13, 1], s, [0, 0, 0, 354, 0, 0, 0, 82, 13, 1], s, [0, 0, 0, 0, 0, 354, 0, 82, 13, 1], s, [0, 0, 0, 0, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, [0, 0, 2076, 354, 0, 0, 354, 82, 13, 1], [0, 0, 0, 354, 0, 0, 0, 82, 13, 1], s, s, [0, 0, 0, 0, 0, 0, 354, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, [0, 0, 0, 354, 0, 0, 0, 82, 13, 1], s, s, s, [0, 0, 0, 0, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, [0, 0, 0, 0, 2076, 354, 354, 82, 13, 1], [0, 0, 0, 0, 0, 354, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 354, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, [0, 0, 0, 0, 0, 354, 0, 82, 13, 1], s, [0, 0, 0, 0, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 354, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 82, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 13, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-/-- The table of G_9. -/
-def t9 : List (List (List ℕ)) :=
-  [[[21972, 2880, 2880, 450, 2880, 450, 450, 96, 14, 1], [0, 2880, 0, 450, 0, 450, 0, 96, 14, 1], [0, 0, 2880, 450, 0, 0, 450, 96, 14, 1], [0, 0, 0, 450, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 2880, 450, 450, 96, 14, 1], [0, 0, 0, 0, 0, 450, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 450, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, [0, 2880, 0, 450, 0, 450, 0, 96, 14, 1], s, [0, 0, 0, 450, 0, 0, 0, 96, 14, 1], s, [0, 0, 0, 0, 0, 450, 0, 96, 14, 1], s, [0, 0, 0, 0, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, [0, 0, 2880, 450, 0, 0, 450, 96, 14, 1], [0, 0, 0, 450, 0, 0, 0, 96, 14, 1], s, s, [0, 0, 0, 0, 0, 0, 450, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, [0, 0, 0, 450, 0, 0, 0, 96, 14, 1], s, s, s, [0, 0, 0, 0, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, [0, 0, 0, 0, 2880, 450, 450, 96, 14, 1], [0, 0, 0, 0, 0, 450, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 450, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, [0, 0, 0, 0, 0, 450, 0, 96, 14, 1], s, [0, 0, 0, 0, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 450, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 96, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 14, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]], [s, s, s, s, s, s, s, s, s, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]]
-
-lemma G1 (a b c : Fin 10) : G a b c 1 = look t1 a b c := by
-  rw [G_succ]
-  simp only [G_zero]
-  revert a b c
-  decide +kernel
-
-lemma G2 (a b c : Fin 10) : G a b c 2 = look t2 a b c := by
-  rw [G_succ]
-  simp only [G1]
-  revert a b c
-  decide +kernel
-
-lemma G3 (a b c : Fin 10) : G a b c 3 = look t3 a b c := by
-  rw [G_succ]
-  simp only [G2]
-  revert a b c
-  decide +kernel
-
-lemma G4 (a b c : Fin 10) : G a b c 4 = look t4 a b c := by
-  rw [G_succ]
-  simp only [G3]
-  revert a b c
-  decide +kernel
-
-lemma G5 (a b c : Fin 10) : G a b c 5 = look t5 a b c := by
-  rw [G_succ]
-  simp only [G4]
-  revert a b c
-  decide +kernel
-
-lemma G6 (a b c : Fin 10) : G a b c 6 = look t6 a b c := by
-  rw [G_succ]
-  simp only [G5]
-  revert a b c
-  decide +kernel
-
-lemma G7 (a b c : Fin 10) : G a b c 7 = look t7 a b c := by
-  rw [G_succ]
-  simp only [G6]
-  revert a b c
-  decide +kernel
-
-lemma G8 (a b c : Fin 10) : G a b c 8 = look t8 a b c := by
-  rw [G_succ]
-  simp only [G7]
-  revert a b c
-  decide +kernel
-
-lemma G9 (a b c : Fin 10) : G a b c 9 = look t9 a b c := by
-  rw [G_succ]
-  simp only [G8]
-  revert a b c
-  decide +kernel
-
-/-- (E - 1)^6 G = 0 from m = 3 on, on every state. -/
-theorem G_rec (m : ℕ) : ∀ a b c : Fin 10,
-    (G a b c (m + 9) : ℤ) = 6 * G a b c (m + 8) - 15 * G a b c (m + 7) + 20 * G a b c (m + 6) -
-      15 * G a b c (m + 5) + 6 * G a b c (m + 4) - G a b c (m + 3) := by
+set_option maxHeartbeats 1800000 in
+theorem W_rec (m : ℕ) : ∀ a : Fin 10, (W (m + 6) a : ℤ) = 6 * W (m + 5) a - 15 * W (m + 4) a + 20 * W (m + 3) a - 15 * W (m + 2) a + 6 * W (m + 1) a - W m a := by
   induction m with
-  | zero =>
-    intro a b c
-    rw [G9, G8, G7, G6, G5, G4, G3]
-    revert a b c
-    decide +kernel
+  | zero => decide +kernel
   | succ m ih =>
-    intro a b c
-    rw [G_succ a b c (m + 9), G_succ a b c (m + 8), G_succ a b c (m + 7), G_succ a b c (m + 6),
-      G_succ a b c (m + 5), G_succ a b c (m + 4), G_succ a b c (m + 3)]
+    intro a
+    rw [W_step (m + 6) a, W_step (m + 5) a, W_step (m + 4) a, W_step (m + 3) a, W_step (m + 2) a, W_step (m + 1) a, W_step m a]
     push_cast
     simp only [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl (fun d _ => ?_)
+    refine Finset.sum_congr rfl (fun b _ => ?_)
     split_ifs
-    · exact ih _ _ _
+    · exact ih b
     · simp
 
-lemma T_vals : T 0 = 1000 ∧ T 1 = 1876 ∧ T 2 = 3362 ∧ T 3 = 5735 ∧ T 4 = 9338 ∧ T 5 = 14586 ∧ T 6 = 21972 ∧ T 7 = 32073 ∧ T 8 = 45556 := by
-  unfold T
-  simp only [G_zero, G1, G2, G3, G4, G5, G6, G7, G8]
-  decide +kernel
+set_option maxHeartbeats 1800000 in
+lemma T_vals : T 0 = 1000 ∧ T 1 = 1876 ∧ T 2 = 3362 ∧ T 3 = 5735 ∧ T 4 = 9338 ∧ T 5 = 14586 ∧ T 6 = 21972 := by decide +kernel
 
-/-- The order-6 recurrence of T, for all m. -/
-theorem T_rec (m : ℕ) : (T (m + 6) : ℤ) = 6 * T (m + 5) - 15 * T (m + 4) + 20 * T (m + 3) - 15 * T (m + 2) +
-    6 * T (m + 1) - T m := by
-  rcases Nat.lt_or_ge m 3 with hm | hm
-  · obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8⟩ := T_vals
-    interval_cases m <;> simp only [v0, v1, v2, v3, v4, v5, v6, v7, v8] <;> norm_num
-  · obtain ⟨k, rfl⟩ : ∃ k, m = k + 3 := ⟨m - 3, by omega⟩
-    unfold T
+theorem T_rec (m : ℕ) : (T (m + 6) : ℤ) = 6 * T (m + 5) - 15 * T (m + 4) + 20 * T (m + 3) - 15 * T (m + 2) + 6 * T (m + 1) - T m := by
+  cases m with
+  | zero => simp [T_vals]
+  | succ m =>
+    simp only [T]
     push_cast
     simp only [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl (fun a _ => Finset.sum_congr rfl (fun b _ => Finset.sum_congr rfl (fun c _ => ?_)))
-    have h := G_rec k a b c
-    rw [show k + 3 + 6 = k + 9 by omega, show k + 3 + 5 = k + 8 by omega, show k + 3 + 4 = k + 7 by omega,
-      show k + 3 + 3 = k + 6 by omega, show k + 3 + 2 = k + 5 by omega, show k + 3 + 1 = k + 4 by omega]
-    linarith
-
-/-- Barker's recurrence, for n > 6. -/
-theorem recurrence (n : ℕ) (hn : 6 < n) :
-    (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 7 := ⟨n - 7, by omega⟩
-  rw [show k + 7 = (k + 6) + 1 from rfl, show k + 6 + 1 - 1 = (k + 5) + 1 by omega,
-    show k + 6 + 1 - 2 = (k + 4) + 1 by omega, show k + 6 + 1 - 3 = (k + 3) + 1 by omega,
-    show k + 6 + 1 - 4 = (k + 2) + 1 by omega, show k + 6 + 1 - 5 = (k + 1) + 1 by omega,
-    show k + 6 + 1 - 6 = k + 1 by omega]
-  simp only [a_T]
-  exact T_rec k
-
-lemma values : a 1 = 1000 ∧ a 2 = 1876 ∧ a 3 = 3362 ∧ a 4 = 5735 ∧ a 5 = 9338 ∧ a 6 = 14586 := by
-  obtain ⟨v0, v1, v2, v3, v4, v5, -, -, -⟩ := T_vals
-  exact ⟨by rw [a_T, v0], by rw [a_T, v1], by rw [a_T, v2], by rw [a_T, v3], by rw [a_T, v4],
-    by rw [a_T, v5]⟩
-
-/-- Barker's g.f., as A(x) (1 - x)^6 = N(x) in Z[[x]]. -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 6 =
-    X * (1000 - 4124 * X + 7106 * X ^ 2 - 6297 * X ^ 3 + 2838 * X ^ 4 - 517 * X ^ 5) := by
-  set A : ℤ⟦X⟧ := PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) with hA
-  have e1 : A * (1 - X) ^ 6 = A - C 6 * (A * X ^ 1) + C 15 * (A * X ^ 2) - C 20 * (A * X ^ 3) +
-      C 15 * (A * X ^ 4) - C 6 * (A * X ^ 5) + A * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  have e2 : (X * (1000 - 4124 * X + 7106 * X ^ 2 - 6297 * X ^ 3 + 2838 * X ^ 4 - 517 * X ^ 5) : ℤ⟦X⟧) =
-      X ^ 1 * C 1000 - X ^ 2 * C 4124 + X ^ 3 * C 7106 - X ^ 4 * C 6297 + X ^ 5 * C 2838 -
-        X ^ 6 * C 517 := by
-    simp only [map_ofNat]; ring
-  rw [e1, e2]
-  ext n
-  have hc : ∀ k, coeff k A = if k = 0 then (0 : ℤ) else a k := fun k => by rw [hA, coeff_mk]
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_C, coeff_X_pow, coeff_mul_X_pow', hc]
-  have v := values
-  rcases Nat.lt_or_ge n 7 with hn | hn
-  · interval_cases n <;> simp_all
-  · obtain ⟨q, rfl⟩ : ∃ q, n = q + 7 := ⟨n - 7, by omega⟩
-    have h := recurrence (q + 7) (by omega)
-    simp only [show q + 7 - 1 = q + 6 by omega, show q + 7 - 2 = q + 5 by omega,
-      show q + 7 - 3 = q + 4 by omega, show q + 7 - 4 = q + 3 by omega, show q + 7 - 5 = q + 2 by omega,
-      show q + 7 - 6 = q + 1 by omega] at h ⊢
-    simp only [show ¬ q + 7 = 0 by omega, show ¬ q + 6 = 0 by omega, show ¬ q + 5 = 0 by omega,
-      show ¬ q + 4 = 0 by omega, show ¬ q + 3 = 0 by omega, show ¬ q + 2 = 0 by omega,
-      show ¬ q + 1 = 0 by omega, show 1 ≤ q + 7 by omega, show 2 ≤ q + 7 by omega,
-      show 3 ≤ q + 7 by omega, show 4 ≤ q + 7 by omega, show 5 ≤ q + 7 by omega,
-      show 6 ≤ q + 7 by omega, show ¬ q + 7 = 1 by omega, show ¬ q + 7 = 2 by omega,
-      show ¬ q + 7 = 3 by omega, show ¬ q + 7 = 4 by omega, show ¬ q + 7 = 5 by omega,
-      show ¬ q + 7 = 6 by omega, if_true, if_false]
-    rw [h]
-    ring
-
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    (∀ n : ℕ, 6 < n →
-      (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) +
-        6 * a (n - 5) - a (n - 6)) ∧
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else a n) * (1 - X) ^ 6 =
-      X * (1000 - 4124 * X + 7106 * X ^ 2 - 6297 * X ^ 3 + 2838 * X ^ 4 - 517 * X ^ 5) :=
-  ⟨recurrence, gf⟩
+    exact Finset.sum_congr rfl (fun a _ => W_rec m a)
 
 end OMA.S_oeis_a202456
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a202456.main :=
-  OMA.S_oeis_a202456.conjecture
+set_option maxHeartbeats 600000 in
+open PowerSeries OMA.S_oeis_a202456 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a202456.main := by
+  have recn (n : ℕ) (hn : 6 < n) :
+    (a n : ℤ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) + 6 * a (n - 5) - a (n - 6) := by
+    obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' hn
+    have e := T_rec m
+    simp only [← a_T] at e
+    exact e
+  refine ⟨recn, ?_⟩
+  ring_nf
+  ext n
+  simp only [map_add,map_sub,← map_ofNat C,coeff_mul_C,coeff_mul_X_pow',coeff_X_pow,coeff_X,coeff_mk]
+  rcases Nat.lt_or_ge n 7 with h|h
+  · have vals : a 1 = 1000 ∧ a 2 = 1876 ∧ a 3 = 3362 ∧ a 4 = 5735 ∧ a 5 = 9338 ∧ a 6 = 14586 := by
+      simp only [a_T, T_vals, and_self]
+    interval_cases n <;> simp [vals]
+  · obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' h
+    simp (disch := omega) only [coeff_succ_mul_X,coeff_mk,if_neg,if_pos]
+    rw [← show m+7-1=m+6 by rfl]
+    linear_combination recn (m+7) (by omega)

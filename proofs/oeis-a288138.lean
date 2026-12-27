@@ -17,74 +17,36 @@ def g (t d : ℕ) : Bool :=
   if t < d then t % 2 == 1 else if d + 3 ≤ t then T (t % 3) (d % 12)
   else if d + 1 = t then true else t % 2 == 0
 
-theorem g_out {t d : ℕ} (h : t < d) : g t d = (t % 2 == 1) := by
-  simp [g, h]
+-- The rule only sees three consecutive shells. Move away from the front
+-- by complete periods, retaining the cases d=0 and d=1 at the origin.
+lemma transfer (t d u v : ℕ) (a : t%2=u%2) (b : t%3=u%3) (c : d%12=v%12)
+    (h : t+v=u+d ∨ (d+3≤t ∧ v+3≤u) ∨ (t<d ∧ u<v)) : g t d = g u v := by
+  unfold g
+  rw [a,b,c]
+  split_ifs <;> first | rfl | omega
 
-theorem g_in {t d : ℕ} (h : d + 3 ≤ t) : g t d = T (t % 3) (d % 12) := by
-  unfold g; split_ifs <;> first | rfl | omega
+lemma localRule : ∀ (t : Fin 36) (d : Fin 24) (n : Fin 3), (d.val=0 ↔ n.val=0) →
+    Nat.testBit 427 ((g t d).toNat + 2 * (n.val*(g t (d.val-1)).toNat +
+      (4-n.val)*(g t (d.val+1)).toNat)) = g (t.val+1) d := by decide +kernel
 
-theorem g_e1 {t d : ℕ} (h : d + 1 = t) : g t d = true := by
-  unfold g; split_ifs <;> first | rfl | omega
-
-theorem g_e02 {t d : ℕ} (h : d = t ∨ d + 2 = t) : g t d = (t % 2 == 0) := by
-  unfold g; split_ifs <;> first | rfl | omega
-
-/-- One step at distance d: n neighbors at distance d - 1, p at d + 1. -/
+set_option maxHeartbeats 700000 in
 theorem st (t d n p : ℕ) (h : (n = 1 ∧ p = 3 ∨ n = 2 ∧ p = 2) ∧ 1 ≤ d ∨ n = 0 ∧ p = 4 ∧ d = 0) :
     Nat.testBit 427 ((g t d).toNat + 2 * (n * (g t (d - 1)).toNat + p * (g t (d + 1)).toNat)) =
       g (t + 1) d := by
-  have p1 : (t + 1) % 2 = (t % 2 + 1) % 2 := by omega
-  obtain ⟨_, _, _, _⟩ : t % 2 < 2 ∧ t % 3 < 3 ∧ t % 12 < 12 ∧ d % 12 < 12 := by omega
-  rcases h with ⟨hn, hd⟩ | ⟨rfl, rfl, rfl⟩
-  · rcases hn with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (rcases (by omega : d + 4 ≤ t ∨ d + 3 = t ∨
-      d + 2 = t ∨ d + 1 = t ∨ d = t ∨ d = t + 1 ∨ t + 2 ≤ d) with c | c | c | c | c | c | c <;>
-    [(rw [g_in (by omega : d + 3 ≤ t), g_in (by omega : d - 1 + 3 ≤ t),
-        g_in (by omega : d + 1 + 3 ≤ t), g_in (by omega : d + 3 ≤ t + 1),
-        show (t + 1) % 3 = (t % 3 + 1) % 3 by omega,
-        show (d - 1) % 12 = (d % 12 + 11) % 12 by omega,
-        show (d + 1) % 12 = (d % 12 + 1) % 12 by omega];
-      generalize t % 3 = r at *;
-      generalize d % 12 = s at *;
-      interval_cases r <;> interval_cases s <;> rfl);
-    (rw [g_in (by omega : d + 3 ≤ t), g_in (by omega : d - 1 + 3 ≤ t),
-        g_e02 (by omega : d + 1 = t ∨ d + 1 + 2 = t), g_in (by omega : d + 3 ≤ t + 1),
-        show (t + 1) % 3 = (t % 12 + 1) % 3 by omega, show t % 3 = t % 12 % 3 by omega,
-        show d % 12 = (t % 12 + 9) % 12 by omega, show (d - 1) % 12 = (t % 12 + 8) % 12 by omega,
-        show t % 2 = t % 12 % 2 by omega];
-      generalize t % 12 = r at *;
-      interval_cases r <;> rfl);
-    (rw [g_e02 (by omega : d = t ∨ d + 2 = t), g_in (by omega : d - 1 + 3 ≤ t),
-        g_e1 (by omega : d + 1 + 1 = t), g_in (by omega : d + 3 ≤ t + 1),
-        show (t + 1) % 3 = (t % 12 + 1) % 3 by omega, show t % 3 = t % 12 % 3 by omega,
-        show d % 12 = (t % 12 + 10) % 12 by omega, show (d - 1) % 12 = (t % 12 + 9) % 12 by omega,
-        show t % 2 = t % 12 % 2 by omega];
-      generalize t % 12 = r at *;
-      interval_cases r <;> rfl);
-    (rw [g_e1 (by omega : d + 1 = t), g_e02 (by omega : d - 1 = t ∨ d - 1 + 2 = t),
-        g_e02 (by omega : d + 1 = t ∨ d + 1 + 2 = t), g_e02 (by omega : d = t + 1 ∨ d + 2 = t + 1),
-        p1];
-      generalize t % 2 = r at *;
-      interval_cases r <;> rfl);
-    (rw [g_e02 (by omega : d = t ∨ d + 2 = t), g_e1 (by omega : d - 1 + 1 = t),
-        g_out (by omega : t < d + 1), g_e1 (by omega : d + 1 = t + 1)];
-      generalize t % 2 = r at *;
-      interval_cases r <;> rfl);
-    (rw [g_out (by omega : t < d), g_e02 (by omega : d - 1 = t ∨ d - 1 + 2 = t),
-        g_out (by omega : t < d + 1), g_e02 (by omega : d = t + 1 ∨ d + 2 = t + 1), p1];
-      generalize t % 2 = r at *;
-      interval_cases r <;> rfl);
-    (rw [g_out (by omega : t < d), g_out (by omega : t < d - 1), g_out (by omega : t < d + 1),
-        g_out (by omega : t + 1 < d), p1];
-      generalize t % 2 = r at *;
-      interval_cases r <;> rfl)])
-  · rcases (by omega : t ≤ 3 ∨ 4 ≤ t) with ht | ht
-    · interval_cases t <;> rfl
-    · rw [zero_mul, g_in (by omega : 0 + 3 ≤ t), g_in (by omega : 0 + 1 + 3 ≤ t),
-        g_in (by omega : 0 + 3 ≤ t + 1), show (t + 1) % 3 = (t % 3 + 1) % 3 by omega];
-      generalize t % 3 = r at *;
-      interval_cases r <;> rfl
+  let v := if d<12 then d else 12+d%12
+  let u := if d+4≤t then 30+t%6 else if t+2≤d then t%6 else t-(d-v)
+  have hv : v<24 ∧ v%12=d%12 ∧ (v=0 ↔ d=0) ∧ (d=v ∨ 12≤v ∧ v≤d) := by
+    unfold v; split <;> omega
+  have hu : u<36 ∧ t%2=u%2 ∧ t%3=u%3 ∧
+      (t+v=u+d ∨ (d+4≤t ∧ v+4≤u) ∨ (t+2≤d ∧ u+2≤v)) := by
+    unfold u; split_ifs <;> omega
+  rw [transfer t d u v (by omega) (by omega) (by omega) (by omega),
+    transfer t (d-1) u (v-1) (by omega) (by omega) (by omega) (by omega),
+    transfer t (d+1) u (v+1) (by omega) (by omega) (by omega) (by omega),
+    transfer (t+1) d (u+1) v (by omega) (by omega) (by omega) (by omega),
+    show p = 4-n by omega]
+  exact localRule ⟨u,by omega⟩ ⟨v,by omega⟩ ⟨n,by omega⟩ (by simp only; omega)
 
-/-- Any cell: its four neighbors are at distance d - 1 or d + 1. -/
 theorem key (t d a b c e : ℕ) (ha : a = d - 1 ∨ a = d + 1) (hb : b = d - 1 ∨ b = d + 1)
     (hc : c = d - 1 ∨ c = d + 1) (he : e = d - 1 ∨ e = d + 1)
     (h : 1 ≤ d ∧ 4 * d ≤ a + b + c + e ∧ a + b + c + e < 4 * d + 4 ∨ d = 0 ∧ a + b + c + e = 4) :
@@ -110,15 +72,6 @@ theorem a_eq (n : ℕ) : a n = ∑ k ∈ Finset.range (n + 1), if g n (2 * k) th
   refine Finset.sum_congr rfl (fun k _ => ?_)
   rw [state_pattern, show ((k : ℤ)).natAbs + ((k : ℤ)).natAbs = 2 * k by omega]
 
-/-- Controls: the entry's terms a(0..16). -/
-theorem controls : (List.range 17).map a = [1, 3, 6, 7, 28, 63, 56, 223, 496, 511, 1760, 3967,
-    4032, 14335, 31616, 32255, 114432] := by
-  rw [funext a_eq]
-  decide
-
-/-! ### Splitting the diagonal into all cells minus the two kinds of OFF cells -/
-
-/-- All cells. -/
 def c1 (n : ℕ) : ℤ := ∑ k ∈ Finset.range (n + 1), (2 : ℤ) ^ (n - k)
 
 /-- The OFF cells outside the diamond (at even stages). -/
@@ -199,58 +152,40 @@ theorem c3_rec (n : ℕ) :
 /-! ### The three generating functions and their combination -/
 
 theorem G1 : mk c1 * ((1 - X) * (1 - 2 * X)) = 1 := by
-  have hD : mk c1 * ((1 - X) * (1 - 2 * X)) =
-      mk c1 - C 3 * (mk c1 * X ^ 1) + C 2 * (mk c1 * X ^ 2) := by rw [map_ofNat C 2, map_ofNat C 3]; ring
-  rw [hD]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_mk, coeff_one]
-  rcases (by omega : n = 0 ∨ n = 1 ∨ 2 ≤ n) with rfl | rfl | h
-  · simp [c1]
-  · simp [c1, Finset.sum_range_succ]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-    simp
-    rw [c1_succ (m + 1), c1_succ m]
-    ring
+  ext (_|_|m) <;>
+    simp [mul_sub,sub_mul,← mul_assoc,coeff_succ_mul_X,
+      coeff_mul_C,-eq_intCast,← map_ofNat (C : ℤ →+* _)]
+  all_goals try (norm_num [c1,Finset.sum_range_succ]; done)
+  rw [c1_succ (m+1),c1_succ m]
+  ring
 
 theorem G2 : mk c2 * ((1 - 2 * X ^ 2) * (1 - X ^ 2)) = X ^ 2 := by
-  have hD : mk c2 * ((1 - 2 * X ^ 2) * (1 - X ^ 2)) =
-      mk c2 - C 3 * (mk c2 * X ^ 2) + C 2 * (mk c2 * X ^ 4) := by rw [map_ofNat C 2, map_ofNat C 3]; ring
-  rw [hD]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_X_pow', coeff_mk, coeff_X_pow]
-  rcases (by omega : n < 4 ∨ 4 ≤ n) with h | h
-  · interval_cases n <;> simp [c2, Finset.sum_range_succ]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
-    simp only [c2_eq]
-    simp
-    rcases Nat.mod_two_eq_zero_or_one m with p | p
-    · obtain ⟨j, rfl⟩ : ∃ j, m = 2 * j := ⟨m / 2, by omega⟩
-      rw [if_pos (by omega), if_pos (by omega), if_pos (by omega), show 2 * j / 2 = j by omega,
-        show (2 * j + 4) / 2 = j + 2 by omega]
-      ring
-    · rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
-      ring
+  ext (_|_|_|_|m) <;>
+    simp [pow_succ,mul_sub,sub_mul,← mul_assoc,coeff_succ_mul_X,
+      coeff_X,coeff_mul_C,-eq_intCast,← map_ofNat (C : ℤ →+* _)]
+  all_goals try decide
+  simp only [Nat.add_assoc,Nat.reduceAdd]
+  have h := c2_eq (m+4)
+  have j := c2_eq (m+2)
+  have k := c2_eq m
+  rw [show (m+4)/2=m/2+2 by omega] at h
+  rw [show (m+2)/2=m/2+1 by omega] at j
+  by_cases e : m%2=0 <;>
+    simp (disch := omega) only [if_pos,if_neg,pow_succ] at h j k <;> omega
 
 theorem G3 : mk c3 * ((1 - 8 * X ^ 3) * (1 - 4 * X ^ 4)) = 8 * X ^ 3 := by
-  have hD : mk c3 * ((1 - 8 * X ^ 3) * (1 - 4 * X ^ 4)) =
-      mk c3 - C 8 * (mk c3 * X ^ 3) - C 4 * (mk c3 * X ^ 4) + C 32 * (mk c3 * X ^ 7) := by
-    rw [map_ofNat C 4, map_ofNat C 8, map_ofNat C 32]; ring
-  have hN : (8 * X ^ 3 : PowerSeries ℤ) = X ^ 3 * C 8 := by rw [map_ofNat C 8]; ring
-  rw [hD, hN]
-  ext n
-  simp only [map_sub, map_add, coeff_C_mul, coeff_mul_C, coeff_mul_X_pow', coeff_mk, coeff_X_pow]
-  rcases (by omega : n < 7 ∨ 7 ≤ n) with h | h
-  · interval_cases n <;> simp [c3, Finset.sum_range_succ]
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-    simp
-    have r1 := c3_rec (m + 4)
-    have r2 := c3_rec m
-    rw [show m + 4 + 3 - (m + 4) / 2 = m + 3 - m / 2 + 2 by omega, show m + 4 + 3 = m + 7 by ring,
-      show (m + 4) % 4 = m % 4 by omega] at r1
-    rw [r1, r2]
-    split_ifs
-    · rw [pow_add]; ring
-    · ring
+  ext (_|_|_|_|_|_|_|m) <;>
+    simp [pow_succ,mul_sub,sub_mul,← mul_assoc,coeff_succ_mul_X,
+      coeff_X,coeff_mul_C,-eq_intCast,← map_ofNat (C : ℤ →+* _)]
+  all_goals try (norm_num [c3,Finset.sum_range_succ]; done)
+  have r1 := c3_rec (m + 4)
+  have r2 := c3_rec m
+  rw [show m + 4 + 3 - (m + 4) / 2 = m + 3 - m / 2 + 2 by omega, show m + 4 + 3 = m + 7 by ring,
+    show (m + 4) % 4 = m % 4 by omega] at r1
+  rw [r1, r2]
+  split_ifs
+  · rw [pow_add]; ring
+  · ring
 
 /-- Barker's g.f. with the denominator cleared. -/
 theorem gf : mk (fun n => (a n : ℤ)) * ((1 - X) * (1 + X) * (1 - 2 * X) * (1 - 2 * X ^ 2) *

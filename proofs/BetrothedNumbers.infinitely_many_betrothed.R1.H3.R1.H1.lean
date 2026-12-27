@@ -1,0 +1,3 @@
+import OMAReductions.R_BetrothedNumbers_infinitely_many_betrothed_R1_H3_R1
+
+theorem OMA.solution : OMA.R_BetrothedNumbers_infinitely_many_betrothed_R1_H3_R1.H1 := OMA.R_BetrothedNumbers_infinitely_many_betrothed_R1_H3_R1.recover

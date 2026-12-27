@@ -5,22 +5,24 @@ open scoped ENNReal
 
 namespace OMA_mo_161217
 
+open OMA.S_mo_161217
+
 private lemma laguerrePoly_coeff (n j : ℕ) :
-    (OMA.S_mo_161217.laguerrePoly n).coeff j =
+    (laguerrePoly n).coeff j =
       if j ≤ n then (-1 : ℝ) ^ j * (Nat.choose n j : ℝ) / (j.factorial : ℝ) else 0 := by
-  simp only [OMA.S_mo_161217.laguerrePoly, finsetSum_coeff, coeff_C_mul, coeff_X_pow,
+  simp only [laguerrePoly, finsetSum_coeff, coeff_C_mul, coeff_X_pow,
     mul_ite, mul_one, mul_zero]
   rw [Finset.sum_ite_eq]
   simp only [Finset.mem_range, Nat.lt_succ_iff]
 
 private lemma laguerrePoly_coeff_self (n : ℕ) :
-    (OMA.S_mo_161217.laguerrePoly n).coeff n = (-1 : ℝ) ^ n / (n.factorial : ℝ) := by
+    (laguerrePoly n).coeff n = (-1 : ℝ) ^ n / (n.factorial : ℝ) := by
   rw [laguerrePoly_coeff, if_pos le_rfl, Nat.choose_self, Nat.cast_one, mul_one]
 
 private lemma laguerrePoly_natDegree (n : ℕ) :
-    (OMA.S_mo_161217.laguerrePoly n).natDegree = n := by
-  refine Polynomial.natDegree_eq_of_le_of_coeff_ne_zero ?_ ?_
-  · refine Polynomial.natDegree_le_iff_coeff_eq_zero.mpr fun j hj => ?_
+    (laguerrePoly n).natDegree = n := by
+  refine natDegree_eq_of_le_of_coeff_ne_zero ?_ ?_
+  · refine natDegree_le_iff_coeff_eq_zero.mpr fun j hj => ?_
     rw [laguerrePoly_coeff, if_neg (not_le.mpr hj)]
   · rw [laguerrePoly_coeff_self]
     have h1 : (-1 : ℝ) ^ n ≠ 0 := pow_ne_zero n (by norm_num)
@@ -28,7 +30,7 @@ private lemma laguerrePoly_natDegree (n : ℕ) :
     exact div_ne_zero h1 h2
 
 private lemma laguerrePoly_ne_zero (n : ℕ) :
-    OMA.S_mo_161217.laguerrePoly n ≠ 0 := by
+    laguerrePoly n ≠ 0 := by
   intro h
   have h1 := laguerrePoly_coeff_self n
   rw [h, coeff_zero] at h1
@@ -37,13 +39,13 @@ private lemma laguerrePoly_ne_zero (n : ℕ) :
   exact hne h1.symm
 
 private lemma laguerrePoly_leadingCoeff (n : ℕ) :
-    (OMA.S_mo_161217.laguerrePoly n).leadingCoeff = (-1 : ℝ) ^ n / (n.factorial : ℝ) := by
-  rw [Polynomial.leadingCoeff, laguerrePoly_natDegree, laguerrePoly_coeff_self]
+    (laguerrePoly n).leadingCoeff = (-1 : ℝ) ^ n / (n.factorial : ℝ) := by
+  rw [leadingCoeff, laguerrePoly_natDegree, laguerrePoly_coeff_self]
 
 private lemma laguerrePoly_nextCoeff {n : ℕ} (hn : 1 ≤ n) :
-    (OMA.S_mo_161217.laguerrePoly n).nextCoeff =
-      -((n : ℝ) ^ 2) * (OMA.S_mo_161217.laguerrePoly n).leadingCoeff := by
-  rw [Polynomial.nextCoeff_of_natDegree_pos (by rw [laguerrePoly_natDegree]; omega),
+    (laguerrePoly n).nextCoeff =
+      -((n : ℝ) ^ 2) * (laguerrePoly n).leadingCoeff := by
+  rw [nextCoeff_of_natDegree_pos (by rw [laguerrePoly_natDegree]; omega),
     laguerrePoly_natDegree, laguerrePoly_coeff, if_pos (Nat.sub_le n 1),
     laguerrePoly_leadingCoeff]
   obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : n ≠ 0)
@@ -56,13 +58,13 @@ private lemma laguerrePoly_nextCoeff {n : ℕ} (hn : 1 ≤ n) :
 /-! ### Part 1: Rodrigues polynomial & Rolle's theorem for Laguerre roots -/
 
 private noncomputable def rodPoly (n : ℕ) : ℕ → Polynomial ℝ
-  | 0 => Polynomial.X ^ n
+  | 0 => X ^ n
   | k + 1 => (rodPoly n k).derivative - rodPoly n k
 
 private noncomputable def rodFormula (n k : ℕ) : Polynomial ℝ :=
   ∑ i ∈ Finset.range (k + 1),
-    Polynomial.C ((-1 : ℝ) ^ (k - i) * (Nat.choose k i : ℝ) * (n.descFactorial i : ℝ)) *
-      Polynomial.X ^ (n - i)
+    C ((-1 : ℝ) ^ (k - i) * (Nat.choose k i : ℝ) * (n.descFactorial i : ℝ)) *
+      X ^ (n - i)
 
 private lemma rodPoly_eq_rodFormula (n : ℕ) :
     ∀ k ≤ n, rodPoly n k = rodFormula n k
@@ -73,8 +75,8 @@ private lemma rodPoly_eq_rodFormula (n : ℕ) :
     rw [rodPoly, rodPoly_eq_rodFormula n k hk']
     have hderiv : (rodFormula n k).derivative =
         ∑ i ∈ Finset.range (k + 1),
-          Polynomial.C ((-1 : ℝ) ^ (k - i) * (Nat.choose k i : ℝ) *
-            (n.descFactorial (i + 1) : ℝ)) * Polynomial.X ^ (n - (i + 1)) := by
+          C ((-1 : ℝ) ^ (k - i) * (Nat.choose k i : ℝ) *
+            (n.descFactorial (i + 1) : ℝ)) * X ^ (n - (i + 1)) := by
       simp only [rodFormula, map_sum, derivative_C_mul_X_pow]
       refine Finset.sum_congr rfl fun i hi => ?_
       have hi' : i ≤ k := Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
@@ -84,24 +86,24 @@ private lemma rodPoly_eq_rodFormula (n : ℕ) :
       ring
     rw [hderiv, rodFormula, rodFormula]
     -- Split sums into j = 0, 1 ≤ j ≤ k, and j = k + 1
-    rw [Finset.sum_range_succ' (fun j => Polynomial.C ((-1 : ℝ) ^ (k + 1 - j) *
-      (Nat.choose (k + 1) j : ℝ) * (n.descFactorial j : ℝ)) * Polynomial.X ^ (n - j))]
-    rw [Finset.sum_range_succ (fun j => Polynomial.C ((-1 : ℝ) ^ (k + 1 - (j + 1)) *
-      (Nat.choose (k + 1) (j + 1) : ℝ) * (n.descFactorial (j + 1) : ℝ)) * Polynomial.X ^ (n - (j + 1)))]
-    rw [Finset.sum_range_succ (fun i => Polynomial.C ((-1 : ℝ) ^ (k - i) *
-      (Nat.choose k i : ℝ) * (n.descFactorial (i + 1) : ℝ)) * Polynomial.X ^ (n - (i + 1)))]
-    rw [Finset.sum_range_succ' (fun i => Polynomial.C ((-1 : ℝ) ^ (k - i) *
-      (Nat.choose k i : ℝ) * (n.descFactorial i : ℝ)) * Polynomial.X ^ (n - i))]
+    rw [Finset.sum_range_succ' (fun j => C ((-1 : ℝ) ^ (k + 1 - j) *
+      (Nat.choose (k + 1) j : ℝ) * (n.descFactorial j : ℝ)) * X ^ (n - j))]
+    rw [Finset.sum_range_succ (fun j => C ((-1 : ℝ) ^ (k + 1 - (j + 1)) *
+      (Nat.choose (k + 1) (j + 1) : ℝ) * (n.descFactorial (j + 1) : ℝ)) * X ^ (n - (j + 1)))]
+    rw [Finset.sum_range_succ (fun i => C ((-1 : ℝ) ^ (k - i) *
+      (Nat.choose k i : ℝ) * (n.descFactorial (i + 1) : ℝ)) * X ^ (n - (i + 1)))]
+    rw [Finset.sum_range_succ' (fun i => C ((-1 : ℝ) ^ (k - i) *
+      (Nat.choose k i : ℝ) * (n.descFactorial i : ℝ)) * X ^ (n - i))]
     have hmid :
         (∑ i ∈ Finset.range k,
-          Polynomial.C ((-1 : ℝ) ^ (k - i) * (Nat.choose k i : ℝ) *
-            (n.descFactorial (i + 1) : ℝ)) * Polynomial.X ^ (n - (i + 1))) -
+          C ((-1 : ℝ) ^ (k - i) * (Nat.choose k i : ℝ) *
+            (n.descFactorial (i + 1) : ℝ)) * X ^ (n - (i + 1))) -
         (∑ i ∈ Finset.range k,
-          Polynomial.C ((-1 : ℝ) ^ (k - (i + 1)) * (Nat.choose k (i + 1) : ℝ) *
-            (n.descFactorial (i + 1) : ℝ)) * Polynomial.X ^ (n - (i + 1))) =
+          C ((-1 : ℝ) ^ (k - (i + 1)) * (Nat.choose k (i + 1) : ℝ) *
+            (n.descFactorial (i + 1) : ℝ)) * X ^ (n - (i + 1))) =
         ∑ i ∈ Finset.range k,
-          Polynomial.C ((-1 : ℝ) ^ (k + 1 - (i + 1)) * (Nat.choose (k + 1) (i + 1) : ℝ) *
-            (n.descFactorial (i + 1) : ℝ)) * Polynomial.X ^ (n - (i + 1)) := by
+          C ((-1 : ℝ) ^ (k + 1 - (i + 1)) * (Nat.choose (k + 1) (i + 1) : ℝ) *
+            (n.descFactorial (i + 1) : ℝ)) * X ^ (n - (i + 1)) := by
       rw [← Finset.sum_sub_distrib]
       refine Finset.sum_congr rfl fun i hi => ?_
       have hi' : i < k := Finset.mem_range.mp hi
@@ -112,46 +114,46 @@ private lemma rodPoly_eq_rodFormula (n : ℕ) :
       rw [Nat.choose_succ_succ, Nat.cast_add, hsub2, pow_succ]
       ring
     have hzero_term :
-        -(Polynomial.C ((-1 : ℝ) ^ (k - 0) * (Nat.choose k 0 : ℝ) * (n.descFactorial 0 : ℝ)) *
-          Polynomial.X ^ (n - 0)) =
-        Polynomial.C ((-1 : ℝ) ^ (k + 1 - 0) * (Nat.choose (k + 1) 0 : ℝ) *
-          (n.descFactorial 0 : ℝ)) * Polynomial.X ^ (n - 0) := by
+        -(C ((-1 : ℝ) ^ (k - 0) * (Nat.choose k 0 : ℝ) * (n.descFactorial 0 : ℝ)) *
+          X ^ (n - 0)) =
+        C ((-1 : ℝ) ^ (k + 1 - 0) * (Nat.choose (k + 1) 0 : ℝ) *
+          (n.descFactorial 0 : ℝ)) * X ^ (n - 0) := by
       simp only [Nat.sub_zero, Nat.choose_zero_right, Nat.descFactorial_zero, Nat.cast_one,
         mul_one, pow_succ, map_mul, map_neg, map_one]
       ring
     have hlast_term :
-        Polynomial.C ((-1 : ℝ) ^ (k - k) * (Nat.choose k k : ℝ) *
-          (n.descFactorial (k + 1) : ℝ)) * Polynomial.X ^ (n - (k + 1)) =
-        Polynomial.C ((-1 : ℝ) ^ (k + 1 - (k + 1)) * (Nat.choose (k + 1) (k + 1) : ℝ) *
-          (n.descFactorial (k + 1) : ℝ)) * Polynomial.X ^ (n - (k + 1)) := by
+        C ((-1 : ℝ) ^ (k - k) * (Nat.choose k k : ℝ) *
+          (n.descFactorial (k + 1) : ℝ)) * X ^ (n - (k + 1)) =
+        C ((-1 : ℝ) ^ (k + 1 - (k + 1)) * (Nat.choose (k + 1) (k + 1) : ℝ) *
+          (n.descFactorial (k + 1) : ℝ)) * X ^ (n - (k + 1)) := by
       simp only [Nat.sub_self, Nat.choose_self]
-    calc (∑ i ∈ Finset.range k, Polynomial.C ((-1 : ℝ) ^ (k - i) * ↑(k.choose i) *
-            ↑(n.descFactorial (i + 1))) * Polynomial.X ^ (n - (i + 1))) +
-          Polynomial.C ((-1 : ℝ) ^ (k - k) * ↑(k.choose k) *
-            ↑(n.descFactorial (k + 1))) * Polynomial.X ^ (n - (k + 1)) -
-          ((∑ i ∈ Finset.range k, Polynomial.C ((-1 : ℝ) ^ (k - (i + 1)) * ↑(k.choose (i + 1)) *
-            ↑(n.descFactorial (i + 1))) * Polynomial.X ^ (n - (i + 1))) +
-          Polynomial.C ((-1 : ℝ) ^ (k - 0) * ↑(k.choose 0) *
-            ↑(n.descFactorial 0)) * Polynomial.X ^ (n - 0))
-        = ((∑ i ∈ Finset.range k, Polynomial.C ((-1 : ℝ) ^ (k - i) * ↑(k.choose i) *
-            ↑(n.descFactorial (i + 1))) * Polynomial.X ^ (n - (i + 1))) -
-          (∑ i ∈ Finset.range k, Polynomial.C ((-1 : ℝ) ^ (k - (i + 1)) * ↑(k.choose (i + 1)) *
-            ↑(n.descFactorial (i + 1))) * Polynomial.X ^ (n - (i + 1)))) +
-          Polynomial.C ((-1 : ℝ) ^ (k - k) * ↑(k.choose k) *
-            ↑(n.descFactorial (k + 1))) * Polynomial.X ^ (n - (k + 1)) +
-          -(Polynomial.C ((-1 : ℝ) ^ (k - 0) * ↑(k.choose 0) *
-            ↑(n.descFactorial 0)) * Polynomial.X ^ (n - 0)) := by ring
-      _ = (∑ i ∈ Finset.range k, Polynomial.C ((-1 : ℝ) ^ (k + 1 - (i + 1)) *
-            ↑((k + 1).choose (i + 1)) * ↑(n.descFactorial (i + 1))) * Polynomial.X ^ (n - (i + 1))) +
-          Polynomial.C ((-1 : ℝ) ^ (k + 1 - (k + 1)) * ↑((k + 1).choose (k + 1)) *
-            ↑(n.descFactorial (k + 1))) * Polynomial.X ^ (n - (k + 1)) +
-          Polynomial.C ((-1 : ℝ) ^ (k + 1 - 0) * ↑((k + 1).choose 0) *
-            ↑(n.descFactorial 0)) * Polynomial.X ^ (n - 0) := by
+    calc (∑ i ∈ Finset.range k, C ((-1 : ℝ) ^ (k - i) * ↑(k.choose i) *
+            ↑(n.descFactorial (i + 1))) * X ^ (n - (i + 1))) +
+          C ((-1 : ℝ) ^ (k - k) * ↑(k.choose k) *
+            ↑(n.descFactorial (k + 1))) * X ^ (n - (k + 1)) -
+          ((∑ i ∈ Finset.range k, C ((-1 : ℝ) ^ (k - (i + 1)) * ↑(k.choose (i + 1)) *
+            ↑(n.descFactorial (i + 1))) * X ^ (n - (i + 1))) +
+          C ((-1 : ℝ) ^ (k - 0) * ↑(k.choose 0) *
+            ↑(n.descFactorial 0)) * X ^ (n - 0))
+        = ((∑ i ∈ Finset.range k, C ((-1 : ℝ) ^ (k - i) * ↑(k.choose i) *
+            ↑(n.descFactorial (i + 1))) * X ^ (n - (i + 1))) -
+          (∑ i ∈ Finset.range k, C ((-1 : ℝ) ^ (k - (i + 1)) * ↑(k.choose (i + 1)) *
+            ↑(n.descFactorial (i + 1))) * X ^ (n - (i + 1)))) +
+          C ((-1 : ℝ) ^ (k - k) * ↑(k.choose k) *
+            ↑(n.descFactorial (k + 1))) * X ^ (n - (k + 1)) +
+          -(C ((-1 : ℝ) ^ (k - 0) * ↑(k.choose 0) *
+            ↑(n.descFactorial 0)) * X ^ (n - 0)) := by ring
+      _ = (∑ i ∈ Finset.range k, C ((-1 : ℝ) ^ (k + 1 - (i + 1)) *
+            ↑((k + 1).choose (i + 1)) * ↑(n.descFactorial (i + 1))) * X ^ (n - (i + 1))) +
+          C ((-1 : ℝ) ^ (k + 1 - (k + 1)) * ↑((k + 1).choose (k + 1)) *
+            ↑(n.descFactorial (k + 1))) * X ^ (n - (k + 1)) +
+          C ((-1 : ℝ) ^ (k + 1 - 0) * ↑((k + 1).choose 0) *
+            ↑(n.descFactorial 0)) * X ^ (n - 0) := by
           rw [hmid, hlast_term, hzero_term]
 
 private lemma rodPoly_self (n : ℕ) :
-    rodPoly n n = Polynomial.C (n.factorial : ℝ) * OMA.S_mo_161217.laguerrePoly n := by
-  rw [rodPoly_eq_rodFormula n n le_rfl, rodFormula, OMA.S_mo_161217.laguerrePoly, Finset.mul_sum]
+    rodPoly n n = C (n.factorial : ℝ) * laguerrePoly n := by
+  rw [rodPoly_eq_rodFormula n n le_rfl, rodFormula, laguerrePoly, Finset.mul_sum]
   rw [← Finset.sum_range_reflect]
   refine Finset.sum_congr rfl fun j hj => ?_
   have hjn : j ≤ n := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
@@ -194,7 +196,7 @@ private lemma tendsto_poly_mul_exp_neg (P : Polynomial ℝ) :
   have hrew : (fun x : ℝ => P.eval x * Real.exp (-x)) =
       fun x => ∑ k ∈ Finset.range (P.natDegree + 1), P.coeff k * (x ^ k * Real.exp (-x)) := by
     ext x
-    rw [Polynomial.eval_eq_sum_range, Finset.sum_mul]
+    rw [eval_eq_sum_range, Finset.sum_mul]
     refine Finset.sum_congr rfl fun k _ => by ring
   rw [hrew]
   have hsum : Tendsto (fun x : ℝ => ∑ k ∈ Finset.range (P.natDegree + 1),
@@ -318,48 +320,48 @@ private lemma exists_strictMono_roots_rodPoly (n : ℕ) :
     exact ⟨s, hs_mono, hs_pos, hs_root⟩
 
 private lemma laguerrePoly_roots_spec (n : ℕ) (_hn : 1 ≤ n) :
-    (OMA.S_mo_161217.laguerrePoly n).roots.toFinset.card = n ∧
-    (OMA.S_mo_161217.laguerrePoly n).roots.card = n ∧
-    (OMA.S_mo_161217.laguerrePoly n).roots.Nodup ∧
-    ∀ x ∈ (OMA.S_mo_161217.laguerrePoly n).roots.toFinset,
-      0 < x ∧ (OMA.S_mo_161217.laguerrePoly n).derivative.eval x ≠ 0 := by
+    (laguerrePoly n).roots.toFinset.card = n ∧
+    (laguerrePoly n).roots.card = n ∧
+    (laguerrePoly n).roots.Nodup ∧
+    ∀ x ∈ (laguerrePoly n).roots.toFinset,
+      0 < x ∧ (laguerrePoly n).derivative.eval x ≠ 0 := by
   obtain ⟨r, hr_mono, hr_pos, hr_root⟩ := exists_strictMono_roots_rodPoly n n le_rfl
   have hfac : (n.factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)
-  have hL_root : ∀ i : Fin n, (OMA.S_mo_161217.laguerrePoly n).eval (r i) = 0 := fun i => by
+  have hL_root : ∀ i : Fin n, (laguerrePoly n).eval (r i) = 0 := fun i => by
     have h1 := hr_root i
     rw [rodPoly_self, eval_mul, eval_C] at h1
     exact (mul_eq_zero.mp h1).resolve_left hfac
   let S : Finset ℝ := Finset.univ.image r
   have hS_card : S.card = n := by
     rw [Finset.card_image_of_injective _ hr_mono.injective, Finset.card_fin]
-  have hS_sub : S ⊆ (OMA.S_mo_161217.laguerrePoly n).roots.toFinset := by
+  have hS_sub : S ⊆ (laguerrePoly n).roots.toFinset := by
     intro x hx
     rw [Finset.mem_image] at hx
     obtain ⟨i, _, rfl⟩ := hx
-    rw [Multiset.mem_toFinset, Polynomial.mem_roots (laguerrePoly_ne_zero n), Polynomial.IsRoot]
+    rw [Multiset.mem_toFinset, mem_roots (laguerrePoly_ne_zero n), IsRoot]
     exact hL_root i
-  have hle1 : (OMA.S_mo_161217.laguerrePoly n).roots.toFinset.card ≤
-      (OMA.S_mo_161217.laguerrePoly n).roots.card :=
+  have hle1 : (laguerrePoly n).roots.toFinset.card ≤
+      (laguerrePoly n).roots.card :=
     Multiset.toFinset_card_le _
-  have hle2 : (OMA.S_mo_161217.laguerrePoly n).roots.card ≤ n := by
-    calc (OMA.S_mo_161217.laguerrePoly n).roots.card
-        ≤ (OMA.S_mo_161217.laguerrePoly n).natDegree :=
-          Polynomial.card_roots' (OMA.S_mo_161217.laguerrePoly n)
+  have hle2 : (laguerrePoly n).roots.card ≤ n := by
+    calc (laguerrePoly n).roots.card
+        ≤ (laguerrePoly n).natDegree :=
+          card_roots' (laguerrePoly n)
       _ = n := laguerrePoly_natDegree n
-  have hS_le : n ≤ (OMA.S_mo_161217.laguerrePoly n).roots.toFinset.card := by
+  have hS_le : n ≤ (laguerrePoly n).roots.toFinset.card := by
     calc n = S.card := hS_card.symm
-      _ ≤ (OMA.S_mo_161217.laguerrePoly n).roots.toFinset.card := Finset.card_le_card hS_sub
-  have hfin_card : (OMA.S_mo_161217.laguerrePoly n).roots.toFinset.card = n :=
+      _ ≤ (laguerrePoly n).roots.toFinset.card := Finset.card_le_card hS_sub
+  have hfin_card : (laguerrePoly n).roots.toFinset.card = n :=
     le_antisymm (hle1.trans hle2) hS_le
-  have hms_card : (OMA.S_mo_161217.laguerrePoly n).roots.card = n :=
-    le_antisymm hle2 (by calc n = (OMA.S_mo_161217.laguerrePoly n).roots.toFinset.card := hfin_card.symm
-      _ ≤ (OMA.S_mo_161217.laguerrePoly n).roots.card := hle1)
-  have hS_eq : S = (OMA.S_mo_161217.laguerrePoly n).roots.toFinset :=
+  have hms_card : (laguerrePoly n).roots.card = n :=
+    le_antisymm hle2 (by calc n = (laguerrePoly n).roots.toFinset.card := hfin_card.symm
+      _ ≤ (laguerrePoly n).roots.card := hle1)
+  have hS_eq : S = (laguerrePoly n).roots.toFinset :=
     Finset.eq_of_subset_of_card_le hS_sub (by rw [hfin_card, hS_card])
-  have hnodup : (OMA.S_mo_161217.laguerrePoly n).roots.Nodup := by
-    have hcard_eq : (OMA.S_mo_161217.laguerrePoly n).roots.dedup.card =
-        (OMA.S_mo_161217.laguerrePoly n).roots.card := by
-      change (OMA.S_mo_161217.laguerrePoly n).roots.toFinset.card = _
+  have hnodup : (laguerrePoly n).roots.Nodup := by
+    have hcard_eq : (laguerrePoly n).roots.dedup.card =
+        (laguerrePoly n).roots.card := by
+      change (laguerrePoly n).roots.toFinset.card = _
       rw [hfin_card, hms_card]
     exact (Multiset.dedup_eq_self).mp (Multiset.eq_of_le_of_card_le (Multiset.dedup_le _) hcard_eq.ge)
   refine ⟨hfin_card, hms_card, hnodup, fun x hx => ⟨?_, ?_⟩⟩
@@ -367,54 +369,54 @@ private lemma laguerrePoly_roots_spec (n : ℕ) (_hn : 1 ≤ n) :
     obtain ⟨i, _, rfl⟩ := hx
     exact hr_pos i
   · intro hderiv0
-    have hroot : (OMA.S_mo_161217.laguerrePoly n).IsRoot x :=
-      (Polynomial.mem_roots (laguerrePoly_ne_zero n)).mp (Multiset.mem_toFinset.mp hx)
-    obtain ⟨q, hq⟩ := Polynomial.dvd_iff_isRoot.mpr hroot
+    have hroot : (laguerrePoly n).IsRoot x :=
+      (mem_roots (laguerrePoly_ne_zero n)).mp (Multiset.mem_toFinset.mp hx)
+    obtain ⟨q, hq⟩ := dvd_iff_isRoot.mpr hroot
     have hq_root : q.IsRoot x := by
-      have hd := congrArg Polynomial.derivative hq
+      have hd := congrArg derivative hq
       simp only [derivative_mul, derivative_sub, derivative_X, derivative_C, sub_zero, one_mul] at hd
-      have hev := congrArg (Polynomial.eval x) hd
+      have hev := congrArg (eval x) hd
       simp only [eval_add, eval_mul, eval_sub, eval_X, eval_C, sub_self, zero_mul, add_zero] at hev
-      rw [Polynomial.IsRoot, ← hev, hderiv0]
-    obtain ⟨r', hr'⟩ := Polynomial.dvd_iff_isRoot.mpr hq_root
-    have hdvd2 : (Polynomial.X - Polynomial.C x) ^ 2 ∣ OMA.S_mo_161217.laguerrePoly n := by
+      rw [IsRoot, ← hev, hderiv0]
+    obtain ⟨r', hr'⟩ := dvd_iff_isRoot.mpr hq_root
+    have hdvd2 : (X - C x) ^ 2 ∣ laguerrePoly n := by
       refine ⟨r', ?_⟩
       rw [hq, hr', sq]
       ring
-    have hmult : 2 ≤ (OMA.S_mo_161217.laguerrePoly n).rootMultiplicity x :=
-      (Polynomial.le_rootMultiplicity_iff (laguerrePoly_ne_zero n)).mpr hdvd2
-    have hcount : (OMA.S_mo_161217.laguerrePoly n).roots.count x ≤ 1 :=
+    have hmult : 2 ≤ (laguerrePoly n).rootMultiplicity x :=
+      (le_rootMultiplicity_iff (laguerrePoly_ne_zero n)).mpr hdvd2
+    have hcount : (laguerrePoly n).roots.count x ≤ 1 :=
       Multiset.nodup_iff_count_le_one.mp hnodup x
-    rw [Polynomial.count_roots] at hcount
+    rw [count_roots] at hcount
     omega
 
 /-! ### Part 2: Vieta lower bound on the largest root of `L_n` -/
 
 private lemma exists_large_laguerre_root (n : ℕ) (hn : 1 ≤ n) :
-    ∃ r ∈ (OMA.S_mo_161217.laguerrePoly n).roots.toFinset, (n : ℝ) ≤ r := by
+    ∃ r ∈ (laguerrePoly n).roots.toFinset, (n : ℝ) ≤ r := by
   obtain ⟨hfin_card, hms_card, _, _⟩ := laguerrePoly_roots_spec n hn
-  have hsplits : (OMA.S_mo_161217.laguerrePoly n).Splits := by
-    rw [Polynomial.splits_iff_card_roots, hms_card, laguerrePoly_natDegree]
+  have hsplits : (laguerrePoly n).Splits := by
+    rw [splits_iff_card_roots, hms_card, laguerrePoly_natDegree]
   have hvieta := hsplits.nextCoeff_eq_neg_sum_roots_mul_leadingCoeff
   rw [laguerrePoly_nextCoeff hn] at hvieta
-  have hlc : (OMA.S_mo_161217.laguerrePoly n).leadingCoeff ≠ 0 :=
-    Polynomial.leadingCoeff_ne_zero.mpr (laguerrePoly_ne_zero n)
-  have hsum : (OMA.S_mo_161217.laguerrePoly n).roots.sum = (n : ℝ) ^ 2 := by
-    have h1 : (-(n : ℝ) ^ 2) * (OMA.S_mo_161217.laguerrePoly n).leadingCoeff =
-        (-(OMA.S_mo_161217.laguerrePoly n).roots.sum) *
-          (OMA.S_mo_161217.laguerrePoly n).leadingCoeff := by
+  have hlc : (laguerrePoly n).leadingCoeff ≠ 0 :=
+    leadingCoeff_ne_zero.mpr (laguerrePoly_ne_zero n)
+  have hsum : (laguerrePoly n).roots.sum = (n : ℝ) ^ 2 := by
+    have h1 : (-(n : ℝ) ^ 2) * (laguerrePoly n).leadingCoeff =
+        (-(laguerrePoly n).roots.sum) *
+          (laguerrePoly n).leadingCoeff := by
       linarith [hvieta]
     have h2 := mul_right_cancel₀ hlc h1
     linarith
   by_contra hall
   push Not at hall
-  have hlt : (OMA.S_mo_161217.laguerrePoly n).roots.sum <
-      ((OMA.S_mo_161217.laguerrePoly n).roots.card : ℝ) * (n : ℝ) := by
-    have hne : (OMA.S_mo_161217.laguerrePoly n).roots ≠ 0 := by
+  have hlt : (laguerrePoly n).roots.sum <
+      ((laguerrePoly n).roots.card : ℝ) * (n : ℝ) := by
+    have hne : (laguerrePoly n).roots ≠ 0 := by
       intro h0
       rw [h0, Multiset.card_zero] at hms_card
       omega
-    have hbound : ∀ x ∈ (OMA.S_mo_161217.laguerrePoly n).roots, x < (n : ℝ) := fun x hx =>
+    have hbound : ∀ x ∈ (laguerrePoly n).roots, x < (n : ℝ) := fun x hx =>
       hall x (Multiset.mem_toFinset.mpr hx)
     have hms_lt : ∀ s : Multiset ℝ, s ≠ 0 → (∀ x ∈ s, x < (n : ℝ)) →
         s.sum < (s.card : ℝ) * (n : ℝ) := by
@@ -436,10 +438,10 @@ private lemma exists_large_laguerre_root (n : ℕ) (hn : 1 ≤ n) :
 /-! ### Part 3: Smooth bump construction with divergent Gauss-Laguerre error -/
 
 private noncomputable def laguerreWeight (n : ℕ) (x : ℝ) : ℝ :=
-  1 / (x * ((OMA.S_mo_161217.laguerrePoly n).derivative.eval x) ^ 2)
+  1 / (x * ((laguerrePoly n).derivative.eval x) ^ 2)
 
 private lemma laguerreWeight_pos {n : ℕ} (hn : 1 ≤ n)
-    {x : ℝ} (hx : x ∈ (OMA.S_mo_161217.laguerrePoly n).roots.toFinset) :
+    {x : ℝ} (hx : x ∈ (laguerrePoly n).roots.toFinset) :
     0 < laguerreWeight n x := by
   obtain ⟨hxpos, hderiv⟩ := (laguerrePoly_roots_spec n hn).2.2.2 x hx
   unfold laguerreWeight
@@ -466,7 +468,7 @@ private lemma nSeq_ge_one (k : ℕ) : 1 ≤ nSeq k := by
     omega
 
 private lemma rSeq_mem (k : ℕ) :
-    rSeq k ∈ (OMA.S_mo_161217.laguerrePoly (nSeq k)).roots.toFinset := by
+    rSeq k ∈ (laguerrePoly (nSeq k)).roots.toFinset := by
   cases k with
   | zero => exact (exists_large_laguerre_root 1 le_rfl).choose_spec.1
   | succ k =>
@@ -778,7 +780,7 @@ private lemma counterexampleFn_mul_exp_integrable_and_le :
 
 end OMA_mo_161217
 
-open OMA_mo_161217
+open OMA_mo_161217 OMA.S_mo_161217
 
 theorem OMA.solution : type_of% @OMA.S_mo_161217.main := by
   refine ⟨fun n hn => ?_, counterexampleFn, counterexampleFn_contDiff,
@@ -786,39 +788,39 @@ theorem OMA.solution : type_of% @OMA.S_mo_161217.main := by
   · obtain ⟨hcard, _, _, hpos⟩ := laguerrePoly_roots_spec n hn
     exact ⟨hcard, hpos⟩
   · intro htend
-    have hsub : Tendsto (fun k : ℕ => OMA.S_mo_161217.gaussLaguerreError (nSeq k) counterexampleFn)
+    have hsub : Tendsto (fun k : ℕ => gaussLaguerreError (nSeq k) counterexampleFn)
         atTop (nhds 0) :=
       htend.comp nSeq_strictMono.tendsto_atTop
     have hbound : ∀ k : ℕ,
-        OMA.S_mo_161217.gaussLaguerreError (nSeq k) counterexampleFn ≤ -(1 / 2 : ℝ) := by
+        gaussLaguerreError (nSeq k) counterexampleFn ≤ -(1 / 2 : ℝ) := by
       intro k
       have hI : ∫ x in Set.Ioi (0 : ℝ), counterexampleFn x * Real.exp (-x) ≤ 1 / 2 :=
         counterexampleFn_mul_exp_integrable_and_le.2
-      have hQ : (1 : ℝ) ≤ OMA.S_mo_161217.gaussLaguerreQuad (nSeq k) counterexampleFn := by
+      have hQ : (1 : ℝ) ≤ gaussLaguerreQuad (nSeq k) counterexampleFn := by
         have hsingle : counterexampleFn (rSeq k) /
-            (rSeq k * ((OMA.S_mo_161217.laguerrePoly (nSeq k)).derivative.eval (rSeq k)) ^ 2) ≤
-            OMA.S_mo_161217.gaussLaguerreQuad (nSeq k) counterexampleFn := by
+            (rSeq k * ((laguerrePoly (nSeq k)).derivative.eval (rSeq k)) ^ 2) ≤
+            gaussLaguerreQuad (nSeq k) counterexampleFn := by
           refine Finset.single_le_sum (f := fun x => counterexampleFn x /
-            (x * ((OMA.S_mo_161217.laguerrePoly (nSeq k)).derivative.eval x) ^ 2)) ?_ (rSeq_mem k)
+            (x * ((laguerrePoly (nSeq k)).derivative.eval x) ^ 2)) ?_ (rSeq_mem k)
           intro x hx
           have hxpos := (laguerrePoly_roots_spec (nSeq k) (nSeq_ge_one k)).2.2.2 x hx
-          have hden : 0 < x * ((OMA.S_mo_161217.laguerrePoly (nSeq k)).derivative.eval x) ^ 2 :=
+          have hden : 0 < x * ((laguerrePoly (nSeq k)).derivative.eval x) ^ 2 :=
             mul_pos hxpos.1 (sq_pos_of_ne_zero hxpos.2)
           exact div_nonneg (counterexampleFn_nonneg x) hden.le
         have hval : counterexampleFn (rSeq k) /
-            (rSeq k * ((OMA.S_mo_161217.laguerrePoly (nSeq k)).derivative.eval (rSeq k)) ^ 2) =
+            (rSeq k * ((laguerrePoly (nSeq k)).derivative.eval (rSeq k)) ^ 2) =
             ((k + 1 : ℕ) : ℝ) := by
           rw [counterexampleFn_at_rSeq k, heightSeq, laguerreWeight]
           have hw := laguerreWeight_pos (nSeq_ge_one k) (rSeq_mem k)
           unfold laguerreWeight at hw
           have hden_ne : rSeq k *
-              ((OMA.S_mo_161217.laguerrePoly (nSeq k)).derivative.eval (rSeq k)) ^ 2 ≠ 0 :=
+              ((laguerrePoly (nSeq k)).derivative.eval (rSeq k)) ^ 2 ≠ 0 :=
             (one_div_pos.mp hw).ne'
           rw [div_div_eq_mul_div, div_one, mul_div_cancel_right₀ _ hden_ne]
         have hk1 : (1 : ℝ) ≤ ((k + 1 : ℕ) : ℝ) := by
           exact_mod_cast Nat.succ_pos k
         linarith
-      unfold OMA.S_mo_161217.gaussLaguerreError
+      unfold gaussLaguerreError
       linarith
     have h0le : (0 : ℝ) ≤ -(1 / 2 : ℝ) :=
       le_of_tendsto hsub (Eventually.of_forall hbound)

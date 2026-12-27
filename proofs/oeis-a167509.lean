@@ -3,12 +3,6 @@ import OMAStatements.S_oeis_a167509
 namespace OMA.P_oeis_a167509
 open OMA.S_oeis_a167509
 
-theorem card_lt_of_not_nodup (l : List Char) (h : ¬ l.Nodup) : l.toFinset.card < l.length := by
-  rw [List.card_toFinset]
-  rcases (List.dedup_sublist l).length_le.lt_or_eq with h1 | h1
-  · exact h1
-  · exact absurd (((List.dedup_sublist l).eq_of_length h1) ▸ List.nodup_dedup l) h
-
 theorem small_ok : ∀ k < 1000, 0 < k → (french k).Nodup → (french k).length ≤ 9 := by
   decide +kernel
 
@@ -37,7 +31,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a167509.main := by
       rw [List.toFinset_card_of_nodup hnd] at hc
       omega
     · exact big k h hnd
-  · have := card_lt_of_not_nodup _ hnd
+  · have hcard := (french k).toFinset_card_le.lt_of_ne (fun e =>
+      hnd ((Multiset.toFinset_card_eq_card_iff_nodup (m := ⟦french k⟧)).1 e))
     omega
 
 -- The statement statements/oeis-a167509.lean is now merged upstream; this proof was re-checked against it (tools/check.sh: accepted).

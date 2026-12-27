@@ -1,5 +1,5 @@
 import OMAStatements.S_oeis_a207065
-import Mathlib
+-- Based on the original row decomposition by @Salofe (PR #22156).
 
 /-!
 Rows read left to right avoid 001 and 010: exactly fourteen rows of length 5 do. Columns read top
@@ -126,10 +126,6 @@ theorem chain_one (g : Fin 1 → Row) : Chain g ↔ HOK (g 0) := by
 noncomputable def E (k : ℕ) (q : Row) : ℕ :=
   ∑ g : Fin k → Row, if Chain (Fin.cons q g : Fin (k + 1) → Row) then 1 else 0
 
-theorem E_invalid (k : ℕ) (q : Row) (hq : ¬ HOK q) : E k q = 0 := by
-  unfold E
-  exact Finset.sum_eq_zero fun g _ => if_neg fun h => hq (h.1 0)
-
 theorem E_zero (q : Row) : E 0 q = if HOK q then 1 else 0 := by
   unfold E
   rw [Fintype.sum_unique]
@@ -141,20 +137,10 @@ theorem E_succ (k : ℕ) (q : Row) :
   rw [Fintype.sum_equiv (Fin.consEquiv fun _ => Row).symm _
     (fun x => if Chain (Fin.cons q (Fin.cons x.1 x.2) : Fin (k + 2) → Row) then 1 else 0)
     (fun g => by simp), Fintype.sum_prod_type]
-  split_ifs with hq
-  · refine Finset.sum_congr rfl fun q' _ => ?_
-    split_ifs with hq'
-    · refine Finset.sum_congr rfl fun g _ => if_congr ?_ rfl rfl
-      rw [chain_cons]
-      simp only [Fin.cons_zero]
-      exact ⟨fun h => h.2.2, fun h => ⟨hq, hq', h⟩⟩
-    · refine Finset.sum_eq_zero fun g _ => if_neg ?_
-      rw [chain_cons]
-      simp only [Fin.cons_zero]
-      exact fun h => hq' h.2.1
-  · refine Finset.sum_eq_zero fun q' _ => Finset.sum_eq_zero fun g _ => if_neg ?_
-    rw [chain_cons]
-    exact fun h => hq h.1
+  by_cases h : HOK q
+  · simp only [chain_cons,Fin.cons_zero,h,true_and,if_true]
+    exact sum_congr rfl fun p _ => by split_ifs with hp <;> simp [hp]
+  · simp [chain_cons,h]
 
 theorem HOK_count : (∑ q : Row, if HOK q then 1 else 0) = 14 := by
   decide
@@ -185,155 +171,67 @@ theorem chain_succ (k : ℕ) : (∑ g : Fin (k + 1) → Row, if Chain g then 1 e
     Fintype.sum_prod_type]
   rfl
 
-/-- The fourteen valid rows. -/
-def e : Fin 14 → Row :=
-  ![![0, 0, 0, 0, 0], ![0, 1, 1, 0, 0], ![0, 1, 1, 0, 1], ![0, 1, 1, 1, 0], ![0, 1, 1, 1, 1],
-    ![1, 0, 0, 0, 0], ![1, 0, 1, 1, 0], ![1, 0, 1, 1, 1], ![1, 1, 0, 0, 0], ![1, 1, 0, 1, 1],
-    ![1, 1, 1, 0, 0], ![1, 1, 1, 0, 1], ![1, 1, 1, 1, 0], ![1, 1, 1, 1, 1]]
+-- The recursion is linear in the continuation counts. A finite-difference
+-- identity verified on the initial vector propagates through every step.
+def V : ℕ → Row → ℕ
+  | 0,q => if HOK q then 1 else 0
+  | k+1,q => ∑ p ∈ univ.filter (fun p => HOK q ∧ rle p q), V k p
 
-theorem e_injective : Function.Injective e := by
-  decide
-
-/-- `e` as an embedding. -/
-def eEmb : Fin 14 ↪ Row := ⟨e, e_injective⟩
-
-theorem filter_HOK : Finset.univ.filter HOK = Finset.univ.map eEmb := by
-  decide
-
-theorem sum_rows {M : Type*} [AddCommMonoid M] (f : Row → M) (hf : ∀ q, ¬ HOK q → f q = 0) :
-    ∑ q, f q = ∑ i, f (e i) := by
-  rw [← Finset.sum_filter_of_ne (p := HOK) (fun q _ hq => by_contra fun h => hq (hf q h)),
-    filter_HOK, Finset.sum_map]
-  rfl
-
-theorem HOK_e : ∀ i, HOK (e i) := by
-  decide
-
-/-- Rows below each valid row. -/
-def bl : Fin 14 → Finset (Fin 14) :=
-  ![{0}, {0, 1}, {0, 1, 2}, {0, 1, 3}, {0, 1, 2, 3, 4}, {0, 5}, {0, 5, 6}, {0, 5, 6, 7},
-    {0, 5, 8}, {0, 5, 8, 9}, {0, 1, 5, 8, 10}, {0, 1, 2, 5, 8, 10, 11},
-    {0, 1, 3, 5, 6, 8, 10, 12}, Finset.univ]
-
-theorem rle_e : ∀ i j : Fin 14, rle (e j) (e i) ↔ j ∈ bl i := by
-  decide
-
-theorem E_succ_e (k : ℕ) (i : Fin 14) : E (k + 1) (e i) = ∑ j ∈ bl i, E k (e j) := by
-  rw [E_succ, if_pos (HOK_e i), sum_rows _ (fun q hq => by simp [E_invalid k q hq]),
-    ← Finset.sum_filter]
-  congr 1
-  ext j
-  simp [rle_e]
-
-theorem E_zero_e (i : Fin 14) : E 0 (e i) = 1 := by
-  rw [E_zero, if_pos (HOK_e i)]
-
-/-- Closed forms of the chain counts. -/
-def P (k : ℚ) : Fin 14 → ℚ :=
-  ![1, k + 1, (k + 1) * (k + 2) / 2, (k + 1) * (k + 2) / 2, (k + 1) * (k + 2) * (2 * k + 3) / 6,
-    k + 1, (k + 1) * (k + 2) / 2, (k + 1) * (k + 2) * (k + 3) / 6, (k + 1) * (k + 2) / 2,
-    (k + 1) * (k + 2) * (k + 3) / 6, (k + 1) * (k ^ 2 + 8 * k + 6) / 6,
-    (k + 1) * (k + 2) * (k ^ 2 + 15 * k + 12) / 24, (k + 1) * (k + 2) * (k ^ 2 + 19 * k + 12) / 24,
-    (k + 1) * (k + 2) * (k ^ 3 + 32 * k ^ 2 + 77 * k + 30) / 60]
-
-theorem closed (k : ℕ) : ∀ i, (E k (e i) : ℚ) = P k i := by
+theorem EV (k : ℕ) : E k = V k := by
   induction k with
-  | zero =>
-    intro i
-    rw [E_zero_e]
-    fin_cases i <;> simp [P] <;> norm_num
+  | zero => exact funext E_zero
   | succ k ih =>
-    intro i
-    rw [E_succ_e]
-    push_cast
-    fin_cases i <;> simp [bl, Fin.sum_univ_succ, ih, P] <;> ring
+    ext q
+    rw [E_succ,ih,V,sum_filter]
+    by_cases h : HOK q <;> simp [h]
 
-theorem a_one : a 1 = 14 := by
-  rw [a_eq, chain_zero]
-  norm_num
+def Cnt : ℕ → ℕ
+  | 0 => 1
+  | n+1 => ∑ q, V n q
 
-theorem a_closed (k : ℕ) :
-    (a (k + 2) : ℚ) = 7 * ((k : ℚ) + 2) * ((k : ℚ) + 3) *
-      (((k : ℚ) + 2) ^ 3 + 29 * ((k : ℚ) + 2) ^ 2 + 16 * ((k : ℚ) + 2) - 16) / 30 := by
-  rw [a_eq, chain_succ, sum_rows _ (fun q hq => E_invalid k q hq)]
-  push_cast
-  simp only [closed k, Fin.sum_univ_succ, P]
-  simp
-  ring
+theorem count (n : ℕ) : a (n+1) = 14 * Cnt n := by
+  rw [a_eq]
+  cases n
+  · rw [chain_zero,Cnt]
+  · rw [chain_succ,EV,Cnt]
 
-theorem closedQ (n : ℕ) (hn : 1 ≤ n) :
-    (a n : ℚ) = 7 * (n : ℚ) * ((n : ℚ) + 1) * ((n : ℚ) ^ 3 + 29 * (n : ℚ) ^ 2 + 16 * (n : ℚ) - 16) / 30 := by
-  rcases Nat.lt_or_ge n 2 with h | h
-  · obtain rfl : n = 1 := by omega
-    rw [a_one]
-    norm_num
-  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
-    rw [a_closed k]
-    push_cast
-    ring
+set_option maxHeartbeats 1200000 in
+theorem vr (n : ℕ) : ∀ q, V (n+6) q + 15*V (n+4) q + 15*V (n+2) q + V n q =
+    6*V (n+5) q + 20*V (n+3) q + 6*V (n+1) q := by
+  induction n with
+  | zero => decide +kernel
+  | succ n ih =>
+    intro q
+    simp only [V,mul_sum,← sum_add_distrib]
+    refine sum_congr rfl fun p _ => ?_
+    simpa only [V,mul_sum,← sum_add_distrib] using ih p
 
-theorem recurrence (n : ℕ) (hn : 7 ≤ n) :
-    (a n : ℚ) = 6 * a (n - 1) - 15 * a (n - 2) + 20 * a (n - 3) - 15 * a (n - 4) +
-      6 * a (n - 5) - a (n - 6) := by
-  rw [closedQ n (by omega), closedQ (n - 1) (by omega), closedQ (n - 2) (by omega),
-    closedQ (n - 3) (by omega), closedQ (n - 4) (by omega), closedQ (n - 5) (by omega),
-    closedQ (n - 6) (by omega)]
-  push_cast [show 1 ≤ n by omega, show 2 ≤ n by omega, show 3 ≤ n by omega,
-    show 4 ≤ n by omega, show 5 ≤ n by omega, show 6 ≤ n by omega]
-  ring
+theorem cr (n : ℕ) : Cnt (n+6) + 15*Cnt (n+4) + 15*Cnt (n+2) + Cnt n =
+    6*Cnt (n+5) + 20*Cnt (n+3) + 6*Cnt (n+1) := by
+  cases n with
+  | zero => decide +kernel
+  | succ n =>
+    simp only [Cnt,mul_sum,← sum_add_distrib]
+    exact sum_congr rfl fun p _ => vr n p
 
-theorem a_val (n : ℕ) (hn : 1 ≤ n) (v : ℚ)
-    (hv : 7 * (n : ℚ) * ((n : ℚ) + 1) * ((n : ℚ) ^ 3 + 29 * (n : ℚ) ^ 2 + 16 * (n : ℚ) - 16) / 30 = v) :
-    (a n : ℚ) = v := by
-  rw [closedQ n hn, hv]
+theorem init : a 1 = 14 ∧ a 2 = 196 ∧ a 3 = 896 ∧ a 4 = 2688 ∧ a 5 = 6398 ∧ a 6 = 13132 := by
+  rw [count 0,count 1,count 2,count 3,count 4,count 5]
+  decide +kernel
 
-theorem a_vals : (a 1 : ℚ) = 14 ∧ (a 2 : ℚ) = 196 ∧ (a 3 : ℚ) = 896 ∧ (a 4 : ℚ) = 2688 ∧
-    (a 5 : ℚ) = 6398 ∧ (a 6 : ℚ) = 13132 :=
-  ⟨a_val 1 (by norm_num) 14 (by norm_num), a_val 2 (by norm_num) 196 (by norm_num),
-    a_val 3 (by norm_num) 896 (by norm_num), a_val 4 (by norm_num) 2688 (by norm_num),
-    a_val 5 (by norm_num) 6398 (by norm_num), a_val 6 (by norm_num) 13132 (by norm_num)⟩
-
-open PowerSeries in
-theorem gen_fun :
-    PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 6 : PowerSeries ℚ) =
-      14 * X * (1 + 8 * X - 5 * X ^ 2 - 2 * X ^ 3) := by
-  set F : ℕ → ℚ := fun n => if n < 1 then 0 else (a n : ℚ) with hF
-  have key : PowerSeries.mk F * (1 - X) ^ 6 =
-      PowerSeries.mk F * X ^ 0 - C 6 * (PowerSeries.mk F * X ^ 1) +
-        C 15 * (PowerSeries.mk F * X ^ 2) - C 20 * (PowerSeries.mk F * X ^ 3) +
-        C 15 * (PowerSeries.mk F * X ^ 4) - C 6 * (PowerSeries.mk F * X ^ 5) +
-        PowerSeries.mk F * X ^ 6 := by
-    simp only [map_ofNat]
-    ring
-  have hrhs : (14 : ℚ⟦X⟧) * X * (1 + 8 * X - 5 * X ^ 2 - 2 * X ^ 3) =
-      C 14 * X ^ 1 + C 112 * X ^ 2 - C 70 * X ^ 3 - C 28 * X ^ 4 := by
-    simp only [map_ofNat]
-    ring
-  rw [key, hrhs]
-  ext k
-  simp only [map_sub, map_add, coeff_C_mul_X_pow]
-  simp only [coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := a_vals
-  by_cases hk : k < 7
-  · interval_cases k <;> simp [hF, h1, h2, h3, h4, h5, h6] <;> norm_num
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 7 := ⟨k - 7, by omega⟩
-    have hr := recurrence (j + 7) (by omega)
-    simp only [show j + 7 - 1 = j + 6 by omega, show j + 7 - 2 = j + 5 by omega,
-      show j + 7 - 3 = j + 4 by omega, show j + 7 - 4 = j + 3 by omega,
-      show j + 7 - 5 = j + 2 by omega, show j + 7 - 6 = j + 1 by omega] at hr
-    simp only [show 1 ≤ j + 7 by omega, show 2 ≤ j + 7 by omega, show 3 ≤ j + 7 by omega,
-      show 4 ≤ j + 7 by omega, show 5 ≤ j + 7 by omega, show 6 ≤ j + 7 by omega,
-      show j + 7 - 0 = j + 7 by omega, show j + 7 - 1 = j + 6 by omega,
-      show j + 7 - 2 = j + 5 by omega, show j + 7 - 3 = j + 4 by omega,
-      show j + 7 - 4 = j + 3 by omega, show j + 7 - 5 = j + 2 by omega,
-      show j + 7 - 6 = j + 1 by omega,
-      show ¬ (j + 7 = 1) by omega, show ¬ (j + 7 = 2) by omega, show ¬ (j + 7 = 3) by omega,
-      show ¬ (j + 7 = 4) by omega,
-      show ¬ (j + 7 < 1) by omega, show ¬ (j + 6 < 1) by omega, show ¬ (j + 5 < 1) by omega,
-      show ¬ (j + 4 < 1) by omega, show ¬ (j + 3 < 1) by omega, show ¬ (j + 2 < 1) by omega,
-      show ¬ (j + 1 < 1) by omega, if_true, if_false, hF, zero_le]
-    linear_combination hr
 end OMA.Helpers
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a207065.main :=
-  ⟨OMA.Helpers.gen_fun, OMA.Helpers.recurrence⟩
+open OMA.Helpers OMA.S_oeis_a207065 PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a207065.main := by
+  have ar (n : ℕ) : (a (n+7) : ℚ) = 6*a (n+6) - 15*a (n+5) + 20*a (n+4) - 15*a (n+3) + 6*a (n+2) - a (n+1) := by
+    have h := cr n
+    qify at h
+    simp only [count,Int.cast_mul,Int.cast_ofNat,Int.cast_natCast]
+    linear_combination 14*h
+  constructor
+  · obtain ⟨h0,h1,h2,h3,h4,h5⟩ := init
+    ring_nf
+    ext (_|_|_|_|_|_|_|m) <;>
+      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,h0,h1,h2,h3,h4,h5] <;> try norm_num
+    linear_combination ar m
+  · rintro (_|_|_|_|_|_|_|m) hn <;> try omega
+    exact ar m

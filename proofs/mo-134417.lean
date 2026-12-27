@@ -7,54 +7,59 @@ namespace OMA.S_mo_134417_Proof
 private abbrev R2 := MvPolynomial (Fin 2) ℝ
 private abbrev PS2 := MvPowerSeries (Fin 2) ℝ
 private abbrev Rx := Polynomial ℝ
+private noncomputable abbrev X : Rx := Polynomial.X
+private noncomputable abbrev aeval1 : Rx →ₐ[ℝ] R2 :=
+  Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ))
+private noncomputable abbrev e0 : ℕ → Fin 2 →₀ ℕ := Finsupp.single (0 : Fin 2)
+private noncomputable abbrev e1 : ℕ → Fin 2 →₀ ℕ := Finsupp.single (1 : Fin 2)
 
-private lemma coeff_f_20 : MvPolynomial.coeff (Finsupp.single (0 : Fin 2) 2) f = 1 := by
+private lemma coeff_f_20 : MvPolynomial.coeff (e0 2) f = 1 := by
   simp only [f, MvPolynomial.coeff_sub, MvPolynomial.coeff_add,
     MvPolynomial.X_pow_eq_monomial, MvPolynomial.coeff_monomial]
-  have h1 : Finsupp.single (1 : Fin 2) 2 ≠ Finsupp.single (0 : Fin 2) 2 := fun h => by
+  have h1 : e1 2 ≠ e0 2 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 0) h
     simp at this
-  have h2 : Finsupp.single (1 : Fin 2) 3 ≠ Finsupp.single (0 : Fin 2) 2 := fun h => by
+  have h2 : e1 3 ≠ e0 2 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 0) h
     simp at this
   simp [h1, h2]
 
-private lemma coeff_f_02 : MvPolynomial.coeff (Finsupp.single (1 : Fin 2) 2) f = 1 := by
+private lemma coeff_f_02 : MvPolynomial.coeff (e1 2) f = 1 := by
   simp only [f, MvPolynomial.coeff_sub, MvPolynomial.coeff_add,
     MvPolynomial.X_pow_eq_monomial, MvPolynomial.coeff_monomial]
-  have h1 : Finsupp.single (0 : Fin 2) 2 ≠ Finsupp.single (1 : Fin 2) 2 := fun h => by
+  have h1 : e0 2 ≠ e1 2 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 0) h
     simp at this
-  have h2 : Finsupp.single (1 : Fin 2) 3 ≠ Finsupp.single (1 : Fin 2) 2 := fun h => by
+  have h2 : e1 3 ≠ e1 2 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 1) h
     simp at this
   simp [h1, h2]
 
-private lemma coeff_f_03 : MvPolynomial.coeff (Finsupp.single (1 : Fin 2) 3) f = -1 := by
+private lemma coeff_f_03 : MvPolynomial.coeff (e1 3) f = -1 := by
   simp only [f, MvPolynomial.coeff_sub, MvPolynomial.coeff_add,
     MvPolynomial.X_pow_eq_monomial, MvPolynomial.coeff_monomial]
-  have h1 : Finsupp.single (0 : Fin 2) 2 ≠ Finsupp.single (1 : Fin 2) 3 := fun h => by
+  have h1 : e0 2 ≠ e1 3 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 0) h
     simp at this
-  have h2 : Finsupp.single (1 : Fin 2) 2 ≠ Finsupp.single (1 : Fin 2) 3 := fun h => by
+  have h2 : e1 2 ≠ e1 3 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 1) h
     simp at this
   simp [h1, h2]
 
 private lemma coeff_f_11 :
-    MvPolynomial.coeff (Finsupp.single (0 : Fin 2) 1 + Finsupp.single (1 : Fin 2) 1) f = 0 := by
+    MvPolynomial.coeff (e0 1 + e1 1) f = 0 := by
   simp only [f, MvPolynomial.coeff_sub, MvPolynomial.coeff_add,
     MvPolynomial.X_pow_eq_monomial, MvPolynomial.coeff_monomial]
-  have h1 : Finsupp.single (0 : Fin 2) 2 ≠
-      Finsupp.single (0 : Fin 2) 1 + Finsupp.single (1 : Fin 2) 1 := fun h => by
+  have h1 : e0 2 ≠
+      e0 1 + e1 1 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 1) h
     simp at this
-  have h2 : Finsupp.single (1 : Fin 2) 2 ≠
-      Finsupp.single (0 : Fin 2) 1 + Finsupp.single (1 : Fin 2) 1 := fun h => by
+  have h2 : e1 2 ≠
+      e0 1 + e1 1 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 0) h
     simp at this
-  have h3 : Finsupp.single (1 : Fin 2) 3 ≠
-      Finsupp.single (0 : Fin 2) 1 + Finsupp.single (1 : Fin 2) 1 := fun h => by
+  have h3 : e1 3 ≠
+      e0 1 + e1 1 := fun h => by
     have := congrArg (fun u : Fin 2 →₀ ℕ => u 0) h
     simp at this
   simp [h1, h2, h3]
@@ -62,15 +67,15 @@ private lemma coeff_f_11 :
 private lemma not_homogeneous_f : ¬ ∃ d : ℕ, f.IsHomogeneous d := by
   rintro ⟨d, hd⟩
   have h2 : d = 2 := by
-    have := hd (d := Finsupp.single (0 : Fin 2) 2) (by rw [coeff_f_20]; norm_num)
+    have := hd (d := e0 2) (by rw [coeff_f_20]; norm_num)
     simpa [Finsupp.weight_apply, Finsupp.sum] using this.symm
   have h3 : d = 3 := by
-    have := hd (d := Finsupp.single (1 : Fin 2) 3) (by rw [coeff_f_03]; norm_num)
+    have := hd (d := e1 3) (by rw [coeff_f_03]; norm_num)
     simpa [Finsupp.weight_apply, Finsupp.sum] using this.symm
   omega
 
 private lemma f_ne_zero : f ≠ 0 := fun h => by
-  have := congrArg (MvPolynomial.coeff (Finsupp.single (0 : Fin 2) 2)) h
+  have := congrArg (MvPolynomial.coeff (e0 2)) h
   rw [coeff_f_20, MvPolynomial.coeff_zero] at this
   norm_num at this
 
@@ -101,11 +106,11 @@ private lemma irreducible_toMvPowerSeries_f : Irreducible (MvPolynomial.toMvPowe
     let d₀ := MvPowerSeries.coeff e₀ h
     let d₁ := MvPowerSeries.coeff e₁ h
     have h20 : c₀ * d₀ = 1 := by
-      have h1 : MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) 2) (g * h) = 1 := by
+      have h1 : MvPowerSeries.coeff (e0 2) (g * h) = 1 := by
         rw [← hgh, MvPolynomial.coeff_coe, coeff_f_20]
       rw [MvPowerSeries.coeff_mul] at h1
       have hsum :
-          ∑ uv ∈ Finset.HasAntidiagonal.antidiagonal (Finsupp.single (0 : Fin 2) 2),
+          ∑ uv ∈ Finset.HasAntidiagonal.antidiagonal (e0 2),
             MvPowerSeries.coeff uv.1 g * MvPowerSeries.coeff uv.2 h = c₀ * d₀ := by
         rw [Finset.sum_eq_single (e₀, e₀)]
         · intro uv huv hne
@@ -134,11 +139,11 @@ private lemma irreducible_toMvPowerSeries_f : Irreducible (MvPolynomial.toMvPowe
           ext i; fin_cases i <;> simp [e₀]
       linarith
     have h02 : c₁ * d₁ = 1 := by
-      have h1 : MvPowerSeries.coeff (Finsupp.single (1 : Fin 2) 2) (g * h) = 1 := by
+      have h1 : MvPowerSeries.coeff (e1 2) (g * h) = 1 := by
         rw [← hgh, MvPolynomial.coeff_coe, coeff_f_02]
       rw [MvPowerSeries.coeff_mul] at h1
       have hsum :
-          ∑ uv ∈ Finset.HasAntidiagonal.antidiagonal (Finsupp.single (1 : Fin 2) 2),
+          ∑ uv ∈ Finset.HasAntidiagonal.antidiagonal (e1 2),
             MvPowerSeries.coeff uv.1 g * MvPowerSeries.coeff uv.2 h = c₁ * d₁ := by
         rw [Finset.sum_eq_single (e₁, e₁)]
         · intro uv huv hne
@@ -226,7 +231,7 @@ private lemma irreducible_toMvPowerSeries_f : Irreducible (MvPolynomial.toMvPowe
     nlinarith [sq_nonneg (c₀ * d₁)]
 
 private noncomputable def φ : R2 →ₐ[ℝ] Rx :=
-  MvPolynomial.aeval ![Polynomial.X * (Polynomial.X ^ 2 + 1), Polynomial.X ^ 2 + 1]
+  MvPolynomial.aeval ![X * (X ^ 2 + 1), X ^ 2 + 1]
 
 private lemma φ_f : φ f = 0 := by
   simp only [φ, f, map_sub, map_add, map_pow, MvPolynomial.aeval_X,
@@ -235,8 +240,8 @@ private lemma φ_f : φ f = 0 := by
 
 private lemma reduce_mod_f (g : R2) :
     ∃ p q : Rx,
-      g - (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p +
-        MvPolynomial.X (0 : Fin 2) * Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) q) ∈
+      g - (aeval1 p +
+        MvPolynomial.X (0 : Fin 2) * aeval1 q) ∈
       Ideal.span {f} := by
   induction g using MvPolynomial.induction_on with
   | C r =>
@@ -248,15 +253,15 @@ private lemma reduce_mod_f (g : R2) :
     refine ⟨p₁ + p₂, q₁ + q₂, ?_⟩
     have heq :
         g₁ + g₂ -
-          (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) (p₁ + p₂) +
+          (aeval1 (p₁ + p₂) +
             MvPolynomial.X (0 : Fin 2) *
-              Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) (q₁ + q₂)) =
-        (g₁ - (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p₁ +
+              aeval1 (q₁ + q₂)) =
+        (g₁ - (aeval1 p₁ +
           MvPolynomial.X (0 : Fin 2) *
-            Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) q₁)) +
-        (g₂ - (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p₂ +
+            aeval1 q₁)) +
+        (g₂ - (aeval1 p₂ +
           MvPolynomial.X (0 : Fin 2) *
-            Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) q₂)) := by
+            aeval1 q₂)) := by
       simp only [map_add]
       ring
     rw [heq]
@@ -264,42 +269,42 @@ private lemma reduce_mod_f (g : R2) :
   | mul_X g i ih =>
     obtain ⟨p, q, hg⟩ := ih
     fin_cases i
-    · refine ⟨(Polynomial.X ^ 3 - Polynomial.X ^ 2) * q, p, ?_⟩
+    · refine ⟨(X ^ 3 - X ^ 2) * q, p, ?_⟩
       change g * MvPolynomial.X (0 : Fin 2) -
-        (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ))
-            ((Polynomial.X ^ 3 - Polynomial.X ^ 2) * q) +
+        (aeval1
+            ((X ^ 3 - X ^ 2) * q) +
           MvPolynomial.X (0 : Fin 2) *
-            Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p) ∈ Ideal.span {f}
+            aeval1 p) ∈ Ideal.span {f}
       have heq :
           g * MvPolynomial.X (0 : Fin 2) -
-            (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ))
-                ((Polynomial.X ^ 3 - Polynomial.X ^ 2) * q) +
+            (aeval1
+                ((X ^ 3 - X ^ 2) * q) +
               MvPolynomial.X (0 : Fin 2) *
-                Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p) =
-          (g - (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p +
+                aeval1 p) =
+          (g - (aeval1 p +
             MvPolynomial.X (0 : Fin 2) *
-              Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) q)) *
+              aeval1 q)) *
             MvPolynomial.X (0 : Fin 2) +
-          Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) q * f := by
+          aeval1 q * f := by
         simp only [map_mul, map_sub, map_pow, Polynomial.aeval_X, f]
         ring
       rw [heq]
       exact Ideal.add_mem _ (Ideal.mul_mem_right _ _ hg)
         (Ideal.mul_mem_left _ _ (Ideal.subset_span (Set.mem_singleton f)))
-    · refine ⟨p * Polynomial.X, q * Polynomial.X, ?_⟩
+    · refine ⟨p * X, q * X, ?_⟩
       change g * MvPolynomial.X (1 : Fin 2) -
-        (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) (p * Polynomial.X) +
+        (aeval1 (p * X) +
           MvPolynomial.X (0 : Fin 2) *
-            Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) (q * Polynomial.X)) ∈
+            aeval1 (q * X)) ∈
         Ideal.span {f}
       have heq :
           g * MvPolynomial.X (1 : Fin 2) -
-            (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) (p * Polynomial.X) +
+            (aeval1 (p * X) +
               MvPolynomial.X (0 : Fin 2) *
-                Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) (q * Polynomial.X)) =
-          (g - (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p +
+                aeval1 (q * X)) =
+          (g - (aeval1 p +
             MvPolynomial.X (0 : Fin 2) *
-              Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) q)) *
+              aeval1 q)) *
             MvPolynomial.X (1 : Fin 2) := by
         simp only [map_mul, Polynomial.aeval_X]
         ring
@@ -307,29 +312,29 @@ private lemma reduce_mod_f (g : R2) :
       exact Ideal.mul_mem_right _ _ hg
 
 private lemma φ_aeval_X1 (p : Rx) :
-    φ (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p) =
-      p.comp (Polynomial.X ^ 2 + 1) := by
+    φ (aeval1 p) =
+      p.comp (X ^ 2 + 1) := by
   induction p using Polynomial.induction_on' with
   | add p q hp hq =>
     rw [map_add, map_add, Polynomial.add_comp, hp, hq]
   | monomial n r =>
-    have hX1 : φ (MvPolynomial.X (1 : Fin 2)) = Polynomial.X ^ 2 + 1 := by simp [φ]
+    have hX1 : φ (MvPolynomial.X (1 : Fin 2)) = X ^ 2 + 1 := by simp [φ]
     rw [Polynomial.aeval_monomial, map_mul, map_pow, φ.commutes, Polynomial.algebraMap_eq,
       hX1, ← Polynomial.C_mul_X_pow_eq_monomial, Polynomial.mul_comp, Polynomial.C_comp,
       Polynomial.pow_comp, Polynomial.X_comp]
 
-private lemma comp_X_sq_add_one_eq_zero {p : Rx} (hp : p.comp (Polynomial.X ^ 2 + 1) = 0) :
+private lemma comp_X_sq_add_one_eq_zero {p : Rx} (hp : p.comp (X ^ 2 + 1) = 0) :
     p = 0 := by
   by_contra hne
-  have hmon : (Polynomial.X ^ 2 + 1 : Rx).Monic := by
-    have : Polynomial.X ^ 2 + (1 : Rx) = Polynomial.X ^ 2 + Polynomial.C 1 := by simp
+  have hmon : (X ^ 2 + 1 : Rx).Monic := by
+    have : X ^ 2 + (1 : Rx) = X ^ 2 + Polynomial.C 1 := by simp
     rw [this]
     exact Polynomial.monic_X_pow_add_C 1 (by norm_num)
-  have hdeg : (Polynomial.X ^ 2 + 1 : Rx).natDegree = 2 := by
-    have : Polynomial.X ^ 2 + (1 : Rx) = Polynomial.X ^ 2 + Polynomial.C 1 := by simp
+  have hdeg : (X ^ 2 + 1 : Rx).natDegree = 2 := by
+    have : X ^ 2 + (1 : Rx) = X ^ 2 + Polynomial.C 1 := by simp
     rw [this]
     exact Polynomial.natDegree_X_pow_add_C
-  have hlc : (p.comp (Polynomial.X ^ 2 + 1)).leadingCoeff = p.leadingCoeff := by
+  have hlc : (p.comp (X ^ 2 + 1)).leadingCoeff = p.leadingCoeff := by
     rw [Polynomial.leadingCoeff_comp (by omega), hmon.leadingCoeff, one_pow, mul_one]
   rw [hp, Polynomial.leadingCoeff_zero] at hlc
   exact hne (Polynomial.leadingCoeff_eq_zero.mp hlc.symm)
@@ -340,44 +345,44 @@ private lemma ker_φ : RingHom.ker φ.toRingHom = Ideal.span {f} := by
     obtain ⟨p, q, hred⟩ := reduce_mod_f g
     have hspan_le : Ideal.span {f} ≤ RingHom.ker φ.toRingHom :=
       Ideal.span_le.mpr (by simp [Set.singleton_subset_iff, φ_f])
-    have hred0 : φ (g - (Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) p +
+    have hred0 : φ (g - (aeval1 p +
         MvPolynomial.X (0 : Fin 2) *
-          Polynomial.aeval (MvPolynomial.X (1 : Fin 2) (R := ℝ)) q)) = 0 :=
+          aeval1 q)) = 0 :=
       hspan_le hred
-    have h0 : p.comp (Polynomial.X ^ 2 + 1) +
-        Polynomial.X * (Polynomial.X ^ 2 + 1) * q.comp (Polynomial.X ^ 2 + 1) = 0 := by
+    have h0 : p.comp (X ^ 2 + 1) +
+        X * (X ^ 2 + 1) * q.comp (X ^ 2 + 1) = 0 := by
       rw [map_sub, show φ g = 0 from hg, zero_sub, neg_eq_zero, map_add, map_mul,
         φ_aeval_X1, φ_aeval_X1] at hred0
       simpa [φ] using hred0
-    have hneg : p.comp (Polynomial.X ^ 2 + 1) -
-        Polynomial.X * (Polynomial.X ^ 2 + 1) * q.comp (Polynomial.X ^ 2 + 1) = 0 := by
-      have hc := congrArg (fun r : Rx => r.comp (-Polynomial.X)) h0
+    have hneg : p.comp (X ^ 2 + 1) -
+        X * (X ^ 2 + 1) * q.comp (X ^ 2 + 1) = 0 := by
+      have hc := congrArg (fun r : Rx => r.comp (-X)) h0
       simp only [Polynomial.add_comp, Polynomial.mul_comp, Polynomial.comp_assoc,
         Polynomial.zero_comp, Polynomial.X_comp, Polynomial.pow_comp, Polynomial.one_comp] at hc
-      have hsq : (-Polynomial.X : Rx) ^ 2 + 1 = Polynomial.X ^ 2 + 1 := by ring
+      have hsq : (-X : Rx) ^ 2 + 1 = X ^ 2 + 1 := by ring
       rw [hsq] at hc
       calc
-        p.comp (Polynomial.X ^ 2 + 1) -
-            Polynomial.X * (Polynomial.X ^ 2 + 1) * q.comp (Polynomial.X ^ 2 + 1)
-          = p.comp (Polynomial.X ^ 2 + 1) +
-              (-Polynomial.X) * (Polynomial.X ^ 2 + 1) * q.comp (Polynomial.X ^ 2 + 1) := by ring
+        p.comp (X ^ 2 + 1) -
+            X * (X ^ 2 + 1) * q.comp (X ^ 2 + 1)
+          = p.comp (X ^ 2 + 1) +
+              (-X) * (X ^ 2 + 1) * q.comp (X ^ 2 + 1) := by ring
         _ = 0 := hc
-    have hp0 : p.comp (Polynomial.X ^ 2 + 1) = 0 := by
-      have h2 : (2 : Rx) * p.comp (Polynomial.X ^ 2 + 1) = 0 := by
+    have hp0 : p.comp (X ^ 2 + 1) = 0 := by
+      have h2 : (2 : Rx) * p.comp (X ^ 2 + 1) = 0 := by
         calc
-          (2 : Rx) * p.comp (Polynomial.X ^ 2 + 1)
-            = (p.comp (Polynomial.X ^ 2 + 1) +
-                Polynomial.X * (Polynomial.X ^ 2 + 1) * q.comp (Polynomial.X ^ 2 + 1)) +
-              (p.comp (Polynomial.X ^ 2 + 1) -
-                Polynomial.X * (Polynomial.X ^ 2 + 1) * q.comp (Polynomial.X ^ 2 + 1)) := by ring
+          (2 : Rx) * p.comp (X ^ 2 + 1)
+            = (p.comp (X ^ 2 + 1) +
+                X * (X ^ 2 + 1) * q.comp (X ^ 2 + 1)) +
+              (p.comp (X ^ 2 + 1) -
+                X * (X ^ 2 + 1) * q.comp (X ^ 2 + 1)) := by ring
           _ = 0 := by rw [h0, hneg, add_zero]
       exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
-    have hq0 : q.comp (Polynomial.X ^ 2 + 1) = 0 := by
-      have hmul : Polynomial.X * (Polynomial.X ^ 2 + 1) * q.comp (Polynomial.X ^ 2 + 1) = 0 := by
+    have hq0 : q.comp (X ^ 2 + 1) = 0 := by
+      have hmul : X * (X ^ 2 + 1) * q.comp (X ^ 2 + 1) = 0 := by
         rw [hp0, zero_add] at h0
         exact h0
-      have hX_ne : (Polynomial.X : Rx) ≠ 0 := Polynomial.X_ne_zero
-      have hX2_ne : (Polynomial.X ^ 2 + 1 : Rx) ≠ 0 := fun h => by
+      have hX_ne : (X : Rx) ≠ 0 := Polynomial.X_ne_zero
+      have hX2_ne : (X ^ 2 + 1 : Rx) ≠ 0 := fun h => by
         have := congrArg (Polynomial.eval (0 : ℝ)) h
         simp at this
       exact (mul_eq_zero.mp hmul).resolve_left (mul_ne_zero hX_ne hX2_ne)
@@ -415,11 +420,11 @@ private noncomputable def aBar : B :=
 private noncomputable def bBar : B :=
   Ideal.Quotient.mk (Ideal.span {f}) (MvPolynomial.X 1)
 
-private lemma φB_aBar : φB aBar = Polynomial.X * (Polynomial.X ^ 2 + 1) := by
+private lemma φB_aBar : φB aBar = X * (X ^ 2 + 1) := by
   change φ (MvPolynomial.X 0) = _
   simp [φ]
 
-private lemma φB_bBar : φB bBar = Polynomial.X ^ 2 + 1 := by
+private lemma φB_bBar : φB bBar = X ^ 2 + 1 := by
   change φ (MvPolynomial.X 1) = _
   simp [φ]
 
@@ -486,9 +491,9 @@ private lemma m_isMaximal : m.IsMaximal := by
   rw [hm_eq]
   exact RingHom.ker_isMaximal_of_surjective ev0 hev0_surj
 
-private lemma irreducible_X_sq_add_one : Irreducible (Polynomial.X ^ 2 + 1 : Rx) := by
-  have hdeg : (Polynomial.X ^ 2 + 1 : Rx).natDegree = 2 := by
-    have : Polynomial.X ^ 2 + (1 : Rx) = Polynomial.X ^ 2 + Polynomial.C 1 := by simp
+private lemma irreducible_X_sq_add_one : Irreducible (X ^ 2 + 1 : Rx) := by
+  have hdeg : (X ^ 2 + 1 : Rx).natDegree = 2 := by
+    have : X ^ 2 + (1 : Rx) = X ^ 2 + Polynomial.C 1 := by simp
     rw [this]
     exact Polynomial.natDegree_X_pow_add_C
   refine ⟨?_, ?_⟩
@@ -522,7 +527,7 @@ private lemma irreducible_X_sq_add_one : Irreducible (Polynomial.X ^ 2 + 1 : Rx)
           rw [← hdu1, Polynomial.coeff_natDegree]
           exact Polynomial.leadingCoeff_ne_zero.mpr hu0
         let r : ℝ := -u.coeff 0 / u.coeff 1
-        have hu_eq : u = Polynomial.C (u.coeff 1) * Polynomial.X + Polynomial.C (u.coeff 0) :=
+        have hu_eq : u = Polynomial.C (u.coeff 1) * X + Polynomial.C (u.coeff 0) :=
           Polynomial.eq_X_add_C_of_degree_le_one
             (Polynomial.degree_le_of_natDegree_le (le_of_eq hdu1))
         have hur : u.eval r = 0 := by
@@ -538,7 +543,7 @@ private lemma irreducible_X_sq_add_one : Irreducible (Polynomial.X ^ 2 + 1 : Rx)
         nlinarith [sq_nonneg r]
 
 private noncomputable def Q₀ : Ideal Rx :=
-  Ideal.span {Polynomial.X ^ 2 + 1}
+  Ideal.span {X ^ 2 + 1}
 
 private lemma Q₀_isMaximal : Q₀.IsMaximal :=
   PrincipalIdealRing.isMaximal_of_irreducible irreducible_X_sq_add_one
@@ -557,11 +562,11 @@ private lemma normEquiv_exists :
   let t : K := algebraMap B K aBar / algebraMap B K bBar
   have hb_ne : algebraMap B K bBar ≠ 0 :=
     fun h => bBar_ne_zero (IsFractionRing.injective B K (by rwa [map_zero]))
-  have hφK_t : φK_ring t = algebraMap Rx L Polynomial.X := by
+  have hφK_t : φK_ring t = algebraMap Rx L X := by
     rw [show t = algebraMap B K aBar / algebraMap B K bBar from rfl,
       map_div₀, hφK_algB, hφK_algB, φB_aBar, φB_bBar, map_mul]
-    have hX2_ne : algebraMap Rx L (Polynomial.X ^ 2 + 1) ≠ 0 := fun h => by
-      have h0 : (Polynomial.X ^ 2 + 1 : Rx) = 0 :=
+    have hX2_ne : algebraMap Rx L (X ^ 2 + 1) ≠ 0 := fun h => by
+      have h0 : (X ^ 2 + 1 : Rx) = 0 :=
         IsFractionRing.injective Rx L (by rwa [map_zero])
       have := congrArg (Polynomial.eval (0 : ℝ)) h0
       simp at this
@@ -639,7 +644,7 @@ private lemma Q₀_residueField_equiv_complex :
     Nonempty ((Rx ⧸ Q₀) ≃ₐ[ℝ] ℂ) := by
   let evI : Rx →ₐ[ℝ] ℂ := Polynomial.aeval Complex.I
   have hevI_surj : Function.Surjective evI := fun z =>
-    ⟨Polynomial.C z.re + Polynomial.C z.im * Polynomial.X, by
+    ⟨Polynomial.C z.re + Polynomial.C z.im * X, by
       simp [evI, Complex.re_add_im]⟩
   have hQ₀_le : Q₀ ≤ RingHom.ker evI.toRingHom := by
     rw [Q₀, Ideal.span_le]
@@ -714,7 +719,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_134417.main := by
       have hb_mem : bBar ∈ P.under B :=
         hL.over ▸ Ideal.subset_span (Set.mem_insert_of_mem _ (Set.mem_singleton _))
       rw [hunder] at hb_mem
-      have hX2_mem : (Polynomial.X ^ 2 + 1 : Rx) ∈ P.comap e.toRingHom := by
+      have hX2_mem : (X ^ 2 + 1 : Rx) ∈ P.comap e.toRingHom := by
         simpa [φB_bBar] using hb_mem
       have hle : Q₀ ≤ P.comap e.toRingHom :=
         Ideal.span_le.mpr (Set.singleton_subset_iff.mpr hX2_mem)

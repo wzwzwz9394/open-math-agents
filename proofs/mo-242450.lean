@@ -27,11 +27,7 @@ private theorem correction {X : Type*} [TopologicalSpace X] [NormalSpace X]
     convert husub.isOpen_preimage (-(e / 4)) using 1
     ext x
     simp [hi, not_le]
-  have hdis : Disjoint hi lo := by
-    refine Set.disjoint_left.mpr fun x hx hy => ?_
-    change u x - f x ≤ -(e / 4) at hx
-    change e / 4 ≤ l x - f x at hy
-    linarith [hlu x]
+  have hdis : Disjoint hi lo := by grind
   obtain ⟨v, hv0, hv1, hv01⟩ := exists_continuous_zero_one_of_isClosed hhc hlc hdis
   let c : X → ℝ := fun x => e * (v x - 1 / 2)
   have hc : ∀ x, -(e / 2) ≤ c x ∧ c x ≤ e / 2 := by
@@ -40,8 +36,8 @@ private theorem correction {X : Type*} [TopologicalSpace X] [NormalSpace X]
     change 0 ≤ v x ∧ v x ≤ 1 at hvx
     dsimp [c]
     constructor
-    · nlinarith [mul_nonneg he.le hvx.1]
-    · nlinarith [mul_nonneg he.le (sub_nonneg.mpr hvx.2)]
+    · nlinarith
+    · nlinarith
   have hcn : ∀ x, ‖c x‖ ≤ e / 2 := fun x => by
     rw [Real.norm_eq_abs, abs_le]
     exact hc x
@@ -56,15 +52,13 @@ private theorem correction {X : Type*} [TopologicalSpace X] [NormalSpace X]
         dsimp [c]
         rw [hval]
         linarith [(hf x).1]
-      · have hlt : l x - f x < e / 4 := lt_of_not_ge hx
-        linarith [hlt, (hc x).1]
+      · grind
     · by_cases hx : x ∈ hi
       · have hval : v x = 0 := hv0 hx
         dsimp [c]
         rw [hval]
         linarith [(hf x).2]
-      · have hlt : -(e / 4) < u x - f x := lt_of_not_ge hx
-        linarith [hlt, (hc x).2]
+      · grind
   · refine (BoundedContinuousFunction.dist_le (by positivity)).2 fun x => ?_
     change dist (f x) (f x + c x) ≤ e / 2
     rw [Real.dist_eq]
@@ -79,7 +73,7 @@ private theorem insertion {X : Type*} [TopologicalSpace X] [NormalSpace X]
     ∃ f : C(X, ℝ), ∀ x, l x ≤ f x ∧ f x ≤ u x := by
   let e : ℕ → ℝ := fun n => 2 * (3 / 4 : ℝ) ^ n
   have he (n : ℕ) : 0 < e n := by dsimp [e]; positivity
-  have hes (n : ℕ) : 3 / 4 * e n = e (n + 1) := by dsimp [e]; rw [pow_succ]; ring
+  have hes (n : ℕ) : 3 / 4 * e n = e (n + 1) := by grind
   let A (n : ℕ) := {f : BoundedContinuousFunction X ℝ // ∀ x, l x ≤ f x + e n ∧ f x ≤ u x + e n}
   have base : A 0 := ⟨0, fun x => by simpa [e] using ⟨hlb x, by linarith [hub x]⟩⟩
   have step (n : ℕ) (f : A n) : ∃ g : A (n+1), dist f.val g.val ≤ (3 / 4 : ℝ) ^ n := by
@@ -90,10 +84,7 @@ private theorem insertion {X : Type*} [TopologicalSpace X] [NormalSpace X]
     · dsimp [e] at hd
       linarith
   let approx : (n : ℕ) → A n := Nat.rec base (fun n f => Classical.choose (step n f))
-  have hd : ∀ n, dist (approx n).val (approx (n+1)).val ≤ 1 * (3 / 4 : ℝ) ^ n := by
-    intro n
-    rw [one_mul]
-    exact Classical.choose_spec (step n (approx n))
+  have hd : ∀ n, dist (approx n).val (approx (n+1)).val ≤ 1 * (3 / 4 : ℝ) ^ n := by grind
   have hc : CauchySeq (fun n => (approx n).val) :=
     cauchySeq_of_le_geometric (3/4) 1 (by norm_num) hd
   obtain ⟨f, hf⟩ := cauchySeq_tendsto_of_complete hc
@@ -169,50 +160,32 @@ theorem OMA.solution : type_of% @OMA.S_mo_242450.main := by
     let L (x : X) : ℝ := if x ∈ B then 1 else 0
     let U (x : X) : ℝ := if x ∈ A then 0 else 1
     let F (x : X) : Set ℝ := Icc (L x) (U x)
-    have hle (x : X) : L x ≤ U x := by
-      by_cases hx : x ∈ A
-      · have hxb : x ∉ B := fun h => Set.disjoint_left.mp hd hx h
-        simp [L, U, hx, hxb]
-      · by_cases hxb : x ∈ B <;> simp [L, U, hx, hxb]
+    have hle (x : X) : L x ≤ U x := by grind
     have hF : LowerSemicontinuousSet F := by
       intro G hG
       refine isOpen_iff_forall_mem_open.2 fun x hx => ?_
       rcases hx with ⟨v, hvf, hvG⟩
       by_cases hxa : x ∈ A
       · have hxb : x ∉ B := fun h => Set.disjoint_left.mp hd hxa h
-        have hv : v = 0 := by simpa [F, L, U, hxa, hxb] using hvf
+        have hv : v = 0 := by grind
         refine ⟨Bᶜ, fun y hy => ⟨0, ?_, hv ▸ hvG⟩, hb.isOpen_compl, hxb⟩
         change y ∉ B at hy
-        by_cases hya : y ∈ A <;> simp [F, L, U, hy, hya]
+        grind
       · by_cases hxb : x ∈ B
         · have hv : v = 1 := by simpa [F, L, U, hxa, hxb] using hvf
           refine ⟨Aᶜ, fun y hy => ⟨1, ?_, hv ▸ hvG⟩, ha.isOpen_compl, hxa⟩
           change y ∉ A at hy
-          by_cases hyb : y ∈ B <;> simp [F, L, U, hy, hyb]
+          grind
         · refine ⟨Aᶜ ∩ Bᶜ, fun y hy => ⟨v, ?_, hvG⟩,
             ha.isOpen_compl.inter hb.isOpen_compl, ⟨hxa, hxb⟩⟩
           rcases hy with ⟨hya, hyb⟩
           change y ∉ A at hya
           change y ∉ B at hyb
-          simpa [F, L, U, hya, hyb] using (by simpa [F, L, U, hxa, hxb] using hvf :
-            v ∈ Icc (0 : ℝ) 1)
+          grind
     obtain ⟨f, hf⟩ := select F hF (fun x => nonempty_Icc.mpr (hle x))
       (fun _ => isCompact_Icc) (fun _ => convex_Icc _ _)
     refine ⟨f ⁻¹' Iio (1/2 : ℝ), f ⁻¹' Ioi (1/2 : ℝ),
       isOpen_Iio.preimage f.continuous, isOpen_Ioi.preimage f.continuous, ?_, ?_, ?_⟩
-    · intro x hx
-      have hxb : x ∉ B := fun h => Set.disjoint_left.mp hd hx h
-      have hval : f x = 0 := by simpa [F, L, U, hx, hxb] using hf x
-      change f x < 1 / 2
-      rw [hval]
-      norm_num
-    · intro x hx
-      have hxa : x ∉ A := fun h => Set.disjoint_left.mp hd h hx
-      have hval : f x = 1 := by simpa [F, L, U, hx, hxa] using hf x
-      change 1 / 2 < f x
-      rw [hval]
-      norm_num
-    · refine Set.disjoint_left.mpr fun x hx hy => ?_
-      change f x < (1/2 : ℝ) at hx
-      change (1/2 : ℝ) < f x at hy
-      exact (not_lt_of_gt hx) hy
+    · grind
+    · grind
+    · grind

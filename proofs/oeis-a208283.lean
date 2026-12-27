@@ -1,502 +1,207 @@
 import OMAStatements.S_oeis_a208283
 
-/-!
-# Four-column binary arrays avoiding horizontal and vertical triples
 
-This proves Colin Barker's recurrence and generating function for
-R. H. Hardin's OEIS A208283 (https://oeis.org/A208283). Once two
-successive rows are fixed, the earlier row imposes only a columnwise
-restriction on the next row. There are 16 possible rows. Six explicit
-16-by-16 integer tables certify that the fifth finite difference vanishes
-in every continuation state. The same linear recurrence for all later
-lengths follows by induction under the row transfer. Summing over the
-first two rows recovers the original array count. We also prove its
-quartic closed form for every positive number of rows.
+/-!
+A208283: 0/1 arrays with n rows and 4 columns avoiding two patterns along the rows and two down the columns.
+The allowed rows are listed as numbers (L), and the arrays are built row by row: the number of ways to go on only
+depends on the last two rows (G, count). That count is linear in the previous one, so the recurrence only needs
+one finite check, over all pairs of last rows (rec); the claimed one and the generating function follow from it.
+
+It replaces a longer proof of the same statement in this repository. Apache License 2.0.
 -/
 
-namespace Rows208
+open OMA.S_oeis_a208283 PowerSeries
 
-abbrev Row := Fin 4 → Fin 2
+/-- A row m, read in binary, followed by the positions of its zeros. -/
+private def code (m : ℕ) : ℕ := m + 2 ^ 4 * (2 ^ 4 - 1 - m)
 
-/-- A horizontal forbidden triple begins with two zeroes. -/
-def horiz (r : Row) : Bool :=
-  decide ((r 0 ≠ 0 ∨ r 1 ≠ 0) ∧ (r 1 ≠ 0 ∨ r 2 ≠ 0))
+/-- The codes of the rows without horizontal pattern. -/
+private def L : List ℕ := [210, 195, 165, 150, 135, 90, 75, 45, 30, 15]
 
-/-- In a column, two consecutive equal bits force the following bit. -/
-def vert (u v w : Row) : Bool :=
-  decide (∀ j : Fin 4, u j=v j → v j=w j)
+/-- No vertical pattern in three rows, given by their codes; the code 0 stands for a row outside the array. -/
+private def ok (p q r : ℕ) : Prop := (p >>> 4) &&& (q >>> 4) &&& r &&& 15 = 0 ∧ p &&& q &&& (r >>> 4) &&& 15 = 0
 
-/-- Count continuations after the two specified rows. -/
-def D : ℕ → Row → Row → ℤ
-  | 0, u, v => if horiz u && horiz v then 1 else 0
-  | t+1, u, v => if horiz u then ∑ w : Row, if vert u v w then D t v w else 0 else 0
+private instance (p q r : ℕ) : Decidable (ok p q r) := by
+  unfold ok
+  infer_instance
 
-def total (t : ℕ) : ℤ := ∑ u : Row, ∑ v : Row, D t u v
+/-- The number of ways to add n rows below the rows p and q. -/
+private noncomputable def G (n : ℕ) : ℕ → ℕ → ℕ :=
+  n.rec (fun _ _ => 1) fun _ f p q => (L.map fun r => (if ok p q r then 1 else 0) * f q r).sum
 
-end Rows208
+/-- The number whose binary digits are the row x. -/
+private def m (x : Fin 4 → Fin 2) : ℕ := Nat.ofBits fun j => x j = 1
 
-namespace Rows208
+private def H (m : ℕ) : Prop := ∀ j < 2, (m.testBit j, m.testBit (j + 1), m.testBit (j + 2)) ≠ (false, false, false) ∧ (m.testBit j, m.testBit (j + 1), m.testBit (j + 2)) ≠ (false, false, true)
 
-open OMA.S_oeis_a208283
+private instance (m : ℕ) : Decidable (H m) := by
+  unfold H
+  infer_instance
 
-private def rowValue (u : Row) (j : ℕ) : ℕ :=
-  if h : j < 4 then (u ⟨j,h⟩).val else 0
+private theorem m_lt (x : Fin 4 → Fin 2) : m x < 2 ^ 4 := Nat.ofBits_lt_two_pow _
 
-private theorem get_rowValue {r i : ℕ} (x : Fin r → Row) (hi : i < r) (j : ℕ) :
-    get x i j = rowValue (x ⟨i,hi⟩) j := by
-  by_cases h : j < 4 <;> simp [OMA.S_oeis_a208283.get, rowValue, hi, h]
+private theorem bits : ∀ m < 2 ^ 4, ∀ j < 4, (code m).testBit j = m.testBit j ∧ (code m).testBit (4 + j) = !m.testBit j := by decide +kernel
 
-private theorem horiz_bits : ∀ a b c : Fin 2,
-    ((a.val,b.val,c.val) ≠ (0,0,0) ∧ (a.val,b.val,c.val) ≠ (0,0,1)) ↔
-      a ≠ 0 ∨ b ≠ 0 := by decide
+private theorem sum_row (g : ℕ → ℕ) : ∑ x : Fin 4 → Fin 2, (if H (m x) then g (code (m x)) else 0) = (L.map g).sum := by
+  have h1 : ∀ m < 2 ^ 4, H m → code m ∈ L := by decide +kernel
+  have h2 : ∀ u ∈ L, code (u % 2 ^ 4) = u ∧ H (u % 2 ^ 4) := by decide +kernel
+  have e (u : ℕ) : m (fun j => if u.testBit j then 1 else 0) = u % 2 ^ 4 := Nat.eq_of_testBit_eq fun j => by
+    rw [m, Nat.testBit_ofBits, Nat.testBit_mod_two_pow]
+    by_cases h : j < 4 <;> simp [h]
+  rw [← Finset.sum_filter, ← List.sum_toFinset g (by decide)]
+  refine Finset.sum_bij' (fun x _ => code (m x)) (fun u _ j => if u.testBit j then 1 else 0) ?_ ?_ ?_ ?_ fun _ _ => rfl
+  · exact fun x hx => List.mem_toFinset.2 (h1 _ (m_lt x) (Finset.mem_filter.1 hx).2)
+  · exact fun u hu => Finset.mem_filter.2 ⟨Finset.mem_univ _, by rw [e]; exact (h2 u (List.mem_toFinset.1 hu)).2⟩
+  · refine fun x _ => funext fun j => ?_
+    rw [(bits _ (m_lt x) j j.2).1, m, Nat.testBit_ofBits_lt _ _ j.2]
+    rcases Fin.exists_fin_two.1 ⟨x j, rfl⟩ with h | h <;> simp [h]
+  · intro u hu
+    rw [e, (h2 u (List.mem_toFinset.1 hu)).1]
 
-private theorem vert_bits : ∀ a b c : Fin 2,
-    ((a.val,b.val,c.val) ≠ (0,0,1) ∧ (a.val,b.val,c.val) ≠ (1,1,0)) ↔
-      (a = b → b = c) := by decide
+/-- The codes of p, q and the rows of x. -/
+private def s {n : ℕ} (p q : ℕ) (x : Fin n → Fin 4 → Fin 2) : ℕ → ℕ
+  | 0 => p
+  | 1 => q
+  | i + 2 => if h : i < n then code (m (x ⟨i, h⟩)) else 0
 
-private theorem horiz_windows (u : Row) :
-    horiz u = true ↔ ∀ j < 2,
-      (rowValue u j, rowValue u (j+1), rowValue u (j+2)) ≠ (0,0,0) ∧
-      (rowValue u j, rowValue u (j+1), rowValue u (j+2)) ≠ (0,0,1) := by
-  simp only [horiz, decide_eq_true_eq]
+private theorem count (n p q : ℕ) : ((Finset.univ : Finset (Fin n → Fin 4 → Fin 2)).filter fun x => (∀ i, H (m (x i))) ∧
+    ∀ i < n, ok (s p q x i) (s p q x (i + 1)) (s p q x (i + 2))).card = G n p q := by
+  induction n generalizing p q with
+  | zero => simp [G]
+  | succ n ih =>
+    change _ = (L.map fun r => (if ok p q r then 1 else 0) * G n q r).sum
+    rw [← sum_row, Finset.card_filter, ← (Fin.consEquiv fun _ => Fin 4 → Fin 2).sum_comp, Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun r _ => ?_
+    have t (y : Fin n → Fin 4 → Fin 2) (i : ℕ) : s p q (Fin.cons r y : Fin (n + 1) → Fin 4 → Fin 2) (i + 1) = s q (code (m r)) y i := by
+      rcases i with _ | _ | i
+      · rfl
+      · rfl
+      · by_cases h : i < n
+        · simp only [s, h, Nat.add_lt_add_right h 1, dif_pos]; rfl
+        · simp only [s, h, show ¬ i + 1 < n + 1 by omega, dif_neg, not_false_eq_true]
+    rw [← ih, Finset.card_filter]
+    have u (y : Fin n → Fin 4 → Fin 2) : ((∀ i, H (m ((Fin.cons r y : Fin (n + 1) → Fin 4 → Fin 2) i))) ∧
+        ∀ i < n + 1, ok (s p q (Fin.cons r y : Fin (n + 1) → Fin 4 → Fin 2) i) (s p q (Fin.cons r y : Fin (n + 1) → Fin 4 → Fin 2) (i + 1))
+          (s p q (Fin.cons r y : Fin (n + 1) → Fin 4 → Fin 2) (i + 2))) ↔ (H (m r) ∧ ok p q (code (m r))) ∧ (∀ i, H (m (y i))) ∧
+        ∀ i < n, ok (s q (code (m r)) y i) (s q (code (m r)) y (i + 1)) (s q (code (m r)) y (i + 2)) := by
+      rw [Fin.forall_fin_succ, Nat.forall_lt_succ_left]
+      simp only [t, show ∀ i, i + 1 + 2 = i + 2 + 1 from fun _ => rfl]
+      exact and_and_and_comm
+    refine (Finset.sum_congr rfl fun y _ => if_congr (u y) rfl rfl).trans ?_
+    by_cases h : H (m r) <;> by_cases o : ok p q (code (m r)) <;> simp [h, o]
+
+private theorem and0 (a b d : ℕ) : a &&& b &&& d &&& 15 = 0 ↔ ∀ j < 4, ¬(a.testBit j ∧ b.testBit j ∧ d.testBit j) := by
+  have e (j : ℕ) : (a &&& b &&& d &&& 15).testBit j = (((a.testBit j && b.testBit j) && d.testBit j) && decide (j < 4)) := by
+    rw [show 15 = 2 ^ 4 - 1 by rfl, Nat.testBit_and, Nat.testBit_and, Nat.testBit_and, Nat.testBit_two_pow_sub_one]
   constructor
-  · intro h j hj
-    interval_cases j
-    · exact (horiz_bits (u 0) (u 1) (u 2)).mpr h.1
-    · exact (horiz_bits (u 1) (u 2) (u 3)).mpr h.2
-  · intro h
-    exact ⟨(horiz_bits (u 0) (u 1) (u 2)).mp (h 0 (by decide)),
-      (horiz_bits (u 1) (u 2) (u 3)).mp (h 1 (by decide))⟩
+  · intro h j hj k
+    have := e j
+    simp [h, hj, k] at this
+  · refine fun h => Nat.eq_of_testBit_eq fun j => ?_
+    rw [e, Nat.zero_testBit]
+    by_cases hj : j < 4
+    · have := h j hj
+      simp_all
+    · simp [hj]
 
-private theorem vert_windows (u v w : Row) :
-    vert u v w = true ↔ ∀ j < 4,
-      (rowValue u j, rowValue v j, rowValue w j) ≠ (0,0,1) ∧
-      (rowValue u j, rowValue v j, rowValue w j) ≠ (1,1,0) := by
-  simp only [vert, decide_eq_true_eq]
-  constructor
-  · intro h j hj
-    simpa only [rowValue, dif_pos hj] using
-      (vert_bits (u ⟨j,hj⟩) (v ⟨j,hj⟩) (w ⟨j,hj⟩)).mpr (h ⟨j,hj⟩)
-  · intro h j
-    apply (vert_bits (u j) (v j) (w j)).mp
-    simpa only [rowValue, dif_pos j.isLt] using h j.val j.isLt
+private theorem get_eq {n : ℕ} (x : Fin n → Fin 4 → Fin 2) {i j : ℕ} (hi : i < n) (hj : j < 4) :
+    get x i j = ((m (x ⟨i, hi⟩)).testBit j).toNat := by
+  rw [OMA.S_oeis_a208283.get, dif_pos ⟨hi, hj⟩, m, Nat.testBit_ofBits_lt _ _ hj]
+  rcases Fin.exists_fin_two.1 ⟨x ⟨i, hi⟩ ⟨j, hj⟩, rfl⟩ with h | h <;> simp [h]
 
-private theorem avoids_windows {r : ℕ} (x : Fin r → Row) :
-    avoids x = true ↔
-      (∀ i : Fin r, horiz (x i) = true) ∧
-      (∀ (i : ℕ) (hi : i + 2 < r), vert (x ⟨i,by omega⟩)
-        (x ⟨i+1,by omega⟩) (x ⟨i+2,hi⟩) = true) := by
-  simp only [avoids, decide_eq_true_eq]
-  constructor
-  · rintro ⟨hh,hv⟩
-    constructor
-    · intro i
-      apply (horiz_windows _).mpr
-      simpa only [get_rowValue x i.isLt] using hh i.val i.isLt
-    · intro i hi
-      apply (vert_windows _ _ _).mpr
-      simpa only [get_rowValue x (show i < r by omega),
-        get_rowValue x (show i+1 < r by omega), get_rowValue x hi] using
-        hv i (by omega)
-  · rintro ⟨hh,hv⟩
-    constructor
-    · intro i hi
-      simpa only [get_rowValue x hi] using (horiz_windows _).mp (hh ⟨i,hi⟩)
-    · intro i hi
-      have h2 : i+2 < r := by omega
-      simpa only [get_rowValue x (show i < r by omega),
-        get_rowValue x (show i+1 < r by omega), get_rowValue x h2] using
-        (vert_windows _ _ _).mp (hv i h2)
+private theorem a_eq (n : ℕ) : a n = G n 0 0 := by
+  rw [← count, a]
+  refine congrArg (fun k : ℕ => (k : ℤ)) (congrArg _ (Finset.filter_congr fun x _ => ?_))
+  rw [avoids, decide_eq_true_iff]
+  refine and_congr ⟨fun h i j hj => ?_, fun h i hi j hj => ?_⟩ ⟨fun h i hi => ?_, fun h i hi j hj => ?_⟩
+  · have := h i i.2 j hj
+    rw [get_eq x i.2 (by omega), get_eq x i.2 (by omega), get_eq x i.2 (by omega)] at this
+    revert this
+    generalize Nat.testBit _ _ = a, Nat.testBit _ (j + 1) = b, Nat.testBit _ (j + 2) = c
+    revert a b c
+    decide
+  · have := h ⟨i, hi⟩ j hj
+    rw [get_eq x hi (by omega), get_eq x hi (by omega), get_eq x hi (by omega)]
+    revert this
+    generalize Nat.testBit _ j = a, Nat.testBit _ (j + 1) = b, Nat.testBit _ (j + 2) = c
+    revert a b c
+    decide
+  · rcases i with _ | _ | i
+    · simp [ok, s]
+    · simp [ok, s]
+    · simp only [s, show i < n by omega, show i + 1 < n by omega, hi, dif_pos, ok, and0, ← forall₂_and]
+      intro j hj
+      have := h i (by omega) j hj
+      rw [get_eq x (by omega) hj, get_eq x (by omega) hj, get_eq x hi hj] at this
+      simp only [Nat.testBit_shiftRight, bits _ (m_lt _) j hj]
+      revert this
+      generalize Nat.testBit _ _ = a, Nat.testBit (m (x ⟨i + 1, _⟩)) _ = b, Nat.testBit (m (x ⟨i + 2, _⟩)) _ = c
+      revert a b c
+      decide
+  · have := h (i + 2) (by omega)
+    simp only [s, show i < n by omega, show i + 1 < n by omega, show i + 2 < n by omega, dif_pos, ok, and0, ← forall₂_and] at this
+    have := this j hj
+    rw [get_eq x (by omega) hj, get_eq x (by omega) hj, get_eq x (by omega) hj]
+    simp only [Nat.testBit_shiftRight, bits _ (m_lt _) j hj] at this
+    revert this
+    generalize Nat.testBit _ _ = a, Nat.testBit (m (x ⟨i + 1, _⟩)) _ = b, Nat.testBit (m (x ⟨i + 2, _⟩)) _ = c
+    revert a b c
+    decide
 
-theorem avoids_cons {t : ℕ} (u : Row) (x : Fin (t+2) → Row) :
-    avoids (Fin.cons u x) = true ↔
-      horiz u = true ∧ vert u (x 0) (x 1) = true ∧ avoids x = true := by
-  have hone : (1 : Fin (t+2)) = ⟨1, by omega⟩ := by
-    apply Fin.ext
-    change 1 % (t + 2) = 1
-    exact Nat.mod_eq_of_lt (by omega)
-  rw [hone, avoids_windows, avoids_windows]
-  constructor
-  · rintro ⟨hh,hv⟩
-    refine ⟨hh 0, ?_, ?_, ?_⟩
-    · have top := hv 0 (by omega)
-      exact top
-    · intro i
-      exact hh i.succ
-    · intro i hi
-      exact hv (i+1) (by omega)
-  · rintro ⟨hu, ht, hh, hv⟩
-    constructor
-    · exact Fin.forall_fin_succ.mpr ⟨hu,hh⟩
-    · rintro (_|i) hi
-      · exact ht
-      · exact hv i (by omega)
+private theorem G_succ (n p q : ℕ) : (G (n + 1) p q : ℤ) = ∑ r ∈ L.toFinset, (if ok p q r then 1 else 0) * (G n q r : ℤ) := by
+  rw [List.sum_toFinset _ (by decide)]
+  change (((L.map fun r => (if ok p q r then 1 else 0) * G n q r).sum : ℕ) : ℤ) = _
+  rw [Nat.cast_list_sum, List.map_map]
+  congr 2
+  funext r
+  simp
 
-theorem avoids_two (u v : Row) :
-    avoids ![u,v] = true ↔ horiz u = true ∧ horiz v = true := by
-  rw [avoids_windows]
-  constructor
-  · intro h
-    exact ⟨h.1 0, h.1 1⟩
-  · rintro ⟨hu,hv⟩
-    constructor
-    · intro i
-      fin_cases i <;> assumption
-    · intro i hi
-      omega
+set_option maxHeartbeats 2000000 in
+private theorem rec (n : ℕ) : ∀ p ∈ 0 :: L, ∀ q ∈ 0 :: L, (G (n + 6) p q - 5 * G (n + 5) p q + 10 * G (n + 4) p q - 10 * G (n + 3) p q + 5 * G (n + 2) p q - G (n + 1) p q : ℤ) = 0 := by
+  induction n with
+  | zero => decide +kernel
+  | succ n ih =>
+    intro p _ q hq
+    simp only [add_right_comm n 1, G_succ _ p q, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+    refine Finset.sum_eq_zero fun r hr => ?_
+    linear_combination (if ok p q r then 1 else 0) * ih q hq r (List.mem_cons_of_mem _ (List.mem_toFinset.1 hr))
 
-theorem avoids_one (u : Row) : avoids ![u] = true ↔ horiz u = true := by
-  rw [avoids_windows]
-  constructor
-  · exact fun h => h.1 0
-  · intro hu
-    constructor
-    · intro i
-      fin_cases i
-      exact hu
-    · intro i hi
-      omega
+private def v : List ℤ := [0, 10, 100, 378, 984, 2090]
 
-end Rows208
+private theorem v_eq : ∀ n < 6, 0 < n → (G n 0 0 : ℤ) = v[n]! := by decide +kernel
 
-namespace Rows208
-open Finset
+private theorem a_rec (m : ℕ) : a (m + 6) = 5 * a (m + 5) - 10 * a (m + 4) + 10 * a (m + 3) - 5 * a (m + 2) + a (m + 1) := by
+  have := rec m 0 (by simp) 0 (by simp)
+  simp only [a_eq, Nat.add_assoc, Nat.reduceAdd] at *
+  linear_combination this
 
-theorem sum_cons_rows {t : ℕ} (f : (Fin (t+1) → Row) → ℤ) :
-    ∑ x,f x = ∑ u : Row,∑ y : Fin t → Row,f (Fin.cons u y) := by
-  rw [←(Fin.consEquiv (fun _ : Fin (t+1) => Row)).sum_comp f,Fintype.sum_prod_type]
-  rfl
-
-/-- The sums over all continuations of two prescribed rows agree with the
-finite-state recurrence whenever the two local decomposition laws hold. -/
-theorem count_continuations (P : {r : ℕ} → (Fin r → Row) → Bool)
-    (step : ∀ {t : ℕ} (u : Row) (x : Fin (t+2) → Row), P (Fin.cons u x) = true ↔
-      horiz u=true ∧ vert u (x 0) (x 1)=true ∧ P x=true)
-    (pair : ∀ u v : Row, P ![u,v]=true ↔ horiz u=true ∧ horiz v=true)
-    (t : ℕ) (u v : Row) :
-    (∑ y : Fin t → Row, if P (Fin.cons u (Fin.cons v y)) then (1:ℤ) else 0)=D t u v := by
-  induction t generalizing u v with
-  | zero =>
-    have he (y : Fin 0 → Row) : Fin.cons u (Fin.cons v y) = ![u,v] := by
-      funext i; fin_cases i <;> rfl
-    simp only [he,pair,D,Bool.and_eq_true]
-    simp
-  | succ t ih =>
-    rw [sum_cons_rows,D]
-    have eqv (w : Row) (y : Fin t → Row) : P (Fin.cons u (Fin.cons v (Fin.cons w y)))=true ↔
-        horiz u=true ∧ vert u v w=true ∧ P (Fin.cons v (Fin.cons w y))=true := by
-      simpa only [Fin.cons_zero,show (1 : Fin (t+2))=Fin.succ 0 by rfl,Fin.cons_succ] using
-        step u (Fin.cons v (Fin.cons w y))
-    simp only [eqv]
-    by_cases hu : horiz u=true
-    · simp only [hu,true_and,if_true]
-      apply sum_congr rfl
-      intro w _
-      by_cases hw : vert u v w=true
-      · simpa only [hw,if_true,true_and] using ih v w
-      · simp [hw]
-    · simp [hu]
-
-theorem count_all_rows (P : {r : ℕ} → (Fin r → Row) → Bool)
-    (step : ∀ {t : ℕ} (u : Row) (x : Fin (t+2) → Row), P (Fin.cons u x) = true ↔
-      horiz u=true ∧ vert u (x 0) (x 1)=true ∧ P x=true)
-    (pair : ∀ u v : Row, P ![u,v]=true ↔ horiz u=true ∧ horiz v=true)
-    (t : ℕ) : (↑((univ.filter fun x : Fin (t+2) → Row => P x).card):ℤ) = total t := by
-  have base : (↑((univ.filter fun x : Fin (t+2) → Row => P x).card):ℤ) =
-      ∑ x : Fin (t+2) → Row,if P x then (1:ℤ) else 0 := by
-    rw [card_filter]; simp
-  rw [base,sum_cons_rows]
-  unfold total
-  apply sum_congr rfl
-  intro u _
-  rw [sum_cons_rows]
-  exact sum_congr rfl (fun v _ => count_continuations P step pair t u v)
-
-theorem count_one_row (P : (Fin 1 → Row) → Bool)
-    (one : ∀ u : Row, P ![u]=true ↔ horiz u=true) :
-    (↑((univ.filter fun x : Fin 1 → Row => P x).card):ℤ) = 10 := by
-  have base : (↑((univ.filter fun x : Fin 1 → Row => P x).card):ℤ) =
-    ∑ x : Fin 1 → Row,if P x then (1:ℤ) else 0 := by
-    rw [card_filter]; simp
-  rw [base,sum_cons_rows]
-  have he (u : Row) (y : Fin 0 → Row) : Fin.cons u y = ![u] := by
-    funext i; fin_cases i; rfl
-  simp only [he,one]
-  have h : (∑ u : Row,if horiz u then (1:ℤ) else 0)=10 := by decide +kernel
-  simpa using h
-
-end Rows208
-
-namespace Rows208
-
-/-- Encode a row with its leftmost bit in the least significant position. -/
-private def rowCode (r : Row) : ℕ :=
-  (r 0).val + 2*(r 1).val + 4*(r 2).val + 8*(r 3).val
-
-/-- The transfer counts for zero through five extension steps, indexed by two row masks. -/
-private def tabData : Array (Array ℕ) := #[
-  #[
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1,
-    0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1
-  ],
-  #[
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 2, 0, 5, 2, 4, 0, 0, 2, 4, 0, 10, 4, 8,
-    0, 0, 2, 1, 0, 3, 4, 2, 0, 0, 4, 2, 0, 6, 8, 4,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 5, 3, 0, 1, 3, 2, 0, 0, 10, 6, 0, 2, 6, 4,
-    0, 0, 2, 4, 0, 3, 1, 2, 0, 0, 4, 8, 0, 6, 2, 4,
-    0, 0, 4, 2, 0, 2, 2, 1, 0, 0, 8, 4, 0, 4, 4, 2,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 2, 4, 0, 10, 4, 8, 0, 0, 1, 2, 0, 5, 2, 4,
-    0, 0, 4, 2, 0, 6, 8, 4, 0, 0, 2, 1, 0, 3, 4, 2,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 10, 6, 0, 2, 6, 4, 0, 0, 5, 3, 0, 1, 3, 2,
-    0, 0, 4, 8, 0, 6, 2, 4, 0, 0, 2, 4, 0, 3, 1, 2,
-    0, 0, 8, 4, 0, 4, 4, 2, 0, 0, 4, 2, 0, 2, 2, 1
-  ],
-  #[
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 3, 0, 14, 3, 9, 0, 0, 3, 9, 0, 42, 9, 27,
-    0, 0, 3, 1, 0, 6, 9, 3, 0, 0, 9, 3, 0, 18, 27, 9,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 14, 6, 0, 1, 6, 3, 0, 0, 42, 18, 0, 3, 18, 9,
-    0, 0, 3, 9, 0, 6, 1, 3, 0, 0, 9, 27, 0, 18, 3, 9,
-    0, 0, 9, 3, 0, 3, 3, 1, 0, 0, 27, 9, 0, 9, 9, 3,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 3, 9, 0, 42, 9, 27, 0, 0, 1, 3, 0, 14, 3, 9,
-    0, 0, 9, 3, 0, 18, 27, 9, 0, 0, 3, 1, 0, 6, 9, 3,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 42, 18, 0, 3, 18, 9, 0, 0, 14, 6, 0, 1, 6, 3,
-    0, 0, 9, 27, 0, 18, 3, 9, 0, 0, 3, 9, 0, 6, 1, 3,
-    0, 0, 27, 9, 0, 9, 9, 3, 0, 0, 9, 3, 0, 3, 3, 1
-  ],
-  #[
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 4, 0, 30, 4, 16, 0, 0, 4, 16, 0, 120, 16, 64,
-    0, 0, 4, 1, 0, 10, 16, 4, 0, 0, 16, 4, 0, 40, 64, 16,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 30, 10, 0, 1, 10, 4, 0, 0, 120, 40, 0, 4, 40, 16,
-    0, 0, 4, 16, 0, 10, 1, 4, 0, 0, 16, 64, 0, 40, 4, 16,
-    0, 0, 16, 4, 0, 4, 4, 1, 0, 0, 64, 16, 0, 16, 16, 4,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 4, 16, 0, 120, 16, 64, 0, 0, 1, 4, 0, 30, 4, 16,
-    0, 0, 16, 4, 0, 40, 64, 16, 0, 0, 4, 1, 0, 10, 16, 4,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 120, 40, 0, 4, 40, 16, 0, 0, 30, 10, 0, 1, 10, 4,
-    0, 0, 16, 64, 0, 40, 4, 16, 0, 0, 4, 16, 0, 10, 1, 4,
-    0, 0, 64, 16, 0, 16, 16, 4, 0, 0, 16, 4, 0, 4, 4, 1
-  ],
-  #[
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 5, 0, 55, 5, 25, 0, 0, 5, 25, 0, 275, 25, 125,
-    0, 0, 5, 1, 0, 15, 25, 5, 0, 0, 25, 5, 0, 75, 125, 25,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 55, 15, 0, 1, 15, 5, 0, 0, 275, 75, 0, 5, 75, 25,
-    0, 0, 5, 25, 0, 15, 1, 5, 0, 0, 25, 125, 0, 75, 5, 25,
-    0, 0, 25, 5, 0, 5, 5, 1, 0, 0, 125, 25, 0, 25, 25, 5,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 5, 25, 0, 275, 25, 125, 0, 0, 1, 5, 0, 55, 5, 25,
-    0, 0, 25, 5, 0, 75, 125, 25, 0, 0, 5, 1, 0, 15, 25, 5,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 275, 75, 0, 5, 75, 25, 0, 0, 55, 15, 0, 1, 15, 5,
-    0, 0, 25, 125, 0, 75, 5, 25, 0, 0, 5, 25, 0, 15, 1, 5,
-    0, 0, 125, 25, 0, 25, 25, 5, 0, 0, 25, 5, 0, 5, 5, 1
-  ],
-  #[
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 1, 6, 0, 91, 6, 36, 0, 0, 6, 36, 0, 546, 36, 216,
-    0, 0, 6, 1, 0, 21, 36, 6, 0, 0, 36, 6, 0, 126, 216, 36,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 91, 21, 0, 1, 21, 6, 0, 0, 546, 126, 0, 6, 126, 36,
-    0, 0, 6, 36, 0, 21, 1, 6, 0, 0, 36, 216, 0, 126, 6, 36,
-    0, 0, 36, 6, 0, 6, 6, 1, 0, 0, 216, 36, 0, 36, 36, 6,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 6, 36, 0, 546, 36, 216, 0, 0, 1, 6, 0, 91, 6, 36,
-    0, 0, 36, 6, 0, 126, 216, 36, 0, 0, 6, 1, 0, 21, 36, 6,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 546, 126, 0, 6, 126, 36, 0, 0, 91, 21, 0, 1, 21, 6,
-    0, 0, 36, 216, 0, 126, 6, 36, 0, 0, 6, 36, 0, 21, 1, 6,
-    0, 0, 216, 36, 0, 36, 36, 6, 0, 0, 36, 6, 0, 6, 6, 1
-  ]
-]
-
-private def tab (t : ℕ) (u v : Row) : ℤ :=
-  ((tabData[t]?.getD #[])[16*rowCode u+rowCode v]?.getD 0 : ℕ)
-
-private lemma tab_zero : ∀ u v : Row, tab 0 u v = D 0 u v := by decide +kernel
-
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 1500000 in
-private lemma tab_step_0 : ∀ u v : Row, tab 1 u v =
-    (if horiz u then ∑ w : Row, if vert u v w then tab 0 v w else 0 else 0) := by decide +kernel
-
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 1500000 in
-private lemma tab_step_1 : ∀ u v : Row, tab 2 u v =
-    (if horiz u then ∑ w : Row, if vert u v w then tab 1 v w else 0 else 0) := by decide +kernel
-
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 1500000 in
-private lemma tab_step_2 : ∀ u v : Row, tab 3 u v =
-    (if horiz u then ∑ w : Row, if vert u v w then tab 2 v w else 0 else 0) := by decide +kernel
-
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 1500000 in
-private lemma tab_step_3 : ∀ u v : Row, tab 4 u v =
-    (if horiz u then ∑ w : Row, if vert u v w then tab 3 v w else 0 else 0) := by decide +kernel
-
-set_option maxRecDepth 4096 in
-set_option maxHeartbeats 1500000 in
-private lemma tab_step_4 : ∀ u v : Row, tab 5 u v =
-    (if horiz u then ∑ w : Row, if vert u v w then tab 4 v w else 0 else 0) := by decide +kernel
-
-private lemma tab_recurrence : ∀ u v : Row, tab 5 u v =
-    5*tab 4 u v - 10*tab 3 u v + 10*tab 2 u v - 5*tab 1 u v + tab 0 u v := by decide +kernel
-
-private lemma tab_values :
-    (∑ u : Row, ∑ v : Row, tab 0 u v) = 100 ∧
-    (∑ u : Row, ∑ v : Row, tab 1 u v) = 378 ∧
-    (∑ u : Row, ∑ v : Row, tab 2 u v) = 984 ∧
-    (∑ u : Row, ∑ v : Row, tab 3 u v) = 2090 ∧
-    (∑ u : Row, ∑ v : Row, tab 4 u v) = 3900 := by decide +kernel
-
-private lemma tab_eq_1 (u v : Row) : tab 1 u v = D 1 u v := by
-  rw [tab_step_0, D]
-  simp only [tab_zero]
-
-private lemma tab_eq_2 (u v : Row) : tab 2 u v = D 2 u v := by
-  rw [tab_step_1, D]
-  simp only [tab_eq_1]
-
-private lemma tab_eq_3 (u v : Row) : tab 3 u v = D 3 u v := by
-  rw [tab_step_2, D]
-  simp only [tab_eq_2]
-
-private lemma tab_eq_4 (u v : Row) : tab 4 u v = D 4 u v := by
-  rw [tab_step_3, D]
-  simp only [tab_eq_3]
-
-private lemma tab_eq_5 (u v : Row) : tab 5 u v = D 5 u v := by
-  rw [tab_step_4, D]
-  simp only [tab_eq_4]
-
-private def evolve (f : Row → Row → ℤ) (u v : Row) : ℤ :=
-  if horiz u then ∑ w : Row, if vert u v w then f v w else 0 else 0
-
-theorem state_recurrence (t : ℕ) (u v : Row) :
-    D (t+5) u v = 5*D (t+4) u v - 10*D (t+3) u v + 10*D (t+2) u v - 5*D (t+1) u v + D t u v := by
-  induction t generalizing u v with
-  | zero => simpa only [Nat.zero_add, tab_eq_5, tab_eq_4, tab_eq_3, tab_eq_2, tab_eq_1, tab_zero] using tab_recurrence u v
-  | succ t ih =>
-    change evolve (D (t+5)) u v =
-      5*evolve (D (t+4)) u v - 10*evolve (D (t+3)) u v +
-      10*evolve (D (t+2)) u v - 5*evolve (D (t+1)) u v + evolve (D t) u v
-    unfold evolve
-    by_cases hu : horiz u
-    · simp only [hu, if_true]
-      rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_sub_distrib,
-        ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-      apply Finset.sum_congr rfl
-      intro w _
-      by_cases hw : vert u v w
-      · simpa only [hw, if_true] using ih v w
-      · simp [hw]
-    · simp [hu]
-
-theorem total_recurrence (t : ℕ) :
-    total (t+5) = 5*total (t+4) - 10*total (t+3) + 10*total (t+2) - 5*total (t+1) + total t := by
-  simp only [total, state_recurrence t, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
-
-theorem total_initial : total 0=100 ∧ total 1=378 ∧ total 2=984 ∧ total 3=2090 ∧ total 4=3900 := by
-  simpa only [total,tab_eq_4,tab_eq_3,tab_eq_2,tab_eq_1,tab_zero] using tab_values
-
-end Rows208
-
-namespace Rows208
-open PowerSeries
-
-theorem finish (a : ℕ → ℤ)
-    (h1 : a 1=10) (h2 : a 2=100) (h3 : a 3=378) (h4 : a 4=984) (h5 : a 5=2090)
-    (rec : ∀ n : ℕ, 6≤n → a n = 5*a (n-1)-10*a (n-2)+10*a (n-3)-5*a (n-4)+a (n-5)) :
-    (PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) *
-      ((1 - X)^5 : PowerSeries ℚ) = 2*X*(5+25*X-11*X^2-3*X^3)) ∧
-    (∀ n : ℕ, 6 ≤ n → (a n : ℚ) = 5*a (n-1)-10*a (n-2)+10*a (n-3)-5*a (n-4)+a (n-5)) := by
-  have hq (n : ℕ) (hn : 6≤n) : (a n : ℚ) =
-      5*a (n-1)-10*a (n-2)+10*a (n-3)-5*a (n-4)+a (n-5) := by
-    exact_mod_cast rec n hn
-  refine ⟨?_,hq⟩
-  let S : PowerSeries ℚ := PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ))
-  have vals (n : ℕ) : coeff n S = if n<1 then 0 else (a n:ℚ) := coeff_mk _ _
-  have left : S*(1-X)^5 =
-      S-C (5:ℚ)*(S*X^1)+C (10:ℚ)*(S*X^2)-C (10:ℚ)*(S*X^3)+C (5:ℚ)*(S*X^4)-S*X^5 := by
-    simp only [map_ofNat]; ring
-  have right : 2*X*(5+25*X-11*X^2-3*X^3 : PowerSeries ℚ) =
-      C (10:ℚ)*X^1+C (50:ℚ)*X^2-C (22:ℚ)*X^3-C (6:ℚ)*X^4 := by
-    simp only [map_ofNat]; ring
-  change S*_ = _
-  rw [left,right]
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 2000000 in
+private theorem gf : mk (fun n => if n < 1 then 0 else (a n : ℚ)) * (-X ^ 5 + 5 * X ^ 4 - 10 * X ^ 3 + 10 * X ^ 2 - 5 * X + 1) = -6 * X ^ 4 - 22 * X ^ 3 + 50 * X ^ 2 + 10 * X := by
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
+      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
+    rw [← map_ofNat C, coeff_C_mul]
+  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
+    simpa using coeff_X_pow_mul' φ 1 n
   ext n
-  simp only [map_add,map_sub,coeff_C_mul,coeff_mul_X_pow',coeff_C,vals]
-  by_cases h : n<6
-  · interval_cases n <;> norm_num [h1,h2,h3,h4,h5]
-  · simp (disch := omega) only [if_pos,if_neg]
-    linarith [hq n (by omega)]
-
-end Rows208
-
-namespace Rows208
-open OMA.S_oeis_a208283
-
-theorem count_eq_total (t : ℕ) : a (t+2)=total t := by
-  exact count_all_rows (fun x => avoids x) avoids_cons avoids_two t
-
-theorem count_initial : a 1=10 ∧ a 2=100 ∧ a 3=378 ∧ a 4=984 ∧ a 5=2090 ∧ a 6=3900 := by
-  obtain ⟨t0,t1,t2,t3,t4⟩ := total_initial
-  exact ⟨count_one_row (fun x => avoids x) avoids_one,
-    (count_eq_total 0).trans t0,(count_eq_total 1).trans t1,(count_eq_total 2).trans t2,
-    (count_eq_total 3).trans t3,(count_eq_total 4).trans t4⟩
-
-theorem count_recurrence (n : ℕ) (hn : 6≤n) :
-    a n=5*a (n-1)-10*a (n-2)+10*a (n-3)-5*a (n-4)+a (n-5) := by
-  by_cases he : n=6
-  · obtain ⟨h1,h2,h3,h4,h5,h6⟩ := count_initial
-    subst n
-    norm_num [h1,h2,h3,h4,h5,h6]
-  obtain ⟨t,rfl⟩ : ∃ t : ℕ, n=t+7 := ⟨n-7,by omega⟩
-  have tr := total_recurrence t
-  rw [←count_eq_total (t+5),←count_eq_total (t+4),←count_eq_total (t+3),
-    ←count_eq_total (t+2),←count_eq_total (t+1),←count_eq_total t] at tr
-  rw [show t+7-1=t+4+2 by omega,show t+7-2=t+3+2 by omega,
-    show t+7-3=t+2+2 by omega,show t+7-4=t+1+2 by omega,show t+7-5=t+2 by omega]
-  exact tr
-
-end Rows208
+  simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, map_neg, neg_mul, e, x, coeff_X_pow_mul', coeff_mk,
+    coeff_X_pow, coeff_X, coeff_one]
+  by_cases h : n < 6
+  · have w (k) (hk : k < 6) : (if k < 1 then 0 else (a k : ℚ)) = ((v[k]! : ℤ) : ℚ) := by
+      split_ifs with g
+      · rw [show k = 0 by omega]; rfl
+      · exact congrArg _ ((a_eq k).trans (v_eq k hk (by omega)))
+    simp only [w _ h, w _ ((Nat.sub_le n _).trans_lt h)]
+    clear w
+    norm_cast
+    revert n
+    decide +kernel
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    simp [a_rec m] <;> ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a208283.main := by
-  obtain ⟨h1,h2,h3,h4,h5,_⟩ := Rows208.count_initial
-  exact Rows208.finish OMA.S_oeis_a208283.a h1 h2 h3 h4 h5 Rows208.count_recurrence
+  refine ⟨?_, ?_⟩
+  · linear_combination gf
+  · intro n h
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    exact_mod_cast a_rec m

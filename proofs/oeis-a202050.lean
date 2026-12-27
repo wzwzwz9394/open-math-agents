@@ -576,143 +576,29 @@ private lemma recurrence_part :
         9 * (a (n - 1) : ℤ) - 36 * (a (n - 2) : ℤ) + 84 * (a (n - 3) : ℤ)
         - 126 * (a (n - 4) : ℤ) + 126 * (a (n - 5) : ℤ) - 84 * (a (n - 6) : ℤ)
         + 36 * (a (n - 7) : ℤ) - 9 * (a (n - 8) : ℤ) + (a (n - 9) : ℤ) := by
-  intro n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 10 := ⟨n - 10, by omega⟩
-  have hq :
-      (a (m + 10) : ℚ) =
-        9 * (a (m + 9) : ℚ) - 36 * (a (m + 8) : ℚ) + 84 * (a (m + 7) : ℚ)
-        - 126 * (a (m + 6) : ℚ) + 126 * (a (m + 5) : ℚ) - 84 * (a (m + 4) : ℚ)
-        + 36 * (a (m + 3) : ℚ) - 9 * (a (m + 2) : ℚ) + (a (m + 1) : ℚ) := by
-    rw [a_eq_poly (by omega), a_eq_poly (by omega), a_eq_poly (by omega),
-        a_eq_poly (by omega), a_eq_poly (by omega), a_eq_poly (by omega),
-        a_eq_poly (by omega), a_eq_poly (by omega), a_eq_poly (by omega),
-        a_eq_poly (by omega)]
-    unfold polyVal
-    push_cast
-    ring
-  have h1 : m + 10 - 1 = m + 9 := by omega
-  have h2 : m + 10 - 2 = m + 8 := by omega
-  have h3 : m + 10 - 3 = m + 7 := by omega
-  have h4 : m + 10 - 4 = m + 6 := by omega
-  have h5 : m + 10 - 5 = m + 5 := by omega
-  have h6 : m + 10 - 6 = m + 4 := by omega
-  have h7 : m + 10 - 7 = m + 3 := by omega
-  have h8 : m + 10 - 8 = m + 2 := by omega
-  have h9 : m + 10 - 9 = m + 1 := by omega
-  rw [h1, h2, h3, h4, h5, h6, h7, h8, h9]
-  exact_mod_cast hq
+  rintro (_|_|_|_|_|_|_|_|_|_|m) h <;> try omega
+  qify
+  simp (disch := omega) [a_eq_poly,polyVal]
+  ring
 
-private lemma coeff_mul_X_pow_rat (f : PowerSeries ℚ) (k n : ℕ) :
-    PowerSeries.coeff n (f * PowerSeries.X ^ k) =
-      if k ≤ n then PowerSeries.coeff (n - k) f else 0 := by
-  induction k generalizing n with
-  | zero =>
-    simp
-  | succ k ih =>
-    rw [pow_succ, ← mul_assoc]
-    cases n with
-    | zero =>
-      simp
-    | succ m =>
-      rw [PowerSeries.coeff_succ_mul_X, ih m]
-      have hiff : k ≤ m ↔ k + 1 ≤ m + 1 := by omega
-      have hsub : m - k = m + 1 - (k + 1) := by omega
-      simp only [hiff, hsub]
-
-private lemma coeff_X_pow_rat (k n : ℕ) :
-    PowerSeries.coeff n ((PowerSeries.X : PowerSeries ℚ) ^ k) = if n = k then 1 else 0 := by
-  rw [PowerSeries.coeff_X_pow]
-
-private lemma gf_coeff_lt10 (f : ℕ → ℚ)
-    (h0 : f 0 = 0) (h1 : f 1 = 1392) (h2 : f 2 = 5216) (h3 : f 3 = 15760)
-    (h4 : f 4 = 41088) (h5 : f 5 = 95984) (h6 : f 6 = 205792) (h7 : f 7 = 411696)
-    (h8 : f 8 = 777760) (h9 : f 9 = 1400080) {n : ℕ} (hn : n < 10) :
-    f n - 9 * (if 1 ≤ n then f (n - 1) else 0)
-        + 36 * (if 2 ≤ n then f (n - 2) else 0)
-        - 84 * (if 3 ≤ n then f (n - 3) else 0)
-        + 126 * (if 4 ≤ n then f (n - 4) else 0)
-        - 126 * (if 5 ≤ n then f (n - 5) else 0)
-        + 84 * (if 6 ≤ n then f (n - 6) else 0)
-        - 36 * (if 7 ≤ n then f (n - 7) else 0)
-        + 9 * (if 8 ≤ n then f (n - 8) else 0)
-        - (if 9 ≤ n then f (n - 9) else 0) =
-      1392 * (if n = 1 then 1 else 0)
-        - 7312 * (if n = 2 then 1 else 0)
-        + 18928 * (if n = 3 then 1 else 0)
-        - 29904 * (if n = 4 then 1 else 0)
-        + 30800 * (if n = 5 then 1 else 0)
-        - 20912 * (if n = 6 then 1 else 0)
-        + 9072 * (if n = 7 then 1 else 0)
-        - 2288 * (if n = 8 then 1 else 0)
-        + 256 * (if n = 9 then 1 else 0) := by
-  interval_cases n <;> norm_num [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9]
-
-private lemma gf_part :
-    (PowerSeries.mk fun n => (a n : ℚ)) * (1 - PowerSeries.X) ^ 9 =
-      16 * PowerSeries.X *
-        (87 - 457 * PowerSeries.X + 1183 * PowerSeries.X ^ 2 - 1869 * PowerSeries.X ^ 3
-          + 1925 * PowerSeries.X ^ 4 - 1307 * PowerSeries.X ^ 5 + 567 * PowerSeries.X ^ 6
-          - 143 * PowerSeries.X ^ 7 + 16 * PowerSeries.X ^ 8) := by
-  set A : PowerSeries ℚ := PowerSeries.mk fun n => (a n : ℚ)
-  have hlhs :
-      A * (1 - PowerSeries.X) ^ 9 =
-        A - PowerSeries.C (9 : ℚ) * (A * PowerSeries.X ^ 1)
-          + PowerSeries.C (36 : ℚ) * (A * PowerSeries.X ^ 2)
-          - PowerSeries.C (84 : ℚ) * (A * PowerSeries.X ^ 3)
-          + PowerSeries.C (126 : ℚ) * (A * PowerSeries.X ^ 4)
-          - PowerSeries.C (126 : ℚ) * (A * PowerSeries.X ^ 5)
-          + PowerSeries.C (84 : ℚ) * (A * PowerSeries.X ^ 6)
-          - PowerSeries.C (36 : ℚ) * (A * PowerSeries.X ^ 7)
-          + PowerSeries.C (9 : ℚ) * (A * PowerSeries.X ^ 8)
-          - A * PowerSeries.X ^ 9 := by
-    simp only [map_ofNat]
-    ring
-  have hrhs :
-      (16 : PowerSeries ℚ) * PowerSeries.X *
-        (87 - 457 * PowerSeries.X + 1183 * PowerSeries.X ^ 2 - 1869 * PowerSeries.X ^ 3
-          + 1925 * PowerSeries.X ^ 4 - 1307 * PowerSeries.X ^ 5 + 567 * PowerSeries.X ^ 6
-          - 143 * PowerSeries.X ^ 7 + 16 * PowerSeries.X ^ 8) =
-        PowerSeries.C (1392 : ℚ) * PowerSeries.X ^ 1
-          - PowerSeries.C (7312 : ℚ) * PowerSeries.X ^ 2
-          + PowerSeries.C (18928 : ℚ) * PowerSeries.X ^ 3
-          - PowerSeries.C (29904 : ℚ) * PowerSeries.X ^ 4
-          + PowerSeries.C (30800 : ℚ) * PowerSeries.X ^ 5
-          - PowerSeries.C (20912 : ℚ) * PowerSeries.X ^ 6
-          + PowerSeries.C (9072 : ℚ) * PowerSeries.X ^ 7
-          - PowerSeries.C (2288 : ℚ) * PowerSeries.X ^ 8
-          + PowerSeries.C (256 : ℚ) * PowerSeries.X ^ 9 := by
-    simp only [map_ofNat]
-    ring
-  rw [hlhs, hrhs]
-  ext n
-  simp only [map_sub, map_add, PowerSeries.coeff_C_mul, coeff_mul_X_pow_rat,
-    coeff_X_pow_rat, PowerSeries.coeff_mk, A]
-  by_cases hn : n < 10
-  · obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := a_vals
-    exact gf_coeff_lt10 (fun k => (a k : ℚ)) h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 hn
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 10 := ⟨n - 10, by omega⟩
-    simp only [
-      show 1 ≤ m + 10 by omega, show 2 ≤ m + 10 by omega, show 3 ≤ m + 10 by omega,
-      show 4 ≤ m + 10 by omega, show 5 ≤ m + 10 by omega, show 6 ≤ m + 10 by omega,
-      show 7 ≤ m + 10 by omega, show 8 ≤ m + 10 by omega, show 9 ≤ m + 10 by omega,
-      show m + 10 ≠ 1 by omega, show m + 10 ≠ 2 by omega, show m + 10 ≠ 3 by omega,
-      show m + 10 ≠ 4 by omega, show m + 10 ≠ 5 by omega, show m + 10 ≠ 6 by omega,
-      show m + 10 ≠ 7 by omega, show m + 10 ≠ 8 by omega, show m + 10 ≠ 9 by omega,
-      show m + 10 - 1 = m + 9 by omega, show m + 10 - 2 = m + 8 by omega,
-      show m + 10 - 3 = m + 7 by omega, show m + 10 - 4 = m + 6 by omega,
-      show m + 10 - 5 = m + 5 by omega, show m + 10 - 6 = m + 4 by omega,
-      show m + 10 - 7 = m + 3 by omega, show m + 10 - 8 = m + 2 by omega,
-      show m + 10 - 9 = m + 1 by omega,
-      ↓reduceIte]
-    rw [a_eq_poly (by omega), a_eq_poly (by omega), a_eq_poly (by omega),
-        a_eq_poly (by omega), a_eq_poly (by omega), a_eq_poly (by omega),
-        a_eq_poly (by omega), a_eq_poly (by omega), a_eq_poly (by omega),
-        a_eq_poly (by omega)]
-    unfold polyVal
-    push_cast
-    ring
+open PowerSeries in
+set_option maxHeartbeats 2000000 in
+set_option maxRecDepth 3000 in
+theorem solution : type_of% @OMA.S_oeis_a202050.main := by
+  refine ⟨?_,recurrence_part⟩
+  rw [show ((1-X)^9 : ℚ⟦X⟧) = 1 - 9*X + 36*X^2 - 84*X^3 + 126*X^4 - 126*X^5 + 84*X^6 - 36*X^7 + 9*X^8 - X^9 by ring]
+  have v := a_vals
+  have hrec := recurrence_part
+  generalize a = f at v hrec ⊢
+  rcases v with ⟨z,a1,a2,a3,a4,a5,a6,a7,a8,a9⟩
+  ext (_|_|_|_|_|_|_|_|_|_|m) <;>
+    simp [pow_succ,mul_add,mul_sub,← mul_assoc,
+      coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat C] <;> try norm_num [show f 0 = 0 by exact_mod_cast z,a1,a2,a3,a4,a5,a6,a7,a8,a9]
+  have h := hrec (m+10) (by omega)
+  qify at h
+  simp at h ⊢
+  linarith only [h]
 
 end OMA.S_oeis_a202050_Proof
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a202050.main :=
-  ⟨OMA.S_oeis_a202050_Proof.gf_part, OMA.S_oeis_a202050_Proof.recurrence_part⟩
+theorem OMA.solution : type_of% @OMA.S_oeis_a202050.main := OMA.S_oeis_a202050_Proof.solution

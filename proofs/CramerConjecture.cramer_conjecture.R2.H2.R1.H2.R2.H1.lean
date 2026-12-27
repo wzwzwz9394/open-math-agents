@@ -1,0 +1,3 @@
+import OMAReductions.R_CramerConjecture_cramer_conjecture_R2_H2_R1_H2_R2
+
+theorem OMA.solution : OMA.R_CramerConjecture_cramer_conjecture_R2_H2_R1_H2_R2.H1 := OMA.R_CramerConjecture_cramer_conjecture_R2_H2_R1_H2_R2.trial_vector

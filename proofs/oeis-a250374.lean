@@ -1,401 +1,207 @@
 import OMAStatements.S_oeis_a250374
-import Mathlib
 
-namespace OMA.Ties250374
-open OMA.S_oeis_a250374 Finset PowerSeries
+-- Credit: @roshanasingh4
+-- Credit: @Jonwel2
+-- Credit: @JasonZhu314
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/658c03bd597f367e0b1198a99d0224a719d13779/proofs/oeis-a250374.lean (via LTS Wiki)
+-- Source: https://github.com/JasonZhu314/open-math-agents/blob/ac8fdf061e23f790efd09545f64c29385f5e3cd0/proofs/oeis-a250082.lean
+-- Source: https://oeis.org/A250374
 
-private def lower {W : ℕ} (y : Fin W → ℕ) (v : ℕ) := univ.filter (fun i => y i < v)
-private def upto {W : ℕ} (y : Fin W → ℕ) (v : ℕ) := univ.filter (fun i => y i ≤ v)
-private def cross {W : ℕ} (y : Fin W → ℕ) (k v : ℕ) := (lower y v).card < k ∧ k < (upto y v).card
+/-
+A strict gap between the third and fourth order statistics determines a unique
+set of three low positions and their maximum v. This gives (3v²+3v+1)(n-v)^4
+arrays per set. Summing the complement proves the empirical polynomial.
+Adapted from the two-position count in #379469 and the series proof in #377489.
+-/
 
-/-- A tie at the cut means fewer than k entries are strictly below v and more than k are at most v. -/
-private theorem tie_iff {W k v : ℕ} (y : Fin W → ℕ) :
-    (∃ S : Finset (Fin W), S.card = k ∧ (∀ i ∈ S, y i ≤ v) ∧ (∃ i ∈ S, y i = v) ∧
-      (∀ i ∉ S, v ≤ y i) ∧ (∃ i ∉ S, y i = v)) ↔ cross y k v := by
-  have il (i) : i ∈ lower y v ↔ y i < v := by simp [lower]
-  have iu (i) : i ∈ upto y v ↔ y i ≤ v := by simp [upto]
+open Finset OMA.S_oeis_a250374 PowerSeries
+
+section
+variable {n : ℕ} {S T : Finset (Fin 7)} {v w : Fin (n+1)} {x : Fin 7 → Fin (n+1)}
+
+private def block (S : Finset (Fin 7)) (v : Fin (n+1)) :=
+  Fintype.piFinset (fun i => if i ∈ S then Iic v else Ioi v) \
+  Fintype.piFinset (fun i => if i ∈ S then Iio v else Ioi v)
+
+private theorem mem_block : x ∈ block S v ↔
+    (∀ i ∈ S, x i ≤ v) ∧ (∃ i ∈ S, x i = v) ∧ ∀ i ∉ S, v < x i := by
+  have box (A : Finset (Fin (n+1))) :
+      x ∈ Fintype.piFinset (fun i => if i ∈ S then A else Ioi v) ↔
+      (∀ i ∈ S, x i ∈ A) ∧ ∀ i ∉ S, v < x i := by
+    rw [Fintype.mem_piFinset]
+    constructor
+    · intro h
+      exact ⟨fun i hi => by simpa [hi] using h i, fun i hi => by simpa [hi] using h i⟩
+    · rintro ⟨l, r⟩ i
+      by_cases hi : i ∈ S
+      · simpa [hi] using l i hi
+      · simpa [hi] using r i hi
+  simp only [block, mem_sdiff, box, mem_Iic, mem_Iio]
   constructor
-  · rintro ⟨S,hS,hlo,⟨i,hi,ei⟩,hhi,⟨j,hj,ej⟩⟩
-    have hls : lower y v ⊆ S := by
-      intro a ha
-      by_contra hn
-      exact ((il a).mp ha).not_ge (hhi a hn)
-    have hsu : S ⊆ upto y v := fun a ha => (iu a).mpr (hlo a ha)
-    rw [← hS]
-    refine ⟨card_lt_card (Finset.ssubset_iff_subset_ne.mpr ⟨hls,?_⟩),
-      card_lt_card (Finset.ssubset_iff_subset_ne.mpr ⟨hsu,?_⟩)⟩
-    · intro e
-      have hh := (il i).mp (e.symm ▸ hi)
-      omega
-    · intro e
-      exact hj (e.symm ▸ (iu j).mpr ej.le)
-  · rintro ⟨hl,hu⟩
-    have sub : lower y v ⊆ upto y v := fun i hi => (iu i).mpr ((il i).mp hi).le
-    obtain ⟨S,hls,hsu,hs⟩ := exists_subsuperset_card_eq sub hl.le hu.le
-    have lo : ∃ i ∈ S, i ∉ lower y v := by
-      by_contra! h
-      have := card_le_card (show S ⊆ lower y v from h)
-      omega
-    have hi : ∃ j ∈ upto y v, j ∉ S := by
-      by_contra! h
-      have := card_le_card (show upto y v ⊆ S from h)
-      omega
-    obtain ⟨i,hi',hni⟩ := lo
-    obtain ⟨j,hj,hnj⟩ := hi
-    refine ⟨S,hs,fun a ha => (iu a).mp (hsu ha),⟨i,hi',?_⟩,?_,⟨j,hnj,?_⟩⟩
-    · exact le_antisymm ((iu i).mp (hsu hi')) (le_of_not_gt (fun h => hni ((il i).mpr h)))
-    · intro a ha
-      exact le_of_not_gt (fun h => ha (hls ((il a).mpr h)))
-    · exact le_antisymm ((iu j).mp hj) (le_of_not_gt (fun h => hnj (hls ((il j).mpr h))))
+  · rintro ⟨⟨l, r⟩, g⟩
+    refine ⟨l, ?_, r⟩
+    by_contra! ne
+    exact g ⟨fun i hi => lt_of_le_of_ne (l i hi) (ne i hi), r⟩
+  · rintro ⟨l, ⟨i, hi, e⟩, r⟩
+    exact ⟨⟨l, r⟩, fun g => (ne_of_lt (g.1 i hi)) e⟩
 
-private def win {W : ℕ} (f : ℕ → ℕ) (i : ℕ) (t : Fin W) := f (i+t.val)
-private theorem lower_sum {W : ℕ} (y : Fin W → ℕ) (v : ℕ) :
-    (lower y v).card = ∑ t : Fin W, if y t < v then 1 else 0 := by simp [lower]
-private theorem upto_sum {W : ℕ} (y : Fin W → ℕ) (v : ℕ) :
-    (upto y v).card = ∑ t : Fin W, if y t ≤ v then 1 else 0 := by simp [upto]
+private theorem unique_gap (hs : S.card = 3) (ht : T.card = 3) (h : x ∈ block S v)
+    (l : ∀ i ∈ T, x i ≤ w) (e : ∃ i ∈ T, x i = w) (r : ∀ i ∉ T, w ≤ x i) :
+    S = T ∧ v = w := by
+  obtain ⟨a, ⟨i, hi, ei⟩, b⟩ := mem_block.mp h
+  have st : S = T := by
+    rcases lt_or_ge v w with d|d
+    · refine eq_of_subset_of_card_le (fun j hj => Classical.byContradiction fun hj' => ?_) (by omega)
+      exact (not_lt_of_ge (r j hj')) ((a j hj).trans_lt d)
+    · refine (eq_of_subset_of_card_le (fun j hj => Classical.byContradiction fun hj' => ?_) (by omega)).symm
+      exact (not_lt_of_ge ((l j hj).trans d)) (b j hj')
+  subst T
+  obtain ⟨j, hj, ej⟩ := e
+  exact ⟨rfl, le_antisymm (ei ▸ l i hi) (ej ▸ a j hj)⟩
 
-/-- Sliding the window loses at most one of the entries counted at the lower threshold. -/
-private theorem compareAdjacent (f : ℕ → ℕ) (i d v w : ℕ) (h : v < w) :
-    (upto (win (W:=d+1) f i) v).card ≤ (lower (win (W:=d+1) f (i+1)) w).card + 1 ∧
-    (upto (win (W:=d+1) f (i+1)) v).card ≤ (lower (win (W:=d+1) f i) w).card + 1 := by
-  have shared : (∑ j : Fin d, if f (i+1+j.val) ≤ v then 1 else 0) ≤
-      ∑ j : Fin d, if f (i+1+j.val) < w then 1 else 0 := by
-    apply sum_le_sum
-    intro j _
-    split <;> split <;> omega
-  have ind (p : Prop) [Decidable p] : (if p then 1 else 0 : ℕ) ≤ 1 := by split <;> decide
-  simp only [upto_sum,lower_sum]
-  constructor
-  · rw [Fin.sum_univ_succ,Fin.sum_univ_castSucc]
-    simp only [win,Fin.val_succ,Fin.val_castSucc,Fin.val_zero,Nat.add_zero,
-      Nat.succ_add,Nat.add_succ] at shared ⊢
-    have hh := Nat.add_le_add (ind (f i ≤ v)) shared
-    exact hh.trans (by omega)
-  · rw [Fin.sum_univ_castSucc,Fin.sum_univ_succ]
-    simp only [win,Fin.val_succ,Fin.val_castSucc,Fin.val_zero,Nat.add_zero,
-      Nat.succ_add,Nat.add_succ] at shared ⊢
-    have hh := Nat.add_le_add shared (ind (f (i+(Fin.last d).val).succ ≤ v))
-    exact hh.trans (Nat.succ_le_succ (Nat.le_add_left _ _))
-
-private theorem adjacent {f : ℕ → ℕ} {i d k v w : ℕ}
-    (hv : cross (win (W:=d+1) f i) k v) (hw : cross (win (W:=d+1) f (i+1)) k w) :
-    v=w := by
-  unfold cross at hv hw
-  rcases lt_trichotomy v w with h | h | h
-  · have := (compareAdjacent f i d v w h).1; omega
-  · exact h
-  · have := (compareAdjacent f i d w v h).2; omega
-
-private theorem uniqueCut {W : ℕ} {y : Fin W → ℕ} {k v w : ℕ}
-    (hv : cross y k v) (hw : cross y k w) : v=w := by
-  have cmp (a b : ℕ) (h : a < b) : (upto y a).card ≤ (lower y b).card :=
-    card_le_card (by
-      intro i hi
-      have hy : y i ≤ a := by simpa [upto] using hi
-      simpa [lower] using (hy.trans_lt h))
-  unfold cross at hv hw
-  rcases lt_trichotomy v w with h | h | h
-  · have := cmp _ _ h; omega
-  · exact h
-  · have := cmp _ _ h; omega
-
-
-private abbrev Word (n : ℕ) := Fin 7 → Fin (n+1)
-private abbrev Tag := Fin 3
-private def tag (v x : ℕ) : Tag := if x < v then 0 else if x = v then 1 else 2
-private def colors {n : ℕ} (v : Fin (n+1)) (x : Word n) : Fin 7 → Tag :=
-  fun i => tag v.val (x i).val
-
-private def bounds (c : Fin 7 → Tag) (i : Fin 1) : Prop :=
-  let y (t : Fin 7) := c ⟨i.val+t.val,by omega⟩
-  (∑ t, if y t = 0 then 1 else 0 : ℕ) < 3 ∧ 3 < (∑ t, if y t ≠ 2 then 1 else 0 : ℕ)
-
-private def allowed (c : Fin 7 → Tag) := ∀ i, bounds c i
-private instance (c : Fin 7 → Tag) : Decidable (allowed c) := by unfold allowed bounds; infer_instance
-
-private theorem colored {n : ℕ} (v : Fin (n+1)) (x : Word n) (i : Fin 1) :
-    bounds (colors v x) i ↔ cross (win (W:=7) (get x) i.val) 3 v.val := by
-  have hzero (a : ℕ) : tag v.val a = 0 ↔ a < v.val := by
-    unfold tag; split <;> (try split) <;> simp_all
-  have htwo (a : ℕ) : tag v.val a ≠ 2 ↔ a ≤ v.val := by
-    unfold tag; split <;> simp_all <;> omega
-  have bound (t : Fin 7) : i.val+t.val < 7 := by omega
-  simp only [bounds,colors,cross,lower_sum,upto_sum,win,hzero,htwo,OMA.S_oeis_a250374.get,
-    dif_pos (bound _)]
-
-private theorem witnesses {n : ℕ} (x : Word n) :
-    good x = true ↔ ∀ i : Fin 1, ∃ v : Fin (n+1), cross (win (W:=7) (get x) i.val) 3 v.val := by
-  simp only [good,decide_eq_true_eq,mem_powersetCard,subset_univ,true_and]
-  constructor
-  · intro h i
-    obtain ⟨s,hs,v,hv,g⟩ := h i.val i.isLt
-    exact ⟨⟨v,hv⟩,(tie_iff _).mp ⟨s,hs,g⟩⟩
-  · intro h i hi
-    obtain ⟨v,hv⟩ := h ⟨i,hi⟩
-    obtain ⟨s,hs,g⟩ := (tie_iff _).mpr hv
-    exact ⟨s,hs,v.val,v.isLt,g⟩
-
-private theorem characterize {n : ℕ} (x : Word n) :
-    good x = true ↔ ∃ v : Fin (n+1), allowed (colors v x) := by
-  rw [witnesses]
+private theorem bad : ¬ good x = true ↔ ∃ S : Finset (Fin 7), S.card = 3 ∧
+    ∃ v, x ∈ block S v := by
+  simp only [good, decide_eq_true_iff, Nat.lt_one_iff, forall_eq, zero_add,
+    OMA.S_oeis_a250374.get, dif_pos (Fin.isLt _), Fin.eta, mem_powersetCard, subset_univ, true_and]
   constructor
   · intro h
-    obtain ⟨v,hv⟩ := h 0
-    have same : ∀ i : Fin 1, ∀ w : Fin (n+1), cross (win (W:=7) (get x) i.val) 3 w.val → v = w := by
-      intro i
-      induction i using Fin.induction with
-      | zero => intro w hw; exact Fin.ext (uniqueCut hv hw)
-      | succ j ih =>
-        intro w hw
-        obtain ⟨u,hu⟩ := h j.castSucc
-        exact (ih u hu).trans (Fin.ext (adjacent hu hw))
-    refine ⟨v,fun i => (colored _ _ _).mpr ?_⟩
-    obtain ⟨w,hw⟩ := h i
-    exact same i w hw ▸ hw
-  · rintro ⟨v,h⟩ i
-    exact ⟨v,(colored _ _ _).mp (h i)⟩
+    obtain ⟨i, _, hi⟩ := (univ : Finset (Fin 7)).exists_min_image x univ_nonempty
+    obtain ⟨j, hj, hj'⟩ := (univ.erase i).exists_min_image x
+      (card_pos.mp (by simp))
+    have ji := (mem_erase.mp hj).1
+    obtain ⟨u, hu, hu'⟩ := ((univ.erase i).erase j).exists_min_image x
+      (card_pos.mp (by simp [ji]))
+    have uj := (mem_erase.mp hu).1
+    have ui := (mem_erase.mp (mem_erase.mp hu).2).1
+    have size : ({i,j,u} : Finset (Fin 7)).card = 3 := by simp [ji.symm, ui.symm, uj.symm]
+    have low (k) (hk : k ∈ ({i,j,u} : Finset (Fin 7))) : x k ≤ x u := by
+      simp at hk
+      rcases hk with rfl|rfl|rfl
+      · exact hi _ (mem_univ _)
+      · exact hj' _ (mem_erase.mp hu).2
+      · exact le_rfl
+    have high (k) (hk : k ∉ ({i,j,u} : Finset (Fin 7))) : x u ≤ x k :=
+      hu' k (mem_erase.mpr ⟨fun e => hk (by simp [e]),
+        mem_erase.mpr ⟨fun e => hk (by simp [e]), mem_univ _⟩⟩)
+    refine ⟨_, size, x u, mem_block.mpr ⟨low, ⟨u, by simp, rfl⟩, fun k hk => ?_⟩⟩
+    exact lt_of_le_of_ne (high k hk) fun e => h ⟨_, size, x u, (x u).isLt,
+      fun t ht => low t ht, ⟨u, by simp, rfl⟩, fun t ht => high t ht, k, hk, congrArg Fin.val e.symm⟩
+  · rintro ⟨S, hs, v, hv⟩ ⟨T, ht, u, hu, l, ⟨i, hi, ei⟩, r, j, hj, ej⟩
+    obtain ⟨rfl, e⟩ := unique_gap hs ht hv (w := ⟨u,hu⟩) (fun t h => l t h)
+      ⟨i, hi, Fin.ext ei⟩ (fun t h => r t h)
+    exact (ne_of_gt ((mem_block.mp hv).2.2 j hj)) ((Fin.ext ej : x j = ⟨u,hu⟩).trans e.symm)
 
-private theorem uniqueValue {n : ℕ} {x : Word n} {v w : Fin (n+1)}
-    (h : allowed (colors v x)) (g : allowed (colors w x)) : v = w :=
-  Fin.ext (uniqueCut ((colored _ _ 0).mp (h 0)) ((colored _ _ 0).mp (g 0)))
-
-
-private def weight (l h : ℕ) (c : Tag) := if c = 0 then l else if c = 1 then 1 else h
-private theorem weightCard {n : ℕ} (v : Fin (n+1)) (c : Tag) :
-    Fintype.card {x : Fin (n+1) // tag v.val x.val = c} = weight v.val (n-v.val) c := by
-  rw [Fintype.card_subtype]
-  fin_cases c
-  · have eqset : univ.filter (fun x : Fin (n+1) => tag v.val x.val = 0) = Iio v := by
-      ext x
-      simp only [mem_filter,mem_univ,true_and,mem_Iio]
-      change _ ↔ x.val < v.val
-      unfold tag
-      split <;> (try split) <;> simp_all
-    exact (congrArg Finset.card eqset).trans (Fin.card_Iio _)
-  · have eqset : univ.filter (fun x : Fin (n+1) => tag v.val x.val = 1) = {v} := by
-      ext x
-      simp only [mem_filter,mem_univ,true_and,mem_singleton,← Fin.val_inj]
-      unfold tag
-      split <;> (try split) <;> simp_all
-      omega
-    exact (congrArg Finset.card eqset).trans (card_singleton _)
-  · have eqset : univ.filter (fun x : Fin (n+1) => tag v.val x.val = 2) = Ioi v := by
-      ext x
-      simp only [mem_filter,mem_univ,true_and,mem_Ioi]
-      change _ ↔ v.val < x.val
-      unfold tag
-      split <;> (try split) <;> simp_all <;> omega
-    exact (congrArg Finset.card eqset).trans (Fin.card_Ioi _)
-
-private abbrev Paint (n : ℕ) (v : Fin (n+1)) (c : Fin 7 → Tag) :=
-  (i : Fin 7) → {x : Fin (n+1) // tag v.val x.val = c i}
-
-private abbrev Shape := {c : Fin 7 → Tag // allowed c}
-
-private def forget {n : ℕ} (z : Σ v : Fin (n+1), Σ c : Shape, Paint n v c.val) :
-    {x : Word n // good x = true} :=
-  let x := fun i => (z.2.2 i).val
-  have hc : colors z.1 x = z.2.1.val := funext (fun i => (z.2.2 i).property)
-  ⟨x,(characterize x).mpr ⟨z.1,hc ▸ z.2.1.property⟩⟩
-
-private theorem forget_bij (n : ℕ) : Function.Bijective (@forget n) := by
-  constructor
-  · rintro ⟨v,⟨c,hc⟩,x⟩ ⟨w,⟨d,hd⟩,y⟩ hh
-    have eqxy : (fun i => (x i).val) = (fun i => (y i).val) := congrArg Subtype.val hh
-    have colx : colors v (fun i => (x i).val) = c := funext fun i => (x i).property
-    have coly : colors w (fun i => (y i).val) = d := funext fun i => (y i).property
-    have h1 : allowed (colors v (fun i => (x i).val)) := by rw [colx]; exact hc
-    have h2 : allowed (colors w (fun i => (x i).val)) := by rw [eqxy,coly]; exact hd
-    have hv : v=w := uniqueValue h1 h2
-    subst w
-    have hcd : c=d := colx.symm.trans ((congrArg (colors v) eqxy).trans coly)
-    subst d
-    have : x=y := funext (fun i => Subtype.ext (congrFun eqxy i))
-    subst y
-    rfl
-  · rintro ⟨x,hx⟩
-    obtain ⟨v,hv⟩ := (characterize _).mp hx
-    exact ⟨⟨v,⟨colors v x,hv⟩,fun i => ⟨x i,rfl⟩⟩,rfl⟩
-
-private def total (l h : ℕ) : ℕ := ∑ c : Shape, ∏ i, weight l h (c.val i)
-
-private theorem arrayCount (n : ℕ) : (a n : ℚ) =
-    ∑ j ∈ range (n+1), (total j (n-j) : ℚ) := by
-  classical
-  have e := Fintype.card_congr (Equiv.ofBijective (fun z => @forget n z) (forget_bij n))
-  rw [Fintype.card_subtype] at e
-  unfold a
-  push_cast
-  rw [← e,Fintype.card_sigma,Nat.cast_sum,← Fin.sum_univ_eq_sum_range]
-  apply Fintype.sum_congr
-  intro v
-  simp only [Fintype.card_sigma,Fintype.card_pi,weightCard,total]
-
-
-private def patterns : (m : ℕ) → List (Fin m → Tag)
-  | 0 => [Fin.elim0]
-  | m+1 => (patterns m).map (Fin.cons 0) ++ (patterns m).map (Fin.cons 1) ++
-      (patterns m).map (Fin.cons 2)
-
-private theorem sumPatterns (m : ℕ) (f : (Fin m → Tag) → ℕ) :
-    ∑ c, f c = ((patterns m).map f).sum := by
-  induction m with
-  | zero => simp [patterns,Unique.eq_default (Fin.elim0 : Fin 0 → Tag)]
-  | succ m ih =>
-    rw [← (Fin.consEquiv (fun _ : Fin (m+1) => Tag)).sum_comp f,Fintype.sum_prod_type]
-    simp only [Fin.sum_univ_succ,Finset.univ_eq_empty,Finset.sum_empty,add_zero,
-      patterns,List.map_append,List.sum_append,List.map_map]
-    rw [← ih,← ih,← ih,add_assoc]
-    rfl
-
-private def cnt (c : Fin 7 → Tag) (x : Tag) : ℕ := ∑ i, if c i = x then 1 else 0
-private def exps (c : Fin 7 → Tag) : ℕ × ℕ := (cnt c 0,cnt c 2)
-private def eval (l h : ℕ) (p : ℕ × ℕ) := l^p.1*h^p.2
-
-private theorem product (c : Fin 7 → Tag) (l h : ℕ) :
-    ∏ i, weight l h (c i) = eval l h (exps c) := by
-  have w (a : Tag) : weight l h a = l^(if a=0 then 1 else 0 : ℕ)*h^(if a=2 then 1 else 0 : ℕ) := by
-    fin_cases a <;> simp [weight]
-  simp only [w,prod_mul_distrib,prod_pow_eq_pow_sum,eval,exps,cnt]
-
-private def keys := ((patterns 7).filter (fun c => decide (allowed c))).map exps
-private abbrev Hist := List ((ℕ × ℕ) × ℕ)
-private def bump (key : ℕ × ℕ) : Hist → Hist
-  | [] => [(key,1)]
-  | (p,k)::xs => if key=p then (p,k+1)::xs else (p,k)::bump key xs
-
-/-- Each exponent pair records how many positions take a lower or a higher value. -/
-private def tally (xs : List (ℕ × ℕ)) : Hist := xs.foldr bump []
-private def weighted (l h : ℕ) (xs : Hist) := (xs.map (fun p => p.2*eval l h p.1)).sum
-
-private theorem bumpWeight (key : ℕ × ℕ) (l h : ℕ) (xs : Hist) :
-    weighted l h (bump key xs) = eval l h key + weighted l h xs := by
-  induction xs with
-  | nil => simp [weighted,bump]
-  | cons p xs ih =>
-    rcases p with ⟨p,k⟩
-    by_cases he : key=p
-    · subst key
-      simp [bump,weighted,Nat.add_mul]
-      omega
-    · simp [bump,he,weighted] at ih ⊢
-      omega
-
-private theorem tallyWeight (l h : ℕ) (xs : List (ℕ × ℕ)) :
-    weighted l h (tally xs) = (xs.map (eval l h)).sum := by
-  induction xs with
-  | nil => rfl
-  | cons p xs ih =>
-    change weighted l h (bump p (tally xs)) = _
-    rw [bumpWeight,ih,List.map_cons,List.sum_cons]
-
-private theorem listFilter (f : (Fin 7 → Tag) → ℕ) (xs : List (Fin 7 → Tag)) :
-    (xs.map (fun c => if allowed c then f c else 0)).sum =
-      ((xs.filter (fun c => decide (allowed c))).map f).sum := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => by_cases h : allowed x <;> simp [h,ih]
-
-private theorem byKeys (l h : ℕ) : total l h = weighted l h (tally keys) := by
-  rw [tallyWeight]
-  unfold total
-  rw [← Finset.sum_subtype (univ.filter allowed) (by simp) (fun c : Fin 7 → Tag => ∏ i, weight l h (c i))]
-  simp only [Finset.sum_filter,product,sumPatterns,listFilter]
-  simp only [keys,List.map_map,Function.comp_def]
-
-private def table : List ((ℕ × ℕ) × ℕ) :=
-  [((0,3),35),
-   ((1,3),140),
-   ((2,3),210),
-   ((0,2),21),
-   ((1,2),105),
-   ((2,2),210),
-   ((0,1),7),
-   ((1,1),42),
-   ((2,1),105),
-   ((0,0),1),
-   ((1,0),7),
-   ((2,0),21)]
-
-set_option maxRecDepth 32000 in
-set_option maxHeartbeats 1800000 in
-private theorem checkedTable : tally keys = table := by decide +kernel
-private def expression (l h : ℕ) : ℕ :=
-  210*h^3*l^2 + 140*h^3*l + 35*h^3 + 210*h^2*l^2 + 105*h^2*l + 21*h^2 + 105*h*l^2 + 42*h*l + 7*h + 21*l^2 + 7*l + 1
-
-private theorem totalValue (l h : ℕ) : total l h = expression l h := by
-  rw [byKeys,checkedTable]
-  simp [weighted,table,eval,expression]
+private theorem count_block (hs : S.card = 3) (v : Fin (n+1)) :
+    ((block S v).card : ℚ) = (3 * (v.val : ℚ)^2 + 3 * (v.val : ℚ) + 1) * ((n : ℚ) - v.val)^4 := by
+  let box (A : Finset (Fin (n+1))) :=
+    Fintype.piFinset (fun i : Fin 7 => if i ∈ S then A else Ioi v)
+  have sub : box (Iio v) ⊆ box (Iic v) := by
+    intro x hx
+    simp only [box, Fintype.mem_piFinset] at hx ⊢
+    intro i
+    by_cases hi : i ∈ S
+    · simpa [hi] using (show x i < v by simpa [hi] using hx i).le
+    · simpa [hi] using hx i
+  have size (A) : (box A).card = A.card ^ 3 * (n - v.val)^4 := by
+    dsimp only [box]
+    rw [Fintype.card_piFinset, ← prod_mul_prod_compl S]
+    rw [prod_congr (rfl : S = S) (g := fun _ => A.card) (fun i hi => by simp [hi]),
+      prod_congr (rfl : Sᶜ = Sᶜ) (g := fun _ => n - v.val) (fun i hi => by
+        simp [mem_compl.mp hi, Fin.card_Ioi])]
+    simp [card_compl, hs]
+  change (((box (Iic v) \ box (Iio v)).card : ℕ) : ℚ) = _
+  rw [card_sdiff_of_subset sub, Nat.cast_sub (card_le_card sub), size, size,
+    Fin.card_Iic, Fin.card_Iio]
+  push_cast [Nat.cast_sub (Nat.le_of_lt_succ v.isLt)]
   ring
 
-private def H (n t : ℚ) : ℚ :=
-  (t*(n*(-168*n - 168) + t*(n^2*(-420*n - 630) + t*(n*(n*(840*n + 2940) + 2520) + t*(n*(-1890*n - 3780) + t*(1512*n - 420*t + 1428) - 1575) + 490) + 105) - 16))/12
+private theorem count (n : ℕ) :
+    (a n : ℚ) + 35 * ∑ v : Fin (n+1), (3 * (v.val : ℚ)^2 + 3 * (v.val : ℚ) + 1) * ((n : ℚ) - v.val)^4 =
+      ((n : ℚ) + 1)^7 := by
+  classical
+  let P := (univ : Finset (Fin 7)).powersetCard 3
+  let J := P ×ˢ (univ : Finset (Fin (n+1)))
+  let B := fun z : Finset (Fin 7) × Fin (n+1) => block z.1 z.2
+  have eq : (univ.filter (fun x : Fin 7 → Fin (n+1) => ¬good x = true)) = J.biUnion B := by
+    ext x
+    simp only [mem_filter, mem_univ, true_and, bad]
+    simp [J, P, B, mem_powersetCard]
+  have dis : (J : Set _).PairwiseDisjoint B := by
+    rintro ⟨S,v⟩ hS ⟨T,w⟩ hT ne
+    simp [J, P, mem_powersetCard] at hS hT
+    refine disjoint_left.mpr fun x hx hy => ?_
+    obtain ⟨l, e, r⟩ := mem_block.mp hy
+    obtain ⟨rfl, rfl⟩ := unique_gap hS hT hx l e (fun i h => (r i h).le)
+    exact ne rfl
+  have h := card_filter_add_card_filter_not (s := (univ : Finset (Fin 7 → Fin (n+1))))
+    (fun x => good x = true)
+  rw [eq, card_biUnion dis, card_univ, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin] at h
+  have q := congrArg (Nat.cast : ℕ → ℚ) h
+  rw [Nat.cast_add, Nat.cast_sum, sum_product] at q
+  have e : ∀ S ∈ P, ∀ v : Fin (n+1), ((block S v).card : ℚ) =
+      (3 * (v.val : ℚ)^2 + 3 * (v.val : ℚ) + 1) * ((n : ℚ) - v.val)^4 :=
+    fun S hS => count_block (mem_powersetCard.mp hS).2
+  have cp : P.card = 35 := by
+    simp only [P, card_powersetCard, card_univ, Fintype.card_fin]
+    decide
+  have z : (∑ S ∈ P, ∑ v : Fin (n+1), ((block S v).card : ℚ)) =
+      35 * ∑ v : Fin (n+1), (3 * (v.val : ℚ)^2 + 3 * (v.val : ℚ) + 1) * ((n : ℚ) - v.val)^4 := by
+    rw [sum_congr rfl (fun S hS => sum_congr rfl (fun v _ => e S hS v))]
+    simp [cp]
+  dsimp only [B] at q
+  rw [z] at q
+  simpa [a] using q
 
-private def P (n : ℚ) : ℚ :=
-  (n*(n*(n*(n*(n*(42*n + 168) + 315) + 322) + 189) + 68) + 12)/12
+end
 
-private theorem partialSum (n b : ℕ) (hb : b ≤ n+1) :
-    ∑ j ∈ range b, (total j (n-j) : ℚ) = H n b := by
-  induction b with
-  | zero => simp only [range_zero,sum_empty,Nat.cast_zero,H,zero_mul,zero_div]
-  | succ b ih =>
-    rw [sum_range_succ,ih (by omega),totalValue]
-    unfold expression H
-    push_cast [Nat.cast_sub (show b ≤ n by omega)]
+set_option maxHeartbeats 2000000 in
+private theorem polynomial (n : ℕ) :
+    (a n : ℚ) = 7/2 * (n:ℚ)^6 + 14 * (n:ℚ)^5 + 105/4 * (n:ℚ)^4 +
+      161/6 * (n:ℚ)^3 + 63/4 * (n:ℚ)^2 + 17/3 * (n:ℚ) + 1 := by
+  let D (t : ℚ) :=
+    (3 * (n:ℚ)^2 + 3*(n:ℚ) + 1) * t*(t+1)*(2*t+1)*(3*t^2+3*t-1)/30 -
+    (6 * (n:ℚ) + 3) * t^2*(t+1)^2*(2*t^2+2*t-1)/12 +
+    t*(t+1)*(2*t+1)*(3*t^4+6*t^3-3*t+1)/14
+  have h (m : ℕ) : ∑ i ∈ range m, (3 * (i:ℚ)^2 + 3*(i:ℚ) + 1) * ((n:ℚ) - i)^4 =
+      D n - D ((n:ℚ) - m) := by
+    induction m with
+    | zero => rw [sum_range_zero, Nat.cast_zero, sub_zero, sub_self]
+    | succ m ih => rw [sum_range_succ, ih]; dsimp [D]; push_cast; ring
+  have e := h (n+1)
+  rw [← Fin.sum_univ_eq_sum_range] at e
+  have eq := count n
+  rw [e] at eq
+  dsimp [D] at eq
+  push_cast at eq
+  linear_combination eq
+
+set_option maxHeartbeats 800000 in
+private theorem a_rec (m : ℕ) : (a (m + 8) : ℚ) = 7 * a (m + 7) - 21 * a (m + 6) +
+    35 * a (m + 5) - 35 * a (m + 4) + 21 * a (m + 3) - 7 * a (m + 2) + a (m + 1) := by
+  simp only [polynomial]
+  push_cast
+  ring
+
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 3800000 in
+private theorem gf : mk (fun n => if n < 1 then 0 else (a n : ℚ)) * (-X ^ 7 + 7 * X ^ 6 - 21 * X ^ 5 + 35 * X ^ 4 - 35 * X ^ 3 + 21 * X ^ 2 - 7 * X + 1) = X ^ 7 - 7 * X ^ 6 + 55 * X ^ 5 + 404 * X ^ 4 + 1243 * X ^ 3 + 731 * X ^ 2 + 93 * X := by
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
+      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
+    rw [← map_ofNat C, coeff_C_mul]
+  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
+    simpa using coeff_X_pow_mul' φ 1 n
+  ext n
+  simp only [mul_comm (PowerSeries.mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, map_neg, neg_mul, e, x, coeff_X_pow_mul', coeff_mk,
+    coeff_X_pow, coeff_X]
+  by_cases h : n < 8
+  · interval_cases n <;> norm_num [polynomial]
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    simp [a_rec m]
     ring
 
-private theorem value (n : ℕ) : (a n : ℚ) = P n := by
-  rw [arrayCount,partialSum n (n+1) le_rfl]
-  unfold H P
-  push_cast
-  ring
-
-private theorem recurrence (n : ℕ) (hn : 8 ≤ n) :
-    (a n : ℚ) = 7 * a (n - 1) - 21 * a (n - 2) + 35 * a (n - 3) - 35 * a (n - 4) + 21 * a (n - 5) - 7 * a (n - 6) + a (n - 7) := by
-  obtain ⟨m,rfl⟩ : ∃ m, n=m+8 := ⟨n-8,by omega⟩
-  simp only [show m+8-1 = m+7 by omega,show m+8-2 = m+6 by omega,show m+8-3 = m+5 by omega,show m+8-4 = m+4 by omega,show m+8-5 = m+3 by omega,show m+8-6 = m+2 by omega,show m+8-7 = m+1 by omega,value,P]
-  push_cast
-  ring
-
-private theorem generating :
-    PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 7 : PowerSeries ℚ) = X * (93 + 731 * X + 1243 * X ^ 2 + 404 * X ^ 3 + 55 * X ^ 4 - 7 * X ^ 5 + X ^ 6) := by
-  let S := mk (fun n => if n < 1 then 0 else (a n : ℚ))
-  change S * _ = _
-  have lhs : S*(1-X)^7 = S - (7:ℕ) • (S*X^1) + (21:ℕ) • (S*X^2) - (35:ℕ) • (S*X^3) + (35:ℕ) • (S*X^4) - (21:ℕ) • (S*X^5) + (7:ℕ) • (S*X^6) - (S*X^7) := by simp only [nsmul_eq_mul]; ring
-  have rhs : (X * (93 + 731 * X + 1243 * X ^ 2 + 404 * X ^ 3 + 55 * X ^ 4 - 7 * X ^ 5 + X ^ 6) : PowerSeries ℚ) = (93:ℕ) • X^1 + (731:ℕ) • X^2 + (1243:ℕ) • X^3 + (404:ℕ) • X^4 + (55:ℕ) • X^5 - (7:ℕ) • X^6 + X^7 := by simp only [nsmul_eq_mul]; ring
-  rw [lhs,rhs]
-  ext n
-  simp only [map_add,map_sub,map_nsmul,coeff_mul_X_pow',coeff_X_pow,S,coeff_mk]
-  by_cases h : 8 ≤ n
-  · have recn := recurrence n h
-    simp only [nsmul_eq_mul,if_pos (show 1 ≤ n by omega),
-      if_pos (show 2 ≤ n by omega),
-      if_pos (show 3 ≤ n by omega),
-      if_pos (show 4 ≤ n by omega),
-      if_pos (show 5 ≤ n by omega),
-      if_pos (show 6 ≤ n by omega),
-      if_pos (show 7 ≤ n by omega),
-      if_neg (show ¬ n < 1 by omega),
-      if_neg (show ¬ n-1 < 1 by omega),
-      if_neg (show ¬ n-2 < 1 by omega),
-      if_neg (show ¬ n-3 < 1 by omega),
-      if_neg (show ¬ n-4 < 1 by omega),
-      if_neg (show ¬ n-5 < 1 by omega),
-      if_neg (show ¬ n-6 < 1 by omega),
-      if_neg (show ¬ n-7 < 1 by omega),
-      if_neg (show n ≠ 1 by omega),
-      if_neg (show n ≠ 2 by omega),
-      if_neg (show n ≠ 3 by omega),
-      if_neg (show n ≠ 4 by omega),
-      if_neg (show n ≠ 5 by omega),
-      if_neg (show n ≠ 6 by omega),
-      if_neg (show n ≠ 7 by omega)]
-    norm_num
-    linarith
-  · interval_cases n <;> norm_num [value,P]
-
-theorem result : type_of% @OMA.S_oeis_a250374.main := ⟨generating,recurrence⟩
-
-end OMA.Ties250374
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a250374.main := OMA.Ties250374.result
+theorem OMA.solution : type_of% @OMA.S_oeis_a250374.main := by
+  refine ⟨?_, ?_⟩
+  · linear_combination gf
+  · intro n h
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    exact a_rec m

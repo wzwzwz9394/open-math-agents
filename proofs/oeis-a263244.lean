@@ -1,4 +1,5 @@
 import OMAStatements.S_oeis_a263244
+open Finset (mem_range range sum_congr sum_ite_eq' sum_sub_distrib)
 
 -- Problem: A263244: Binary representation of the n-th iteration of the Rule 155 elementary cellular automaton starting with a single ON (black) cell
 -- Upstream: formal-conjectures statements/oeis-a263244.lean:0 (declaration OMA.S_oeis_a263244.main)
@@ -31,17 +32,17 @@ private lemma cell_155_formula :
   split_ifs with h <;> rw [Bool.eq_iff_iff] <;> simp [Nat.odd_iff] at * <;> omega
 
 private lemma sum_ten_pow_rev (m : ℕ) :
-    9 * ∑ j ∈ Finset.range (m + 1), (10 : ℤ) ^ (m - j) = 10 ^ (m + 1) - 1 := by
+    9 * ∑ j ∈ range (m + 1), (10 : ℤ) ^ (m - j) = 10 ^ (m + 1) - 1 := by
   induction m with
   | zero => simp
   | succ m ih =>
     rw [Finset.sum_range_succ]
     have hsplit :
-        ∑ j ∈ Finset.range (m + 1), (10 : ℤ) ^ (m + 1 - j) =
-          10 * ∑ j ∈ Finset.range (m + 1), (10 : ℤ) ^ (m - j) := by
+        ∑ j ∈ range (m + 1), (10 : ℤ) ^ (m + 1 - j) =
+          10 * ∑ j ∈ range (m + 1), (10 : ℤ) ^ (m - j) := by
       rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun j hj => ?_
-      have hjm : j ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hj)
+      refine sum_congr rfl fun j hj => ?_
+      have hjm : j ≤ m := Nat.lt_succ_iff.mp (mem_range.mp hj)
       rw [show m + 1 - j = (m - j) + 1 by omega, pow_succ']
     rw [hsplit, Nat.sub_self, pow_zero]
     linarith [pow_succ (10 : ℤ) (m + 1)]
@@ -51,21 +52,21 @@ private lemma a_zero : a 0 = 1 := by
 
 private lemma a_odd_mul9 (n : ℕ) (hn : Odd n) : 9 * a n = 91 * 10 ^ (2 * n - 1) - 1 := by
   have h1 : 1 ≤ n := by obtain ⟨k, rfl⟩ := hn; omega
-  have hsum : a n = ∑ j ∈ Finset.range (2 * n + 1),
+  have hsum : a n = ∑ j ∈ range (2 * n + 1),
       ((10 : ℤ) ^ (2 * n - j) - if j = 1 then (10 : ℤ) ^ (2 * n - j) else 0) := by
     unfold a
-    refine Finset.sum_congr rfl fun j _ => ?_
+    refine sum_congr rfl fun j _ => ?_
     rw [cell_155_formula n h1 ((j : ℤ) - n), if_pos hn]
     by_cases hj : j = 1
     · subst hj
       simp
     · have hne : (j : ℤ) - (n : ℤ) ≠ 1 - (n : ℤ) := by omega
       simp [hj, hne]
-  have hmem : 1 ∈ Finset.range (2 * n + 1) := Finset.mem_range.mpr (by omega)
-  have heq : a n = (∑ j ∈ Finset.range (2 * n + 1), (10 : ℤ) ^ (2 * n - j)) -
+  have hmem : 1 ∈ range (2 * n + 1) := mem_range.mpr (by omega)
+  have heq : a n = (∑ j ∈ range (2 * n + 1), (10 : ℤ) ^ (2 * n - j)) -
       (10 : ℤ) ^ (2 * n - 1) := by
-    rw [hsum, Finset.sum_sub_distrib,
-      Finset.sum_ite_eq' (Finset.range (2 * n + 1)) 1 (fun j => (10 : ℤ) ^ (2 * n - j)),
+    rw [hsum, sum_sub_distrib,
+      sum_ite_eq' (range (2 * n + 1)) 1 (fun j => (10 : ℤ) ^ (2 * n - j)),
       if_pos hmem]
   have hgeom := sum_ten_pow_rev (2 * n)
   have hpow : (10 : ℤ) ^ (2 * n + 1) = 100 * (10 : ℤ) ^ (2 * n - 1) := by
@@ -77,11 +78,11 @@ private lemma a_even_mul9 (n : ℕ) (h0 : 0 < n) (hn : Even n) :
     9 * a n = 901 * 10 ^ (2 * n - 2) - 1 := by
   have h2 : 2 ≤ n := by obtain ⟨k, rfl⟩ := hn; omega
   have hnot : ¬ Odd n := Nat.not_odd_iff_even.mpr hn
-  have hsum : a n = ∑ j ∈ Finset.range (2 * n + 1),
+  have hsum : a n = ∑ j ∈ range (2 * n + 1),
       ((10 : ℤ) ^ (2 * n - j) - (if j = 1 then (10 : ℤ) ^ (2 * n - j) else 0) -
         (if j = 2 then (10 : ℤ) ^ (2 * n - j) else 0)) := by
     unfold a
-    refine Finset.sum_congr rfl fun j _ => ?_
+    refine sum_congr rfl fun j _ => ?_
     rw [cell_155_formula n (by omega) ((j : ℤ) - n), if_neg hnot]
     by_cases hj1 : j = 1
     · subst hj1
@@ -92,14 +93,14 @@ private lemma a_even_mul9 (n : ℕ) (h0 : 0 < n) (hn : Even n) :
       · have hne1 : (j : ℤ) - (n : ℤ) ≠ 1 - (n : ℤ) := by omega
         have hne2 : (j : ℤ) - (n : ℤ) ≠ 2 - (n : ℤ) := by omega
         simp [hj1, hj2, hne1, hne2]
-  have hmem1 : 1 ∈ Finset.range (2 * n + 1) := Finset.mem_range.mpr (by omega)
-  have hmem2 : 2 ∈ Finset.range (2 * n + 1) := Finset.mem_range.mpr (by omega)
-  have heq : a n = (∑ j ∈ Finset.range (2 * n + 1), (10 : ℤ) ^ (2 * n - j)) -
+  have hmem1 : 1 ∈ range (2 * n + 1) := mem_range.mpr (by omega)
+  have hmem2 : 2 ∈ range (2 * n + 1) := mem_range.mpr (by omega)
+  have heq : a n = (∑ j ∈ range (2 * n + 1), (10 : ℤ) ^ (2 * n - j)) -
       (10 : ℤ) ^ (2 * n - 1) - (10 : ℤ) ^ (2 * n - 2) := by
-    rw [hsum, Finset.sum_sub_distrib, Finset.sum_sub_distrib,
-      Finset.sum_ite_eq' (Finset.range (2 * n + 1)) 1 (fun j => (10 : ℤ) ^ (2 * n - j)),
+    rw [hsum, sum_sub_distrib, sum_sub_distrib,
+      sum_ite_eq' (range (2 * n + 1)) 1 (fun j => (10 : ℤ) ^ (2 * n - j)),
       if_pos hmem1,
-      Finset.sum_ite_eq' (Finset.range (2 * n + 1)) 2 (fun j => (10 : ℤ) ^ (2 * n - j)),
+      sum_ite_eq' (range (2 * n + 1)) 2 (fun j => (10 : ℤ) ^ (2 * n - j)),
       if_pos hmem2]
   have hgeom := sum_ten_pow_rev (2 * n)
   have hp1 : (10 : ℤ) ^ (2 * n + 1) = 1000 * (10 : ℤ) ^ (2 * n - 2) := by
@@ -145,7 +146,7 @@ private lemma a_three : a 3 = 1011111 := by
   have h := a_odd_mul9 3 ⟨1, rfl⟩; norm_num at h; omega
 
 private lemma gf_eq :
-    PowerSeries.mk (fun n => (a n : ℚ)) * ((1 - X) * (1 - 100 * X) * (1 + 100 * X)) =
+    mk (fun n => (a n : ℚ)) * ((1 - X) * (1 - 100 * X) * (1 + 100 * X)) =
       1 + 100 * X - 90 * X ^ 2 + 1100 * X ^ 3 := by
   have hfactor : ((1 - X) * (1 - 100 * X) * (1 + 100 * X) : PowerSeries ℚ) =
       1 - X - C (10000 : ℚ) * X ^ 2 + C (10000 : ℚ) * X ^ 3 := by
@@ -162,44 +163,44 @@ private lemma gf_eq :
   rw [hfactor, hrhs_eq]
   ext n
   have hcoeff_mul :
-      PowerSeries.coeff n (PowerSeries.mk (fun k => (a k : ℚ)) *
+      coeff n (mk (fun k => (a k : ℚ)) *
           (1 - X - C (10000 : ℚ) * X ^ 2 + C (10000 : ℚ) * X ^ 3)) =
         (a n : ℚ)
         - (if 1 ≤ n then (a (n - 1) : ℚ) else 0)
         - 10000 * (if 2 ≤ n then (a (n - 2) : ℚ) else 0)
         + 10000 * (if 3 ≤ n then (a (n - 3) : ℚ) else 0) := by
     have hdistrib :
-        PowerSeries.mk (fun k => (a k : ℚ)) *
+        mk (fun k => (a k : ℚ)) *
             (1 - X - C (10000 : ℚ) * X ^ 2 + C (10000 : ℚ) * X ^ 3) =
-          PowerSeries.mk (fun k => (a k : ℚ))
-          - PowerSeries.mk (fun k => (a k : ℚ)) * X
-          - C (10000 : ℚ) * (PowerSeries.mk (fun k => (a k : ℚ)) * X ^ 2)
-          + C (10000 : ℚ) * (PowerSeries.mk (fun k => (a k : ℚ)) * X ^ 3) := by
+          mk (fun k => (a k : ℚ))
+          - mk (fun k => (a k : ℚ)) * X
+          - C (10000 : ℚ) * (mk (fun k => (a k : ℚ)) * X ^ 2)
+          + C (10000 : ℚ) * (mk (fun k => (a k : ℚ)) * X ^ 3) := by
       ring
     rw [hdistrib]
-    simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_mk]
-    have h1 : PowerSeries.coeff n (PowerSeries.mk (fun k => (a k : ℚ)) * X) =
+    simp only [map_add, map_sub, coeff_C_mul, coeff_mk]
+    have h1 : coeff n (mk (fun k => (a k : ℚ)) * X) =
         if 1 ≤ n then (a (n - 1) : ℚ) else 0 := by
       cases n with
       | zero => simp
-      | succ m => simp [PowerSeries.coeff_succ_mul_X]
-    have h2 : PowerSeries.coeff n (PowerSeries.mk (fun k => (a k : ℚ)) * X ^ 2) =
+      | succ m => simp [coeff_succ_mul_X]
+    have h2 : coeff n (mk (fun k => (a k : ℚ)) * X ^ 2) =
         if 2 ≤ n then (a (n - 2) : ℚ) else 0 := by
-      rw [PowerSeries.coeff_mul_X_pow']
+      rw [coeff_mul_X_pow']
       simp
-    have h3 : PowerSeries.coeff n (PowerSeries.mk (fun k => (a k : ℚ)) * X ^ 3) =
+    have h3 : coeff n (mk (fun k => (a k : ℚ)) * X ^ 3) =
         if 3 ≤ n then (a (n - 3) : ℚ) else 0 := by
-      rw [PowerSeries.coeff_mul_X_pow']
+      rw [coeff_mul_X_pow']
       simp
     rw [h1, h2, h3]
   have hcoeff_rhs :
-      PowerSeries.coeff n
+      coeff n
           (C (1 : ℚ) + C (100 : ℚ) * X ^ 1 - C (90 : ℚ) * X ^ 2 + C (1100 : ℚ) * X ^ 3) =
         (if n = 0 then (1 : ℚ) else 0)
         + (if n = 1 then (100 : ℚ) else 0)
         - (if n = 2 then (90 : ℚ) else 0)
         + (if n = 3 then (1100 : ℚ) else 0) := by
-    simp only [map_add, map_sub, PowerSeries.coeff_C, PowerSeries.coeff_C_mul_X_pow]
+    simp only [map_add, map_sub, coeff_C, coeff_C_mul_X_pow]
   rw [hcoeff_mul, hcoeff_rhs]
   rcases n with _ | _ | _ | _ | n
   · simp [a_zero]
@@ -208,8 +209,8 @@ private lemma gf_eq :
   · simp [a_three, a_two, a_one, a_zero]; norm_num
   · have hr := a_rec (n + 4) (by omega)
     have hrq : (a (n + 4) : ℚ) =
-        (a (n + 3) : ℚ) + 10000 * (a (n + 2) : ℚ) - 10000 * (a (n + 1) : ℚ) := by
-      exact_mod_cast hr
+        (a (n + 3) : ℚ) + 10000 * (a (n + 2) : ℚ) - 10000 * (a (n + 1) : ℚ) :=
+      mod_cast hr
     simp only [show 1 ≤ n + 4 by omega, show 2 ≤ n + 4 by omega, show 3 ≤ n + 4 by omega,
       ite_true, show n + 4 - 1 = n + 3 by omega, show n + 4 - 2 = n + 2 by omega,
       show n + 4 - 3 = n + 1 by omega, show n + 4 ≠ 0 by omega, show n + 4 ≠ 1 by omega,
@@ -225,8 +226,8 @@ private lemma a_odd_floor (n : ℕ) (hn : Odd n) :
   rw [hdiv]
   have hval : (91 * (100 : ℚ) ^ (k : ℤ) * (10 : ℚ) ^ ((2 * k + 1 : ℕ) : ℤ) / 9 : ℚ) =
       (a (2 * k + 1) : ℚ) + 1 / 9 := by
-    have h9q : 9 * (a (2 * k + 1) : ℚ) = 91 * (10 : ℚ) ^ (2 * (2 * k + 1) - 1) - 1 := by
-      exact_mod_cast h9
+    have h9q : 9 * (a (2 * k + 1) : ℚ) = 91 * (10 : ℚ) ^ (2 * (2 * k + 1) - 1) - 1 :=
+      mod_cast h9
     simp only [zpow_natCast]
     have h100 : (100 : ℚ) ^ k = (10 : ℚ) ^ (2 * k) := by
       rw [pow_mul]
@@ -261,8 +262,8 @@ private lemma a_even_floor (n : ℕ) (hn : Even n) :
     rw [hdiv]
     have hval : (901 * (100 : ℚ) ^ (m : ℤ) * (10 : ℚ) ^ ((2 * m + 2 : ℕ) : ℤ) / 9 : ℚ) =
         (a (2 * m + 2) : ℚ) + 1 / 9 := by
-      have h9q : 9 * (a (2 * m + 2) : ℚ) = 901 * (10 : ℚ) ^ (2 * (2 * m + 2) - 2) - 1 := by
-        exact_mod_cast h9
+      have h9q : 9 * (a (2 * m + 2) : ℚ) = 901 * (10 : ℚ) ^ (2 * (2 * m + 2) - 2) - 1 :=
+        mod_cast h9
       simp only [zpow_natCast]
       have h100 : (100 : ℚ) ^ m = (10 : ℚ) ^ (2 * m) := by
         rw [pow_mul]

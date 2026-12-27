@@ -1,0 +1,3 @@
+import OMAReductions.R_WieferichPrime_infinite_isWieferichPrimeBase_R2_H1_R1
+
+theorem OMA.solution : OMA.R_WieferichPrime_infinite_isWieferichPrimeBase_R2_H1_R1.H1 := OMA.R_WieferichPrime_infinite_isWieferichPrimeBase_R2_H1_R1.density_small

@@ -1,0 +1,3 @@
+import OMAReductions.R_Erdos317_erdos_317_variants_claim2_R2_H2_R1
+
+theorem OMA.solution : OMA.R_Erdos317_erdos_317_variants_claim2_R2_H2_R1.H1 := OMA.R_Erdos317_erdos_317_variants_claim2_R2_H2_R1.h1_proved

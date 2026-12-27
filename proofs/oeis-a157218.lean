@@ -1,27 +1,21 @@
 import OMAStatements.S_oeis_a157218
-import Mathlib
 
--- Counterexample: 445466268731. Every candidate prime p = m - 2^x - 7*2^y with p % 6 = 1
--- has a factor in the list below.
+-- The certificate is the product of the 86 divisors in the earlier proof.
+-- For every admissible residual, its gcd with this product is a proper divisor.
+private def D : ℕ :=
+  12834464384155136317968236713550760086089808160147435201429800552221147269091116955325543283962189940177178302973918159489610120707815560792883156751127379556451300287099772575895318037923077796623516850604555454416475425169167127358691942712598780181150032027833445
 
-def F : List ℕ := [5, 7, 11, 13, 31, 17, 23, 19, 29, 73, 89, 37, 151, 109, 101, 61, 229, 71, 83, 496187, 3061, 141403, 461, 113, 2711, 79, 2143, 2027, 59, 38791, 599, 97, 227, 727, 3167, 136501, 271517, 183487, 41983, 45161, 773, 184231, 349, 251, 41, 297833, 476849, 223, 331, 157477, 2753, 103, 157, 53, 661, 421, 397, 32801, 199, 24439, 269, 566999, 2113, 197, 360907, 311, 2417, 283, 80147, 90001, 809, 131, 21019, 271, 171679, 1831, 87037, 2267, 3643, 191, 88969, 532489, 4943, 1061, 1051, 149]
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a157218.main) := fun h => by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a157218.main) := λ h ↦ by
   obtain ⟨p, x, y, hp, hr, hx, hy, he⟩ := h 445466268731 ⟨222733134365, rfl⟩ (by decide)
-  have bx : x < 39 := by
-    by_contra! h
-    have := Nat.pow_le_pow_right (by decide : 0 < 2) h
-    norm_num at this
-    omega
-  have bY : y < 36 := by
-    by_contra! h
-    have := Nat.mul_le_mul_left 7 (Nat.pow_le_pow_right (by decide : 0 < 2) h)
-    have : 7 * 2 ^ y ≤ 445466268731 := he ▸ Nat.le_add_left _ _
-    omega
-  obtain rfl : p = 445466268731 - 2 ^ x - 7 * 2 ^ y := by omega
-  obtain ⟨d, -, hd⟩ := List.any_eq_true.1 ((by decide +kernel : ∀ x < 39, ∀ y < 36, 0 < x → 0 < y →
-    (445466268731 - 2 ^ x - 7 * 2 ^ y) % 6 = 1 → F.any (fun d => decide (1 < d ∧
-      d < 445466268731 - 2 ^ x - 7 * 2 ^ y ∧ (445466268731 - 2 ^ x - 7 * 2 ^ y) % d = 0)) = true)
-    x bx y bY hx hy hr)
-  obtain ⟨h1, h2, h3⟩ := of_decide_eq_true hd
-  exact (hp.eq_one_or_self_of_dvd d (Nat.dvd_of_mod_eq_zero h3)).elim (by omega) (by omega)
+  have check : ∀ i : Fin 39, ∀ j : Fin 36, 0 < i.val → 0 < j.val →
+      let q := 445466268731 - 2^i.val - 7*2^j.val
+      q % 6 = 1 → 1 < q.gcd D ∧ q.gcd D < q := by decide +kernel
+  have hy' : 7 * 2^y ≤ 445466268731 := he ▸ Nat.le_add_left _ _
+  have ly : 2^y < 2^36 := (Nat.mul_lt_mul_left (by decide : 0 < 7)).mp
+    (hy'.trans_lt (by decide))
+  have lx : 2^x < 2^39 := by omega
+  have t := check ⟨x,(Nat.pow_lt_pow_iff_right one_lt_two).mp lx⟩
+    ⟨y,(Nat.pow_lt_pow_iff_right one_lt_two).mp ly⟩ hx hy
+  dsimp only at t
+  rw [show 445466268731 - 2^x - 7*2^y = p by omega] at t
+  exact Nat.not_prime_of_dvd_of_lt (Nat.gcd_dvd_left _ D) (t hr).1 (t hr).2 hp

@@ -1,217 +1,116 @@
 import OMAStatements.S_oeis_a250900
-import Mathlib
 
-open PowerSeries
+namespace OMAA250900Helpers
+open OMA.S_oeis_a250900 Finset
+abbrev R := Fin 3 → Fin 3
+abbrev cell (a b c e : Fin 3) : Prop := Blk a b c e
 
-namespace OMA.S_oeis_a250900
+instance (a b c e : Fin 3) : Decidable (cell a b c e) := by unfold cell Blk; infer_instance
+abbrev Edge (u v : R) : Prop := ∀ i : Fin 2, cell (u i.castSucc) (v i.castSucc) (u i.succ) (v i.succ)
+instance (u v : R) : Decidable (Edge u v) := by unfold Edge; infer_instance
+abbrev Walk {n : ℕ} (x : Fin (n+1) → R) : Prop := ∀ i : Fin n, Edge (x i.castSucc) (x i.succ)
 
-open Matrix
+-- Count walks with a weight at the first column.
+def count (n : ℕ) (f : R → ℕ) :=
+  ∑ x : Fin (n+1) → R, if Walk x then f (x 0) else 0
 
-abbrev V := Fin 3 → Fin 3
+def push (f : R → ℕ) (v : R) := ∑ u, if Edge u v then f u else 0
 
-instance (p q r s : ℕ) : Decidable (Blk p q r s) := by unfold Blk; infer_instance
+lemma count_succ (n : ℕ) (f : R → ℕ) : count (n+1) f = count n (push f) := by
+  unfold count
+  rw [← (Fin.consEquiv (fun _ : Fin (n+2) => R)).sum_comp, Fintype.sum_prod_type, sum_comm]
+  refine sum_congr rfl (fun x _ => ?_)
+  unfold push
+  change (∑ r : R, if Walk (Fin.cons r x : Fin (n+2) → R) then f r else 0) = _
+  have e (r : R) : Walk (Fin.cons r x : Fin (n+2) → R) ↔ Edge r (x 0) ∧ Walk x := by
+    simp only [Walk, Fin.forall_fin_succ (n := n), Fin.cons_zero, Fin.castSucc_zero,
+      ← Fin.succ_castSucc, Fin.cons_succ]
+  by_cases h : Walk x
+  · simp only [e, iff_true_intro h, and_true, if_true]
+  · simp only [e, h, and_false, if_false, sum_const_zero]
 
-def R (x y : V) : Prop := ∀ j : Fin 2,
-  Blk (x j.castSucc) (y j.castSucc) (x j.succ) (y j.succ)
+lemma start (n : ℕ) : a n = count n (fun _ => 1) := by
+  let e : (Fin 3 → Fin (n+1) → Fin 3) ≃ (Fin (n+1) → R) :=
+    ⟨fun f i j => f j i, fun f i j => f j i, fun _ => rfl, fun _ => rfl⟩
+  have same := e.subtypeEquiv (p := fun f => ∀ i : Fin 2, ∀ j : Fin n,
+      cell (f i.castSucc j.castSucc) (f i.castSucc j.succ) (f i.succ j.castSucc) (f i.succ j.succ))
+    (q := Walk) (fun _ => forall_comm)
+  unfold a count
+  rw [Nat.card_congr same, Nat.card_eq_fintype_card, Fintype.card_subtype]
+  simp
 
-instance : DecidableRel R := fun x y => by unfold R; infer_instance
+-- Weights after successively prepending columns.
+def tab : ℕ → R → ℕ
+  | 0 => fun _ => 1
+  | i+1 => push (tab i)
 
-def M : Matrix V V ℤ := fun v w => if R v w then 1 else 0
+lemma tally (i n : ℕ) : a (n+i) = count n (tab i) := by
+  induction i generalizing n with
+  | zero => exact start n
+  | succ i ih =>
+    rw [show n+i.succ = n+1+i by omega, ih, count_succ, tab]
 
-abbrev Wk (m : ℕ) := {x : Fin (m + 1) → V // ∀ i : Fin m, R (x i.castSucc) (x i.succ)}
+lemma small (i : ℕ) : a i = ∑ r, tab i r := by
+  have h := tally i 0
+  rw [Nat.zero_add] at h
+  rw [h, count, ← (Equiv.funUnique (Fin 1) R).symm.sum_comp]
+  simp only [Walk, IsEmpty.forall_iff, if_true, Equiv.funUnique_symm_apply]
+  rfl
 
-noncomputable def S (m : ℕ) (v : V) : ℕ := Nat.card {y : Wk m // y.1 0 = v}
+lemma rel : ∀ r : R, tab 6 r + 40 * tab 4 r + 91 * tab 2 r + 12 * tab 0 r = 10 * tab 5 r + 82 * tab 3 r + 52 * tab 1 r := by decide +kernel
 
-theorem S_succ (m : ℕ) (v : V) :
-    S (m + 1) v = ∑ w, if R v w then S m w else 0 := by
-  unfold S
-  have e : {y : Wk (m + 1) // y.1 0 = v} ≃ {p : Wk m // R v (p.1 0)} :=
-    { toFun := fun z => ⟨⟨fun j => z.1.1 j.succ, fun i => z.1.2 i.succ⟩, by
-        have h : R (z.1.1 0) (z.1.1 1) := z.1.2 0
-        rw [z.2] at h
-        exact h⟩
-      invFun := fun p => ⟨⟨Fin.cons v p.1.1, by
-        intro i
-        refine Fin.cases ?_ (fun j => ?_) i
-        · simpa using p.2
-        · simpa using p.1.2 j⟩, rfl⟩
-      left_inv := fun z => by
-        apply Subtype.ext; apply Subtype.ext
-        funext i
-        refine Fin.cases ?_ (fun j => ?_) i
-        · simp [z.2]
-        · simp
-      right_inv := fun p => by
-        apply Subtype.ext; apply Subtype.ext
-        funext i
-        simp }
-  rw [Nat.card_congr e]
-  rw [← Nat.card_congr (Equiv.sigmaFiberEquiv (fun p : {p : Wk m // R v (p.1 0)} => p.1.1 0))]
-  rw [Nat.card_sigma]
-  refine Finset.sum_congr rfl (fun w _ => ?_)
-  by_cases h : R v w
-  · rw [if_pos h]
-    exact Nat.card_congr ⟨fun p => ⟨p.1.1, p.2⟩, fun y => ⟨⟨y.1, by rw [y.2]; exact h⟩, y.2⟩,
-      fun p => rfl, fun p => rfl⟩
-  · rw [if_neg h]
-    have : IsEmpty {p : {p : Wk m // R v (p.1 0)} // p.1.1 0 = w} :=
-      ⟨fun p => h (p.2 ▸ p.1.2)⟩
-    exact Nat.card_of_isEmpty
+lemma recN (n : ℕ) : a (n + 6) + 40 * a (n + 4) + 91 * a (n + 2) + 12 * a n = 10 * a (n + 5) + 82 * a (n + 3) + 52 * a (n + 1) := by
+  rw [tally 6, tally 5, tally 4, tally 3, tally 2, tally 1, start n]
+  simp only [count, mul_sum, ← sum_add_distrib]
+  refine sum_congr rfl (fun x _ => ?_)
+  split_ifs
+  · exact rel _
+  · simp
 
-theorem S_zero (v : V) : S 0 v = 1 := by
-  unfold S
-  rw [Nat.card_eq_one_iff_unique]
-  refine ⟨⟨fun a b => ?_⟩, ⟨⟨⟨fun _ => v, fun i => i.elim0⟩, rfl⟩⟩⟩
-  apply Subtype.ext; apply Subtype.ext
-  funext i
-  have : i = 0 := Fin.fin_one_eq_zero i
-  subst this
-  rw [a.2, b.2]
+lemma v1 : a 1 = 125 := (small 1).trans (by decide +kernel)
+lemma v2 : a 2 = 431 := (small 2).trans (by decide +kernel)
+lemma v3 : a 3 = 1325 := (small 3).trans (by decide +kernel)
+lemma v4 : a 4 = 3867 := (small 4).trans (by decide +kernel)
+lemma v5 : a 5 = 11029 := (small 5).trans (by decide +kernel)
+lemma v6 : a 6 = 31215 := (small 6).trans (by decide +kernel)
 
-def u (k : ℕ) : V → ℤ := (M ^ k).mulVec (fun _ => 1)
+theorem rec0 : ∀ n : ℕ, 7 ≤ n → (a n : ℤ) = 10 * a (n - 1) - 40 * a (n - 2) + 82 * a (n - 3) - 91 * a (n - 4) + 52 * a (n - 5) - 12 * a (n - 6) := by
+  rintro (_|_|_|_|_|_|_|n) h <;> try omega
+  have h := recN (n+1)
+  simp [Nat.add_assoc] at h ⊢
+  omega
 
-theorem S_eq (m : ℕ) (v : V) : (S m v : ℤ) = u m v := by
-  induction m generalizing v with
-  | zero => simp [S_zero, u]
-  | succ m ih =>
-    rw [S_succ]
-    unfold u at *
-    rw [pow_succ', ← mulVec_mulVec]
-    change _ = ∑ w, M v w * (M ^ m *ᵥ fun _ => (1:ℤ)) w
-    push_cast
-    refine Finset.sum_congr rfl (fun w _ => ?_)
-    have hM : M v w = if R v w then 1 else 0 := rfl
-    rw [hM]
-    split_ifs
-    · simp [ih]
-    · simp
-
-theorem a_eq (n : ℕ) : (a n : ℤ) = ∑ v, u n v := by
-  have e1 : a n = Nat.card (Wk n) := by
-    unfold a
-    exact Nat.card_congr ((Equiv.piComm _).subtypeEquiv (fun x => ⟨fun h j i => h i j, fun h i j => h j i⟩))
-  have e2 : Nat.card (Wk n) = ∑ v, S n v := by
-    rw [← Nat.card_congr (Equiv.sigmaFiberEquiv (fun y : Wk n => y.1 0))]
-    rw [Nat.card_sigma]
-    rfl
-  rw [e1, e2]
-  push_cast
-  exact Finset.sum_congr rfl (fun v _ => S_eq n v)
-
-theorem key : u 7 = (10:ℤ) • u 6 - (40:ℤ) • u 5 + (82:ℤ) • u 4 - (91:ℤ) • u 3 + (52:ℤ) • u 2 - (12:ℤ) • u 1 := by
-  unfold u M
-  decide +kernel
-
-theorem rec_u (m : ℕ) : u (m + 7) = (10:ℤ) • u (m + 6) - (40:ℤ) • u (m + 5) + (82:ℤ) • u (m + 4)
-    - (91:ℤ) • u (m + 3) + (52:ℤ) • u (m + 2) - (12:ℤ) • u (m + 1) := by
-  have h : ∀ k, u (m + k) = (M ^ m).mulVec (u k) := by
-    intro k; unfold u; rw [pow_add, ← mulVec_mulVec]
-  rw [h, h, h, h, h, h, h, key]
-  rw [mulVec_sub, mulVec_add, mulVec_sub, mulVec_add, mulVec_sub, mulVec_smul, mulVec_smul, mulVec_smul,
-    mulVec_smul, mulVec_smul, mulVec_smul]
-
-theorem rec_a (m : ℕ) : (a (m + 7) : ℤ) = 10 * a (m + 6) - 40 * a (m + 5) + 82 * a (m + 4)
-    - 91 * a (m + 3) + 52 * a (m + 2) - 12 * a (m + 1) := by
-  simp only [a_eq]
-  rw [rec_u]
-  simp [Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.mul_sum]
-
-theorem a1 : a 1 = 125 := by
-  have h : (a 1 : ℤ) = 125 := by rw [a_eq]; unfold u M; decide +kernel
-  exact_mod_cast h
-theorem a2 : a 2 = 431 := by
-  have h : (a 2 : ℤ) = 431 := by rw [a_eq]; unfold u M; decide +kernel
-  exact_mod_cast h
-theorem a3 : a 3 = 1325 := by
-  have h : (a 3 : ℤ) = 1325 := by rw [a_eq]; unfold u M; decide +kernel
-  exact_mod_cast h
-theorem a4 : a 4 = 3867 := by
-  have h : (a 4 : ℤ) = 3867 := by rw [a_eq]; unfold u M; decide +kernel
-  exact_mod_cast h
-theorem a5 : a 5 = 11029 := by
-  have h : (a 5 : ℤ) = 11029 := by rw [a_eq]; unfold u M; decide +kernel
-  exact_mod_cast h
-theorem a6 : a 6 = 31215 := by
-  have h : (a 6 : ℤ) = 31215 := by rw [a_eq]; unfold u M; decide +kernel
-  exact_mod_cast h
-
-theorem rec_q (m : ℕ) : (a (m + 7) : ℚ) = 10 * a (m + 6) - 40 * a (m + 5) + 82 * a (m + 4)
-    - 91 * a (m + 3) + 52 * a (m + 2) - 12 * a (m + 1) := by
-  exact_mod_cast rec_a m
-
+set_option maxHeartbeats 1800000 in
 theorem closed : ∀ n : ℕ, 1 ≤ n → (a n : ℚ) = 23 / 2 - 2 ^ (4 + n) + 7 * 3 ^ (2 + n) / 2 + 2 * (n : ℚ) + 3 * 2 ^ (3 + n) * (n : ℚ) + (n : ℚ) ^ 2 := by
-  intro n
+  intro n hn
   induction n using Nat.strong_induction_on with
   | _ n ih =>
-    intro hn
-    by_cases h7 : 7 ≤ n
-    · obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-      rw [rec_q, ih (m + 6) (by omega) (by omega), ih (m + 5) (by omega) (by omega),
-        ih (m + 4) (by omega) (by omega), ih (m + 3) (by omega) (by omega),
-        ih (m + 2) (by omega) (by omega), ih (m + 1) (by omega) (by omega)]
+    by_cases hs : n < 7
+    · interval_cases n <;> norm_num [v1, v2, v3, v4, v5, v6]
+    · obtain ⟨n,rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.mp hs)
+      have h := rec0 (n+7) (by omega)
+      simp at h
+      qify at h
+      rw [h, ih (n+6) (by omega) (by omega), ih (n+5) (by omega) (by omega), ih (n+4) (by omega) (by omega), ih (n+3) (by omega) (by omega), ih (n+2) (by omega) (by omega), ih (n+1) (by omega) (by omega)]
       push_cast
       ring
-    · interval_cases n
-      · rw [a1]; norm_num
-      · rw [a2]; norm_num
-      · rw [a3]; norm_num
-      · rw [a4]; norm_num
-      · rw [a5]; norm_num
-      · rw [a6]; norm_num
 
-theorem gf : mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) = G := by
-  unfold G
-  rw [eq_mul_inv_iff_mul_eq (by simp)]
-  set A : PowerSeries ℚ := mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have hQ : (((1 - X) ^ 3 * (1 - 2 * X) ^ 2 * (1 - 3 * X)) : PowerSeries ℚ)
-      = 1 - C (10:ℚ) * X + C (40:ℚ) * X ^ 2
-        - C (82:ℚ) * X ^ 3 + C (91:ℚ) * X ^ 4
-        - C (52:ℚ) * X ^ 5 + C (12:ℚ) * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  have hN : (X * (125 - 819 * X + 2015 * X ^ 2 - 2393 * X ^ 3 + 1392 * X ^ 4 - 324 * X ^ 5) : PowerSeries ℚ)
-      = C (125:ℚ) * X - C (819:ℚ) * X ^ 2 + C (2015:ℚ) * X ^ 3
-        - C (2393:ℚ) * X ^ 4 + C (1392:ℚ) * X ^ 5
-        - C (324:ℚ) * X ^ 6 := by
-    simp only [map_ofNat]; ring
-  rw [hQ, hN]
-  have hex : A * (1 - C (10:ℚ) * X + C (40:ℚ) * X ^ 2
-        - C (82:ℚ) * X ^ 3 + C (91:ℚ) * X ^ 4
-        - C (52:ℚ) * X ^ 5 + C (12:ℚ) * X ^ 6)
-      = A - C (10:ℚ) * (A * X) + C (40:ℚ) * (A * X ^ 2)
-        - C (82:ℚ) * (A * X ^ 3) + C (91:ℚ) * (A * X ^ 4)
-        - C (52:ℚ) * (A * X ^ 5) + C (12:ℚ) * (A * X ^ 6) := by ring
-  rw [hex]
-  ext n
-  simp only [map_add, map_sub, coeff_C_mul, coeff_mul_X_pow',
-    coeff_X_pow, coeff_X, hA, coeff_mk]
-  by_cases h7 : 7 ≤ n
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-    have h' := rec_q m
-    have e1 : m + 7 - 1 = m + 6 := by omega
-    have e2 : m + 7 - 2 = m + 5 := by omega
-    have e3 : m + 7 - 3 = m + 4 := by omega
-    have e4 : m + 7 - 4 = m + 3 := by omega
-    have e5 : m + 7 - 5 = m + 2 := by omega
-    have e6 : m + 7 - 6 = m + 1 := by omega
-    simp [e1, e2, e3, e4, e5, e6, h', show m + 7 ≠ 1 by omega, show m + 7 ≠ 2 by omega, show m + 7 ≠ 3 by omega,
-      show m + 7 ≠ 4 by omega, show m + 7 ≠ 5 by omega, show m + 7 ≠ 6 by omega,
-      show m + 6 ≠ 0 by omega, show m + 5 ≠ 0 by omega, show m + 4 ≠ 0 by omega, show m + 3 ≠ 0 by omega,
-      show m + 2 ≠ 0 by omega, show m + 1 ≠ 0 by omega]
-    ring
-  · interval_cases n <;> simp [a1, a2, a3, a4, a5, a6] <;> norm_num
+set_option maxHeartbeats 3200000 in
+open PowerSeries in
+theorem gen : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) = G := by
+  have den : (1-X : PowerSeries ℚ)^3 * (1-2*X)^2 * (1-3*X) = 1-10*X+40*X^2-82*X^3+91*X^4-52*X^5+12*X^6 := by ring
+  rw [G, eq_mul_inv_iff_mul_eq (by simp), den]
+  ext (_|_|_|_|_|_|_|n) <;>
+    simp [v1, v2, v3, v4, v5, v6, pow_succ,mul_add,mul_sub,
+        ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> try norm_num
+  have h := rec0 (n+7) (by omega)
+  simp at h
+  qify at h
+  linear_combination h
 
-end OMA.S_oeis_a250900
+end OMAA250900Helpers
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a250900.main := by
-  refine ⟨?_, OMA.S_oeis_a250900.gf, OMA.S_oeis_a250900.closed⟩
-  intro n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-  have h := OMA.S_oeis_a250900.rec_a m
-  have e1 : m + 7 - 1 = m + 6 := by omega
-  have e2 : m + 7 - 2 = m + 5 := by omega
-  have e3 : m + 7 - 3 = m + 4 := by omega
-  have e4 : m + 7 - 4 = m + 3 := by omega
-  have e5 : m + 7 - 5 = m + 2 := by omega
-  have e6 : m + 7 - 6 = m + 1 := by omega
-  rw [e1, e2, e3, e4, e5, e6]
-  exact h
+open OMA.S_oeis_a250900 OMAA250900Helpers
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a250900.main :=
+  ⟨rec0, gen, closed⟩

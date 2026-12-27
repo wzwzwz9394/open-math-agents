@@ -52,15 +52,13 @@ theorem five_dvd (k : ℕ) (h : B 5 ∣ B k) : 5 ∣ k := by
   obtain ⟨Q, hQ⟩ := h
   have e := congrArg (Polynomial.eval (2 : ℤ)) hQ
   rw [Polynomial.eval_mul, eval_two, eval_two] at e
-  exact Int.natCast_dvd_natCast.mp ⟨Polynomial.eval 2 Q, e⟩
+  omega
 
 theorem B_five_pow (j : ℕ) : B (5 * 2 ^ j) = Polynomial.X ^ j * B 5 := by
   induction j with
   | zero => simp
   | succ j ih =>
-    have h1 : 1 ≤ 5 * 2 ^ j := by
-      have := pow_pos (show (0 : ℕ) < 2 by norm_num) j
-      omega
+    have h1 : 1 ≤ 5 * 2 ^ j := by grind
     rw [pow_succ (2 : ℕ) j, show (5 : ℕ) * (2 ^ j * 2) = 2 * (5 * 2 ^ j) by ring,
       B_even (5 * 2 ^ j) h1, ih]
     ring
@@ -74,10 +72,9 @@ theorem P_inf : (Set.ofPred P).Infinite := by
   refine ⟨5 * 2 ^ a, ?_, ?_⟩
   · show 0 < 5 * 2 ^ a ∧ B 5 ∣ B (5 * 2 ^ a)
     refine ⟨?_, ?_⟩
-    · have := pow_pos (show (0 : ℕ) < 2 by norm_num) a
-      omega
+    · simp
     · rw [B_five_pow a]
-      exact dvd_mul_left (B 5) (Polynomial.X ^ a)
+      simp
   · have := Nat.lt_two_pow_self (n := a)
     omega
 

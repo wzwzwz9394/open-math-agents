@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a267260
-import Mathlib
 
 -- Credit: ＠zanperko (Žan Perko), shorter proof
 
@@ -11,11 +10,11 @@ lemma P (t : ℕ) : ∀ i : ℤ, cell 111 t i ↔ t % 2 = 0 ∧ 0 ≤ i ∧ (i =
     by decide, *] <;> omega
 
 lemma A (t : ℕ) (h : 5 ≤ t) : (onCount 111 t : ℤ) = ite (t % 2 = 0) 6 (2 * t - 3 : ℤ) := by
-  have e : ∀ j : ℕ, ite (cell 111 t (j - t)) (1 : ℤ) 0 =
-      ite (t % 2 = 0) (ite (j = 2 * t - 6) 1 0 + ite (j = 2 * t - 1) 1 0) 1 +
-      ite (t % 2 = 0) 1 (-1) * (ite (j = 2 * t - 4) 1 0 + ite (j = 2 * t - 3) 1 0 +
-      ite (j = 2 * t - 2) 1 0 + ite (j = 2 * t) 1 0) := fun j => by grind [P]
-  simp [onCount, e, sum_add_distrib, -sum_boole]
+  let v (d j : ℕ) : ℤ := if j = 2 * t - d then 1 else 0
+  have e (j : ℕ) : ite (cell 111 t (j - t)) (1 : ℤ) 0 =
+      ite (t % 2 = 0) (v 6 j + v 1 j) 1 +
+      ite (t % 2 = 0) 1 (-1) * (v 4 j + v 3 j + v 2 j + v 0 j) := by grind [P]
+  simp [onCount, e, v, sum_add_distrib, -sum_boole]
   grind
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a267260.main := by

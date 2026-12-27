@@ -7,19 +7,13 @@ open OMA.S_oeis_a235202 Nat
 theorem L (n : ℕ) : quat n = n % 2 + 4 * (n / 2 % 4) + 16 * quat (n / 2 / 4) := by
   rw [quat, digits24, digits42]; rcases n with _ | _ | n <;> simp [quat, digits24, ofDigits]; omega
 
-theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a235202.main) := fun h => by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a235202.main) := λ h ↦ by
   obtain h | ⟨n, -, h⟩ := (h 512).1 (by
     rw [geZero]
     intro r h
     obtain rfl : r = 4 := by revert r; decide +kernel
     show zeroLf 4
     rw [zeroLf]
-    refine ⟨1, by decide, ?_⟩
-    rw [geZero]
-    intro r h
-    simp [testBit] at h)
+    exact ⟨1, by decide, by rw [geZero]; simp [testBit]⟩)
   · omega
-  have := L n
-  have := L (n/2/4)
-  have := L (n/2/4/2/4)
-  omega
+  grind [L]

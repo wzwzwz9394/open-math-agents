@@ -220,46 +220,15 @@ private theorem arrays_two_add (n : ℕ) : a (n + 2) = 125 * 13 ^ n := by
   change Nat.card _ = _
   exact (Nat.card_congr (arraysEquiv n)).trans (completed_card n)
 open PowerSeries in
-private theorem array_series
-    (array_one : OMA.S_oeis_a223322.a 1 = 12)
-    (arrays_two_add : ∀ n : ℕ, OMA.S_oeis_a223322.a (n + 2) = 125 * 13 ^ n) :
-    mk (fun n => if n = 0 then (0 : ℚ) else (OMA.S_oeis_a223322.a n : ℚ)) =
-      OMA.S_oeis_a223322.G := by
-  let A := mk (fun n => if n = 0 then (0 : ℚ) else (OMA.S_oeis_a223322.a n : ℚ))
-  have h12 : (12 : PowerSeries ℚ) = C (12 : ℚ) :=
-    (map_natCast (C : ℚ →+* PowerSeries ℚ) 12).symm
-  have h13 : (13 : PowerSeries ℚ) = C (13 : ℚ) :=
-    (map_natCast (C : ℚ →+* PowerSeries ℚ) 13).symm
-  have h31 : (31 : PowerSeries ℚ) = C (31 : ℚ) :=
-    (map_natCast (C : ℚ →+* PowerSeries ℚ) 31).symm
-  have hprod : A * (1 - 13 * X) = X * (12 - 31 * X) := by
-    rw [mul_sub, mul_one, mul_sub, h12, h13, h31, ← mul_assoc, ← mul_assoc]
-    ext n
-    rcases n with _ | _ | _ | n
-    · norm_num [A, coeff_zero_mul_X, coeff_mul_C]
-    · norm_num [A, coeff_succ_mul_X, coeff_mul_C, array_one]
-    · norm_num [A, coeff_succ_mul_X, coeff_mul_C, coeff_X, array_one, arrays_two_add 0]
-    · have h1 := arrays_two_add n
-      have h2 := arrays_two_add (n + 1)
-      simp only [map_sub, coeff_succ_mul_X, coeff_mul_C, coeff_X, A, coeff_mk,
-        Nat.succ_ne_zero, if_false]
-      norm_num [h1, h2, pow_succ]
-      split
-      · omega
-      · ring
-  have hunit : (1 - 13 * X : PowerSeries ℚ).constantCoeff ≠ 0 := by simp
-  calc
-    A = A * (1 - 13 * X) * (1 - 13 * X)⁻¹ := by
-      rw [mul_assoc, PowerSeries.mul_inv_cancel _ hunit, mul_one]
-    _ = OMA.S_oeis_a223322.G := by rw [hprod, OMA.S_oeis_a223322.G]
-
 theorem OMA.solution : type_of% @OMA.S_oeis_a223322.main := by
-  refine ⟨?_, array_series array_one arrays_two_add, ?_⟩
-  · intro n hn
-    obtain ⟨k, rfl⟩ : ∃ k : ℕ, n = k + 3 := ⟨n - 3, by omega⟩
-    rw [show k + 3 - 1 = k + 2 by omega, show k + 3 = (k + 1) + 2 by omega,
-      arrays_two_add, arrays_two_add, pow_succ]
+  refine ⟨?_, ?_, ?_⟩
+  · rintro (_|_|_|k) hn <;> try omega
+    simp [arrays_two_add,pow_succ]
     ring
-  · intro n hn
-    nth_rw 1 [← Nat.sub_add_cancel (show 2 ≤ n by omega)]
-    exact arrays_two_add (n - 2)
+  · rw [G, eq_mul_inv_iff_mul_eq (by simp)]
+    ext (_|_|_|n) <;>
+      simp [array_one,arrays_two_add,pow_succ,mul_sub,
+        ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)]
+    ring
+  · rintro (_|_|k) hn <;> try omega
+    exact arrays_two_add _

@@ -61,12 +61,10 @@ lemma product : generating * shiftAdd (shiftAdd D) = shiftAdd (shiftAdd 1) := by
     rw [← coeff_zero_eq_constantCoeff_apply, dCoeff, weights.1]
     simp
   have inverse : generating * D = 1 := invOfUnit_mul D 1 unit
-  calc
-    generating * shiftAdd (shiftAdd D) = (generating * D) * (1+X)^2 := by unfold shiftAdd; ring
-    _ = shiftAdd (shiftAdd 1) := by rw [inverse]; unfold shiftAdd; ring
+  simp [shiftAdd,mul_add,← mul_assoc,inverse]
 
 lemma conv (n : ℕ) : (∑ j ∈ range (n+1), a j * b (n-j)) = t n := by
-  have h := congrArg (coeff (R := ℤ) n) product
+  have h := congr(coeff n $product)
   rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk] at h
   exact h
 
@@ -75,45 +73,30 @@ lemma rhs (n : ℕ) : 0 ≤ t (n+2) := by
   | zero => norm_num [t, shiftSucc, shiftZero, coeff_one]
   | succ n => simp [t, shiftSucc, coeff_one]
 
-lemma initial : a 0 = 1 ∧ a 1 = 4 := by
-  obtain ⟨b0,b1,_⟩ := starts
-  have h0 := conv 0
-  have h1 := conv 1
-  norm_num [sum_range_succ, b0, b1, t, shiftZero, shiftSucc, coeff_one] at h0 h1
-  omega
-
-lemma growth (m : ℕ) :
-    0 < a m ∧ (∑ j ∈ range m, a j) ≤ a m ∧ 2*a m ≤ a (m+1) := by
+lemma g (m : ℕ) : 0 < a m ∧ (∑ j ∈ range m, a j) ≤ a m ∧ 2*a m ≤ a (m+1) := by
   induction m using Nat.strong_induction_on with
   | h m ih =>
-    cases m with
-    | zero =>
-      obtain ⟨h0,h1⟩ := initial
-      simp [h0,h1]
-    | succ n =>
-      obtain ⟨pos,total,doubles⟩ := ih n (by omega)
-      have tail : (∑ j ∈ range n, a j * b (n+2-j)) ≤ ∑ j ∈ range n, a j := by
-        apply sum_le_sum
-        intro j hj
-        have small := mem_range.mp hj
-        have positive := (ih j (by omega)).1
-        have coef : b (n+2-j) ≤ 1 := by
-          simpa only [show n+2-j = (n-j)+2 by omega] using bound (n-j)
-        simpa using mul_le_mul_of_nonneg_left coef positive.le
-      have eqn := conv (n+2)
-      rw [sum_range_succ, sum_range_succ, sum_range_succ] at eqn
-      obtain ⟨b0,b1,b2⟩ := starts
-      simp only [Nat.sub_self, show n+2-(n+1) = 1 by omega,
-        show n+2-n = 2 by omega, b0,b1,b2, mul_one, mul_neg] at eqn
-      have nonnegative := rhs n
-      rw [sum_range_succ]
-      refine ⟨by omega, by omega, ?_⟩
-      linarith
+    obtain _|n := m
+    · have h := conv 0
+      have l := conv 1
+      norm_num [sum_range_succ,starts,t,shiftZero,shiftSucc,coeff_one] at h l ⊢
+      omega
+    have l := ih n (by omega)
+    have h := conv (n+2)
+    rw [sum_range_succ,sum_range_succ,sum_range_succ] at h
+    simp [starts,show n+2-n = 2 by omega] at h
+    have u : (∑ j ∈ range n, a j * b (n+2-j)) ≤ (∑ j ∈ range n, a j)*1 := by
+      rw [sum_mul]
+      refine sum_le_sum fun j hj => mul_le_mul_of_nonneg_left ?_ (ih j ?_).1.le
+      · rw [show n+2-j = n-j+2 by have := mem_range.mp hj; omega]
+        exact bound _
+      · have := mem_range.mp hj; omega
+    rw [sum_range_succ,show n+1+1 = n+2 by rfl]
+    have := rhs n
+    omega
 
 end ReciprocalGrowth
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a289245.main := by
-  apply strictMono_nat_of_lt_succ
-  intro n
-  obtain ⟨pos,_,growth⟩ := ReciprocalGrowth.growth n
-  omega
+open ReciprocalGrowth in
+theorem OMA.solution : type_of% @OMA.S_oeis_a289245.main :=
+  strictMono_nat_of_lt_succ fun n => by have := g n; omega

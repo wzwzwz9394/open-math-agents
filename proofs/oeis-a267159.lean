@@ -1,68 +1,235 @@
 import OMAStatements.S_oeis_a267159
 
-set_option maxHeartbeats 0 in
-open OMA.S_oeis_a267159 Finset PowerSeries in
-theorem OMA.solution : type_of% @OMA.S_oeis_a267159.main := by
-  have U : ∀ t f, cell 107 t = f → cell 107 (t + 1) = fun i => ruleOut 107 (f (i - 1)) (f i) (f (i + 1)) := fun t f h => by subst h; rfl
-  have s1 : cell 107 1 = fun x => decide ¬(x = 0 ∨ x = 1) := (U _ (fun x => decide (x = 0)) rfl).trans (by funext x; rcases (by omega : x < -3 ∨ x = -3 ∨ x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 ∨ x = 8 ∨ 8 < x) with h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp (disch := omega) only [ruleOut, decide_eq_true, decide_eq_false] <;> decide)
-  have s2 : cell 107 2 = fun x => decide (x = -1 ∨ x = 1 ∨ x = 2) := (U _ _ s1).trans (by funext x; rcases (by omega : x < -3 ∨ x = -3 ∨ x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 ∨ x = 8 ∨ 8 < x) with h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp (disch := omega) only [ruleOut, decide_eq_true, decide_eq_false] <;> decide)
-  have s3 : cell 107 3 = fun x => decide ¬(x = -1 ∨ x = 3) := (U _ _ s2).trans (by funext x; rcases (by omega : x < -3 ∨ x = -3 ∨ x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 ∨ x = 8 ∨ 8 < x) with h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp (disch := omega) only [ruleOut, decide_eq_true, decide_eq_false] <;> decide)
-  have s4 : cell 107 4 = fun x => decide (x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 2 ∨ x = 3 ∨ x = 4) := (U _ _ s3).trans (by funext x; rcases (by omega : x < -3 ∨ x = -3 ∨ x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 ∨ x = 8 ∨ 8 < x) with h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp (disch := omega) only [ruleOut, decide_eq_true, decide_eq_false] <;> decide)
-  have s5 : cell 107 5 = fun x => decide ¬(x = -1 ∨ x = 3 ∨ x = 5) := (U _ _ s4).trans (by funext x; rcases (by omega : x < -3 ∨ x = -3 ∨ x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 ∨ x = 8 ∨ 8 < x) with h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp (disch := omega) only [ruleOut, decide_eq_true, decide_eq_false] <;> decide)
-  have s6 : cell 107 6 = fun x => decide (x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 2 ∨ x = 3 ∨ x = 5 ∨ x = 6) := (U _ _ s5).trans (by funext x; rcases (by omega : x < -3 ∨ x = -3 ∨ x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 ∨ x = 8 ∨ 8 < x) with h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp (disch := omega) only [ruleOut, decide_eq_true, decide_eq_false] <;> decide)
-  have s7 : cell 107 (4 * 0 + 7) = fun x => decide ¬(x = 4 * ((0 : ℕ) : ℤ) + 7 ∨ x = 4 * ((0 : ℕ) : ℤ) - 1) := (U _ _ s6).trans (by funext x; rcases (by omega : x < -3 ∨ x = -3 ∨ x = -2 ∨ x = -1 ∨ x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 ∨ x = 4 ∨ x = 5 ∨ x = 6 ∨ x = 7 ∨ x = 8 ∨ 8 < x) with h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> simp (disch := omega) only [ruleOut, decide_eq_true, decide_eq_false] <;> decide)
-  have T : ∀ j : ℤ, (∀ x, ruleOut 107 (decide ¬((x - 1) = 4 * j + 7 ∨ (x - 1) = 4 * j - 1)) (decide ¬(x = 4 * j + 7 ∨ x = 4 * j - 1)) (decide ¬((x + 1) = 4 * j + 7 ∨ (x + 1) = 4 * j - 1)) = decide (x = 4 * j + 8 ∨ x = 4 * j + 7 ∨ x = 4 * j + 6 ∨ x = 4 * j ∨ x = 4 * j - 1 ∨ x = 4 * j - 2)) ∧ (∀ x, ruleOut 107 (decide ((x - 1) = 4 * j + 8 ∨ (x - 1) = 4 * j + 7 ∨ (x - 1) = 4 * j + 6 ∨ (x - 1) = 4 * j ∨ (x - 1) = 4 * j - 1 ∨ (x - 1) = 4 * j - 2)) (decide (x = 4 * j + 8 ∨ x = 4 * j + 7 ∨ x = 4 * j + 6 ∨ x = 4 * j ∨ x = 4 * j - 1 ∨ x = 4 * j - 2)) (decide ((x + 1) = 4 * j + 8 ∨ (x + 1) = 4 * j + 7 ∨ (x + 1) = 4 * j + 6 ∨ (x + 1) = 4 * j ∨ (x + 1) = 4 * j - 1 ∨ (x + 1) = 4 * j - 2)) = decide ¬(x = 4 * j + 9 ∨ x = 4 * j + 7 ∨ x = 4 * j + 1 ∨ x = 4 * j - 1)) ∧
-      (∀ x, ruleOut 107 (decide ¬((x - 1) = 4 * j + 9 ∨ (x - 1) = 4 * j + 7 ∨ (x - 1) = 4 * j + 1 ∨ (x - 1) = 4 * j - 1)) (decide ¬(x = 4 * j + 9 ∨ x = 4 * j + 7 ∨ x = 4 * j + 1 ∨ x = 4 * j - 1)) (decide ¬((x + 1) = 4 * j + 9 ∨ (x + 1) = 4 * j + 7 ∨ (x + 1) = 4 * j + 1 ∨ (x + 1) = 4 * j - 1)) = decide (x = 4 * j + 10 ∨ x = 4 * j + 9 ∨ x = 4 * j + 7 ∨ x = 4 * j + 6 ∨ x = 4 * j + 2 ∨ x = 4 * j + 1 ∨ x = 4 * j - 1 ∨ x = 4 * j - 2)) ∧ ∀ x, ruleOut 107 (decide ((x - 1) = 4 * j + 10 ∨ (x - 1) = 4 * j + 9 ∨ (x - 1) = 4 * j + 7 ∨ (x - 1) = 4 * j + 6 ∨ (x - 1) = 4 * j + 2 ∨ (x - 1) = 4 * j + 1 ∨ (x - 1) = 4 * j - 1 ∨ (x - 1) = 4 * j - 2)) (decide (x = 4 * j + 10 ∨ x = 4 * j + 9 ∨ x = 4 * j + 7 ∨ x = 4 * j + 6 ∨ x = 4 * j + 2 ∨ x = 4 * j + 1 ∨ x = 4 * j - 1 ∨ x = 4 * j - 2)) (decide ((x + 1) = 4 * j + 10 ∨ (x + 1) = 4 * j + 9 ∨ (x + 1) = 4 * j + 7 ∨ (x + 1) = 4 * j + 6 ∨ (x + 1) = 4 * j + 2 ∨ (x + 1) = 4 * j + 1 ∨ (x + 1) = 4 * j - 1 ∨ (x + 1) = 4 * j - 2)) = decide ¬(x = 4 * (j + 1) + 7 ∨ x = 4 * (j + 1) - 1) := fun j => by
-    refine ⟨fun x => ?_, fun x => ?_, fun x => ?_, fun x => ?_⟩ <;>
-    rcases (by omega : x < 4 * j - 4 ∨ x = 4 * j - 4 ∨ x = 4 * j - 3 ∨ x = 4 * j - 2 ∨ x = 4 * j - 1 ∨ x = 4 * j ∨ x = 4 * j + 1 ∨ x = 4 * j + 2 ∨ x = 4 * j + 3 ∨ x = 4 * j + 4 ∨ x = 4 * j + 5 ∨ x = 4 * j + 6 ∨ x = 4 * j + 7 ∨ x = 4 * j + 8 ∨ x = 4 * j + 9 ∨ x = 4 * j + 10 ∨ x = 4 * j + 11 ∨ x = 4 * j + 12 ∨ 4 * j + 12 < x) with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;> first | omega | (simp (disch := omega) only [ruleOut, decide_eq_true, decide_eq_false] <;> decide)
-  have so : ∀ j : ℕ, (cell 107 (4 * j + 7) = fun x => decide ¬(x = 4 * (j : ℤ) + 7 ∨ x = 4 * (j : ℤ) - 1)) ∧ (cell 107 (4 * j + 8) = fun x => decide (x = 4 * (j : ℤ) + 8 ∨ x = 4 * (j : ℤ) + 7 ∨ x = 4 * (j : ℤ) + 6 ∨ x = 4 * (j : ℤ) ∨ x = 4 * (j : ℤ) - 1 ∨ x = 4 * (j : ℤ) - 2)) ∧
-      (cell 107 (4 * j + 9) = fun x => decide ¬(x = 4 * (j : ℤ) + 9 ∨ x = 4 * (j : ℤ) + 7 ∨ x = 4 * (j : ℤ) + 1 ∨ x = 4 * (j : ℤ) - 1)) ∧ cell 107 (4 * j + 10) = fun x => decide (x = 4 * (j : ℤ) + 10 ∨ x = 4 * (j : ℤ) + 9 ∨ x = 4 * (j : ℤ) + 7 ∨ x = 4 * (j : ℤ) + 6 ∨ x = 4 * (j : ℤ) + 2 ∨ x = 4 * (j : ℤ) + 1 ∨ x = 4 * (j : ℤ) - 1 ∨ x = 4 * (j : ℤ) - 2) := by
-    intro j; induction j with
-    | zero =>
-      have h1 := (U _ _ s7).trans (funext (T 0).1); have h2 := (U _ _ h1).trans (funext (T 0).2.1)
-      exact ⟨s7, h1, h2, (U _ _ h2).trans (funext (T 0).2.2.1)⟩
-    | succ j ih =>
-      have h : cell 107 (4 * (j + 1) + 7) = _ := (U _ _ ih.2.2.2).trans (funext (T j).2.2.2)
-      have h1 := (U _ _ h).trans (funext fun x => by push_cast; exact (T (j + 1)).1 x)
-      have h2 := (U _ _ h1).trans (funext (T _).2.1)
-      exact ⟨by rw [h]; push_cast; rfl, h1, h2, (U _ _ h2).trans (funext (T _).2.2.1)⟩
-  have K : ∀ (t : ℕ) (f g : ℕ → ℕ), (∀ k, k < 2 * t + 1 → (if cell 107 t ((k : ℤ) - t) then 1 else 0) + f k = g k) →
-      onCount 107 t + ∑ k ∈ range (2 * t + 1), f k = ∑ k ∈ range (2 * t + 1), g k := fun t f g h => by
-    rw [onCount, ← sum_add_distrib]; exact sum_congr rfl fun k hk => h k (mem_range.1 hk)
-  have ccf : ∀ j, onCount 107 (4 * j + 7) = 8 * j + 13 ∧ onCount 107 (4 * j + 8) = 6 ∧ onCount 107 (4 * j + 9) = 8 * j + 15 ∧ onCount 107 (4 * j + 10) = 8 := fun j => by
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · have := K _ (fun k => (if k = 8 * j + 14 then 1 else 0) + (if k = 8 * j + 6 then 1 else 0)) (fun _ => 1) fun k hk => by rw [(so j).1]; simp only [decide_eq_true_eq]; split_ifs <;> omega
-      simp (disch := omega) only [sum_add_distrib, sum_ite_eq', mem_range, if_pos, sum_const, card_range, smul_eq_mul, mul_one, sum_const_zero, add_zero] at this; omega
-    · have := K _ (fun _ => 0) (fun k => (if k = 8 * j + 16 then 1 else 0) + (if k = 8 * j + 15 then 1 else 0) + (if k = 8 * j + 14 then 1 else 0) + (if k = 8 * j + 8 then 1 else 0) + (if k = 8 * j + 7 then 1 else 0) + (if k = 8 * j + 6 then 1 else 0)) fun k hk => by rw [(so j).2.1]; simp only [decide_eq_true_eq]; split_ifs <;> omega
-      simp (disch := omega) only [sum_add_distrib, sum_ite_eq', mem_range, if_pos, sum_const, card_range, smul_eq_mul, mul_one, sum_const_zero, add_zero] at this; omega
-    · have := K _ (fun k => (if k = 8 * j + 18 then 1 else 0) + (if k = 8 * j + 16 then 1 else 0) + (if k = 8 * j + 10 then 1 else 0) + (if k = 8 * j + 8 then 1 else 0)) (fun _ => 1) fun k hk => by rw [(so j).2.2.1]; simp only [decide_eq_true_eq]; split_ifs <;> omega
-      simp (disch := omega) only [sum_add_distrib, sum_ite_eq', mem_range, if_pos, sum_const, card_range, smul_eq_mul, mul_one, sum_const_zero, add_zero] at this; omega
-    · have := K _ (fun _ => 0) (fun k => (if k = 8 * j + 20 then 1 else 0) + (if k = 8 * j + 19 then 1 else 0) + (if k = 8 * j + 17 then 1 else 0) + (if k = 8 * j + 16 then 1 else 0) + (if k = 8 * j + 12 then 1 else 0) + (if k = 8 * j + 11 then 1 else 0) + (if k = 8 * j + 9 then 1 else 0) + (if k = 8 * j + 8 then 1 else 0)) fun k hk => by rw [(so j).2.2.2]; simp only [decide_eq_true_eq]; split_ifs <;> omega
-      simp (disch := omega) only [sum_add_distrib, sum_ite_eq', mem_range, if_pos, sum_const, card_range, smul_eq_mul, mul_one, sum_const_zero, add_zero] at this; omega
-  have P4 : ∀ t, 7 ≤ t → onCount 107 (t + 4) = onCount 107 t + 8 * (t % 2) := fun t ht => by
-    obtain ⟨j, rfl | rfl | rfl | rfl⟩ : ∃ j, t = 4 * j + 7 ∨ t = 4 * j + 8 ∨ t = 4 * j + 9 ∨ t = 4 * j + 10 := ⟨(t - 7) / 4, by omega⟩
-    · rw [show 4 * j + 7 + 4 = 4 * (j + 1) + 7 by ring, (ccf _).1, (ccf _).1]; omega
-    · rw [show 4 * j + 8 + 4 = 4 * (j + 1) + 8 by ring, (ccf _).2.1, (ccf _).2.1]; omega
-    · rw [show 4 * j + 9 + 4 = 4 * (j + 1) + 9 by ring, (ccf _).2.2.1, (ccf _).2.2.1]; omega
-    · rw [show 4 * j + 10 + 4 = 4 * (j + 1) + 10 by ring, (ccf _).2.2.2, (ccf _).2.2.2]; omega
-  have R : ∀ m, a (m + 1) = a m + onCount 107 (m + 1) := fun m => sum_range_succ _ _
-  have rq : ∀ n, 13 ≤ n → (a n : ℚ) = a (n - 1) + a (n - 2) - a (n - 3) + a (n - 4) - a (n - 5) - a (n - 6) + a (n - 7) := fun n hn => by
-    obtain ⟨k, rfl⟩ : ∃ k, n = k + 13 := ⟨n - 13, by omega⟩
-    have : onCount 107 (k + 11) = onCount 107 (k + 7) + 8 * ((k + 7) % 2) := P4 _ (by omega); have : onCount 107 (k + 13) = onCount 107 (k + 9) + 8 * ((k + 9) % 2) := P4 _ (by omega); have : a (k + 7) = a (k + 6) + onCount 107 (k + 7) := R _; have : a (k + 8) = a (k + 7) + onCount 107 (k + 8) := R _; have : a (k + 9) = a (k + 8) + onCount 107 (k + 9) := R _; have : a (k + 10) = a (k + 9) + onCount 107 (k + 10) := R _; have : a (k + 11) = a (k + 10) + onCount 107 (k + 11) := R _; have : a (k + 12) = a (k + 11) + onCount 107 (k + 12) := R _; have : a (k + 13) = a (k + 12) + onCount 107 (k + 13) := R _
-    exact_mod_cast (by omega : a (k + 13) = a (k + 12) + a (k + 11) - a (k + 10) + a (k + 9) - a (k + 8) - a (k + 7) + a (k + 6))
-  refine ⟨rq, ?_⟩
-  obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ : a 0 = 1 ∧ a 1 = 2 ∧ a 2 = 5 ∧ a 3 = 10 ∧ a 4 = 16 ∧ a 5 = 24 ∧ a 6 = 31 := by decide +kernel
-  have c0 := ccf 0; have c1 := ccf 1; norm_num at c0 c1
-  obtain ⟨h7, h8, h9, h10, h11, h12⟩ : a 7 = 44 ∧ a 8 = 50 ∧ a 9 = 65 ∧ a 10 = 73 ∧ a 11 = 94 ∧ a 12 = 100 := by
-    have : a 7 = a 6 + onCount 107 7 := R _; have : a 8 = a 7 + onCount 107 8 := R _; have : a 9 = a 8 + onCount 107 9 := R _; have : a 10 = a 9 + onCount 107 10 := R _; have : a 11 = a 10 + onCount 107 11 := R _; have : a 12 = a 11 + onCount 107 12 := R _; omega
-  generalize hg : (fun n => (a n : ℚ)) = g
-  have hr : ∀ k, g (k + 13) = g (k + 12) + g (k + 11) - g (k + 10) + g (k + 9) - g (k + 8) - g (k + 7) + g (k + 6) := fun k => by
-    subst hg; exact rq (k + 13) (by omega)
-  obtain ⟨g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12⟩ : g 0 = 1 ∧ g 1 = 2 ∧ g 2 = 5 ∧ g 3 = 10 ∧ g 4 = 16 ∧ g 5 = 24 ∧ g 6 = 31 ∧ g 7 = 44 ∧ g 8 = 50 ∧ g 9 = 65 ∧ g 10 = 73 ∧ g 11 = 94 ∧ g 12 = 100 := by
-    subst hg; simp [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12]
-  have e : ∀ (c:ℕ) [c.AtLeastTwo] k (p : ℚ⟦X⟧), coeff k (OfNat.ofNat c * p) = OfNat.ofNat c * coeff k p :=
-    fun c _ k p => by rw [← map_ofNat C, coeff_C_mul]
-  ext k
-  rw [show ∀ g : ℚ⟦X⟧, g * ((1 - X) ^ 3 * (1 + X) ^ 2 * (1 + X ^ 2)) = g - g * X - g * X ^ 2 + g * X ^ 3 - g * X ^ 4 + g * X ^ 5 + g * X ^ 6 - g * X ^ 7 by intro; ring]
-  rcases k with _|_|_|_|_|_|_|_|_|_|_|_|_|k <;> simp [e, coeff_mul_X_pow', coeff_X_pow, coeff_X, coeff_zero_mul_X, coeff_one, g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, hr, -coeff_zero_eq_constantCoeff] <;> norm_num
+
+/-!
+A267159: the elementary cellular automaton Rule 107 from a single ON cell. The right edge and the left edge of
+the triangle each repeat after 4 rows, moved by 4 (right, left), and every cell between them repeats after 4 rows
+in place (still). All three start from finite checks on rows stored as numbers, so no pattern is tabulated. The
+row sums then satisfy a linear recurrence (cut, tail); the claimed one follows by induction from its first
+values, and the generating function from the recurrence.
+
+It replaces a longer proof of the same statement in this repository. Apache License 2.0.
+-/
+
+open OMA.S_oeis_a267159 PowerSeries
+
+/-- All cells of the window ON. -/
+private def M : ℕ := 2 ^ 161 - 1
+
+/-- One step of the rule on a whole row stored as one number: right neighbours, left neighbours, centres. -/
+private def step1 (a b c : ℕ) : ℕ := c ^^^ (b ^^^ (M ^^^ (a &&& (c ||| b))))
+
+/-- Cell x of row t is bit x + 80 (correct as long as the edge of the window has no influence). -/
+private def G : ℕ → ℕ
+  | 0 => 2 ^ 80
+  | t + 1 => step1 (G t >>> 1) (G t <<< 1) (G t)
+
+private theorem next (t : ℕ) (x : ℤ) : cell 107 (t + 1) x = (107 : ℕ).testBit (4 * (cell 107 t (x - 1)).toNat +
+    2 * (cell 107 t x).toNat + (cell 107 t (x + 1)).toNat) := rfl
+
+private theorem G_eq (t : ℕ) (x : ℤ) (h : x.natAbs + t < 80) : cell 107 t x = (G t).testBit (x + 80).toNat := by
+  induction t generalizing x with
+  | zero =>
+    rw [G, Nat.testBit_two_pow]
+    exact decide_eq_decide.2 (by omega)
+  | succ t ih =>
+    obtain ⟨m, hm⟩ : ∃ m : ℕ, x + 80 = m + 1 := ⟨(x + 80 - 1).toNat, by omega⟩
+    have hM : M.testBit (m + 1) = true := by rw [M, Nat.testBit_two_pow_sub_one]; simp; omega
+    rw [next, ih _ (by omega), ih _ (by omega), ih _ (by omega), hm, show x - 1 + 80 = m by omega,
+      show x + 1 + 80 = (m + 2 : ℕ) by push_cast; omega, show ((m : ℤ) + 1).toNat = m + 1 by omega]
+    simp only [G, step1, Int.toNat_natCast, Nat.testBit_xor, Nat.testBit_or, Nat.testBit_and, Nat.testBit_shiftRight,
+      Nat.testBit_shiftLeft, show 1 + (m + 1) = m + 2 by omega, Nat.add_sub_cancel, show m + 1 ≥ 1 by omega,
+      decide_true, Bool.true_and, hM]
+    generalize (G t).testBit m = b, (G t).testBit (m + 1) = c, (G t).testBit (m + 2) = a
+    revert a b c
+    decide
+
+private theorem outside (t : ℕ) (x : ℤ) (h : t < x.natAbs) : cell 107 t x = (decide (t % 2 = 1)) := by
+  induction t generalizing x with
+  | zero => exact decide_eq_false (by omega)
+  | succ t ih =>
+    rw [next, ih _ (by omega), ih _ (by omega), ih _ (by omega)]
+    rcases Nat.mod_two_eq_zero_or_one t with h | h <;> simp [h, Nat.add_mod] <;> decide
+
+/-- The right edge repeats after 4 rows, moved by 4: it determines its own next row. -/
+private theorem right (t : ℕ) (ht : 13 ≤ t) (x : ℤ) (h : t ≤ x + 18) : cell 107 (t + 4) (x + 4) = cell 107 t x := by
+  induction t, ht using Nat.le_induction generalizing x with
+  | base =>
+    by_cases o : 13 < x
+    · rw [outside _ _ (by omega), outside _ _ (by omega)]
+    rw [G_eq _ _ (by omega), G_eq _ _ (by omega)]
+    exact (by decide +kernel : ∀ x ∈ Finset.Icc (-13 : ℤ) 13, 13 ≤ x + 18 →
+      (G 17).testBit (x + 4 + 80).toNat = (G 13).testBit (x + 80).toNat) x (by simp; omega) (by omega)
+  | succ t ht ih =>
+    rw [Nat.add_right_comm, next (_ + _), next t, ← ih _ (by omega), ← ih _ (by omega), ← ih _ (by omega), add_right_comm x 4, add_sub_right_comm]
+
+/-- So does the left edge. -/
+private theorem left (t : ℕ) (ht : 13 ≤ t) (x : ℤ) (h : x + t ≤ 5) : cell 107 (t + 4) (x - 4) = cell 107 t x := by
+  induction t, ht using Nat.le_induction generalizing x with
+  | base =>
+    by_cases o : x < -13
+    · rw [outside _ _ (by omega), outside _ _ (by omega)]
+    rw [G_eq _ _ (by omega), G_eq _ _ (by omega)]
+    exact (by decide +kernel : ∀ x ∈ Finset.Icc (-13 : ℤ) 13, x + 13 ≤ 5 →
+      (G 17).testBit (x - 4 + 80).toNat = (G 13).testBit (x + 80).toNat) x (by simp; omega) (by omega)
+  | succ t ht ih =>
+    rw [Nat.add_right_comm, next (_ + _), next t, ← ih _ (by omega), ← ih _ (by omega), ← ih _ (by omega), sub_right_comm, sub_add_eq_add_sub]
+
+/-- Between the edges every cell repeats after 4 rows. -/
+private theorem still (t : ℕ) (ht : 13 ≤ t) (x : ℤ) (h : 0 ≤ x + t) (k : x + 13 ≤ t) : cell 107 (t + 4) x = cell 107 t x := by
+  induction t using Nat.strong_induction_on generalizing x with | _ t ih
+  by_cases l : t < 17
+  · rw [G_eq _ _ (by omega), G_eq _ _ (by omega)]
+    exact (by decide +kernel : ∀ t ∈ Finset.Ico (13 : ℕ) 17, ∀ x ∈ Finset.Icc (-17 : ℤ) 17, 0 ≤ x + t → x + 13 ≤ t →
+      (G (t + 4)).testBit (x + 80).toNat = (G t).testBit (x + 80).toNat) t (by simp; omega) x (by simp; omega) h k
+  by_cases p : t < x + 13 + 2
+  · obtain ⟨s, rfl⟩ : ∃ s, t = s + 4 := ⟨t - 4, by omega⟩
+    obtain ⟨z, rfl⟩ : ∃ z, x = z + 4 := ⟨x - 4, by ring⟩
+    rw [right _ (by omega) _ (by push_cast at *; omega), right _ (by omega) _ (by push_cast at *; omega)]
+    exact ih s (by omega) (by omega) z (by push_cast at *; omega) (by push_cast at *; omega)
+  by_cases q : x + t < 0 + 2
+  · obtain ⟨s, rfl⟩ : ∃ s, t = s + 4 := ⟨t - 4, by omega⟩
+    obtain ⟨z, rfl⟩ : ∃ z, x = z - 4 := ⟨x + 4, by ring⟩
+    rw [left _ (by omega) _ (by push_cast at *; omega), left _ (by omega) _ (by push_cast at *; omega)]
+    exact ih s (by omega) (by omega) z (by push_cast at *; omega) (by push_cast at *; omega)
+  obtain ⟨s, rfl⟩ : ∃ s, t = s + 1 := ⟨t - 1, by omega⟩
+  push_cast at *
+  rw [Nat.add_right_comm, next (_ + _), next s, ih _ (by omega) (by omega) _ (by omega) (by omega),
+    ih _ (by omega) (by omega) _ (by omega) (by omega), ih _ (by omega) (by omega) _ (by omega) (by omega)]
+
+/-- The first j cells of row n from the right, read in base 1, and the whole row. -/
+private def P (j n : ℕ) : ℤ := ∑ k ∈ Finset.range j, (cell 107 n (n - k)).toNat * 1 ^ k
+private def S (n : ℕ) : ℤ := P (2 * n + 1) n
+
+/-- The same computed on the numbers G. -/
+private def d (n : ℕ) : ℤ := ∑ k ∈ Finset.range (2 * n + 1), ((G n).testBit (n + 80 - k)).toNat * 1 ^ k
+
+private theorem S_eq (n : ℕ) (h : 2 * n < 80) : S n = d n := by
+  rw [S, P, d]
+  refine Finset.sum_congr rfl fun k hk => ?_
+  have := Finset.mem_range.1 hk
+  rw [G_eq _ _ (by omega), show ((n : ℤ) - k + 80).toNat = n + 80 - k by omega]
+
+/-- The last j cells. -/
+private def L (j n : ℕ) : ℤ := ∑ k ∈ Finset.range j, (cell 107 n (j - 1 - k - n)).toNat * 1 ^ k
+
+private theorem P_per (j n : ℕ) (hj : j ≤ 18) (h : 13 ≤ n) : P j (n + 4) = P j n :=
+  Finset.sum_congr rfl fun k hk => by
+    have := Finset.mem_range.1 hk
+    rw [← right n h _ (by omega)]
+    push_cast
+    rw [add_sub_right_comm]
+
+private theorem L_per (j n : ℕ) (hj : j ≤ 5) (h : 13 ≤ n) : L j (n + 4) = L j n :=
+  Finset.sum_congr rfl fun k hk => by
+    have := Finset.mem_range.1 hk
+    rw [← left n h _ (by omega)]
+    push_cast
+    rw [sub_sub _ (n : ℤ)]
+
+/-- From row n to row n + 4: new cells appear only next to the two edges. -/
+private theorem cut (n : ℕ) (h : 13 ≤ n) : S (n + 4) = 1 * S n + (P 17 n - 1 * P 13 n) +
+    1 * 1 ^ (2 * n + 1 - 0) * (L 4 n - L 0 n) := by
+  obtain ⟨m, hm⟩ : ∃ m, 2 * n + 1 = 13 + m + 0 := ⟨2 * n + 1 - 13 - 0, by omega⟩
+  have e : ∑ i ∈ Finset.range m, ((cell 107 (n + 4) ((n + 4 : ℕ) - (17 + i : ℕ))).toNat : ℤ) * 1 ^ (17 + i) =
+      1 * ∑ i ∈ Finset.range m, ((cell 107 n (n - (13 + i : ℕ))).toNat : ℤ) * 1 ^ (13 + i) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i hi => ?_
+    have := Finset.mem_range.1 hi
+    rw [← still n h _ (by push_cast; omega) (by push_cast; omega),
+      show ((n + 4 : ℕ) : ℤ) - (17 + i : ℕ) = n - (13 + i : ℕ) by push_cast; ring]
+    ring
+  have f (u j c : ℕ) (hu : 2 * u + 1 = c + j) : ∑ i ∈ Finset.range j, ((cell 107 u (u - (c + i : ℕ))).toNat : ℤ) * 1 ^ (c + i) =
+      1 ^ c * L j u := by
+    rw [L, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [show (u : ℤ) - (c + i : ℕ) = j - 1 - i - u by push_cast; omega]
+    ring
+  rw [← P_per 17 _ (by norm_num) h, ← L_per 4 _ (by norm_num) h, S, S, hm, show 2 * (n + 4) + 1 = 17 + m + 4 by omega]
+  simp only [P, Finset.sum_range_add _ (_ + _), Finset.sum_range_add _ _ m]
+  rw [e, f _ 4 (17 + m) (by omega), f _ 0 (13 + m) hm, show 13 + m + 0 - 0 = 13 + m by omega]
   ring
+
+private theorem tail (n : ℕ) (h : 13 ≤ n) : S (n + 8) = 2 * S (n + 4) - S n := by
+  have a := cut n h
+  have b := cut (n + 4) (by omega)
+  rw [show 2 * (n + 4) + 1 - 0 = 2 * n + 1 - 0 + 8 by omega, P_per 17 n (by norm_num) h,
+    P_per 13 n (by norm_num) h, L_per 4 n (by norm_num) h, L_per 0 n (by norm_num) h] at b
+  linear_combination b - a
+
+private theorem recS (m : ℕ) : S (m + 13) - S (m + 11) - S (m + 9) + S (m + 7) = 0 := by
+  induction m using Nat.strong_induction_on with | _ m ih
+  by_cases h : m < 14
+  · repeat rw [S_eq _ (by omega)]
+    clear ih
+    revert m
+    decide +kernel
+  · obtain ⟨l, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    have i0 := ih (l + 10) (by omega)
+    have i1 := ih (l + 6) (by omega)
+    have t6 := tail (l + 19) (by omega)
+    have t4 := tail (l + 17) (by omega)
+    have t2 := tail (l + 15) (by omega)
+    have t0 := tail (l + 13) (by omega)
+    simp only [Nat.add_assoc, Nat.reduceAdd] at *
+    linear_combination 2 * i0 - i1 + (t6 - t4 - t2 + t0)
+
+private theorem row (n : ℕ) : (onCount 107 n : ℤ) = S n := by
+  rw [onCount]
+  rw [S, P, ← Finset.sum_range_reflect]
+  push_cast
+  refine Finset.sum_congr rfl fun k hk => ?_
+  have := Finset.mem_range.1 hk
+  rw [show ((2 * n - k : ℕ) : ℤ) - n = n - k by omega]
+  cases cell 107 n (n - k) <;> simp
+
+private theorem a_succ (n : ℕ) : (a (n + 1) : ℤ) = a n + (S (n + 1)) := by
+  rw [a, Finset.sum_range_succ, ← a]
+  push_cast [row]
+  ring
+
+private def v (n : ℕ) : ℤ := ∑ k ∈ Finset.range (n + 1), d k
+
+private theorem a_eq (n : ℕ) (h : n < 36) : (a n : ℤ) = v n := by
+  rw [a]
+  push_cast [row]
+  exact Finset.sum_congr rfl fun k hk => by rw [S_eq _ (by have := Finset.mem_range.1 hk; omega)]
+
+private theorem rec (m : ℕ) : (a (m + 13) : ℤ) = a (m + 12) + a (m + 11) - a (m + 10) + a (m + 9) - a (m + 8) - a (m + 7) + a (m + 6) := by
+  have h0 := a_succ (m + 6)
+  have h2 := a_succ (m + 8)
+  have h4 := a_succ (m + 10)
+  have h6 := a_succ (m + 12)
+  have r := recS (m)
+  push_cast at *
+  simp only [Nat.add_assoc, Nat.reduceAdd] at *
+  linear_combination h6 - h4 - h2 + h0 + r
+
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 2000000 in
+private theorem gf : mk (fun n => (a n : ℚ)) * (-X ^ 7 + X ^ 6 + X ^ 5 - X ^ 4 + X ^ 3 - X ^ 2 - X + 1) = -X ^ 12 + X ^ 11 + X ^ 10 - X ^ 9 - 4 * X ^ 8 + X ^ 7 - X ^ 6 + 2 * X ^ 5 + 2 * X ^ 4 + 4 * X ^ 3 + 2 * X ^ 2 + X + 1 := by
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
+      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
+    rw [← map_ofNat C, coeff_C_mul]
+  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
+    simpa using coeff_X_pow_mul' φ 1 n
+  have c (n : ℕ) : (a n : ℚ) = ((a n : ℤ) : ℚ) := by norm_cast
+  ext n
+  simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, neg_mul, map_neg, e, x, coeff_X_pow_mul', coeff_mk,
+    coeff_X_pow, coeff_X, coeff_one, c]
+  by_cases h : n < 13
+  · simp only [a_eq _ (show n < 36 by omega), a_eq _ (show n - _ < 36 by omega)]
+    norm_cast
+    revert n
+    decide +kernel
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    rw [rec m]
+    push_cast
+    simp <;> ring
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a267159.main := by
+  refine ⟨?_, ?_⟩
+  · intro n h
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    exact_mod_cast rec m
+  · linear_combination gf

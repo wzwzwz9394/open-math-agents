@@ -221,46 +221,11 @@ private def checkedEdge (c k : ℕ) : Prop :=
   else t∈blocked ∧ t∣k
 
 private instance (c k : ℕ) : Decidable (checkedEdge c k) := by unfold checkedEdge; infer_instance
-private theorem row43 : ∀ k : Fin 249, checkedEdge 43 k.val := by decide +kernel
-private theorem row5503 : ∀ k : Fin 68, checkedEdge 5503 k.val := by decide +kernel
-private theorem row26161 : ∀ k : Fin 4, checkedEdge 26161 k.val := by decide +kernel
-private theorem row52321 : ∀ k : Fin 20, checkedEdge 52321 k.val := by decide +kernel
-private theorem row487 : ∀ k : Fin 63, checkedEdge 487 k.val := by decide +kernel
-private theorem row15583 : ∀ k : Fin 65, checkedEdge 15583 k.val := by decide +kernel
-private theorem row8191 : ∀ k : Fin 4, checkedEdge 8191 k.val := by decide +kernel
-private theorem row16381 : ∀ k : Fin 62, checkedEdge 16381 k.val := by decide +kernel
-private theorem row67 : ∀ k : Fin 63, checkedEdge 67 k.val := by decide +kernel
-private theorem row2143 : ∀ k : Fin 68, checkedEdge 2143 k.val := by decide +kernel
-private theorem row1087 : ∀ k : Fin 272, checkedEdge 1087 k.val := by decide +kernel
-private theorem row577 : ∀ k : Fin 4, checkedEdge 577 k.val := by decide +kernel
-private theorem row1153 : ∀ k : Fin 128, checkedEdge 1153 k.val := by decide +kernel
-private theorem row2311 : ∀ k : Fin 3, checkedEdge 2311 k.val := by decide +kernel
-private theorem row4621 : ∀ k : Fin 3, checkedEdge 4621 k.val := by decide +kernel
-private theorem row9241 : ∀ k : Fin 4, checkedEdge 9241 k.val := by decide +kernel
-private theorem row18481 : ∀ k : Fin 32, checkedEdge 18481 k.val := by decide +kernel
-private theorem row78607 : ∀ k : Fin 13, checkedEdge 78607 k.val := by decide +kernel
 
+set_option maxHeartbeats 0 in
 private theorem smallEdges (c : ℕ) (hc : c∈flex) : ∀ k : Fin (cutoff c), checkedEdge c k.val := by
   simp only [flex, Finset.mem_insert, Finset.mem_singleton] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact row43
-  · exact row67
-  · exact row487
-  · exact row577
-  · exact row1087
-  · exact row1153
-  · exact row2143
-  · exact row2311
-  · exact row4621
-  · exact row5503
-  · exact row8191
-  · exact row9241
-  · exact row15583
-  · exact row16381
-  · exact row18481
-  · exact row26161
-  · exact row52321
-  · exact row78607
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
 private theorem tableSmall : ∀ d∈smallWitnesses, d.Prime ∧ d≠2 ∧ d≠17 := by decide +kernel
 private theorem blockedTable : ∀ d∈blocked, d.Prime ∧ d≠2 ∧ d≠17 ∧
@@ -369,7 +334,6 @@ private def leafWitnesses : ℕ → ℕ
   | 3 => 0x9d0003000d000300000003002b00030002
   | 4 => 0x300a7000300070002
   | _ => 0
-
 
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H2_R1_H4_R1_H4_R1_H2_R1_H1_R2_H4_R2_H2_R1_H2_R1.H2 := by
   refine ⟨29, ?_⟩

@@ -1,5 +1,17 @@
 import FormalConjectures.ErdosProblems.«633»
 
+/-
+Based on the accepted upstream proof (original solution by @ArcaneSgtPepper) and @ashikul's shared barycentric-membership
+lemma in https://github.com/lefttosolve2/open-math-agents/pull/174646.
+This version additionally combines the containment inequalities and clears the
+positive common denominator before polynomial arithmetic.
+For upright tiles, clip the grid indices to the last row. The same coordinate
+formula then covers both the ordinary cells and the outer boundary.
+-/
+
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/2dbb70a9b968e4c145daed15a1a8611cc9003d53/proofs/Erdos633.IsCuttable.sq.lean (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/90f218313b4e6e08b221b456d9a01244ee41e23f/proofs/Erdos633.IsCuttable.sq.lean
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/44d8a2b9aea7b78f8bc35a7f6a6483af73168c89/proofs/Erdos633.IsCuttable.sq.lean
 open Affine
 open scoped Congruent EuclideanGeometry
 
@@ -15,31 +27,20 @@ private lemma bc (T : Triangle ℝ ℝ²) (x y : ℝ) :
     b T x y = Finset.univ.affineCombination ℝ T.points ![1 - x - y, x, y] := by
   rw [Finset.affineCombination_eq_linear_combination _ _ _ (sw x y)]; simp [b, Fin.sum_univ_three]
 
-private lemma mem_cl (T : Triangle ℝ ℝ²) (p : ℝ²) :
-    p ∈ T.closedInterior ↔ ∃ x y, 0 ≤ x ∧ 0 ≤ y ∧ x + y ≤ 1 ∧ p = b T x y := by
-  constructor
-  · rintro ⟨w, hw, hwI, rfl⟩
-    have h0 := hwI 0; have h1 := hwI 1; have h2 := hwI 2
-    rw [Fin.sum_univ_three] at hw
-    refine ⟨w 1, w 2, h1.1, h2.1, by linarith [h0.1], ?_⟩
-    rw [Finset.affineCombination_eq_linear_combination _ _ _ (by rw [Fin.sum_univ_three]; exact hw)]
-    simp [b, Fin.sum_univ_three, show w 0 = 1 - w 1 - w 2 by linarith]
-  · rintro ⟨x, y, hx, hy, hxy, rfl⟩
-    refine ⟨![1 - x - y, x, y], sw x y, fun i => ?_, (bc T x y).symm⟩
-    fin_cases i <;> exact ⟨by simp; linarith, by simp; linarith⟩
-
-private lemma mem_int (T : Triangle ℝ ℝ²) (p : ℝ²) :
-    p ∈ T.interior ↔ ∃ x y, 0 < x ∧ 0 < y ∧ x + y < 1 ∧ p = b T x y := by
-  constructor
-  · rintro ⟨w, hw, hwI, rfl⟩
-    have h0 := hwI 0; have h1 := hwI 1; have h2 := hwI 2
-    rw [Fin.sum_univ_three] at hw
-    refine ⟨w 1, w 2, h1.1, h2.1, by linarith [h0.1], ?_⟩
-    rw [Finset.affineCombination_eq_linear_combination _ _ _ (by rw [Fin.sum_univ_three]; exact hw)]
-    simp [b, Fin.sum_univ_three, show w 0 = 1 - w 1 - w 2 by linarith]
-  · rintro ⟨x, y, hx, hy, hxy, rfl⟩
-    refine ⟨![1 - x - y, x, y], sw x y, fun i => ?_, (bc T x y).symm⟩
-    fin_cases i <;> exact ⟨by simp; linarith, by simp; linarith⟩
+private lemma mems (T : Triangle ℝ ℝ²) (p : ℝ²) :
+    (p ∈ T.closedInterior ↔ ∃ x y, 0 ≤ x ∧ 0 ≤ y ∧ x + y ≤ 1 ∧ p = b T x y) ∧
+    (p ∈ T.interior ↔ ∃ x y, 0 < x ∧ 0 < y ∧ x + y < 1 ∧ p = b T x y) := by
+  constructor <;> (
+    constructor
+    · rintro ⟨w, hw, hwI, rfl⟩
+      have h0 := hwI 0; have h1 := hwI 1; have h2 := hwI 2
+      rw [Fin.sum_univ_three] at hw
+      refine ⟨w 1, w 2, h1.1, h2.1, by linarith [h0.1], ?_⟩
+      rw [Finset.affineCombination_eq_linear_combination _ _ _ (by rw [Fin.sum_univ_three]; exact hw)]
+      simp [b, Fin.sum_univ_three, show w 0 = 1 - w 1 - w 2 by linarith]
+    · rintro ⟨x, y, hx, hy, hxy, rfl⟩
+      refine ⟨![1 - x - y, x, y], sw x y, fun i => ?_, (bc T x y).symm⟩
+      fin_cases i <;> exact ⟨by simp; linarith, by simp; linarith⟩)
 
 theorem OMA.solution : type_of% @Erdos633.IsCuttable.sq := by
   intro n T hn
@@ -71,58 +72,45 @@ theorem OMA.solution : type_of% @Erdos633.IsCuttable.sq := by
     dsimp only [Ts, Simplex.interior] at hp hp'
     rw [Simplex.setInterior_map] at hp hp'
     rcases hp with ⟨q, hq, rfl⟩; rcases hp' with ⟨q', hq', heq⟩
-    obtain ⟨s, t, hs, ht, hst, rfl⟩ := (mem_int T q).1 hq
-    obtain ⟨s', t', hs', ht', hst', rfl⟩ := (mem_int T q').1 hq'
+    obtain ⟨s, t, hs, ht, hst, rfl⟩ := (mems T q).2.1 hq
+    obtain ⟨s', t', hs', ht', hst', rfl⟩ := (mems T q').2.1 hq'
     rw [hfb, hfb] at heq
     obtain ⟨h1, h2⟩ := hbi heq
-    have same {i j : ℕ} {x y : ℝ} (hx : 0 < x) (hy : 0 < y) (hx' : x < 1) (hy' : y < 1)
-        (h : x + i = y + j) : i = j := by
-      have : i < j + 1 := by exact_mod_cast (show (i : ℝ) < j + 1 by linarith)
-      have : j < i + 1 := by exact_mod_cast (show (j : ℝ) < i + 1 by linarith)
+    -- Integer indices less than one unit apart coincide.
+    have near {i j : ℕ} (a : (i : ℝ) < j + 1) (b : (j : ℝ) < i + 1) : i = j := by
+      have : i < j + 1 := by exact_mod_cast a
+      have : j < i + 1 := by exact_mod_cast b
       omega
-    have cross {i j : ℕ} {x y : ℝ} (hx : 0 < x) (hy : 0 < y) (hx' : x < 1) (hy' : y < 1)
-        (h : x + i = -y + ((n : ℝ) - j)) : (i : ℝ) + j + 1 = n := by
-      have : i + j < n := by exact_mod_cast (show (i : ℝ) + j < n by linarith)
-      have : n < i + j + 2 := by exact_mod_cast (show (n : ℝ) < i + j + 2 by linarith)
-      exact_mod_cast (show i + j + 1 = n by omega)
+    -- Opposite orientations would force both coordinate sums to be one.
+    have cross (i j : ℕ) (a : (i : ℝ) + j < n) (b : (n : ℝ) < i + j + 2) :
+        (i : ℝ) + j + 1 = n := by
+      exact_mod_cast (show i + j + 1 = n by apply near <;> push_cast <;> linarith)
     dsimp [r, α, β] at h1 h2
     split_ifs at h1 h2 <;> field_simp [hN'] at h1 h2
-    · exact hkl' (Prod.ext (Fin.ext (same hs hs' (by linarith) (by linarith) (by linarith)))
-        (Fin.ext (same ht ht' (by linarith) (by linarith) (by linarith))))
-    · have := cross hs' hs (by linarith) (by linarith) h1
-      have := cross ht' ht (by linarith) (by linarith) h2; linarith
-    · have := cross hs hs' (by linarith) (by linarith) h1.symm
-      have := cross ht ht' (by linarith) (by linarith) h2.symm; linarith
-    · exact hkl' (Prod.ext (Fin.ext (same hs hs' (by linarith) (by linarith) (by linarith)))
-        (Fin.ext (same ht ht' (by linarith) (by linarith) (by linarith))))
+    all_goals first
+      | solve | apply hkl'; apply Prod.ext <;> apply Fin.ext <;> apply near <;> linarith
+      | have := cross (e k).1 (e l).1 (by linarith) (by linarith)
+        have := cross (e k).2 (e l).2 (by linarith) (by linarith)
+        linarith
   · rw [e.surjective.iUnion_comp (fun k => (Ts k).closedInterior)]
     ext p; simp only [Set.mem_iUnion]; constructor
     · rintro ⟨⟨⟨a, ha⟩, ⟨c, hc⟩⟩, hk⟩
       dsimp only [Ts, Simplex.closedInterior] at hk
       rw [Simplex.setInterior_map] at hk
       rcases hk with ⟨q, hq, rfl⟩
-      obtain ⟨s, t, hs, ht, hst, rfl⟩ := (mem_cl T q).1 hq
-      rw [hfb, mem_cl]
-      refine ⟨_, _, ?_, ?_, ?_, rfl⟩ <;>
-        (have ha' : (a : ℝ) + 1 ≤ n := by exact_mod_cast ha
-         have hc' : (c : ℝ) + 1 ≤ n := by exact_mod_cast hc
-         dsimp [r, α, β]; split_ifs with h)
-      · exact add_nonneg (by positivity) (by positivity)
-      · have : (n : ℝ) ≤ a + c := by exact_mod_cast not_lt.1 h
-        rw [neg_mul, one_div, ← div_eq_inv_mul, ← neg_div, ← add_div]
-        exact div_nonneg (by linarith) hN.le
-      · exact add_nonneg (by positivity) (by positivity)
-      · have : (n : ℝ) ≤ a + c := by exact_mod_cast not_lt.1 h
-        rw [neg_mul, one_div, ← div_eq_inv_mul, ← neg_div, ← add_div]
-        exact div_nonneg (by linarith) hN.le
+      obtain ⟨s, t, hs, ht, hst, rfl⟩ := (mems T q).1.1 hq
+      rw [hfb, (mems T _).1]
+      have ha' : (a : ℝ) + 1 ≤ n := by exact_mod_cast ha
+      have hc' : (c : ℝ) + 1 ≤ n := by exact_mod_cast hc
+      by_cases h : a + c < n
       · have : (a : ℝ) + c + 1 ≤ n := by exact_mod_cast h
-        rw [show 1 / (n : ℝ) * s + a / n + (1 / n * t + c / n) = (s + t + a + c) / n by ring, div_le_one hN]
-        linarith
+        refine ⟨_, _, ?_, ?_, ?_, rfl⟩ <;>
+          simp only [r, α, β, if_pos h] <;> field_simp <;> nlinarith
       · have : (n : ℝ) ≤ a + c := by exact_mod_cast not_lt.1 h
-        rw [show -(1 / (n : ℝ)) * s + (n - a) / n + (-(1 / n) * t + (n - c) / n) = (2 * n - a - c - s - t) / n by ring, div_le_one hN]
-        linarith
+        refine ⟨_, _, ?_, ?_, ?_, rfl⟩ <;>
+          simp only [r, α, β, if_neg h] <;> field_simp <;> nlinarith
     · intro hp
-      obtain ⟨x, y, hx, hy, hxy, rfl⟩ := (mem_cl T p).1 hp
+      obtain ⟨x, y, hx, hy, hxy, rfl⟩ := (mems T p).1.1 hp
       let X := (n : ℝ) * x; let Y := (n : ℝ) * y
       have hX0 : 0 ≤ X := by positivity
       have hY0 : 0 ≤ Y := by positivity
@@ -138,32 +126,19 @@ theorem OMA.solution : type_of% @Erdos633.IsCuttable.sq := by
         refine ⟨(⟨a, ha⟩, ⟨c, hc⟩), ?_⟩
         dsimp only [Ts, Simplex.closedInterior]
         rw [Simplex.setInterior_map]
-        exact ⟨b T s t, (mem_cl T _).2 ⟨s, t, hs, ht, hst, rfl⟩, by rw [hfb, ← hx', ← hy']⟩
+        exact ⟨b T s t, (mems T _).1.2 ⟨s, t, hs, ht, hst, rfl⟩, by rw [hfb, ← hx', ← hy']⟩
       by_cases h1 : (X - i) + (Y - j) ≤ 1
-      · by_cases h2 : i + j < n
-        · exact mk i j (by omega) (by omega) (X - i) (Y - j) (by linarith) (by linarith) h1
-            (by simp only [r, α, X, if_pos h2]; field_simp; ring)
-            (by simp only [r, β, Y, if_pos h2]; field_simp; ring)
-        · have : (n : ℝ) ≤ i + j := by exact_mod_cast not_lt.1 h2
-          have hXi : X = i := by linarith
-          have hYj : Y = j := by linarith
-          have hij : i + j = n := by
-            have : i + j ≤ n := by exact_mod_cast (show ((i + j : ℕ) : ℝ) ≤ n by push_cast; linarith)
-            omega
-          rcases Nat.eq_zero_or_pos i with hi0 | hipos
-          · have h6 : 0 + (n - 1) < n := by omega
-            have h7 : ((n - 1 : ℕ) : ℝ) + 1 = n := by exact_mod_cast (show n - 1 + 1 = n by omega)
-            have hjn : (j : ℝ) = n := by exact_mod_cast (show j = n by omega)
-            exact mk 0 (n - 1) (by omega) (by omega) 0 1 le_rfl zero_le_one (by norm_num)
-              (by simp only [r, α, if_pos h6]; simp; have : (n : ℝ) * x = 0 := by dsimp [X] at hXi; rw [hi0] at hXi; simpa using hXi
-                  nlinarith)
-              (by simp only [r, β, if_pos h6]; field_simp; have : (n : ℝ) * y = n := by dsimp [Y] at hYj; linarith
-                  linarith)
-          · have h6 : (i - 1) + j < n := by omega
-            have h7 : ((i - 1 : ℕ) : ℝ) + 1 = i := by exact_mod_cast (show i - 1 + 1 = i by omega)
-            exact mk (i - 1) j (by omega) (by omega) 1 0 zero_le_one le_rfl (by norm_num)
-              (by simp only [r, α, if_pos h6]; field_simp; nlinarith [show (n : ℝ) * x = i by exact hXi])
-              (by simp only [r, β, if_pos h6]; field_simp; nlinarith [show (n : ℝ) * y = j by exact hYj])
+      · -- Clamp the cell to the last upright row, even at a vertex of the outer edge.
+        obtain ⟨a, c, h2, ha, hc, h⟩ : ∃ a c : ℕ, a + c < n ∧ a ≤ i ∧ c ≤ j ∧
+            (a + c = i + j ∨ a + c + 1 = n) :=
+          ⟨min i (n - 1), min j (n - 1 - i), by omega⟩
+        have ha' : (a : ℝ) ≤ i := by exact_mod_cast ha
+        have hc' : (c : ℝ) ≤ j := by exact_mod_cast hc
+        have h' : (a : ℝ) + c = i + (j : ℝ) ∨ (a : ℝ) + c + 1 = n := by exact_mod_cast h
+        exact mk a c (by omega) (by omega) (X - a) (Y - c) (by linarith) (by linarith)
+          (by rcases h' with h' | h' <;> linarith)
+          (by simp only [r, α, X, if_pos h2]; field_simp; ring)
+          (by simp only [r, β, Y, if_pos h2]; field_simp; ring)
       · have h2 : i + j + 2 ≤ n := by
           have : i + j + 1 < n := by exact_mod_cast (show ((i + j + 1 : ℕ) : ℝ) < n by push_cast; linarith)
           omega

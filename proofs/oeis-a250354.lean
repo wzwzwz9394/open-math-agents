@@ -131,17 +131,20 @@ private theorem total_three (n : ℕ) :
     totalBlocks n 3 = (n + 1)^2 * (3 * (n - 1) + 4 * (n - 2) + 3 * (n - 3)) := by
   rw [total_by_gap n (by decide : 0 < 3)]
   norm_num [gap_counts (0 : Fin 3), Nat.choose, Fin.sum_univ_succ]
-  ring_nf <;> simp only [gap_sub n] <;> ring
+  ring_nf
+  simp only [gap_sub n]
 
 private theorem total_four (n : ℕ) :
     totalBlocks n 4 = (n + 1) * (2 * (n - 2) + 3 * (n - 3)) := by
   rw [total_by_gap n (by decide : 0 < 4)]
   norm_num [gap_counts (1 : Fin 3), Nat.choose, Fin.sum_univ_succ]
-  ring_nf <;> simp only [gap_sub n] <;> ring
+  ring_nf
+  simp only [gap_sub n]
 
 private theorem total_five (n : ℕ) : totalBlocks n 5 = n - 3 := by
   rw [total_by_gap n (by decide : 0 < 5)]
-  norm_num [gap_counts (2 : Fin 3), Nat.choose, Fin.sum_univ_succ] <;> omega
+  norm_num [gap_counts (2 : Fin 3), Nat.choose, Fin.sum_univ_succ]
+  omega
 
 private theorem pos_mem {n : ℕ} {w : ArrayChoice n} {t : ℕ} {i : Fin 5} :
     i ∈ positions w t ↔ value w i = t := by simp [positions]
@@ -254,46 +257,21 @@ private theorem polynomial (n : ℕ) (hn : 3 ≤ n) :
   norm_num at h
   linear_combination h
 
-private theorem recurrence (n : ℕ) (hn : 9 ≤ n) :
-    (a n : ℤ) - 6 * a (n - 1) + 15 * a (n - 2) - 20 * a (n - 3) +
-      15 * a (n - 4) - 6 * a (n - 5) + a (n - 6) = 0 := by
-  simp (disch := omega) only [polynomial, Int.ofNat_sub]
-  ring
-
-open PowerSeries in
-set_option maxRecDepth 6000 in
-private theorem series :
-    (1 - X) ^ 6 * PowerSeries.mk (fun n => (a n : ℤ)) =
-      2 * X * (16 + 12 * X + 36 * X ^ 2 - 2 * X ^ 3 + 18 * X ^ 4 -
-        33 * X ^ 5 + 16 * X ^ 6 - 3 * X ^ 7) := by
-  have hden : (1 - X : ℤ⟦X⟧) ^ 6 =
-      1 - C 6 * X ^ 1 + C 15 * X ^ 2 - C 20 * X ^ 3 +
-        C 15 * X ^ 4 - C 6 * X ^ 5 + X ^ 6 := by
-    norm_num
-    ring
-  have hnum : (2 * X : ℤ⟦X⟧) * (16 + 12 * X + 36 * X ^ 2 - 2 * X ^ 3 + 18 * X ^ 4 -
-        33 * X ^ 5 + 16 * X ^ 6 - 3 * X ^ 7) =
-      C 32 * X ^ 1 + C 24 * X ^ 2 + C 72 * X ^ 3 - C 4 * X ^ 4 +
-        C 36 * X ^ 5 - C 66 * X ^ 6 + C 32 * X ^ 7 - C 6 * X ^ 8 := by
-    norm_num
-    ring
-  rw [hden, hnum]
-  ext n
-  simp only [sub_mul, add_mul, one_mul, mul_assoc, map_add, map_sub,
-    PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_mk,
-    PowerSeries.coeff_X_pow]
-  by_cases hn : n < 9
-  · have h0 : a 0 = 0 := by simp [a]
-    interval_cases n <;> norm_num [h0, count, excluded, possible]
-  simp (disch := omega) only [if_pos, if_neg, mul_zero, add_zero, sub_zero]
-  exact recurrence n (by omega)
-
-theorem solve : type_of% @main := by
-  refine ⟨series, ?_⟩
-  intro n hn
-  have h := recurrence n (by omega)
-  omega
-
 end A250354
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a250354.main := A250354.solve
+open A250354 OMA.S_oeis_a250354 PowerSeries in
+set_option maxHeartbeats 650000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a250354.main := by
+  have z : a 0 = 0 := by simp [a]
+  have h1 := count 1 (by decide)
+  have h2 := count 2 (by decide)
+  norm_num [excluded,possible] at h1 h2
+  constructor
+  · rw [mul_comm _ (mk _),show ((1-X)^6 : ℤ⟦X⟧) = 1 - 6*X + 15*X^2 - 20*X^3 + 15*X^4 - 6*X^5 + X^6 by ring]
+    ext (_|_|_|_|_|_|_|_|_|m) <;>
+      simp [pow_succ,mul_add,mul_sub,← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,-eq_intCast,← map_ofNat C] <;>
+      simp (disch := omega) [z,h1,h2,polynomial]
+    ring
+  · rintro (_|_|_|_|_|_|_|_|_|m) hn <;> try omega
+    simp (disch := omega) [Nat.add_assoc,polynomial]
+    ring

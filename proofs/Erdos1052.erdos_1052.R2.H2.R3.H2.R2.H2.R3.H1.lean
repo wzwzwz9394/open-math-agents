@@ -1,14 +1,6 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R3_H2_R2_H2_R3
 
--- Step Erdos1052.erdos_1052.R2.H2.R3.H2.R2.H2.R3.H1: 2 ^ 5 is 1 mod 31, so the product is 1 + q mod 31; q = 31 is impossible
-
-namespace OMA.P_Erdos1052_mod31
-
-theorem step : ∀ q : ℕ, q.Prime →
-    let d := fun x : ℕ => ordCompl[2] (1 + x)
-    3 ≤ d (d q) → 32 ∣ 1 + q → 32 ∣ 1 + d q → ¬ 5 ∣ (1 + q).factorization 2 →
-    1 ≤ (1 + q).factorization 2 % 5 ∧ (1 + q).factorization 2 % 5 ≤ 4 ∧
-      (2 ^ ((1 + q).factorization 2 % 5) * d q) % 31 ≠ 1 := by
+theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R3_H2_R2_H2_R3.H1 := by
   intro q hq d hdd h32 h32' h5
   refine ⟨by omega, by omega, ?_⟩
   intro h
@@ -37,8 +29,3 @@ theorem step : ∀ q : ℕ, q.Prime →
   have h3 := Nat.mul_le_mul hv hc31
   rw [hm] at h3
   omega
-
-end OMA.P_Erdos1052_mod31
-
-theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R3_H2_R2_H2_R3.H1 :=
-  OMA.P_Erdos1052_mod31.step

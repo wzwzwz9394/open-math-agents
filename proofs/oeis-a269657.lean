@@ -13,9 +13,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a269657.main := by
     simp only [card_univ, Fintype.card_fun, Fintype.card_fin] at h; rw [a]; zify at h; linarith
   refine ⟨?_, fun n hn => ?_⟩
   · ext n
-    rw [show (1 - X : PowerSeries ℤ) ^ 5 = 1 - 5 • X ^ 1 - 10 • X ^ 3 - X ^ 5 + 10 • X ^ 2 + 5 • X ^ 4 by ring,
-      show (1 + 10 * X + 14 * X ^ 2 - 2 * X ^ 3 + X ^ 4 : PowerSeries ℤ) = 1 + 10 • X ^ 1 + 14 • X ^ 2 - 2 • X ^ 3 + X ^ 4 by ring]
-    simp only [mul_sub, mul_add, mul_one, mul_smul_comm, map_sub, map_add, map_nsmul, coeff_mul_X_pow', coeff_mk, coeff_X_pow, coeff_one]
-    rcases n with _|_|_|_|_|n <;> simp [A] <;> ring
+    rcases n with _|_|_|_|_|n <;>
+      simp [pow_succ, mul_sub, mul_add, add_mul, sub_mul, ← mul_assoc, ← map_ofNat (C (R := ℤ)), -eq_intCast, -Int.cast_ofNat,
+        coeff_succ_mul_X, coeff_X, A] <;> ring
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
     simp [A]; ring

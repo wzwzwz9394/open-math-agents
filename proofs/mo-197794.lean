@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_197794
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_197794.main := by
   intro R hR
@@ -20,26 +19,16 @@ theorem OMA.solution : type_of% @OMA.S_mo_197794.main := by
     · intro h
       have hh : f x ≤ f 1 := h h1
       have hz : f x = 0 := le_antisymm (f1 ▸ hh) (fn x)
-      change ((x - 1) * (x - b)) ^ 2 = 0 at hz
-      rw [pow_two, mul_eq_zero, or_self] at hz
-      rcases mul_eq_zero.mp hz with h | h
-      · exact Or.inl (sub_eq_zero.mp h)
-      · exact Or.inr (sub_eq_zero.mp h)
-    · rintro (rfl | rfl) y hy
-      · change f 1 ≤ f y
-        simpa only [f1] using fn y
-      · change f b ≤ f y
-        simpa only [fb] using fn y
+      simpa [f, sub_eq_zero] using hz
+    · rintro (rfl | rfl) y _
+      exacts [(f1 ▸ fn y : f 1 ≤ f y), (fb ▸ fn y : f b ≤ f y)]
   have far (y : ℝ) (hy : IsMinOn f D y) : R < |m - y| := by
     rcases (mins y).mp hy with h | h
     · rw [h, abs_of_pos (by dsimp [m]; linarith)]; dsimp [m]; linarith
     · rw [h, abs_of_neg (by dsimp [m, b]; linarith)]; dsimp [m, b]; linarith
   have midpoint (g : ℝ → ℝ) (hg : ConvexOn ℝ D g) :
       g m ≤ (1/2 : ℝ) * g 1 + (1/2 : ℝ) * g b := by
-    have hc : g ((1/2 : ℝ) • (1 : ℝ) + (1/2 : ℝ) • b) ≤ (1/2 : ℝ) • g 1 + (1/2 : ℝ) • g b :=
-      hg.2 h1 hb (by norm_num) (by norm_num) (by norm_num)
-    rw [hmid] at hc
-    exact hc
+    exact hmid ▸ hg.2 h1 hb (by norm_num) (by norm_num) (by norm_num)
   refine ⟨fun x => Real.exp (-f x), ?_, fun x => Real.exp_pos _, ?_⟩
   · dsimp [f]; fun_prop
   simp only [Real.log_exp, neg_neg]
@@ -70,13 +59,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_197794.main := by
       rintro _ ⟨h, hp, rfl⟩
       exact (hp.1.2 hx hy ha hc hs).trans (add_le_add (mul_le_mul_of_nonneg_left (dom h hp x hx) ha) (mul_le_mul_of_nonneg_left (dom h hp y hy) hc))
     refine ⟨g, hg, minor, fun h hh hl => dom h ⟨hh, hl⟩, m, hm, ?_, fun y _ => far y⟩
-    have hc := midpoint g hg
-    have hl := minor 1 h1
-    have hr := minor b hb
-    rw [f1] at hl
-    rw [fb] at hr
     intro y hy
-    have hn := dom _ h0 y hy
-    change 0 ≤ g y at hn
-    change g m ≤ g y
-    linarith
+    show g m ≤ g y
+    linarith [midpoint g hg, f1 ▸ minor 1 h1, fb ▸ minor b hb, (dom _ h0 y hy : (0:ℝ) ≤ g y)]

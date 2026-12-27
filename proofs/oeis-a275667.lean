@@ -2,7 +2,6 @@ import OMAStatements.S_oeis_a275667
 import Mathlib.Algebra.MonoidAlgebra.Support
 import Mathlib.Algebra.MonoidAlgebra.MapDomain
 import Mathlib.Tactic.Abel
-import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 
@@ -19,13 +18,11 @@ private def ch : Point →+ Point where
 
 private theorem ak : Function.Injective ch := by
   intro p q h
-  apply Prod.ext
-  · have hx := congrArg Prod.fst h
-    change 2 * p.1 = 2 * q.1 at hx
-    omega
-  · have hy := congrArg Prod.snd h
-    change 2 * p.2 = 2 * q.2 at hy
-    omega
+  simpa [ch,Prod.ext_iff] using h
+
+private theorem twoZero : (2 : Config) = 0 := by
+  let i : ZMod 2 →+* Config := AddMonoidAlgebra.singleZeroRingHom
+  simpa only [map_ofNat, map_zero] using congrArg i (show (2 : ZMod 2) = 0 by decide)
 
 private def co : Config →+* Config :=
   AddMonoidAlgebra.mapDomainRingHom (ZMod 2) ch
@@ -34,25 +31,16 @@ private theorem aq (p : Config) : co p = p ^ 2 := by
   induction p using AddMonoidAlgebra.induction_linear with
   | zero => simp
   | single p c =>
-    have hc : c * c = c := by
-      have h0 : (0 : ZMod 2) * 0 = 0 := zero_mul _
-      have h1 : (1 : ZMod 2) * 1 = 1 := one_mul _
-      fin_cases c <;> first | exact h0 | exact h1
+    have hc := (show ∀ c : ZMod 2, c * c = c by decide) c
     rw [pow_two, AddMonoidAlgebra.single_mul_single, hc]
     change AddMonoidAlgebra.mapDomain ch (AddMonoidAlgebra.single p c) = _
     rw [AddMonoidAlgebra.mapDomain_single]
     congr 1
     ext <;> simp [ch, two_mul]
   | add p q hp hq =>
-    have h₂ : (2 : Config) = 0 := by
-      let i : ZMod 2 →+* Config := AddMonoidAlgebra.singleZeroRingHom
-      calc
-        (2 : Config) = i 2 := (map_ofNat i 2).symm
-        _ = i 0 := congrArg i (show (2 : ZMod 2) = 0 by decide)
-        _ = 0 := map_zero i
     rw [map_add, hp, hq]
     calc
-      p ^ 2 + q ^ 2 = p ^ 2 + q ^ 2 + 2 * p * q := by simp [h₂]
+      p ^ 2 + q ^ 2 = p ^ 2 + q ^ 2 + 2 * p * q := by simp [twoZero]
       _ = (p + q) ^ 2 := by ring
 
 private theorem bm (p : Config) :
@@ -88,15 +76,9 @@ private theorem aa (p : Config) (v w : Point)
 private theorem ah (p : Config) (s : ℤ) (hs : s = 1 ∨ s = -1) :
     (stencil s * p ^ 2).coeff.support.card = 3 * p.coeff.support.card := by
   rw [← aq, stencil, add_mul, add_mul]
-  have h01 : ((0 : ℤ) % 2, (0 : ℤ) % 2) ≠ (s % 2, 0 % 2) := by
-    rcases hs with rfl | rfl <;> decide
-  have h02 : ((0 : ℤ) % 2, (0 : ℤ) % 2) ≠ (0 % 2, s % 2) := by
-    rcases hs with rfl | rfl <;> decide
-  have h12 : (s % 2, (0 : ℤ) % 2) ≠ (0 % 2, s % 2) := by
-    rcases hs with rfl | rfl <;> decide
-  have d01 := aa p (0, 0) (s, 0) h01
-  have d02 := aa p (0, 0) (0, s) h02
-  have d12 := aa p (s, 0) (0, s) h12
+  have d01 := aa p (0, 0) (s, 0) (by rcases hs with rfl|rfl <;> decide)
+  have d02 := aa p (0, 0) (0, s) (by rcases hs with rfl|rfl <;> decide)
+  have d12 := aa p (s, 0) (0, s) (by rcases hs with rfl|rfl <;> decide)
   simp only [AddMonoidAlgebra.coeff_add]
   have dUnion := Finset.disjoint_union_left.mpr ⟨d02, d12⟩
   have hFirst := Finsupp.support_add_eq d01
@@ -252,12 +234,6 @@ private theorem ar (wide : Bool) (v : Point) :
     exact congrArg monomial (Prod.ext (by omega) (by omega))
 
 private theorem ce (p : Config) : p + p = 0 := by
-  let i : ZMod 2 →+* Config := AddMonoidAlgebra.singleZeroRingHom
-  have twoZero : (2 : Config) = 0 := by
-    calc
-      (2 : Config) = i 2 := (map_ofNat i 2).symm
-      _ = i 0 := congrArg i (show (2 : ZMod 2) = 0 by decide)
-      _ = 0 := map_zero i
   rw [← two_mul, twoZero, zero_mul]
 
 private def ax (wide : Bool) (b : cp) : Config :=
@@ -407,16 +383,14 @@ private theorem ao (q : Config) :
         cl (q + monomial (1,-1) * q) := by
   have h := bk false q ca (by decide)
   rw [bl, av] at h
-  simp only [ca, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero,
-    aj] at h
+  simp [ca, aj] at h
   simpa only [Nat.add_assoc] using h
 
 private theorem af (q : Config) :
     cl (ck * cm true q) = 7 * cl q := by
   have h := bk true q bj (by decide)
   rw [bl, ag] at h
-  simp only [bj, cn, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-    add_zero, aj] at h
+  simp [bj, cn, aj] at h
   omega
 
 private theorem ay (q : Config) :
@@ -427,8 +401,7 @@ private theorem ay (q : Config) :
         3 * cl (q + monomial (1,-1) * q) := by
   have h := bk true q cf (by decide)
   rw [bl, az] at h
-  simp only [cf, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero,
-    aj] at h
+  simp [cf, aj] at h
   omega
 
 private theorem be (t : ℕ) :
@@ -448,12 +421,11 @@ private theorem bp (t : ℕ) :
   rw [Nat.mul_comm 4 t, pow_add, pow_mul, ← bh, mul_comm, ay]
   omega
 
-theorem bf :
-    population 0 = 1 ∧
-    (∀ t : ℕ, population (2 * t + 1) = 3 * population t) ∧
-    (∀ t : ℕ, population (8 * t + 6) = 3 * population (4 * t + 2) + 4 * population (2 * t)) ∧
-    (∀ t : ℕ, population (8 * t + 2) = 3 * population (4 * t) + 4 * population (2 * t)) ∧
-    (∀ t : ℕ, population (4 * t) = population (2 * t)) := by
+end
+end OpenMath.A275667
+
+open OpenMath.A275667 OMA.S_oeis_a275667 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a275667.main := by
   refine ⟨cg.1, cg.2, ?_, ?_, ?_⟩
   · intro t
     rw [show 8*t+6 = 2*(4*t+3) by omega, show 4*t+2 = 2*(2*t+1) by omega,
@@ -466,9 +438,3 @@ theorem bf :
     omega
   · intro t
     rw [show 4*t = 2*(2*t) by omega, bz, bz, bb]
-
-end
-end OpenMath.A275667
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a275667.main :=
-  OpenMath.A275667.bf

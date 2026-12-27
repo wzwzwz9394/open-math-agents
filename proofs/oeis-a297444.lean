@@ -1,69 +1,40 @@
 import OMAStatements.S_oeis_a297444
 
-/-! The least positive integer of a prescribed ternary down-variation. -/
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297444.lean#L8-L13 (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297444.lean#L16-L23 (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297444.lean#L26-L63 (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297444.lean#L65-L69 (via LTS Wiki)
 -- Credit: @STARDUSTLC666
-
+-- Functional induction adapted from the A297556 shortening of @bnb9001's original Lean proof.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/6f79f0747d708fdb5079c0f2227d765324677d67/proofs/oeis-a297556.lean#L3-L31
+-- Every least positive-threshold witness ends in 0. Appending 20 gives the maximal drop.
 open OMA.S_oeis_a297444
 
-private lemma recurrence (n : ℕ) : a (n + 3) = 9 * a (n + 1) + 6 := by
-  induction n with
-  | zero => decide
-  | succ n ih =>
-    change a (n + 3) + 9 * a (n + 2) - 9 * a (n + 1) = 9 * a (n + 2) + 6
-    omega
-
--- Appending ternary digits t and u can add at most two units of variation.
-private lemma append_pair {q t u : ℕ} (hq : 0 < q) (ht : t < 3) (hu : u < 3) :
-    downVar (u + 3 * (t + 3 * q)) = (t - u) + (q % 3 - t) + downVar q := by
-  unfold downVar
-  rw [Nat.digits_add 3 (by decide) u (t + 3 * q) hu (Or.inr (by omega)),
-    Nat.digits_add 3 (by decide) t q ht (Or.inr hq.ne'),
-    Nat.digits_eq_cons_digits_div (by decide : 1 < 3) hq.ne']
-  simp only [down]
-  omega
-
--- Every positive threshold is attained first at a multiple of three.
-private lemma threshold (n : ℕ) : ∃ w : ℕ, (w : ℤ) = a (n + 1) ∧
-    0 < w ∧ downVar w = n + 1 ∧ w % 3 = 0 ∧ ∀ m, n + 1 ≤ downVar m → w ≤ m := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 =>
-      refine ⟨3, rfl, by decide, by decide, by decide, ?_⟩
-      intro m high
-      by_contra! small
-      exact (not_lt_of_ge high) ((by decide : ∀ i : Fin 3, downVar i < 1) ⟨m, small⟩)
-    | 1 =>
-      refine ⟨6, rfl, by decide, by decide, by decide, ?_⟩
-      intro m high
-      by_contra! small
-      exact (not_lt_of_ge high) ((by decide : ∀ i : Fin 6, downVar i < 2) ⟨m, small⟩)
-    | k + 2 =>
-      obtain ⟨w, hw, pos, value, last, minimal⟩ := ih k (by omega)
-      refine ⟨9 * w + 6, ?_, by omega, ?_, by omega, ?_⟩
-      · rw [recurrence, ← hw]
-        push_cast
-        rfl
-      · rw [show 9 * w + 6 = 0 + 3 * (2 + 3 * w) by omega,
-          append_pair pos (by decide) (by decide), last, value]
-        omega
-      · intro m high
-        have large : 9 ≤ m := by
-          by_contra! small
-          have h := (by decide : ∀ i : Fin 9, downVar i < 3) ⟨m, small⟩
-          change downVar m < 3 at h
-          omega
-        have gain := append_pair (q := m / 9) (t := m / 3 % 3) (u := m % 3)
-          (by omega) (by omega) (by omega)
-        rw [show m % 3 + 3 * (m / 3 % 3 + 3 * (m / 9)) = m by omega] at gain
-        have lower := minimal (m / 9) (by omega)
-        by_cases same : m / 9 = w
-        · rw [same, last, value] at gain
-          omega
-        · omega
+private def b : ℕ → ℕ
+  | 0 => 1
+  | 1 => 3
+  | 2 => 6
+  | n + 3 => 9 * b (n+1) + 6
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a297444.main := by
-  rintro (_ | n)
-  · exact ⟨1, rfl, ⟨by decide, by decide⟩, fun m hm => hm.1⟩
-  · obtain ⟨w, hw, pos, value, _, minimal⟩ := threshold n
-    exact ⟨w, hw, ⟨pos, value⟩, fun m hm => minimal m hm.2.ge⟩
+  have step x (h : 2 < x) : downVar x = x / 3 % 3 - x % 3 + downVar (x / 3) := by
+    unfold downVar
+    rw [Nat.digits_def', Nat.digits_def'] <;> first | rfl | omega
+  have small : ∀ x < 9, downVar x ≤ x / 3 := by decide
+  have last n : b (n+1) % 3 = 0 := by
+    rcases n with _ | _ | n <;> simp [b] <;> omega
+  have c n : (0 < b n ∧ downVar (b n) = n) ∧ ∀ x, 0 < x → n ≤ downVar x → b n ≤ x := by
+    induction n using b.induct with
+    | case4 n i =>
+      have e y (h : y = b (n+1)) : downVar y = n+1 ∧ y % 3 = 0 := by
+        rw [h]
+        exact ⟨i.1.2, last n⟩
+      have k x : _ ∧ _ ∧ _ ∧ _ ∧ _ :=
+        ⟨step x, step (x / 3), e (x / 3 / 3), i.2 (x / 3 / 3), small x⟩
+      unfold b
+      exact ⟨by have := k (9 * b (n+1) + 6); omega, fun x _ _ => by have := k x; omega⟩
+    | _ => exact ⟨by decide, fun x _ _ => by have := small x; unfold b; omega⟩
+  have d n : a n = b n := by
+    induction n using a.induct <;> simp [a, b, *, Nat.add_assoc]
+    omega
+  exact fun n => ⟨b n, (d n).symm, (c n).1, fun x h => (c n).2 x h.1 h.2.ge⟩

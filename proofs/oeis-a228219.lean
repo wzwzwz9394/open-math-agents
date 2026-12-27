@@ -170,57 +170,17 @@ lemma a_poly (n : ℕ) : (a n : ℚ) = 10 * (n : ℚ) ^ 2 + 4 * n + 1 := by
 theorem gf :
     PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 3 =
       X * (15 + 4 * X + X ^ 2) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * (1 - X) ^ 3 = A - C (3 : ℚ) * (A * X ^ 1) + C (3 : ℚ) * (A * X ^ 2) - A * X ^ 3 := by
-    simp only [map_ofNat]
-    ring
-  have e2 : (X * (15 + 4 * X + X ^ 2) : ℚ⟦X⟧) = X ^ 1 * C (15 : ℚ) + X ^ 2 * C (4 : ℚ) + X ^ 3 := by
-    simp only [map_ofNat]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_mul_C, coeff_mul_X_pow', coeff_X_pow, hA, coeff_mk,
-    coeff_C_mul]
-  rcases n with _ | _ | _ | _ | m
-  · simp
-  · simp only [Nat.reduceAdd, Nat.reduceSub, Nat.reduceLeDiff, Nat.reduceEqDiff, le_refl, if_true,
-      if_false, a_poly]
-    all_goals norm_num
-  · simp only [Nat.reduceAdd, Nat.reduceSub, Nat.reduceLeDiff, Nat.reduceEqDiff, le_refl, if_true,
-      if_false, a_poly]
-    all_goals norm_num
-  · simp only [Nat.reduceAdd, Nat.reduceSub, Nat.reduceLeDiff, Nat.reduceEqDiff, le_refl, if_true,
-      if_false, a_poly]
-    all_goals norm_num
-  · simp only [show ¬ (m + 4 = 0) by omega, show 1 ≤ m + 4 by omega, show m + 4 - 1 = m + 3 by omega,
-      show ¬ (m + 3 = 0) by omega, show 2 ≤ m + 4 by omega, show m + 4 - 2 = m + 2 by omega,
-      show ¬ (m + 2 = 0) by omega, show 3 ≤ m + 4 by omega, show m + 4 - 3 = m + 1 by omega,
-      show ¬ (m + 1 = 0) by omega, show ¬ (m + 4 = 1) by omega, show ¬ (m + 4 = 2) by omega,
-      show ¬ (m + 4 = 3) by omega, if_true, if_false]
-    rw [a_poly (m + 4), a_poly (m + 3), a_poly (m + 2), a_poly (m + 1)]
-    push_cast
-    ring
-
-/-- Barker's recurrence. -/
-theorem recur : ∀ n : ℕ, 3 < n → (a n : ℤ) = 3 * a (n - 1) - 3 * a (n - 2) + a (n - 3) := by
-  intro n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
-  rw [show m + 4 - 1 = m + 3 by omega, show m + 4 - 2 = m + 2 by omega,
-    show m + 4 - 3 = m + 1 by omega]
-  have h : (a (m + 4) : ℚ) = 3 * a (m + 3) - 3 * a (m + 2) + a (m + 1) := by
-    rw [a_poly (m + 4), a_poly (m + 3), a_poly (m + 2), a_poly (m + 1)]
-    push_cast
-    ring
-  exact_mod_cast h
-
-/-- Barker's conjectures. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 3 =
-      X * (15 + 4 * X + X ^ 2) ∧
-    ∀ n : ℕ, 3 < n → (a n : ℤ) = 3 * a (n - 1) - 3 * a (n - 2) + a (n - 3) :=
-  ⟨gf, recur⟩
+  ext (_|_|_|_|m) <;>
+    simp [a_poly,pow_succ,mul_sub,sub_mul,add_mul,mul_add,← mul_assoc,
+      coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> ring
 
 end OMA.S_oeis_a228219
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a228219.main :=
-  OMA.S_oeis_a228219.conjecture
+open OMA.S_oeis_a228219 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a228219.main := by
+  refine ⟨gf, ?_⟩
+  intro n hn
+  apply Int.cast_injective (α := ℚ)
+  push_cast
+  simp (disch := omega) [a_poly, Nat.cast_sub]
+  ring

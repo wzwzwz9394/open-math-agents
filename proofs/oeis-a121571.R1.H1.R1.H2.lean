@@ -389,404 +389,142 @@ namespace FourthBench
 private def possibleBelow (i : ℕ) : Bool := run i 70 (340250525111 - w i)
 
 set_option maxRecDepth 10000 in
-private theorem branch0 : possibleBelow 0 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch1 : possibleBelow 1 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch2 : possibleBelow 2 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch3 : possibleBelow 3 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch4 : possibleBelow 4 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch5 : possibleBelow 5 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch6 : possibleBelow 6 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch7 : possibleBelow 7 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch8 : possibleBelow 8 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch9 : possibleBelow 9 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch10 : possibleBelow 10 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch11 : possibleBelow 11 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch12 : possibleBelow 12 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch13 : possibleBelow 13 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch14 : possibleBelow 14 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch15 : possibleBelow 15 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch16 : possibleBelow 16 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch17 : possibleBelow 17 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch18 : possibleBelow 18 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch19 : possibleBelow 19 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch20 : possibleBelow 20 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch21 : possibleBelow 21 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch22 : possibleBelow 22 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch23 : possibleBelow 23 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch24 : possibleBelow 24 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch25 : possibleBelow 25 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch26 : possibleBelow 26 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch27 : possibleBelow 27 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch28 : possibleBelow 28 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch29 : possibleBelow 29 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch30 : possibleBelow 30 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch31 : possibleBelow 31 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch32 : possibleBelow 32 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch33 : possibleBelow 33 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch34 : possibleBelow 34 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch35 : possibleBelow 35 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch36 : possibleBelow 36 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch37 : possibleBelow 37 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch38 : possibleBelow 38 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch39 : possibleBelow 39 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch40 : possibleBelow 40 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch41 : possibleBelow 41 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch42 : possibleBelow 42 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch43 : possibleBelow 43 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch44 : possibleBelow 44 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch45 : possibleBelow 45 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch46 : possibleBelow 46 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch47 : possibleBelow 47 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch48 : possibleBelow 48 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch49 : possibleBelow 49 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch50 : possibleBelow 50 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch51 : possibleBelow 51 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch52 : possibleBelow 52 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch53 : possibleBelow 53 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch54 : possibleBelow 54 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch55 : possibleBelow 55 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch56 : possibleBelow 56 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch57 : possibleBelow 57 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch58 : possibleBelow 58 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch59 : possibleBelow 59 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch60 : possibleBelow 60 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch61 : possibleBelow 61 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch62 : possibleBelow 62 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch63 : possibleBelow 63 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch64 : possibleBelow 64 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch65 : possibleBelow 65 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch66 : possibleBelow 66 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch67 : possibleBelow 67 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch68 : possibleBelow 68 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch69 : possibleBelow 69 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch70 : possibleBelow 70 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch71 : possibleBelow 71 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch72 : possibleBelow 72 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch73 : possibleBelow 73 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch74 : possibleBelow 74 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch75 : possibleBelow 75 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch76 : possibleBelow 76 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch77 : possibleBelow 77 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch78 : possibleBelow 78 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch79 : possibleBelow 79 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch80 : possibleBelow 80 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch81 : possibleBelow 81 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch82 : possibleBelow 82 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch83 : possibleBelow 83 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch84 : possibleBelow 84 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch85 : possibleBelow 85 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch86 : possibleBelow 86 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch87 : possibleBelow 87 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch88 : possibleBelow 88 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch89 : possibleBelow 89 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch90 : possibleBelow 90 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch91 : possibleBelow 91 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch92 : possibleBelow 92 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch93 : possibleBelow 93 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch94 : possibleBelow 94 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch95 : possibleBelow 95 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch96 : possibleBelow 96 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch97 : possibleBelow 97 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch98 : possibleBelow 98 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch99 : possibleBelow 99 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch100 : possibleBelow 100 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch101 : possibleBelow 101 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch102 : possibleBelow 102 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch103 : possibleBelow 103 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch104 : possibleBelow 104 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch105 : possibleBelow 105 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch106 : possibleBelow 106 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch107 : possibleBelow 107 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch108 : possibleBelow 108 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch109 : possibleBelow 109 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch110 : possibleBelow 110 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch111 : possibleBelow 111 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch112 : possibleBelow 112 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch113 : possibleBelow 113 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch114 : possibleBelow 114 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch115 : possibleBelow 115 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch116 : possibleBelow 116 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch117 : possibleBelow 117 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch118 : possibleBelow 118 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch119 : possibleBelow 119 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch120 : possibleBelow 120 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch121 : possibleBelow 121 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch122 : possibleBelow 122 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch123 : possibleBelow 123 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch124 : possibleBelow 124 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch125 : possibleBelow 125 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch126 : possibleBelow 126 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch127 : possibleBelow 127 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch128 : possibleBelow 128 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch129 : possibleBelow 129 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch130 : possibleBelow 130 = false := by decide +kernel
 set_option maxRecDepth 10000 in
-private theorem branch131 : possibleBelow 131 = false := by decide +kernel
 
-private theorem excludeLast : ∀ i < 132, possibleBelow i = false
-  | 0, _ => branch0
-  | 1, _ => branch1
-  | 2, _ => branch2
-  | 3, _ => branch3
-  | 4, _ => branch4
-  | 5, _ => branch5
-  | 6, _ => branch6
-  | 7, _ => branch7
-  | 8, _ => branch8
-  | 9, _ => branch9
-  | 10, _ => branch10
-  | 11, _ => branch11
-  | 12, _ => branch12
-  | 13, _ => branch13
-  | 14, _ => branch14
-  | 15, _ => branch15
-  | 16, _ => branch16
-  | 17, _ => branch17
-  | 18, _ => branch18
-  | 19, _ => branch19
-  | 20, _ => branch20
-  | 21, _ => branch21
-  | 22, _ => branch22
-  | 23, _ => branch23
-  | 24, _ => branch24
-  | 25, _ => branch25
-  | 26, _ => branch26
-  | 27, _ => branch27
-  | 28, _ => branch28
-  | 29, _ => branch29
-  | 30, _ => branch30
-  | 31, _ => branch31
-  | 32, _ => branch32
-  | 33, _ => branch33
-  | 34, _ => branch34
-  | 35, _ => branch35
-  | 36, _ => branch36
-  | 37, _ => branch37
-  | 38, _ => branch38
-  | 39, _ => branch39
-  | 40, _ => branch40
-  | 41, _ => branch41
-  | 42, _ => branch42
-  | 43, _ => branch43
-  | 44, _ => branch44
-  | 45, _ => branch45
-  | 46, _ => branch46
-  | 47, _ => branch47
-  | 48, _ => branch48
-  | 49, _ => branch49
-  | 50, _ => branch50
-  | 51, _ => branch51
-  | 52, _ => branch52
-  | 53, _ => branch53
-  | 54, _ => branch54
-  | 55, _ => branch55
-  | 56, _ => branch56
-  | 57, _ => branch57
-  | 58, _ => branch58
-  | 59, _ => branch59
-  | 60, _ => branch60
-  | 61, _ => branch61
-  | 62, _ => branch62
-  | 63, _ => branch63
-  | 64, _ => branch64
-  | 65, _ => branch65
-  | 66, _ => branch66
-  | 67, _ => branch67
-  | 68, _ => branch68
-  | 69, _ => branch69
-  | 70, _ => branch70
-  | 71, _ => branch71
-  | 72, _ => branch72
-  | 73, _ => branch73
-  | 74, _ => branch74
-  | 75, _ => branch75
-  | 76, _ => branch76
-  | 77, _ => branch77
-  | 78, _ => branch78
-  | 79, _ => branch79
-  | 80, _ => branch80
-  | 81, _ => branch81
-  | 82, _ => branch82
-  | 83, _ => branch83
-  | 84, _ => branch84
-  | 85, _ => branch85
-  | 86, _ => branch86
-  | 87, _ => branch87
-  | 88, _ => branch88
-  | 89, _ => branch89
-  | 90, _ => branch90
-  | 91, _ => branch91
-  | 92, _ => branch92
-  | 93, _ => branch93
-  | 94, _ => branch94
-  | 95, _ => branch95
-  | 96, _ => branch96
-  | 97, _ => branch97
-  | 98, _ => branch98
-  | 99, _ => branch99
-  | 100, _ => branch100
-  | 101, _ => branch101
-  | 102, _ => branch102
-  | 103, _ => branch103
-  | 104, _ => branch104
-  | 105, _ => branch105
-  | 106, _ => branch106
-  | 107, _ => branch107
-  | 108, _ => branch108
-  | 109, _ => branch109
-  | 110, _ => branch110
-  | 111, _ => branch111
-  | 112, _ => branch112
-  | 113, _ => branch113
-  | 114, _ => branch114
-  | 115, _ => branch115
-  | 116, _ => branch116
-  | 117, _ => branch117
-  | 118, _ => branch118
-  | 119, _ => branch119
-  | 120, _ => branch120
-  | 121, _ => branch121
-  | 122, _ => branch122
-  | 123, _ => branch123
-  | 124, _ => branch124
-  | 125, _ => branch125
-  | 126, _ => branch126
-  | 127, _ => branch127
-  | 128, _ => branch128
-  | 129, _ => branch129
-  | 130, _ => branch130
-  | 131, _ => branch131
-  | _ + 132, hi => by omega
+set_option maxHeartbeats 0 in
+private theorem excludeLast : ∀ i < 132, possibleBelow i = false := by
+  intro i hi
+  interval_cases i <;> decide +kernel
 
 end FourthBench
 

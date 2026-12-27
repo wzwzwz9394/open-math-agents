@@ -11,17 +11,9 @@ theorem congruence_count (M T q i : ℕ) (hq : q.Coprime M) :
   classical
   rw [← card_range (T/q + 1)]
   apply card_le_card_of_injOn (fun t => t/q)
-  · intro t ht
-    have ht' := mem_range.mp (mem_filter.mp ht).1
-    exact mem_range.mpr (Nat.lt_succ_of_le (Nat.div_le_div_right (by omega)))
-  · intro t ht u hu heq
-    have he := ((mem_filter.mp ht).2.trans (mem_filter.mp hu).2.symm).cancel_left_of_coprime hq
-    have hmod : t % q = u % q := Nat.ModEq.add_right_cancel' 1 he
-    have ht' := Nat.mod_add_div t q
-    have hu' := Nat.mod_add_div u q
-    change t/q = u/q at heq
-    rw [heq, hmod] at ht'
-    omega
+  · exact fun t ht => mem_range.2 (Nat.lt_succ_of_le (Nat.div_le_div_right (mem_range.1 (mem_filter.1 ht).1).le))
+  · exact fun t ht u hu heq => Nat.ext_div_modEq heq (Nat.ModEq.add_right_cancel' 1
+      (((mem_filter.1 ht).2.trans (mem_filter.1 hu).2.symm).cancel_left_of_coprime hq))
 
 theorem telescoping_count (T B L : ℕ) (hB : 0 < B) :
     (∑ j ∈ range L, (T / (B+j+1)^2 + 1)) + T/(B+L) ≤ T/B + L := by
@@ -29,21 +21,12 @@ theorem telescoping_count (T B L : ℕ) (hB : 0 < B) :
   | zero => simp
   | succ L ih =>
     rw [sum_range_succ]
-    let d := B+L+1
-    have hd : 0 < d := by dsimp [d]; omega
-    have hc : T/d^2*d ≤ T/d := (Nat.le_div_iff_mul_le hd).2 (by
-      rw [Nat.mul_assoc, ← sq]; exact Nat.div_mul_le_self _ _)
-    have hp : 0 < B+L := by omega
-    have ht : T/d^2 + T/d ≤ T/(B+L) := (Nat.le_div_iff_mul_le hp).2 (by
-      have hdiv := Nat.div_mul_le_self T d
-      change T / d * d ≤ T at hdiv
-      calc
-        _ = T/d^2*(B+L) + T/d*(B+L) := Nat.add_mul _ _ _
-        _ ≤ T/d + T/d*(B+L) := Nat.add_le_add_right
-          ((Nat.mul_le_mul_left _ (by dsimp [d]; omega : B+L ≤ d)).trans hc) _
-        _ = T/d*d := by change _ = T/d*(B+L+1); ring
-        _ ≤ T := hdiv)
-    change (∑ j ∈ range L, (T / (B+j+1)^2 + 1)) + (T/d^2 + 1) + T/d ≤ T/B + (L+1)
+    have := Nat.div_mul_le_self T (B+L+1)
+    have h : T/(B+L+1)^2*(B+L+1) ≤ T/(B+L+1) := by
+      rw [sq, ← Nat.div_div_eq_div_mul]; exact Nat.div_mul_le_self _ _
+    have := (Nat.le_div_iff_mul_le (by omega : 0 < B+L)).2
+      (by linarith [Nat.zero_le (T/(B+L+1)^2)] : (T/(B+L+1)^2 + T/(B+L+1))*(B+L) ≤ T)
+    change _ + (T/(B+L+1)^2 + 1) + T/(B+L+1) ≤ _
     omega
 
 /-- Finite union bound over the large prime square divisors of the window. -/

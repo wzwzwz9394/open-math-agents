@@ -83,54 +83,24 @@ lemma RGSfrom_one {C K : ℕ} (c : ℕ) (f : Fin 1 → Fin C → Fin K) : RGSfro
 lemma RGSfrom_cons {n C K : ℕ} (c : ℕ) (r : Fin C → Fin K) (h : Fin (n + 1) → Fin C → Fin K) :
     RGSfrom c (Fin.cons r h : Fin (n + 2) → Fin C → Fin K) ↔
       rowRgs c r ∧ RGSfrom (newc c r) h := by
-  constructor
-  · intro H
-    refine ⟨fun j u hu => ?_, fun i j u hu => ?_⟩
-    · rcases H 0 j u (by simpa using hu) with h1 | ⟨i', j', hb, he⟩
-      · exact Or.inl h1
-      · right
-        rcases hb with hb | ⟨rfl, hj⟩
-        · exact absurd hb (Fin.not_lt_zero _)
-        · exact ⟨j', hj, by simpa using he⟩
-    · rcases H i.succ j u (by simpa using hu) with h1 | ⟨i', j', hb, he⟩
-      · left
-        rw [lt_newc]
-        exact Or.inl h1
-      · induction i' using Fin.cases with
-        | zero =>
-          left
-          rw [lt_newc]
-          right
-          refine ⟨j', ?_⟩
-          simp only [Fin.cons_zero] at he
-          rw [he]
-        | succ i'' =>
-          right
-          refine ⟨i'', j', ?_, by simpa using he⟩
-          rcases hb with hb | ⟨hb, hj⟩
-          · exact Or.inl (Fin.succ_lt_succ_iff.mp hb)
-          · exact Or.inr ⟨Fin.succ_injective _ hb, hj⟩
-  · rintro ⟨H0, H⟩ i j u hu
-    induction i using Fin.cases with
-    | zero =>
-      rcases H0 j u (by simpa using hu) with h1 | ⟨j', hj, he⟩
-      · exact Or.inl h1
-      · exact Or.inr ⟨0, j', Or.inr ⟨rfl, hj⟩, by simpa using he⟩
-    | succ i =>
-      rcases H i j u (by simpa using hu) with h1 | ⟨i', j', hb, he⟩
-      · rw [lt_newc] at h1
-        rcases h1 with h1 | ⟨j', hj'⟩
-        · exact Or.inl h1
-        · rcases Nat.lt_or_eq_of_le hj' with hlt | heq
-          · rcases H0 j' u hlt with h2 | ⟨j'', _, he⟩
-            · exact Or.inl h2
-            · exact Or.inr ⟨0, j'', Or.inl (Fin.succ_pos _), by simpa using he⟩
-          · exact Or.inr ⟨0, j', Or.inl (Fin.succ_pos _), by simpa using (Fin.ext heq).symm⟩
-      · right
-        refine ⟨i'.succ, j', ?_, by simpa using he⟩
-        rcases hb with hb | ⟨rfl, hj⟩
-        · exact Or.inl (Fin.succ_lt_succ_iff.mpr hb)
-        · exact Or.inr ⟨rfl, hj⟩
+  rw [RGSfrom, Fin.forall_fin_succ]
+  simp [Fin.exists_fin_succ (n := n+1), rowRgs, RGSfrom]
+  intro H
+  have prior (u : Fin K) : u.val < newc c r ↔ u.val < c ∨ ∃ j, r j = u := by
+    rw [lt_newc]
+    refine ⟨?_, ?_⟩
+    · rintro (h|⟨j,h⟩)
+      · exact Or.inl h
+      rcases Nat.lt_or_eq_of_le h with lt|eq
+      · rcases H j u lt with h|⟨i,_,hi⟩
+        · exact Or.inl h
+        · exact Or.inr ⟨i,hi⟩
+      · exact Or.inr ⟨j,(Fin.ext eq).symm⟩
+    · rintro (h|⟨j,rfl⟩)
+      · exact Or.inl h
+      · exact Or.inr ⟨j,le_rfl⟩
+  simp only [prior,or_assoc]
+
 
 
 /-! ## Rows with the row above and the row below -/
@@ -292,7 +262,7 @@ lemma vcard {R : ℕ} (x : Fin R → Fin 2 → Fin 3) (i : Fin R) (j : Fin 2) :
         (if i.val + 1 = i'.val ∧ x i' j = x i j then 1 else 0) := by
     intro i'
     by_cases h1 : i'.val + 1 = i.val <;> by_cases h2 : i.val + 1 = i'.val <;>
-      by_cases h3 : x i' j = x i j <;> simp [h1, h2, h3] <;> omega
+      by_cases h3 : x i' j = x i j <;> simp [h1, h2, h3]; omega
   rw [Finset.sum_congr rfl (fun i' _ => split i'), Finset.sum_add_distrib]
   congr 1
   · rcases i with ⟨_ | k, hi⟩
@@ -378,49 +348,9 @@ lemma W_zero_fun : W 0 = W0f := by
   funext q r c
   exact W_zero q r c
 
-/-- W(1, none, r, c) for c <= 3, nested by the entries of r and then c. -/
-def LN1 : List (List (List ℕ)) :=
-  [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]]
-
-/-- W(1, some p, r, c) for c <= 3, nested by the entries of p, of r, and then c. -/
-def LS1 : List (List (List (List (List ℕ)))) :=
-  [[[[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]]], [[[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]]], [[[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]]]]
-
-/-- W(1) as a table. -/
-def tab1 (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) : ℕ :=
-  match q with
-  | none => ((LN1.getD (r 0).val []).getD (r 1).val []).getD c 0
-  | some p => ((((LS1.getD (p 0).val []).getD (p 1).val []).getD (r 0).val []).getD (r 1).val []).getD c 0
-
-/-- W(2, none, r, c) for c <= 3, nested by the entries of r and then c. -/
-def LN2 : List (List (List ℕ)) :=
-  [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]]
-
-/-- W(2, some p, r, c) for c <= 3, nested by the entries of p, of r, and then c. -/
-def LS2 : List (List (List (List (List ℕ)))) :=
-  [[[[[0, 0, 0, 0], [2, 2, 2, 2], [0, 0, 2, 2]], [[0, 2, 2, 2], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 2, 2], [0, 0, 1, 1], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [6, 6, 6, 6], [0, 0, 2, 2]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 1, 1], [0, 0, 2, 2], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [2, 2, 2, 2], [0, 0, 6, 6]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 2, 2, 2]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]]], [[[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 6, 6, 6], [0, 0, 0, 0], [0, 2, 2, 2]], [[0, 0, 2, 2], [0, 0, 1, 1], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [2, 2, 2, 2], [0, 0, 1, 1]], [[0, 2, 2, 2], [0, 0, 0, 0], [0, 2, 2, 2]], [[0, 0, 1, 1], [0, 0, 2, 2], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 2, 2]], [[0, 2, 2, 2], [0, 0, 0, 0], [0, 6, 6, 6]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 0]]]], [[[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]], [[0, 2, 2, 2], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 6, 6], [0, 0, 2, 2], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [2, 2, 2, 2], [0, 0, 1, 1]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 1, 1, 1]], [[0, 0, 2, 2], [0, 0, 6, 6], [0, 0, 0, 0]]], [[[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 2, 2]], [[0, 1, 1, 1], [0, 0, 0, 0], [0, 2, 2, 2]], [[0, 0, 2, 2], [0, 0, 2, 2], [0, 0, 0, 0]]]]]
-
-/-- W(2) as a table. -/
-def tab2 (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) : ℕ :=
-  match q with
-  | none => ((LN2.getD (r 0).val []).getD (r 1).val []).getD c 0
-  | some p => ((((LS2.getD (p 0).val []).getD (p 1).val []).getD (r 0).val []).getD (r 1).val []).getD c 0
-
-lemma checkN1 : ∀ y1 y2 : Fin 3, ∀ c : Fin 4,
-    T W0f none ![y1, y2] c.val = tab1 none ![y1, y2] c.val := by
-  decide +kernel
-
-lemma checkS1 : ∀ p1 p2 : Fin 3, ∀ y1 y2 : Fin 3, ∀ c : Fin 4,
-    T W0f (some ![p1, p2]) ![y1, y2] c.val = tab1 (some ![p1, p2]) ![y1, y2] c.val := by
-  decide +kernel
-
-lemma checkN2 : ∀ y1 y2 : Fin 3, ∀ c : Fin 4,
-    T tab1 none ![y1, y2] c.val = tab2 none ![y1, y2] c.val := by
-  decide +kernel
-
-lemma checkS2 : ∀ p1 p2 : Fin 3, ∀ y1 y2 : Fin 3, ∀ c : Fin 4,
-    T tab1 (some ![p1, p2]) ![y1, y2] c.val = tab2 (some ![p1, p2]) ![y1, y2] c.val := by
-  decide +kernel
+/-- Each iteration counts one more row below the current window. -/
+abbrev tab1 := T W0f
+abbrev tab2 := T tab1
 
 lemma checkN_rel : ∀ y1 y2 : Fin 3, ∀ c : Fin 4,
     T tab2 none ![y1, y2] c.val + 3 * W0f none ![y1, y2] c.val =
@@ -432,24 +362,14 @@ lemma checkS_rel : ∀ p1 p2 : Fin 3, ∀ y1 y2 : Fin 3, ∀ c : Fin 4,
       2 * tab2 (some ![p1, p2]) ![y1, y2] c.val + 4 * tab1 (some ![p1, p2]) ![y1, y2] c.val := by
   decide +kernel
 
-lemma W_1 (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) (hc : c ≤ 3) :
+lemma W_1 (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) (_hc : c ≤ 3) :
     W 1 q r c = tab1 q r c := by
   rw [W_succT, W_zero_fun]
-  rcases q with _ | p
-  · rw [row_eta r]
-    exact checkN1 (r 0) (r 1) ⟨c, by omega⟩
-  · rw [row_eta p, row_eta r]
-    exact checkS1 (p 0) (p 1) (r 0) (r 1) ⟨c, by omega⟩
 
 lemma W_2 (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ) (hc : c ≤ 3) :
     W 2 q r c = tab2 q r c := by
   rw [show W 2 q r c = W (1 + 1) q r c from rfl, W_succT,
     T_congr _ tab1 q r c (fun s => W_1 _ s _ (newc_le c hc r))]
-  rcases q with _ | p
-  · rw [row_eta r]
-    exact checkN2 (r 0) (r 1) ⟨c, by omega⟩
-  · rw [row_eta p, row_eta r]
-    exact checkS2 (p 0) (p 1) (r 0) (r 1) ⟨c, by omega⟩
 
 lemma W_rec (n : ℕ) : ∀ (q : Option (Fin 2 → Fin 3)) (r : Fin 2 → Fin 3) (c : ℕ), c ≤ 3 →
     W (n + 3) q r c + 3 * W n q r c = 2 * W (n + 2) q r c + 4 * W (n + 1) q r c := by
@@ -516,45 +436,6 @@ lemma a_three : a 3 = 6 := by
   norm_num at h
   omega
 
-/-- Barker's g.f.: Sum_{n >= 1} a(n) x^n = x(1 - x) / ((1 - 3x)(1 + x - x^2)). -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-    ((1 - 3 * X) * (1 + X - X ^ 2)) = X * (1 - X) := by
-  set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
-  have e1 : A * ((1 - 3 * X) * (1 + X - X ^ 2)) = A - A * X ^ 1 * C 2 - A * X ^ 2 * C 4 + A * X ^ 3 * C 3 := by
-    rw [show (C (2 : ℚ) : ℚ⟦X⟧) = 2 from map_ofNat C 2,
-      show (C (3 : ℚ) : ℚ⟦X⟧) = 3 from map_ofNat C 3,
-      show (C (4 : ℚ) : ℚ⟦X⟧) = 4 from map_ofNat C 4]
-    ring
-  have e2 : (X * (1 - X) : ℚ⟦X⟧) = X ^ 1 * C 1 - X ^ 2 * C 1 := by
-    rw [show (C (1 : ℚ) : ℚ⟦X⟧) = 1 from map_one C]
-    ring
-  rw [e1, e2]
-  ext n
-  simp only [map_sub, map_add, coeff_mul_C, coeff_mul_X_pow', coeff_X_pow, hA, coeff_mk]
-  rcases n with _ | _ | _ | _ | n
-  · simp
-  · simp [a_one] <;> norm_num
-  · simp [a_one, a_two] <;> norm_num
-  · simp [a_one, a_two, a_three] <;> norm_num
-  · have h := a_rec (n + 1)
-    rw [show n + 1 + 3 = n + 4 from rfl, show n + 1 + 2 = n + 3 from rfl, show n + 1 + 1 = n + 2 from rfl] at h
-    have hq : (a (n + 4) : ℚ) + 3 * (a (n + 1) : ℚ) = 2 * (a (n + 3) : ℚ) + 4 * (a (n + 2) : ℚ) := by exact_mod_cast h
-    simp only [show ¬ (n + 4 = 0) by omega,
-      if_false,
-      if_true,
-      show 1 ≤ n + 4 by omega,
-      show n + 4 - 1 = n + 3 by omega,
-      show ¬ (n + 3 = 0) by omega,
-      show 2 ≤ n + 4 by omega,
-      show n + 4 - 2 = n + 2 by omega,
-      show ¬ (n + 2 = 0) by omega,
-      show 3 ≤ n + 4 by omega,
-      show n + 4 - 3 = n + 1 by omega,
-      show ¬ (n + 1 = 0) by omega,
-      show ¬ (n + 4 = 1) by omega,
-      show ¬ (n + 4 = 2) by omega]
-    linear_combination hq
-
 theorem cf (b : ℕ → ℕ) (h0 : b 0 = 0) (h1 : b 1 = 1) (h2 : b 2 = 1)
     (hr : ∀ n, b (n + 3) + 3 * b n = 2 * b (n + 2) + 4 * b (n + 1)) :
     ∀ n : ℕ, 1 ≤ n → (b n : ℝ) =
@@ -609,29 +490,14 @@ theorem cf (b : ℕ → ℕ) (h0 : b 0 = 0) (h1 : b 1 = 1) (h2 : b 2 = 1)
   field_simp
   ring
 
-/-- Barker's closed form. -/
-theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
-      (10 * 3 ^ n + 2 ^ (-(n : ℤ)) * ((-1 + Real.sqrt 5) ^ n * (-5 + 4 * Real.sqrt 5) -
-        (-1 - Real.sqrt 5) ^ n * (5 + 4 * Real.sqrt 5))) / 55 :=
-  cf a a_zero a_one a_two a_rec
-
-/-- Both of Barker's conjectures. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-      ((1 - 3 * X) * (1 + X - X ^ 2)) = X * (1 - X) ∧
-    ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
-      (10 * 3 ^ n + 2 ^ (-(n : ℤ)) * ((-1 + Real.sqrt 5) ^ n * (-5 + 4 * Real.sqrt 5) -
-        (-1 - Real.sqrt 5) ^ n * (5 + 4 * Real.sqrt 5))) / 55 :=
-  ⟨gf, closed_form⟩
-
-/-- Controls: the entry's terms a(1..10), from the recurrence and the first values. -/
-theorem controls : a 1 = 1 ∧ a 2 = 1 ∧ a 3 = 6 ∧ a 4 = 13 ∧ a 5 = 47 ∧ a 6 = 128 ∧ a 7 = 405 ∧ a 8 = 1181 ∧ a 9 = 3598 ∧ a 10 = 10705 := by
-  have r1 := a_rec 1; have r2 := a_rec 2; have r3 := a_rec 3; have r4 := a_rec 4; have r5 := a_rec 5; have r6 := a_rec 6; have r7 := a_rec 7
-  have h1 := a_one; have h2 := a_two; have h3 := a_three
-  norm_num at r1 r2 r3 r4 r5 r6 r7
-  omega
-
 end OMA.S_oeis_a239530
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a239530.main :=
-  OMA.S_oeis_a239530.conjecture
+open PowerSeries OMA.S_oeis_a239530 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a239530.main := by
+  refine ⟨?_, cf a a_zero a_one a_two a_rec⟩
+  ring_nf
+  ext (_|_|_|_|m) <;>
+    simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,a_one,a_two,a_three] <;> try norm_num
+  have h := a_rec (m+1)
+  qify at h
+  linear_combination h

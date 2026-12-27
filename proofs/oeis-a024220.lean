@@ -40,7 +40,7 @@ lemma T_mod (n : ℕ) : (24 : ℤ) ∣ T n - 8 * ind n := by
   have h' := (ZMod.intCast_zmod_eq_zero_iff_dvd (T n - 8 * ind n) 24).mp (by
     simp only [T, ind]
     push_cast
-    split_ifs at h ⊢ <;> push_cast at h ⊢ <;> exact h)
+    split_ifs at h ⊢ <;> exact h)
   exact_mod_cast h'
 
 lemma floor_lemma (E1 E3 Tn k r : ℤ) (hE : 0 < E1) (h : 24 * E3 = E1 * Tn) (hk : Tn = 24 * k + r)
@@ -67,62 +67,33 @@ lemma a_closed (n : ℕ) : 24 * (a n : ℤ) = T n - 8 * ind n := by
 
 lemma ind_rec (m : ℕ) : ind (m + 7) - 4 * ind (m + 6) + 6 * ind (m + 5) - 5 * ind (m + 4) +
     5 * ind (m + 3) - 6 * ind (m + 2) + 4 * ind (m + 1) - ind m = 0 := by
-  unfold ind
-  have h : m % 3 = 0 ∨ m % 3 = 1 ∨ m % 3 = 2 := by omega
-  rcases h with h | h | h <;>
-  simp only [show (m + 7) % 3 = (m + 1) % 3 by omega, show (m + 6) % 3 = m % 3 by omega,
-    show (m + 5) % 3 = (m + 2) % 3 by omega, show (m + 4) % 3 = (m + 1) % 3 by omega,
-    show (m + 3) % 3 = m % 3 by omega] <;>
-  simp [h, show (m + 1) % 3 = (m % 3 + 1) % 3 by omega, show (m + 2) % 3 = (m % 3 + 2) % 3 by omega]
+  have per (k : ℕ) : ind (k+3) = ind k := by simp [ind]
+  rw [per (m+4), per (m+3), per (m+2), per (m+1), per m]
+  ring
 
 lemma rec (m : ℕ) : (a (m + 7) : ℤ) = 4 * a (m + 6) - 6 * a (m + 5) + 5 * a (m + 4) - 5 * a (m + 3) +
     6 * a (m + 2) - 4 * a (m + 1) + a m := by
   have h7 := a_closed (m + 7); have h6 := a_closed (m + 6); have h5 := a_closed (m + 5)
   have h4 := a_closed (m + 4); have h3 := a_closed (m + 3); have h2 := a_closed (m + 2)
   have h1 := a_closed (m + 1); have h0 := a_closed m
-  have hi := ind_rec m
-  simp only [T] at h7 h6 h5 h4 h3 h2 h1 h0
-  push_cast at h7 h6 h5 h4 h3 h2 h1 h0
-  have h24 : 24 * ((a (m + 7) : ℤ) - (4 * a (m + 6) - 6 * a (m + 5) + 5 * a (m + 4) - 5 * a (m + 3) +
-      6 * a (m + 2) - 4 * a (m + 1) + a m)) = 0 := by
-    linear_combination h7 - 4 * h6 + 6 * h5 - 5 * h4 + 5 * h3 - 6 * h2 + 4 * h1 - h0 - 8 * hi
-  linarith
+  simp only [T] at *
+  push_cast at *
+  apply mul_left_cancel₀ (show (24:ℤ) ≠ 0 by decide)
+  linear_combination h7 - 4*h6 + 6*h5 - 5*h4 + 5*h3 - 6*h2 + 4*h1 - h0 - 8*ind_rec m
 
 lemma val (n : ℕ) : (a n : ℤ) = (T n - 8 * ind n) / 24 := by
   rw [← a_closed n]; omega
 
 end OMA.A024220
 
-open PowerSeries in
+open PowerSeries OMA.A024220 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a024220.main := by
-  have hrec : ∀ n : ℕ, 8 ≤ n → (OMA.S_oeis_a024220.a n : ℤ) = 4 * OMA.S_oeis_a024220.a (n - 1) -
-      6 * OMA.S_oeis_a024220.a (n - 2) + 5 * OMA.S_oeis_a024220.a (n - 3) -
-      5 * OMA.S_oeis_a024220.a (n - 4) + 6 * OMA.S_oeis_a024220.a (n - 5) -
-      4 * OMA.S_oeis_a024220.a (n - 6) + OMA.S_oeis_a024220.a (n - 7) := by
-    intro n hn
-    obtain ⟨m, rfl⟩ : ∃ m, n = m + 7 := ⟨n - 7, by omega⟩
-    simp only [Nat.reduceSubDiff]
+  constructor
+  · rintro (_|_|_|_|_|_|_|m) h <;> try omega
     exact OMA.A024220.rec m
-  refine ⟨hrec, ?_⟩
-  have hco : ∀ (f : PowerSeries ℤ) (c : ℤ) (k n : ℕ),
-      coeff n (f * (C c * X ^ k)) = if k ≤ n then c * coeff (n - k) f else 0 := by
-    intro f c k n
-    rw [show f * (C c * X ^ k) = f * X ^ k * C c by ring, coeff_mul_C, coeff_mul_X_pow']
-    split_ifs <;> simp [mul_comm]
-  have hpoly : ((1 : PowerSeries ℤ) - X) ^ 4 * (1 - X ^ 3) =
-      C (-1) * X ^ 7 + C 4 * X ^ 6 + C (-6) * X ^ 5 + C 5 * X ^ 4 + C (-5) * X ^ 3 + C 6 * X ^ 2 +
-        C (-4) * X ^ 1 + C 1 * X ^ 0 := by
-    simp only [map_ofNat, map_neg, map_one]; ring
-  have hrhs : (2 * X + 11 * X ^ 2 + 7 * X ^ 3 + 8 * X ^ 4 - X ^ 5 : PowerSeries ℤ) =
-      C 2 * X ^ 1 + C 11 * X ^ 2 + C 7 * X ^ 3 + C 8 * X ^ 4 + C (-1) * X ^ 5 := by
-    simp only [map_ofNat, map_neg, map_one]; ring
-  have v : ∀ n, OMA.S_oeis_a024220.a n = (OMA.A024220.T n - 8 * OMA.A024220.ind n) / 24 :=
-    OMA.A024220.val
-  rw [mul_comm, hpoly, hrhs]
-  ext n
-  simp only [mul_add, map_add, coeff_mk, coeff_C_mul_X_pow, hco]
-  rcases n with _ | _ | _ | _ | _ | _ | _ | m
-  all_goals try (simp [v, OMA.A024220.T, OMA.A024220.ind]; done)
-  have h := OMA.A024220.rec m
-  simp only [show 7 ≤ m + 7 by omega, show 6 ≤ m + 7 by omega, show 5 ≤ m + 7 by omega, show 4 ≤ m + 7 by omega, show 3 ≤ m + 7 by omega, show 2 ≤ m + 7 by omega, show 1 ≤ m + 7 by omega, show 0 ≤ m + 7 by omega, if_true, Nat.sub_zero, show m + 7 ≠ 1 by omega, show m + 7 ≠ 2 by omega, show m + 7 ≠ 3 by omega, show m + 7 ≠ 4 by omega, show m + 7 ≠ 5 by omega, if_false, Nat.reduceSubDiff]
-  linear_combination h
+  · rw [mul_comm]
+    ext (_|_|_|_|_|_|_|m) <;>
+      simp [pow_succ,mul_sub,sub_mul,← mul_assoc,coeff_succ_mul_X,
+        coeff_X,-eq_intCast,← map_ofNat (C : ℤ →+* _)]
+    all_goals try (norm_num [val,T,ind]; done)
+    linear_combination OMA.A024220.rec m

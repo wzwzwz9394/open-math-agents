@@ -38,73 +38,15 @@ lemma a_eq (n : ℕ) : a n = cnt n := by
   unfold a cnt
   exact congrArg Finset.card (Finset.filter_congr (fun x _ => Iff.rfl))
 
-lemma pair_cons {m : ℕ} (r : Row) (g : Fin (m + 1) → Row) :
-    (∀ i i' : Fin (m + 2), i'.val = i.val + 1 →
-      Qpair ((Fin.cons r g : Fin (m + 2) → Row) i) ((Fin.cons r g : Fin (m + 2) → Row) i')) ↔
-      Qpair r (g 0) ∧ ∀ i i' : Fin (m + 1), i'.val = i.val + 1 → Qpair (g i) (g i') := by
-  constructor
-  · intro h
-    refine ⟨?_, ?_⟩
-    · have := h 0 1 (by simp)
-      simpa using this
-    · intro i j hij
-      have := h i.succ j.succ (by simp [hij])
-      simpa using this
-  · rintro ⟨h0, hg⟩ i j hij
-    induction i using Fin.cases with
-    | zero =>
-      induction j using Fin.cases with
-      | zero => simp at hij
-      | succ j =>
-        have hj : j = 0 := by ext; simp at hij; omega
-        subst hj
-        simpa using h0
-    | succ i =>
-      induction j using Fin.cases with
-      | zero => simp at hij
-      | succ j =>
-        simp only [Fin.cons_succ]
-        exact hg i j (by simp at hij; omega)
-
-lemma trip_cons {m : ℕ} (r : Row) (g : Fin (m + 2) → Row) :
-    (∀ i i' i'' : Fin (m + 3), i'.val = i.val + 1 → i''.val = i'.val + 1 →
-      Ttrip ((Fin.cons r g : Fin (m + 3) → Row) i) ((Fin.cons r g : Fin (m + 3) → Row) i')
-        ((Fin.cons r g : Fin (m + 3) → Row) i'')) ↔
-      Ttrip r (g 0) (g 1) ∧ ∀ i i' i'' : Fin (m + 2), i'.val = i.val + 1 → i''.val = i'.val + 1 →
-        Ttrip (g i) (g i') (g i'') := by
-  constructor
-  · intro h
-    refine ⟨?_, ?_⟩
-    · have := h 0 (Fin.succ 0) (Fin.succ (Fin.succ 0))
-        (by simp only [Fin.val_succ, Fin.val_zero]) (by simp only [Fin.val_succ, Fin.val_zero])
-      simp only [Fin.cons_zero, Fin.cons_succ, Fin.succ_zero_eq_one] at this
-      exact this
-    · intro i i' i'' h1 h2
-      have := h i.succ i'.succ i''.succ (by simp [h1]) (by simp [h2])
-      simpa using this
-  · rintro ⟨h0, hg⟩ i i' i'' h1 h2
-    induction i using Fin.cases with
-    | zero =>
-      have e1 : i' = Fin.succ 0 := Fin.ext (by simp only [Fin.val_succ, Fin.val_zero] at h1 ⊢; omega)
-      have e2 : i'' = Fin.succ (Fin.succ 0) := Fin.ext (by
-        rw [e1] at h2; simp only [Fin.val_succ, Fin.val_zero] at h2 ⊢; omega)
-      rw [e1, e2]
-      simp only [Fin.cons_zero, Fin.cons_succ, Fin.succ_zero_eq_one]
-      exact h0
-    | succ i =>
-      induction i' using Fin.cases with
-      | zero => simp at h1
-      | succ i' =>
-        induction i'' using Fin.cases with
-        | zero => simp at h2
-        | succ i'' =>
-          simp only [Fin.cons_succ]
-          exact hg i i' i'' (by simp at h1; omega) (by simp at h2; omega)
-
 lemma valid_cons {m : ℕ} (r : Row) (g : Fin (m + 2) → Row) :
     Valid (Fin.cons r g : Fin (m + 3) → Row) ↔ Qpair r (g 0) ∧ Ttrip r (g 0) (g 1) ∧ Valid g := by
-  unfold Valid
-  rw [pair_cons, trip_cons]
+  simp [Valid, Fin.forall_fin_succ (n := m+2)]
+  have h : (∀ i j : Fin (m+2), i = 0 → j.val = i.val + 1 → Ttrip r (g i) (g j)) ↔
+      Ttrip r (g 0) (g 1) := by
+    refine ⟨fun f => f 0 1 rfl rfl, ?_⟩
+    rintro f _ j rfl hj
+    rwa [show j = 1 from Fin.ext hj]
+  rw [h]
   tauto
 
 /-- W(n, r, s): valid arrays with n + 2 rows whose first two rows are r, s. -/
@@ -117,28 +59,14 @@ lemma W_zero (r s : Row) : W 0 r s = if Qpair r s then 1 else 0 := by
   · rw [Finset.card_eq_one]
     refine ⟨![r, s], ?_⟩
     ext x
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-    constructor
-    · rintro ⟨_, h0, h1⟩
-      funext i
-      fin_cases i
-      · simpa using h0
-      · simpa using h1
-    · rintro rfl
-      refine ⟨⟨?_, ?_⟩, rfl, rfl⟩
-      · intro i i' h
-        fin_cases i <;> fin_cases i' <;> simp at h ⊢
-        exact hq
-      · intro i i' i'' h1 h2
-        have := i''.isLt
-        omega
+    simp only [mem_filter, mem_univ, true_and, mem_singleton]
+    conv_rhs => rw [funext_iff]
+    simp [Valid, Fin.forall_fin_succ]
+    grind
   · rw [Finset.card_eq_zero]
     ext x
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    rintro ⟨⟨hp, _⟩, h0, h1⟩
-    have := hp 0 1 rfl
-    rw [h0, h1] at this
-    exact hq this
+    simp [Valid, Fin.forall_fin_succ]
+    grind
 
 /-- Prepending the row r. -/
 def consEmb (n : ℕ) (r : Row) : (Fin (n + 2) → Row) ↪ (Fin (n + 3) → Row) where
@@ -176,27 +104,19 @@ lemma W_succ (n : ℕ) (r s : Row) :
   split_ifs with hq
   · rw [Finset.card_eq_sum_card_fiberwise (f := fun y => y 1) (t := univ) (by simp)]
     refine Finset.sum_congr rfl (fun t _ => ?_)
-    split_ifs with ht
+    split_ifs
     · congr 1
       ext y
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-      constructor
-      · rintro ⟨⟨_, hv, h0⟩, h1⟩
-        exact ⟨hv, h0, h1⟩
-      · rintro ⟨hv, h0, h1⟩
-        exact ⟨⟨⟨by rw [h0]; exact hq, by rw [h0, h1]; exact ht⟩, hv, h0⟩, h1⟩
-    · rw [Finset.card_eq_zero]
+      simp only [mem_filter, mem_univ, true_and]
+      grind
+    · rw [card_eq_zero]
       ext y
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-      rintro ⟨⟨⟨_, ht'⟩, _, h0⟩, h1⟩
-      rw [h0, h1] at ht'
-      exact ht ht'
-  · rw [Finset.card_eq_zero]
+      simp only [mem_filter, mem_univ, true_and, notMem_empty]
+      grind
+  · rw [card_eq_zero]
     ext y
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.notMem_empty, iff_false]
-    rintro ⟨⟨hq', _⟩, _, h0⟩
-    rw [h0] at hq'
-    exact hq hq'
+    simp only [mem_filter, mem_univ, true_and, notMem_empty]
+    grind
 
 lemma cnt_sum (n : ℕ) : cnt (n + 1) = ∑ r : Row, ∑ s : Row, W n r s := by
   unfold cnt W
@@ -243,9 +163,11 @@ lemma V2_iff : ∀ a b c d e f : Fin 2, ((max (a.val : ℤ) (d.val : ℤ) - max 
           max (c.val : ℤ) (f.val : ℤ) - max (d.val : ℤ) (e.val : ℤ))) ↔ gV2 a.val b.val c.val d.val e.val f.val = true := by
   decide +kernel
 
-lemma Qpair_explicit (r s : Row) : Qpair r s ↔ ((min ((r 0).val : ℤ) ((s 1).val : ℤ) - min ((r 1).val : ℤ) ((s 0).val : ℤ) ≤
-          min ((r 1).val : ℤ) ((s 2).val : ℤ) - min ((r 2).val : ℤ) ((s 1).val : ℤ))) ∧ ((min ((r 1).val : ℤ) ((s 2).val : ℤ) - min ((r 2).val : ℤ) ((s 1).val : ℤ) ≤
-          min ((r 2).val : ℤ) ((s 3).val : ℤ) - min ((r 3).val : ℤ) ((s 2).val : ℤ))) := by
+/-- Qpair on the entries of the two rows. -/
+def QB (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) : Bool := gH3 r0 r1 r2 s0 s1 s2 && gH3 r1 r2 r3 s1 s2 s3
+
+lemma Q_iff (r s : Row) : Qpair r s ↔ QB (r 0).val (r 1).val (r 2).val (r 3).val (s 0).val (s 1).val (s 2).val (s 3).val = true := by
+  simp only [QB, Bool.and_eq_true, ← H3_iff]
   unfold Qpair
   constructor
   · intro h0
@@ -259,17 +181,11 @@ lemma Qpair_explicit (r s : Row) : Qpair r s ↔ ((min ((r 0).val : ℤ) ((s 1).
     · exact k0
     · exact k1
 
-/-- Qpair on the entries of the two rows. -/
-def QB (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) : Bool := gH3 r0 r1 r2 s0 s1 s2 && gH3 r1 r2 r3 s1 s2 s3
-
-lemma Q_iff (r s : Row) : Qpair r s ↔ QB (r 0).val (r 1).val (r 2).val (r 3).val (s 0).val (s 1).val (s 2).val (s 3).val = true := by
-  rw [Qpair_explicit]
-  simp only [QB, Bool.and_eq_true, and_assoc, H3_iff]
-
-lemma Ttrip_explicit (r s t : Row) : Ttrip r s t ↔ ((max ((r 0).val : ℤ) ((s 1).val : ℤ) - max ((r 1).val : ℤ) ((s 0).val : ℤ) ≤
-          max ((s 0).val : ℤ) ((t 1).val : ℤ) - max ((s 1).val : ℤ) ((t 0).val : ℤ))) ∧ ((max ((r 1).val : ℤ) ((s 2).val : ℤ) - max ((r 2).val : ℤ) ((s 1).val : ℤ) ≤
-          max ((s 1).val : ℤ) ((t 2).val : ℤ) - max ((s 2).val : ℤ) ((t 1).val : ℤ))) ∧ ((max ((r 2).val : ℤ) ((s 3).val : ℤ) - max ((r 3).val : ℤ) ((s 2).val : ℤ) ≤
-          max ((s 2).val : ℤ) ((t 3).val : ℤ) - max ((s 3).val : ℤ) ((t 2).val : ℤ))) := by
+lemma Ttrip_explicit (r s t : Row) : Ttrip r s t ↔
+    gV2 (r 0).val (r 1).val (s 0).val (s 1).val (t 0).val (t 1).val = true ∧
+    gV2 (r 1).val (r 2).val (s 1).val (s 2).val (t 1).val (t 2).val = true ∧
+    gV2 (r 2).val (r 3).val (s 2).val (s 3).val (t 2).val (t 3).val = true := by
+  simp only [← V2_iff]
   unfold Ttrip
   constructor
   · intro h0
@@ -291,85 +207,47 @@ lemma sumK_fin (f : ℕ → ℕ) : ∑ x : Fin 2, f x.val = sumK f := by
   rw [Fin.sum_univ_eq_sum_range (fun x => f x) 2]
   simp [Finset.sum_range_succ, sumK]
 
-/-- The concatenation of f over 0, ..., 1. -/
-def catK (f : ℕ → List ℕ) : List ℕ := f 0 ++ f 1
 
 /-- The code of a row: its entries as base-K digits, r 0 the most significant. -/
 def code (r : Row) : ℕ := (((r 0).val * 2 + (r 1).val) * 2 + (r 2).val) * 2 + (r 3).val
 
 lemma code_lt (r : Row) : code r < 16 := by
-  unfold code; have h0 := (r 0).isLt; have h1 := (r 1).isLt; have h2 := (r 2).isLt; have h3 := (r 3).isLt; omega
+  unfold code; omega
 
 lemma dig0 (r : Row) : code r / 8 % 2 = (r 0).val := by
-  unfold code; have h0 := (r 0).isLt; have h1 := (r 1).isLt; have h2 := (r 2).isLt; have h3 := (r 3).isLt; omega
+  unfold code; omega
 
 lemma dig1 (r : Row) : code r / 4 % 2 = (r 1).val := by
-  unfold code; have h0 := (r 0).isLt; have h1 := (r 1).isLt; have h2 := (r 2).isLt; have h3 := (r 3).isLt; omega
+  unfold code; omega
 
 lemma dig2 (r : Row) : code r / 2 % 2 = (r 2).val := by
-  unfold code; have h0 := (r 0).isLt; have h1 := (r 1).isLt; have h2 := (r 2).isLt; have h3 := (r 3).isLt; omega
+  unfold code; omega
 
 lemma dig3 (r : Row) : code r % 2 = (r 3).val := by
-  unfold code; have h0 := (r 0).isLt; have h1 := (r 1).isLt; have h2 := (r 2).isLt; have h3 := (r 3).isLt; omega
+  unfold code; omega
 
 /-- The sum of g over all row codes. -/
 def Ts (g : ℕ → ℕ) : ℕ := sumK (fun x0 => sumK (fun x1 => sumK (fun x2 => sumK (fun x3 => g (((x0 * 2 + x1) * 2 + x2) * 2 + x3)))))
 
 lemma total (g : ℕ → ℕ) : (∑ s : Row, g (code s)) = Ts g := by
   rw [sum_row]
-  simp only [code, Matrix.cons_val, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons, Matrix.tail_cons, Matrix.cons_val_succ]
+  simp only [code, Matrix.cons_val, Matrix.cons_val_zero, Matrix.cons_val_one]
   unfold Ts
   simp only [← sumK_fin]
 
-def N3 (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) (p2 p1 acc : ℕ) : ℕ :=
-  sumK (fun x => bif gV2 r2 r3 s2 s3 p1 x then g (acc * 2 + x) else 0)
-
-def N2 (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) (p2 p1 acc : ℕ) : ℕ :=
-  sumK (fun x => bif gV2 r1 r2 s1 s2 p1 x then N3 g r0 r1 r2 r3 s0 s1 s2 s3 p1 x (acc * 2 + x) else 0)
-
-def N1 (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) (p2 p1 acc : ℕ) : ℕ :=
-  sumK (fun x => bif gV2 r0 r1 s0 s1 p1 x then N2 g r0 r1 r2 r3 s0 s1 s2 s3 p1 x (acc * 2 + x) else 0)
-
-def M3 (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) (p2 p1 acc : ℕ) : List ℕ :=
-  catK (fun x => bif gV2 r2 r3 s2 s3 p1 x then [acc * 2 + x] else [])
-
-def M2 (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) (p2 p1 acc : ℕ) : List ℕ :=
-  catK (fun x => bif gV2 r1 r2 s1 s2 p1 x then M3 r0 r1 r2 r3 s0 s1 s2 s3 p1 x (acc * 2 + x) else [])
-
-def M1 (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) (p2 p1 acc : ℕ) : List ℕ :=
-  catK (fun x => bif gV2 r0 r1 s0 s1 p1 x then M2 r0 r1 r2 r3 s0 s1 s2 s3 p1 x (acc * 2 + x) else [])
-
-/-- The sum of g over the codes of the rows t with T r s t. -/
-def Tn (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) : ℕ := sumK (fun x => N1 g r0 r1 r2 r3 s0 s1 s2 s3 0 x x)
-
-/-- The codes of the rows t with T r s t. -/
-def Tl (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) : List ℕ := catK (fun x => M1 r0 r1 r2 r3 s0 s1 s2 s3 0 x x)
-
-lemma N3_list (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc : ℕ) :
-    N3 g r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc = ((M3 r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc).map g).sum := by
-  unfold N3 M3 sumK catK
-  simp only [Bool.cond_eq_ite, List.map_append, List.sum_append, apply_ite (List.map g), apply_ite List.sum, List.map_nil, List.sum_nil, List.map_cons, List.sum_cons, add_zero]
-
-lemma N2_list (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc : ℕ) :
-    N2 g r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc = ((M2 r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc).map g).sum := by
-  unfold N2 M2 sumK catK
-  simp only [Bool.cond_eq_ite, List.map_append, List.sum_append, apply_ite (List.map g), apply_ite List.sum, List.map_nil, List.sum_nil, List.map_cons, List.sum_cons, add_zero, N3_list]
-
-lemma N1_list (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc : ℕ) :
-    N1 g r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc = ((M1 r0 r1 r2 r3 s0 s1 s2 s3 p2 p1 acc).map g).sum := by
-  unfold N1 M1 sumK catK
-  simp only [Bool.cond_eq_ite, List.map_append, List.sum_append, apply_ite (List.map g), apply_ite List.sum, List.map_nil, List.sum_nil, List.map_cons, List.sum_cons, add_zero, N2_list]
-
-lemma Tn_list (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) : Tn g r0 r1 r2 r3 s0 s1 s2 s3 = ((Tl r0 r1 r2 r3 s0 s1 s2 s3).map g).sum := by
-  unfold Tn Tl sumK catK
-  simp only [List.map_append, List.sum_append, N1_list]
+def Tn (g : ℕ → ℕ) (r0 r1 r2 r3 s0 s1 s2 s3 : ℕ) : ℕ :=
+  sumK (fun x0 =>
+  sumK (fun x1 => bif gV2 r0 r1 s0 s1 x0 x1 then
+    sumK (fun x2 => bif gV2 r1 r2 s1 s2 x1 x2 then
+      sumK (fun x3 => bif gV2 r2 r3 s2 s3 x2 x3 then
+        g (((x0 * 2 + x1) * 2 + x2) * 2 + x3) else 0) else 0) else 0))
 
 lemma bridge (g : ℕ → ℕ) (r s : Row) :
     (∑ t : Row, if Ttrip r s t then g (code t) else 0) = Tn g (r 0).val (r 1).val (r 2).val (r 3).val (s 0).val (s 1).val (s 2).val (s 3).val := by
   rw [sum_row]
-  simp only [Ttrip_explicit, V2_iff, code, Matrix.cons_val, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons, Matrix.tail_cons, Matrix.cons_val_succ]
+  simp only [Ttrip_explicit, code, Matrix.cons_val, Matrix.cons_val_zero, Matrix.cons_val_one]
   simp only [ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero]
-  unfold Tn N1 N2 N3
+  unfold Tn
   simp only [Bool.cond_eq_ite, ← sumK_fin]
 
 /-- The code of a pair of rows. -/
@@ -391,233 +269,118 @@ lemma total2 (g : ℕ → ℕ) :
   simp only [h]
   exact total (fun x => Ts (fun y => g (x * 16 + y)))
 
-/-- W(0, r, s) for every pair, packed: base 2^1 digit number pc r s. -/
-def L0 : ℕ := 0x8303cb0b330333030b0b0f0f03030f0fb383fbcb333333330b0b0f0f3333ffff
+-- A pair of rows needs just six bits to name its vector of eight path counts.
+-- Column k stores the kth counts in fields of width b; the checks below
+-- independently verify every entry against the row recurrence.
+def slot (c : ℕ) : ℕ := (0x4400000001520000000000d04580001400440000000c004200029300004c00000000004400005300004400000000004200000014015200000004008900000014d0440000000410420000000001550000000000440000000410520000000410424402930001523c00000001964580491400443d400018004400029300004c00020e00004c00005300004400004e0000440000001401520000000c02d900000014d0440000000c70490002930001550000410000d7458053041052041041041050 >>> (6 * c)) % 64
 
-def tab0 (c : ℕ) : ℕ := L0 / 2 ^ (1 * c) % 2 ^ 1
+def getColumn (a b c : ℕ) : ℕ := (a >>> (b * slot c)) % 2 ^ b
 
-def t0 (r s : Row) : ℕ := tab0 (pc r s)
+def tab0 := getColumn 0x3fffffe 1
+def t0 (r s : Row) := tab0 (pc r s)
 
-/-- W(1, r, s) for every pair, packed: base 2^4 digit number pc r s. -/
-def L1 : ℕ := 0x5000002600000015580020020000100100360004000000020006000200000001000020260000001300002402000000010000002800000002000000060000000150360026400000285803200246002002003600040024000400060002000400020000202600001039000024020000120300360028000000185806000600000005
+def tab1 := getColumn 0x98888666554444333222221100 4
+def t1 (r s : Row) := tab1 (pc r s)
 
-def tab1 (c : ℕ) : ℕ := L1 / 2 ^ (4 * c) % 2 ^ 4
+def tab2 := getColumn 0x213940fa49e6a928c020c0518c4008000 5
+def t2 (r s : Row) := tab2 (pc r s)
 
-def t1 (r s : Row) : ℕ := tab1 (pc r s)
+def tab3 := getColumn 0x132960903d2121d39d624c400080c008080c1000200000 7
+def t3 (r s : Row) := tab3 (pc r s)
 
-/-- W(2, r, s) for every pair, packed: base 2^5 digit number pc r s. -/
-def L2 : ℕ := 0x9800000047000000002a9cc00100000000008000000690000000000000000000900000000000000000000100470000000000000001180000000000000000000047000000000000000000070000000000980690004790000000709cc001000096800180000006900000000aa0000000009000000000a000000000010047000000809000000118000000008c00000690004700000000329cc0900007000000000a
+def tab4 := getColumn 0x4d536d4b07d309074e44641c0a000403000b0503020001000000 8
+def t4 (r s : Row) := tab4 (pc r s)
 
-def tab2 (c : ℕ) : ℕ := L2 / 2 ^ (5 * c) % 2 ^ 5
+def tab5 := getColumn 0x136a472a640fd80481d38925f09418000200c000e0300c0400008000000 9
+def t5 (r s : Row) := tab5 (pc r s)
 
-def t2 (r s : Row) : ℕ := tab2 (pc r s)
+def tab6 := getColumn 0x4dd437493501fd6024074e12e5982e03800010030001101c03008000040000000 10
+def t6 (r s : Row) := tab6 (pc r s)
 
-/-- W(3, r, s) for every pair, packed: base 2^7 digit number pc r s. -/
-def L3 : ℕ := 0x4e0000000001070000000000009d4ea40000400000000000002000000000189000000000000000000000000000900000000000000000000000000000400107000000000000000000000042000000000000000000000000000001070000000000000000000000000007000000000000004e001890000107620000000001a44ea4000040000063480000600000000018900000000000413000000000000090000000000001300000000000000040010700000000200226000000004200000000000021000000001890000107000000000000b04ea400900000070000000000001d
-
-def tab3 (c : ℕ) : ℕ := L3 / 2 ^ (7 * c) % 2 ^ 7
-
-def t3 (r s : Row) : ℕ := tab3 (pc r s)
-
-/-- W(4, r, s) for every pair, packed: base 2^8 digit number pc r s. -/
-def L4 : ℕ := 0x4e0000000000020700000000000001444e53000002000000000000000100000000000309000000000000000000000000000000090000000000000000000000000000000002000207000000000000000000000000020a0000000000000000000000000000000002070000000000000000000000000000000700000000000000004e00030900000207640000000000034b4e5300000200000064d3000003000000000003090000000000000b1c0000000000000009000000000000001c000000000000000002000207000000000100044d00000000020a000000000000010500000000030900000207000000000000016d4e530009000000070000000000000044
-
-def tab4 (c : ℕ) : ℕ := L4 / 2 ^ (8 * c) % 2 ^ 8
-
-def t4 (r s : Row) : ℕ := tab4 (pc r s)
-
-/-- W(5, r, s) for every pair, packed: base 2^9 digit number pc r s. -/
-def L5 : ℕ := 0x4e00000000000004070000000000000002924e29000000100000000000000000080000000000006090000000000000000000000000000000000090000000000000000000000000000000000000100004070000000000000000000000000000103000000000000000000000000000000000000004070000000000000000000000000000000000070000000000000000004e00006090000004075f00000000000006994e29000000100000005f7600000018000000000000609000000000000001c2500000000000000000900000000000000002500000000000000000001000040700000000000800089b0000000000103000000000000000081800000000006090000004070000000000000002e54e2900009000000007000000000000000092
-
-def tab5 (c : ℕ) : ℕ := L5 / 2 ^ (9 * c) % 2 ^ 9
-
-def t5 (r s : Row) : ℕ := tab5 (pc r s)
-
-/-- W(6, r, s) for every pair, packed: base 2^10 digit number pc r s. -/
-def L6 : ℕ := 0x4e0000000000000008070000000000000000052e4e143000000080000000000000000000400000000000000c090000000000000000000000000000000000000009000000000000000000000000000000000000000000800008070000000000000000000000000000000080e0000000000000000000000000000000000000000008070000000000000000000000000000000000000007000000000000000000004e00000c09000000080759800000000000000d354e14300000008000000059bd60000000c00000000000000c090000000000000000442e000000000000000000090000000000000000002e0000000000000000000000800008070000000000004000113700000000000080e00000000000000000407000000000000c090000000807000000000000000005d24e1430000900000000070000000000000000012e
-
-def tab6 (c : ℕ) : ℕ := L6 / 2 ^ (10 * c) % 2 ^ 10
-
-def t6 (r s : Row) : ℕ := tab6 (pc r s)
-
-/-- W(7, r, s) for every pair, packed: base 2^11 digit number pc r s. -/
-def L7 : ℕ := 0x4e000000000000000010070000000000000000000a664e09f8000000040000000000000000000002000000000000000180900000000000000000000000000000000000000000009000000000000000000000000000000000000000000000040000100700000000000000000000000000000000000404000000000000000000000000000000000000000000000010070000000000000000000000000000000000000000000700000000000000000000004e000001809000000010075540000000000000001a6d4e09f80000000400000000555edc000000060000000000000001809000000000000000000a03700000000000000000000090000000000000000000037000000000000000000000000400001007000000000000020000226f0000000000000404000000000000000000020200000000000001809000000010070000000000000000000ba94e09f800009000000000070000000000000000000266
-
-def tab7 (c : ℕ) : ℕ := L7 / 2 ^ (11 * c) % 2 ^ 11
-
-def t7 (r s : Row) : ℕ := tab7 (pc r s)
+def tab7 := getColumn 0x137a7e7529b403fb701201d382665540dc0800000800c0001401000c0100000200000000 11
+def t7 (r s : Row) := tab7 (pc r s)
 
 def step0 (c : ℕ) : Bool := tab0 c == (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then 1 else 0)
 
-def step1 (c : ℕ) : Bool := tab1 c ==
-  (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then ((Tl (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)).map (fun t => tab0 (c % 16 * 16 + t))).sum else 0)
+-- The same row transfer applies to each of the eight initial vectors.
+def transfer (g : ℕ → ℕ) (c : ℕ) : ℕ :=
+  (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then Tn (fun t => g (c % 16 * 16 + t)) (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) else 0)
 
-def step2 (c : ℕ) : Bool := tab2 c ==
-  (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then ((Tl (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)).map (fun t => tab1 (c % 16 * 16 + t))).sum else 0)
+def step1 (c : ℕ) : Bool := tab1 c == transfer tab0 c
+def step2 (c : ℕ) : Bool := tab2 c == transfer tab1 c
+def step3 (c : ℕ) : Bool := tab3 c == transfer tab2 c
+def step4 (c : ℕ) : Bool := tab4 c == transfer tab3 c
+def step5 (c : ℕ) : Bool := tab5 c == transfer tab4 c
+def step6 (c : ℕ) : Bool := tab6 c == transfer tab5 c
+def step7 (c : ℕ) : Bool := tab7 c == transfer tab6 c
 
-def step3 (c : ℕ) : Bool := tab3 c ==
-  (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then ((Tl (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)).map (fun t => tab2 (c % 16 * 16 + t))).sum else 0)
-
-def step4 (c : ℕ) : Bool := tab4 c ==
-  (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then ((Tl (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)).map (fun t => tab3 (c % 16 * 16 + t))).sum else 0)
-
-def step5 (c : ℕ) : Bool := tab5 c ==
-  (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then ((Tl (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)).map (fun t => tab4 (c % 16 * 16 + t))).sum else 0)
-
-def step6 (c : ℕ) : Bool := tab6 c ==
-  (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then ((Tl (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)).map (fun t => tab5 (c % 16 * 16 + t))).sum else 0)
-
-def step7 (c : ℕ) : Bool := tab7 c ==
-  (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then ((Tl (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)).map (fun t => tab6 (c % 16 * 16 + t))).sum else 0)
-
-/-- The relation on the tables at the pair code c. -/
-def relB (c : ℕ) : Bool := (bif QB (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2) then ((Tl (c / 16 / 8 % 2) (c / 16 / 4 % 2) (c / 16 / 2 % 2) (c / 16 % 2) (c % 16 / 8 % 2) (c % 16 / 4 % 2) (c % 16 / 2 % 2) (c % 16 % 2)).map (fun t => tab7 ((c % 16) * 16 + t))).sum else 0) + 9 * tab6 c + 2 * tab4 c == 5 * tab7 c + 7 * tab5 c
+def relB (c : ℕ) : Bool :=
+  transfer tab7 c + 9 * tab6 c + 2 * tab4 c == 5 * tab7 c + 7 * tab5 c
 
 def rowB (c : ℕ) : Bool := step0 c && step1 c && step2 c && step3 c && step4 c && step5 c && step6 c && step7 c && relB c
 
 lemma chunk0_ok : (List.range' 0 256).all rowB = true := by
   decide +kernel
 
-def allB : Bool := (Ts (fun x => Ts (fun y => tab0 (x * 16 + y))) == 125) && (Ts (fun x => Ts (fun y => tab1 (x * 16 + y))) == 306) && (Ts (fun x => Ts (fun y => tab2 (x * 16 + y))) == 494) && (Ts (fun x => Ts (fun y => tab3 (x * 16 + y))) == 914) && (Ts (fun x => Ts (fun y => tab4 (x * 16 + y))) == 1709) && (Ts (fun x => Ts (fun y => tab5 (x * 16 + y))) == 3241) && (Ts (fun x => Ts (fun y => tab6 (x * 16 + y))) == 6231) && (Ts (fun x => Ts (fun y => tab7 (x * 16 + y))) == 12122)
-
-lemma all_ok : allB = true := by
-  decide +kernel
-
-lemma all_parts : (Ts (fun x => Ts (fun y => tab0 (x * 16 + y))) == 125) = true ∧ (Ts (fun x => Ts (fun y => tab1 (x * 16 + y))) == 306) = true ∧ (Ts (fun x => Ts (fun y => tab2 (x * 16 + y))) == 494) = true ∧ (Ts (fun x => Ts (fun y => tab3 (x * 16 + y))) == 914) = true ∧ (Ts (fun x => Ts (fun y => tab4 (x * 16 + y))) == 1709) = true ∧ (Ts (fun x => Ts (fun y => tab5 (x * 16 + y))) == 3241) = true ∧ (Ts (fun x => Ts (fun y => tab6 (x * 16 + y))) == 6231) = true ∧ (Ts (fun x => Ts (fun y => tab7 (x * 16 + y))) == 12122) = true := by
-  have h := all_ok
-  unfold allB at h
-  simp only [Bool.and_eq_true] at h
-  exact ⟨h.1.1.1.1.1.1.1, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
-
 lemma row_ok (c : ℕ) (hc : c < 256) : step0 c = true ∧ step1 c = true ∧ step2 c = true ∧ step3 c = true ∧ step4 c = true ∧ step5 c = true ∧ step6 c = true ∧ step7 c = true ∧ relB c = true := by
-  have h : rowB c = true := by
-    by_cases h0 : c < 256
-    · exact List.all_eq_true.mp chunk0_ok c (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
-    omega
-  unfold rowB at h
-  simp only [Bool.and_eq_true] at h
-  exact ⟨h.1.1.1.1.1.1.1.1, h.1.1.1.1.1.1.1.2, h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
-
-lemma pc_digits (r s : Row) :
-    (pc r s / 16 / 8 % 2) = (r 0).val ∧ (pc r s / 16 / 4 % 2) = (r 1).val ∧ (pc r s / 16 / 2 % 2) = (r 2).val ∧ (pc r s / 16 % 2) = (r 3).val ∧ (pc r s % 16 / 8 % 2) = (s 0).val ∧ (pc r s % 16 / 4 % 2) = (s 1).val ∧ (pc r s % 16 / 2 % 2) = (s 2).val ∧ (pc r s % 16 % 2) = (s 3).val := by
-  rw [pc_div, pc_mod]
-  exact ⟨dig0 r, dig1 r, dig2 r, dig3 r, dig0 s, dig1 s, dig2 s, dig3 s⟩
+  have h := List.all_eq_true.mp chunk0_ok c
+    (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
+  simpa only [rowB, Bool.and_eq_true, and_assoc] using h
 
 lemma W0f (r s : Row) : W 0 r s = t0 r s := by
   rw [W_zero]
   have h := (row_ok (pc r s) (pc_lt r s)).1
   unfold step0 at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7] at h
+  simp only [pc_div, pc_mod, dig0, dig1, dig2, dig3] at h
   rw [Bool.cond_eq_ite] at h
   simp only [Q_iff]
   exact (beq_iff_eq.mp h).symm
 
-lemma W1f (r s : Row) : W 1 r s = t1 r s := by
+lemma transfer_eq {n : ℕ} {g : ℕ → ℕ} (ih : ∀ r s, W n r s = g (pc r s)) (r s : Row) :
+    W (n+1) r s = transfer g (pc r s) := by
   rw [W_succ]
-  simp only [W0f, t0, pc]
-  rw [bridge (fun t => tab0 (code s * 16 + t)) r s, Tn_list]
-  have h := (row_ok (pc r s) (pc_lt r s)).2.1
-  unfold step1 at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7, pc_mod] at h
-  rw [Bool.cond_eq_ite] at h
-  simp only [Q_iff]
-  exact (beq_iff_eq.mp h).symm
+  conv_lhs => simp only [ih, pc]
+  rw [bridge (fun t => g (code s * 16 + t)) r s]
+  unfold transfer
+  simp only [Q_iff, pc_div, pc_mod, dig0, dig1, dig2, dig3, Bool.cond_eq_ite]
 
-lemma W2f (r s : Row) : W 2 r s = t2 r s := by
-  rw [W_succ]
-  simp only [W1f, t1, pc]
-  rw [bridge (fun t => tab1 (code s * 16 + t)) r s, Tn_list]
-  have h := (row_ok (pc r s) (pc_lt r s)).2.2.1
-  unfold step2 at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7, pc_mod] at h
-  rw [Bool.cond_eq_ite] at h
-  simp only [Q_iff]
-  exact (beq_iff_eq.mp h).symm
+lemma W1f (r s : Row) : W 1 r s = t1 r s :=
+  (transfer_eq (g := tab0) W0f r s).trans
+    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.1).symm
 
-lemma W3f (r s : Row) : W 3 r s = t3 r s := by
-  rw [W_succ]
-  simp only [W2f, t2, pc]
-  rw [bridge (fun t => tab2 (code s * 16 + t)) r s, Tn_list]
-  have h := (row_ok (pc r s) (pc_lt r s)).2.2.2.1
-  unfold step3 at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7, pc_mod] at h
-  rw [Bool.cond_eq_ite] at h
-  simp only [Q_iff]
-  exact (beq_iff_eq.mp h).symm
+lemma W2f (r s : Row) : W 2 r s = t2 r s :=
+  (transfer_eq (g := tab1) W1f r s).trans
+    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.1).symm
 
-lemma W4f (r s : Row) : W 4 r s = t4 r s := by
-  rw [W_succ]
-  simp only [W3f, t3, pc]
-  rw [bridge (fun t => tab3 (code s * 16 + t)) r s, Tn_list]
-  have h := (row_ok (pc r s) (pc_lt r s)).2.2.2.2.1
-  unfold step4 at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7, pc_mod] at h
-  rw [Bool.cond_eq_ite] at h
-  simp only [Q_iff]
-  exact (beq_iff_eq.mp h).symm
+lemma W3f (r s : Row) : W 3 r s = t3 r s :=
+  (transfer_eq (g := tab2) W2f r s).trans
+    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.1).symm
 
-lemma W5f (r s : Row) : W 5 r s = t5 r s := by
-  rw [W_succ]
-  simp only [W4f, t4, pc]
-  rw [bridge (fun t => tab4 (code s * 16 + t)) r s, Tn_list]
-  have h := (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.1
-  unfold step5 at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7, pc_mod] at h
-  rw [Bool.cond_eq_ite] at h
-  simp only [Q_iff]
-  exact (beq_iff_eq.mp h).symm
+lemma W4f (r s : Row) : W 4 r s = t4 r s :=
+  (transfer_eq (g := tab3) W3f r s).trans
+    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.1).symm
 
-lemma W6f (r s : Row) : W 6 r s = t6 r s := by
-  rw [W_succ]
-  simp only [W5f, t5, pc]
-  rw [bridge (fun t => tab5 (code s * 16 + t)) r s, Tn_list]
-  have h := (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.2.1
-  unfold step6 at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7, pc_mod] at h
-  rw [Bool.cond_eq_ite] at h
-  simp only [Q_iff]
-  exact (beq_iff_eq.mp h).symm
+lemma W5f (r s : Row) : W 5 r s = t5 r s :=
+  (transfer_eq (g := tab4) W4f r s).trans
+    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.1).symm
 
-lemma W7f (r s : Row) : W 7 r s = t7 r s := by
-  rw [W_succ]
-  simp only [W6f, t6, pc]
-  rw [bridge (fun t => tab6 (code s * 16 + t)) r s, Tn_list]
-  have h := (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.2.2.1
-  unfold step7 at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7, pc_mod] at h
-  rw [Bool.cond_eq_ite] at h
-  simp only [Q_iff]
-  exact (beq_iff_eq.mp h).symm
+lemma W6f (r s : Row) : W 6 r s = t6 r s :=
+  (transfer_eq (g := tab5) W5f r s).trans
+    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.2.1).symm
 
-lemma rel_at (r s : Row) : (if QB (r 0).val (r 1).val (r 2).val (r 3).val (s 0).val (s 1).val (s 2).val (s 3).val = true then ((Tl (r 0).val (r 1).val (r 2).val (r 3).val (s 0).val (s 1).val (s 2).val (s 3).val).map (fun t => tab7 ((code s) * 16 + t))).sum else 0) + 9 * tab6 (pc r s) + 2 * tab4 (pc r s) = 5 * tab7 (pc r s) + 7 * tab5 (pc r s) := by
-  have h := (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.2.2.2
-  unfold relB at h
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := pc_digits r s
-  rw [e0, e1, e2, e3, e4, e5, e6, e7, pc_mod] at h
-  simp only [Bool.cond_eq_ite] at h
-  exact beq_iff_eq.mp h
+lemma W7f (r s : Row) : W 7 r s = t7 r s :=
+  (transfer_eq (g := tab6) W6f r s).trans
+    (beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.2.2.1).symm
 
 lemma W_rec (k : ℕ) : ∀ r s : Row, W (k + 8) r s + 9 * W (k + 6) r s + 2 * W (k + 4) r s = 5 * W (k + 7) r s + 7 * W (k + 5) r s := by
   induction k with
   | zero =>
     intro r s
     simp only [Nat.zero_add, W4f, W5f, W6f, W7f, t4, t5, t6, t7]
-    rw [W_succ]
-    simp only [W7f, t7, pc]
-    rw [bridge (fun t => tab7 (code s * 16 + t)) r s, Tn_list]
-    simp only [Q_iff]
-    exact rel_at r s
+    rw [transfer_eq (n := 7) (g := tab7) W7f]
+    exact beq_iff_eq.mp (row_ok (pc r s) (pc_lt r s)).2.2.2.2.2.2.2.2
   | succ k ih =>
     intro r s
-    rw [show k + 1 + 4 = (k + 4) + 1 from rfl, show k + 1 + 5 = (k + 5) + 1 from rfl, show k + 1 + 6 = (k + 6) + 1 from rfl, show k + 1 + 7 = (k + 7) + 1 from rfl, show k + 1 + 8 = (k + 8) + 1 from rfl]
     rw [W_succ (k + 4), W_succ (k + 5), W_succ (k + 6), W_succ (k + 7), W_succ (k + 8)]
     split_ifs with hq
     · simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
@@ -628,8 +391,8 @@ lemma W_rec (k : ℕ) : ∀ r s : Row, W (k + 8) r s + 9 * W (k + 6) r s + 2 * W
     · simp
 
 lemma cnt_rec (k : ℕ) : cnt (k + 9) + 9 * cnt (k + 7) + 2 * cnt (k + 5) = 5 * cnt (k + 8) + 7 * cnt (k + 6) := by
-  rw [show k + 5 = (k + 4) + 1 from rfl, show k + 6 = (k + 5) + 1 from rfl, show k + 7 = (k + 6) + 1 from rfl, show k + 8 = (k + 7) + 1 from rfl, show k + 9 = (k + 8) + 1 from rfl]
-  simp only [cnt_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+  rw [cnt_sum (k+4), cnt_sum (k+5), cnt_sum (k+6), cnt_sum (k+7), cnt_sum (k+8)]
+  simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl (fun r _ => Finset.sum_congr rfl (fun s _ => ?_))
   exact W_rec k r s
 
@@ -637,58 +400,56 @@ lemma cnt1 : cnt 1 = 125 := by
   rw [cnt_sum]
   simp only [W0f, t0, pc]
   rw [total2 tab0]
-  exact beq_iff_eq.mp all_parts.1
+  decide +kernel
 
 lemma cnt2 : cnt 2 = 306 := by
   rw [cnt_sum]
   simp only [W1f, t1, pc]
   rw [total2 tab1]
-  exact beq_iff_eq.mp all_parts.2.1
+  decide +kernel
 
 lemma cnt3 : cnt 3 = 494 := by
   rw [cnt_sum]
   simp only [W2f, t2, pc]
   rw [total2 tab2]
-  exact beq_iff_eq.mp all_parts.2.2.1
+  decide +kernel
 
 lemma cnt4 : cnt 4 = 914 := by
   rw [cnt_sum]
   simp only [W3f, t3, pc]
   rw [total2 tab3]
-  exact beq_iff_eq.mp all_parts.2.2.2.1
+  decide +kernel
 
 lemma cnt5 : cnt 5 = 1709 := by
   rw [cnt_sum]
   simp only [W4f, t4, pc]
   rw [total2 tab4]
-  exact beq_iff_eq.mp all_parts.2.2.2.2.1
+  decide +kernel
 
 lemma cnt6 : cnt 6 = 3241 := by
   rw [cnt_sum]
   simp only [W5f, t5, pc]
   rw [total2 tab5]
-  exact beq_iff_eq.mp all_parts.2.2.2.2.2.1
+  decide +kernel
 
 lemma cnt7 : cnt 7 = 6231 := by
   rw [cnt_sum]
   simp only [W6f, t6, pc]
   rw [total2 tab6]
-  exact beq_iff_eq.mp all_parts.2.2.2.2.2.2.1
+  decide +kernel
 
 lemma cnt8 : cnt 8 = 12122 := by
   rw [cnt_sum]
   simp only [W7f, t7, pc]
   rw [total2 tab7]
-  exact beq_iff_eq.mp all_parts.2.2.2.2.2.2.2
+  decide +kernel
 
 lemma a_cast (n : ℕ) : (a n : ℚ) = (cnt n : ℚ) := by
   rw [a_eq]
 
 lemma a_rec (k : ℕ) : (a (k + 9) : ℚ) + 9 * (a (k + 7) : ℚ) + 2 * (a (k + 5) : ℚ) = 5 * (a (k + 8) : ℚ) + 7 * (a (k + 6) : ℚ) := by
   simp only [a_cast]
-  have h : cnt (k + 9) + 9 * cnt (k + 7) + 2 * cnt (k + 5) = 5 * cnt (k + 8) + 7 * cnt (k + 6) := by simpa only [Nat.add_assoc, Nat.reduceAdd] using cnt_rec (k + 0)
-  have h' : ((cnt (k + 9) : ℕ) : ℚ) + 9 * ((cnt (k + 7) : ℕ) : ℚ) + 2 * ((cnt (k + 5) : ℕ) : ℚ) = 5 * ((cnt (k + 8) : ℕ) : ℚ) + 7 * ((cnt (k + 6) : ℕ) : ℚ) := by exact_mod_cast h
-  linear_combination h'
+  exact_mod_cast cnt_rec k
 
 lemma a1 : (a 1 : ℚ) = 125 := by
   rw [a_cast, cnt1]
@@ -728,10 +489,10 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) 
       X * (125 - 319 * X + 89 * X ^ 2 + 323 * X ^ 3 - 307 * X ^ 4 + 76 * X ^ 5 - 3 * X ^ 6 + X ^ 7) := by
   set A := PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) with hA
   have e1 : A * ((1 - X) ^ 3 * (1 - 2 * X)) = A - C (5 : ℚ) * (A * X ^ 1) + C (9 : ℚ) * (A * X ^ 2) - C (7 : ℚ) * (A * X ^ 3) + C (2 : ℚ) * (A * X ^ 4) := by
-    rw [show (C (2 : ℚ) : ℚ⟦X⟧) = 2 from map_ofNat C 2, show (C (5 : ℚ) : ℚ⟦X⟧) = 5 from map_ofNat C 5, show (C (7 : ℚ) : ℚ⟦X⟧) = 7 from map_ofNat C 7, show (C (9 : ℚ) : ℚ⟦X⟧) = 9 from map_ofNat C 9]
+    simp only [map_ofNat]
     ring
   have e2 : (X * (125 - 319 * X + 89 * X ^ 2 + 323 * X ^ 3 - 307 * X ^ 4 + 76 * X ^ 5 - 3 * X ^ 6 + X ^ 7) : ℚ⟦X⟧) = C (125 : ℚ) * X ^ 1 - C (319 : ℚ) * X ^ 2 + C (89 : ℚ) * X ^ 3 + C (323 : ℚ) * X ^ 4 - C (307 : ℚ) * X ^ 5 + C (76 : ℚ) * X ^ 6 - C (3 : ℚ) * X ^ 7 + X ^ 8 := by
-    rw [show (C (3 : ℚ) : ℚ⟦X⟧) = 3 from map_ofNat C 3, show (C (76 : ℚ) : ℚ⟦X⟧) = 76 from map_ofNat C 76, show (C (89 : ℚ) : ℚ⟦X⟧) = 89 from map_ofNat C 89, show (C (125 : ℚ) : ℚ⟦X⟧) = 125 from map_ofNat C 125, show (C (307 : ℚ) : ℚ⟦X⟧) = 307 from map_ofNat C 307, show (C (319 : ℚ) : ℚ⟦X⟧) = 319 from map_ofNat C 319, show (C (323 : ℚ) : ℚ⟦X⟧) = 323 from map_ofNat C 323]
+    simp only [map_ofNat]
     ring
   rw [e1, e2]
   ext n
@@ -740,9 +501,8 @@ theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) 
   rcases Nat.lt_or_ge n 9 with hn | hn
   · interval_cases n <;> norm_num only [a1, a2, a3, a4, a5, a6, a7, a8, if_true, if_false]
   · obtain ⟨k, rfl⟩ : ∃ k, n = k + 9 := ⟨n - 9, by omega⟩
-    have h' := (show (a (k + 9) : ℚ) + 9 * (a (k + 7) : ℚ) + 2 * (a (k + 5) : ℚ) = 5 * (a (k + 8) : ℚ) + 7 * (a (k + 6) : ℚ) by simpa only [Nat.add_assoc, Nat.reduceAdd] using a_rec (k + 0))
-    simp only [show k + 9 - 1 = k + 8 by omega, show k + 9 - 2 = k + 7 by omega, show k + 9 - 3 = k + 6 by omega, show k + 9 - 4 = k + 5 by omega, show k + 9 - 5 = k + 4 by omega, show k + 9 - 6 = k + 3 by omega, show k + 9 - 7 = k + 2 by omega, show k + 9 - 8 = k + 1 by omega, show ¬ (k + 9 = 0) by omega, show ¬ (k + 8 = 0) by omega, show ¬ (k + 7 = 0) by omega, show ¬ (k + 6 = 0) by omega, show ¬ (k + 5 = 0) by omega, show ¬ (k + 4 = 0) by omega, show ¬ (k + 3 = 0) by omega, show ¬ (k + 2 = 0) by omega, show ¬ (k + 1 = 0) by omega, show 1 ≤ k + 9 by omega, show 2 ≤ k + 9 by omega, show 3 ≤ k + 9 by omega, show 4 ≤ k + 9 by omega, show 5 ≤ k + 9 by omega, show 6 ≤ k + 9 by omega, show 7 ≤ k + 9 by omega, show 8 ≤ k + 9 by omega, show ¬ (k + 9 = 0) by omega, show ¬ (k + 9 = 1) by omega, show ¬ (k + 9 = 2) by omega, show ¬ (k + 9 = 3) by omega, show ¬ (k + 9 = 4) by omega, show ¬ (k + 9 = 5) by omega, show ¬ (k + 9 = 6) by omega, show ¬ (k + 9 = 7) by omega, show ¬ (k + 9 = 8) by omega, if_true, if_false]
-    linear_combination h'
+    simp (disch := omega) only [if_pos, if_neg, Nat.add_sub_assoc, Nat.reduceSub]
+    linear_combination a_rec k
 
 def closed_Q (n : ℕ) : ℚ := 46 + 1443 * 2 ^ n / 32 + (13 * n) / 2 + (15 * n ^ 2) / 2
 
@@ -755,33 +515,11 @@ lemma closed_key (n : ℕ) (hn : 5 ≤ n) : (a n : ℚ) = closed_Q n := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     rcases Nat.lt_or_ge n 9 with h | h
-    · interval_cases n
-      · have hk : (a 5 : ℚ) = 1709 := by exact_mod_cast a5
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 6 : ℚ) = 3241 := by exact_mod_cast a6
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 7 : ℚ) = 6231 := by exact_mod_cast a7
-        rw [hk]
-        unfold closed_Q
-        norm_num
-      · have hk : (a 8 : ℚ) = 12122 := by exact_mod_cast a8
-        rw [hk]
-        unfold closed_Q
-        norm_num
+    · interval_cases n <;> norm_num [closed_Q, a5, a6, a7, a8]
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 9 := ⟨n - 9, by omega⟩
-      have hR := (show (a (m + 9) : ℚ) + 9 * (a (m + 7) : ℚ) + 2 * (a (m + 5) : ℚ) = 5 * (a (m + 8) : ℚ) + 7 * (a (m + 6) : ℚ) by simpa only [Nat.add_assoc, Nat.reduceAdd] using a_rec (m + 0))
-      have hR' : (a (m + 9) : ℚ) + 9 * (a (m + 7) : ℚ) + 2 * (a (m + 5) : ℚ) = 5 * (a (m + 8) : ℚ) + 7 * (a (m + 6) : ℚ) := by exact_mod_cast hR
-      have h1 := ih (m + 8) (by omega) (by omega)
-      have h2 := ih (m + 7) (by omega) (by omega)
-      have h3 := ih (m + 6) (by omega) (by omega)
-      have h4 := ih (m + 5) (by omega) (by omega)
-      have hG := closed_Q_rec (m + 5)
-      simp only [show m + 5 + 4 = m + 9 from rfl, show m + 5 + 3 = m + 8 from rfl, show m + 5 + 2 = m + 7 from rfl, show m + 5 + 1 = m + 6 from rfl, show m + 5 + 0 = m + 5 from rfl] at hG
-      linear_combination hR' + (-(-5 : ℚ)) * h1 + (-(9 : ℚ)) * h2 + (-(-7 : ℚ)) * h3 + (-(2 : ℚ)) * h4 + (-1 : ℚ) * hG
+      have h := a_rec m
+      simp (disch := omega) only [ih] at h
+      linear_combination h - closed_Q_rec (m + 5)
 
 theorem closed : ∀ n : ℕ, 4 < n → (a n : ℚ) = 46 + 1443 * 2 ^ (n - 5) + (13 * n) / 2 + (15 * n ^ 2) / 2 := by
   intro n hn
@@ -792,15 +530,8 @@ theorem closed : ∀ n : ℕ, 4 < n → (a n : ℚ) = 46 + 1443 * 2 ^ (n - 5) + 
   push_cast
   ring
 
-/-- The conjunction stated as `main`. -/
-theorem conjecture :
-    PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-      ((1 - X) ^ 3 * (1 - 2 * X)) =
-        X * (125 - 319 * X + 89 * X ^ 2 + 323 * X ^ 3 - 307 * X ^ 4 + 76 * X ^ 5 - 3 * X ^ 6 + X ^ 7) ∧
-      ∀ n : ℕ, 4 < n → (a n : ℚ) = 46 + 1443 * 2 ^ (n - 5) + (13 * n) / 2 + (15 * n ^ 2) / 2 :=
-  ⟨gf, closed⟩
-
 end OMA.S_oeis_a253226
 
+open OMA.S_oeis_a253226 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a253226.main :=
-  OMA.S_oeis_a253226.conjecture
+  ⟨gf, closed⟩

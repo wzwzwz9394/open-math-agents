@@ -1,31 +1,22 @@
 import OMAStatements.S_mo_195973
 
-open MeasureTheory Set
-open scoped ENNReal
+-- Source: https://mathoverflow.net/questions/195973, answer by user44143.
+-- Credit: @Genbox for the original Lean disproof.
+-- Center the fair coin at zero so both median bounds are equalities.
+
+open MeasureTheory Measure
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_195973.main) := by
-  rintro ⟨c, hc, h⟩
-  let μ : Measure ℝ := (2 : ℝ≥0∞)⁻¹ • (Measure.dirac 0 + Measure.dirac 1)
-  have hboth : (2 : ℝ≥0∞)⁻¹ + 2⁻¹ = 1 := by
-    rw [← mul_two, ENNReal.inv_mul_cancel (by norm_num) (by simp)]
-  have hprob : IsProbabilityMeasure μ := by
-    simp [isProbabilityMeasure_iff, μ, Measure.smul_apply, Measure.add_apply, hboth]
-  have hint : Integrable id μ :=
-    (integrable_add_measure.mpr
-      ⟨integrable_dirac (by simp), integrable_dirac (by simp)⟩).smul_measure (by simp)
-  have hleft : (2 : ℝ≥0∞)⁻¹ ≤ μ (Iic 0) := by
-    norm_num [μ, Measure.smul_apply, Measure.add_apply, Measure.dirac_apply]
-  have hright : (2 : ℝ≥0∞)⁻¹ ≤ μ (Ici 0) := by
-    have hmass : μ (Ici 0) = 1 := by
-      norm_num [μ, Measure.smul_apply, Measure.add_apply, Measure.dirac_apply, hboth]
-    rw [hmass]
-    exact ENNReal.inv_le_one.mpr (by norm_num)
-  have havg (f : ℝ → ℝ) : ∫ x, f x ∂μ = (f 0 + f 1) / 2 := by
-    rw [show μ = (2 : ℝ≥0∞)⁻¹ • (Measure.dirac 0 + Measure.dirac 1) from rfl,
-      integral_smul_measure, integral_add_measure (integrable_dirac (by simp))
-        (integrable_dirac (by simp)), integral_dirac, integral_dirac]
-    simp [ENNReal.toReal_inv, smul_eq_mul, div_eq_mul_inv, mul_comm]
-  have hineq := h μ hprob hint 0 hleft hright
-  rw [havg, havg, havg (fun y ↦ |0 - y|), havg (fun y ↦ |1 - y|)] at hineq
-  norm_num at hineq
-  linarith
+  intro h
+  let m : Measure Real := HSMul.hSMul (Inv.inv (2 : ENNReal)) (dirac (-1 : Real) + dirac 1)
+  have atom (f : Real -> Real) (x : Real) : Integrable f (dirac x) :=
+    integrable_dirac (by simp)
+  have prob : IsProbabilityMeasure m := by
+    simp [isProbabilityMeasure_iff, m, Measure.smul_apply, Measure.add_apply, ENNReal.inv_two_add_inv_two]
+  have bound := h.choose_spec.2 m prob
+    ((integrable_add_measure.mpr (And.intro (atom id _) (atom id _))).smul_measure (by simp))
+    0 (by norm_num [m, Measure.smul_apply, Measure.add_apply, dirac_apply])
+      (by norm_num [m, Measure.smul_apply, Measure.add_apply, dirac_apply])
+  simp only [m, integral_smul_measure, integral_add_measure, atom, integral_dirac] at bound
+  norm_num [smul_eq_mul, ENNReal.toReal_inv] at bound
+  exact h.choose_spec.1.not_ge bound

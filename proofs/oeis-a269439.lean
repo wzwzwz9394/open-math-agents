@@ -1,5 +1,9 @@
 import OMAStatements.S_oeis_a269439
 import Mathlib
+open Fintype (mem_piFinset piFinset)
+open Function (onFun)
+open List (map_ofFn mem_ofFn' ofFn ofFn_get)
+open Finset (card_range mem_coe mem_filter mem_image mem_powerset mem_range mem_univ range univ)
 
 -- oeis-a269439: the conjectured generating function of a count of length-7 arrays over 0..n.
 --
@@ -53,7 +57,7 @@ theorem hl_nodup (m : ℕ) : ∀ L : ℕ, (hl_lists m L).Nodup
       refine ⟨fun x _ => (hl_nodup m L).map (fun a b h => (List.cons_injective h)), ?_⟩
       apply List.nodup_range.pairwise_of_forall_ne
       intro a _ b _ hab
-      rw [Function.onFun, List.disjoint_left]
+      rw [onFun, List.disjoint_left]
       intro l h1 h2
       obtain ⟨t, -, rfl⟩ := List.mem_map.mp h1
       obtain ⟨t', -, h⟩ := List.mem_map.mp h2
@@ -61,26 +65,26 @@ theorem hl_nodup (m : ℕ) : ∀ L : ℕ, (hl_lists m L).Nodup
 
 /-- Counting functions Fin L → 0..m-1 with a property of the list of values is counting lists. -/
 theorem hl_bridge (m L : ℕ) (P : List ℕ → Prop) [DecidablePred P] :
-    ((Fintype.piFinset fun _ : Fin L => Finset.range m).filter
-        (fun v => P (List.ofFn v))).card =
+    ((piFinset fun _ : Fin L => range m).filter
+        (fun v => P (ofFn v))).card =
       ((hl_lists m L).filter (fun l => decide (P l))).length := by
   classical
   rw [← List.toFinset_card_of_nodup ((hl_nodup m L).filter _),
     ← Finset.card_image_of_injective _ (List.ofFn_injective (n := L) (α := ℕ))]
   congr 1
   ext l
-  simp only [Finset.mem_image, Finset.mem_filter, Fintype.mem_piFinset, Finset.mem_range,
+  simp only [mem_image, mem_filter, mem_piFinset, mem_range,
     List.mem_toFinset, List.mem_filter, hl_mem, decide_eq_true_eq]
   constructor
   · rintro ⟨v, ⟨hv, hP⟩, rfl⟩
     refine ⟨⟨by simp, ?_⟩, hP⟩
     intro x hx
-    obtain ⟨i, rfl⟩ := (List.mem_ofFn' v x).mp hx
+    obtain ⟨i, rfl⟩ := (mem_ofFn' v x).mp hx
     exact hv i
   · rintro ⟨⟨hlen, hlt⟩, hP⟩
     subst hlen
-    refine ⟨fun i => l.get i, ⟨fun i => hlt _ (List.get_mem _ _), ?_⟩, List.ofFn_get l⟩
-    rw [List.ofFn_get]
+    refine ⟨fun i => l.get i, ⟨fun i => hlt _ (List.get_mem _ _), ?_⟩, ofFn_get l⟩
+    rw [ofFn_get]
     exact hP
 
 /-- The strictly increasing map that sends 0..|S|-1 onto S. -/
@@ -122,58 +126,58 @@ theorem hl_g_surj (S : Finset ℕ) (s : ℕ) (hs : s ∈ S) : ∃ x, x < S.card 
 /-- The number of arrays with the property and value set S depends only on |S|. -/
 theorem hl_fiber (L : ℕ) (Q : List ℕ → Prop) [DecidablePred Q]
     (hinv : ∀ g : ℕ → ℕ, StrictMono g → ∀ l : List ℕ, (Q (l.map g) ↔ Q l))
-    (m : ℕ) (S : Finset ℕ) (hS : S ⊆ Finset.range m) :
-    (((Fintype.piFinset fun _ : Fin L => Finset.range m).filter
-        (fun v => Q (List.ofFn v))).filter (fun v => Finset.univ.image v = S)).card =
-      ((Fintype.piFinset fun _ : Fin L => Finset.range S.card).filter
-        (fun w => Q (List.ofFn w) ∧ ∀ i ∈ List.range S.card, i ∈ List.ofFn w)).card := by
+    (m : ℕ) (S : Finset ℕ) (hS : S ⊆ range m) :
+    (((piFinset fun _ : Fin L => range m).filter
+        (fun v => Q (ofFn v))).filter (fun v => univ.image v = S)).card =
+      ((piFinset fun _ : Fin L => range S.card).filter
+        (fun w => Q (ofFn w) ∧ ∀ i ∈ List.range S.card, i ∈ ofFn w)).card := by
   classical
   symm
   apply Finset.card_bij (fun w _ => fun k => hl_g S (w k))
   · intro w hw
-    simp only [Finset.mem_filter, Fintype.mem_piFinset, Finset.mem_range] at hw ⊢
+    simp only [mem_filter, mem_piFinset, mem_range] at hw ⊢
     obtain ⟨hw1, hQ, hsurj⟩ := hw
-    refine ⟨⟨fun k => Finset.mem_range.mp (hS (hl_g_mem S _ (hw1 k))), ?_⟩, ?_⟩
-    · have e : List.ofFn (fun k => hl_g S (w k)) = (List.ofFn w).map (hl_g S) := by
-        rw [List.map_ofFn]
+    refine ⟨⟨fun k => mem_range.mp (hS (hl_g_mem S _ (hw1 k))), ?_⟩, ?_⟩
+    · have e : ofFn (fun k => hl_g S (w k)) = (ofFn w).map (hl_g S) := by
+        rw [map_ofFn]
         rfl
       rw [e, hinv _ (hl_g_strictMono S)]
       exact hQ
     · ext s
-      simp only [Finset.mem_image, Finset.mem_univ, true_and]
+      simp only [mem_image, mem_univ, true_and]
       constructor
       · rintro ⟨k, rfl⟩
         exact hl_g_mem S _ (hw1 k)
       · intro hs
         obtain ⟨x, hx, rfl⟩ := hl_g_surj S s hs
-        obtain ⟨k, hk⟩ := (List.mem_ofFn' w x).mp (hsurj x (List.mem_range.mpr hx))
+        obtain ⟨k, hk⟩ := (mem_ofFn' w x).mp (hsurj x (List.mem_range.mpr hx))
         exact ⟨k, by rw [hk]⟩
   · intro w1 _ w2 _ h
     funext k
     exact (hl_g_strictMono S).injective (congrFun h k)
   · intro v hv
-    simp only [Finset.mem_filter, Fintype.mem_piFinset, Finset.mem_range] at hv
+    simp only [mem_filter, mem_piFinset, mem_range] at hv
     obtain ⟨⟨hv1, hQ⟩, himg⟩ := hv
     have hmem : ∀ k, v k ∈ S := fun k => by
       rw [← himg]
-      exact Finset.mem_image_of_mem v (Finset.mem_univ k)
+      exact Finset.mem_image_of_mem v (mem_univ k)
     choose w hw1 hw2 using fun k => hl_g_surj S (v k) (hmem k)
     have hgw : (fun k => hl_g S (w k)) = v := funext hw2
     refine ⟨w, ?_, hgw⟩
-    simp only [Finset.mem_filter, Fintype.mem_piFinset, Finset.mem_range]
+    simp only [mem_filter, mem_piFinset, mem_range]
     refine ⟨hw1, ?_, ?_⟩
-    · have e : List.ofFn v = (List.ofFn w).map (hl_g S) := by
-        rw [List.map_ofFn, ← hgw]
+    · have e : ofFn v = (ofFn w).map (hl_g S) := by
+        rw [map_ofFn, ← hgw]
         rfl
       rw [e, hinv _ (hl_g_strictMono S)] at hQ
       exact hQ
     · intro i hi
       have hi' := List.mem_range.mp hi
-      have h1 : hl_g S i ∈ Finset.univ.image v := by
+      have h1 : hl_g S i ∈ univ.image v := by
         rw [himg]
         exact hl_g_mem S i hi'
-      obtain ⟨k, -, hk⟩ := Finset.mem_image.mp h1
-      rw [List.mem_ofFn']
+      obtain ⟨k, -, hk⟩ := mem_image.mp h1
+      rw [mem_ofFn']
       refine ⟨k, ?_⟩
       apply (hl_g_strictMono S).injective
       rw [hw2 k, hk]
@@ -181,52 +185,52 @@ theorem hl_fiber (L : ℕ) (Q : List ℕ → Prop) [DecidablePred Q]
 /-- Step A: the count is a combination of binomial coefficients. -/
 theorem hl_decomp (L : ℕ) (Q : List ℕ → Prop) [DecidablePred Q]
     (hinv : ∀ g : ℕ → ℕ, StrictMono g → ∀ l : List ℕ, (Q (l.map g) ↔ Q l)) (m : ℕ) :
-    ((Fintype.piFinset fun _ : Fin L => Finset.range m).filter
-        (fun v => Q (List.ofFn v))).card =
-      ∑ j ∈ Finset.range (m + 1), m.choose j *
-        ((Fintype.piFinset fun _ : Fin L => Finset.range j).filter
-          (fun w => Q (List.ofFn w) ∧ ∀ i ∈ List.range j, i ∈ List.ofFn w)).card := by
+    ((piFinset fun _ : Fin L => range m).filter
+        (fun v => Q (ofFn v))).card =
+      ∑ j ∈ range (m + 1), m.choose j *
+        ((piFinset fun _ : Fin L => range j).filter
+          (fun w => Q (ofFn w) ∧ ∀ i ∈ List.range j, i ∈ ofFn w)).card := by
   classical
-  rw [Finset.card_eq_sum_card_fiberwise (f := fun v : Fin L → ℕ => Finset.univ.image v)
-    (t := (Finset.range m).powerset)]
+  rw [Finset.card_eq_sum_card_fiberwise (f := fun v : Fin L → ℕ => univ.image v)
+    (t := (range m).powerset)]
   · rw [Finset.sum_congr rfl
-      (fun S hS => hl_fiber L Q hinv m S (Finset.mem_powerset.mp hS))]
+      (fun S hS => hl_fiber L Q hinv m S (mem_powerset.mp hS))]
     have h := Finset.sum_powerset_apply_card (α := ℕ)
-      (fun j => ((Fintype.piFinset fun _ : Fin L => Finset.range j).filter
-        (fun w => Q (List.ofFn w) ∧ ∀ i ∈ List.range j, i ∈ List.ofFn w)).card)
-      (x := Finset.range m)
-    rw [h, Finset.card_range]
+      (fun j => ((piFinset fun _ : Fin L => range j).filter
+        (fun w => Q (ofFn w) ∧ ∀ i ∈ List.range j, i ∈ ofFn w)).card)
+      (x := range m)
+    rw [h, card_range]
     simp only [smul_eq_mul]
   · intro v hv
-    have hv' := Finset.mem_coe.mp hv
-    rw [Finset.mem_filter, Fintype.mem_piFinset] at hv'
-    apply Finset.mem_coe.mpr
-    rw [Finset.mem_powerset]
+    have hv' := mem_coe.mp hv
+    rw [mem_filter, mem_piFinset] at hv'
+    apply mem_coe.mpr
+    rw [mem_powerset]
     intro x hx
-    obtain ⟨k, -, rfl⟩ := Finset.mem_image.mp hx
+    obtain ⟨k, -, rfl⟩ := mem_image.mp hx
     exact hv'.1 k
 
 /-- No array of length L uses more than L values. -/
 theorem hl_c_zero (L j : ℕ) (Q : List ℕ → Prop) [DecidablePred Q] (hj : L < j) :
-    ((Fintype.piFinset fun _ : Fin L => Finset.range j).filter
-      (fun w => Q (List.ofFn w) ∧ ∀ i ∈ List.range j, i ∈ List.ofFn w)).card = 0 := by
+    ((piFinset fun _ : Fin L => range j).filter
+      (fun w => Q (ofFn w) ∧ ∀ i ∈ List.range j, i ∈ ofFn w)).card = 0 := by
   classical
   rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
   rintro w - ⟨-, hsurj⟩
-  have hsub : Finset.range j ⊆ Finset.univ.image w := by
+  have hsub : range j ⊆ univ.image w := by
     intro i hi
-    obtain ⟨k, hk⟩ := (List.mem_ofFn' w i).mp
-      (hsurj i (List.mem_range.mpr (Finset.mem_range.mp hi)))
-    exact Finset.mem_image.mpr ⟨k, Finset.mem_univ k, hk⟩
+    obtain ⟨k, hk⟩ := (mem_ofFn' w i).mp
+      (hsurj i (List.mem_range.mpr (mem_range.mp hi)))
+    exact mem_image.mpr ⟨k, mem_univ k, hk⟩
   have h1 := Finset.card_le_card hsub
-  have h2 : (Finset.univ.image w).card ≤ L :=
-    calc (Finset.univ.image w).card ≤ (Finset.univ : Finset (Fin L)).card := Finset.card_image_le
+  have h2 : (univ.image w).card ≤ L :=
+    calc (univ.image w).card ≤ (univ : Finset (Fin L)).card := Finset.card_image_le
       _ = L := by simp
-  rw [Finset.card_range] at h1
+  rw [card_range] at h1
   omega
 
 theorem hl_sum_trim (f : ℕ → ℕ) (a b : ℕ) (hz : ∀ j, a ≤ j → f j = 0) :
-    ∑ j ∈ Finset.range a, f j = ∑ j ∈ Finset.range (a + b), f j := by
+    ∑ j ∈ range a, f j = ∑ j ∈ range (a + b), f j := by
   apply Finset.sum_subset (Finset.range_mono (Nat.le_add_right a b))
   intro j _ hj
   exact hz j (by simpa using hj)
@@ -236,11 +240,11 @@ theorem hl_sum_trim (f : ℕ → ℕ) (a b : ℕ) (hz : ∀ j, a ≤ j → f j =
 theorem hl_poly (L : ℕ) (Q : List ℕ → Prop) [DecidablePred Q]
     (hinv : ∀ g : ℕ → ℕ, StrictMono g → ∀ l : List ℕ, (Q (l.map g) ↔ Q l)) :
     ∃ c : ℕ → ℕ, ∀ m : ℕ,
-      ((Fintype.piFinset fun _ : Fin L => Finset.range m).filter
-          (fun v => Q (List.ofFn v))).card =
-        ∑ j ∈ Finset.range (L + 1), m.choose j * c j := by
-  refine ⟨fun j => ((Fintype.piFinset fun _ : Fin L => Finset.range j).filter
-      (fun w => Q (List.ofFn w) ∧ ∀ i ∈ List.range j, i ∈ List.ofFn w)).card, fun m => ?_⟩
+      ((piFinset fun _ : Fin L => range m).filter
+          (fun v => Q (ofFn v))).card =
+        ∑ j ∈ range (L + 1), m.choose j * c j := by
+  refine ⟨fun j => ((piFinset fun _ : Fin L => range j).filter
+      (fun w => Q (ofFn w) ∧ ∀ i ∈ List.range j, i ∈ ofFn w)).card, fun m => ?_⟩
   beta_reduce
   rw [hl_decomp L Q hinv m]
   rw [hl_sum_trim _ (m + 1) (L + 1) (fun j hj => by
@@ -292,8 +296,8 @@ theorem hl_cnt_eq (st : Option ℕ × Option ℕ → ℕ → Option (Option ℕ 
 theorem hl_count (L m : ℕ) (Q : List ℕ → Prop) [DecidablePred Q]
     (st : Option ℕ × Option ℕ → ℕ → Option (Option ℕ × Option ℕ))
     (hrun : ∀ l, Q l ↔ hl_run st (none, none) l = true) :
-    ((Fintype.piFinset fun _ : Fin L => Finset.range m).filter
-        (fun v => Q (List.ofFn v))).card = hl_cnt st m L (none, none) := by
+    ((piFinset fun _ : Fin L => range m).filter
+        (fun v => Q (ofFn v))).card = hl_cnt st m L (none, none) := by
   rw [hl_bridge m L Q, hl_cnt_eq]
   congr 1
   apply List.filter_congr
@@ -301,32 +305,32 @@ theorem hl_count (L m : ℕ) (Q : List ℕ → Prop) [DecidablePred Q]
   simp only [hrun l, Bool.decide_eq_true]
 
 theorem hl_gf_shift (s j : ℕ) (hj : s ≤ j) :
-    (PowerSeries.mk fun n => (((n + s).choose j : ℕ) : ℚ)) * (1 - X) ^ (j + 1) = X ^ (j - s) := by
-  have e : (PowerSeries.mk fun n => (((n + s).choose j : ℕ) : ℚ)) =
-      X ^ (j - s) * (PowerSeries.mk fun n => (((j + n).choose j : ℕ) : ℚ)) := by
+    (mk fun n => (((n + s).choose j : ℕ) : ℚ)) * (1 - X) ^ (j + 1) = X ^ (j - s) := by
+  have e : (mk fun n => (((n + s).choose j : ℕ) : ℚ)) =
+      X ^ (j - s) * (mk fun n => (((j + n).choose j : ℕ) : ℚ)) := by
     ext n
-    rw [PowerSeries.coeff_mk, PowerSeries.coeff_X_pow_mul']
+    rw [coeff_mk, coeff_X_pow_mul']
     split_ifs with h
-    · rw [PowerSeries.coeff_mk]
+    · rw [coeff_mk]
       congr 2
       omega
     · rw [Nat.choose_eq_zero_of_lt (by omega)]
       simp
-  rw [e, mul_assoc, PowerSeries.mk_add_choose_mul_one_sub_pow_eq_one, mul_one]
+  rw [e, mul_assoc, mk_add_choose_mul_one_sub_pow_eq_one, mul_one]
 
 theorem hl_gf_one :
-    (PowerSeries.mk fun n => (((n + 2).choose 1 : ℕ) : ℚ)) * (1 - X) ^ 2 = 2 - X := by
-  have e : (PowerSeries.mk fun n => (((n + 2).choose 1 : ℕ) : ℚ)) =
-      (PowerSeries.mk fun n => (((1 + n).choose 1 : ℕ) : ℚ)) +
-        (PowerSeries.mk fun n => (((0 + n).choose 0 : ℕ) : ℚ)) := by
+    (mk fun n => (((n + 2).choose 1 : ℕ) : ℚ)) * (1 - X) ^ 2 = 2 - X := by
+  have e : (mk fun n => (((n + 2).choose 1 : ℕ) : ℚ)) =
+      (mk fun n => (((1 + n).choose 1 : ℕ) : ℚ)) +
+        (mk fun n => (((0 + n).choose 0 : ℕ) : ℚ)) := by
     ext n
-    simp only [PowerSeries.coeff_mk, map_add, Nat.choose_one_right, Nat.choose_zero_right]
+    simp only [coeff_mk, map_add, Nat.choose_one_right, Nat.choose_zero_right]
     push_cast
     ring
-  have h1 := PowerSeries.mk_add_choose_mul_one_sub_pow_eq_one (S := ℚ) (d := 1)
-  have h0 := PowerSeries.mk_add_choose_mul_one_sub_pow_eq_one (S := ℚ) (d := 0)
+  have h1 := mk_add_choose_mul_one_sub_pow_eq_one (S := ℚ) (d := 1)
+  have h0 := mk_add_choose_mul_one_sub_pow_eq_one (S := ℚ) (d := 0)
   rw [e, add_mul]
-  have h0' : (PowerSeries.mk fun n => (((0 + n).choose 0 : ℕ) : ℚ)) * (1 - X) ^ 2 = 1 - X := by
+  have h0' : (mk fun n => (((0 + n).choose 0 : ℕ) : ℚ)) * (1 - X) ^ 2 = 1 - X := by
     rw [show (1 - X : ℚ⟦X⟧) ^ 2 = (1 - X) ^ (0 + 1) * (1 - X) by ring, ← mul_assoc, h0, one_mul]
   rw [h0', show (1 - X : ℚ⟦X⟧) ^ 2 = (1 - X) ^ (1 + 1) by norm_num, h1]
   ring
@@ -446,16 +450,16 @@ theorem a269439_formula : ∀ n : ℕ, OMA.S_oeis_a269439.a n = (n + 1).choose 1
   ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a269439.main := by
-  have key : (PowerSeries.mk fun n => (OMA.S_oeis_a269439.a (n + 1) : ℚ)) =
-      (PowerSeries.mk fun n => (((n + 2).choose 1 : ℕ) : ℚ)) +
-      90 • (PowerSeries.mk fun n => (((n + 2).choose 2 : ℕ) : ℚ)) +
-      1449 • (PowerSeries.mk fun n => (((n + 2).choose 3 : ℕ) : ℚ)) +
-      7528 • (PowerSeries.mk fun n => (((n + 2).choose 4 : ℕ) : ℚ)) +
-      16200 • (PowerSeries.mk fun n => (((n + 2).choose 5 : ℕ) : ℚ)) +
-      15120 • (PowerSeries.mk fun n => (((n + 2).choose 6 : ℕ) : ℚ)) +
-      5040 • (PowerSeries.mk fun n => (((n + 2).choose 7 : ℕ) : ℚ)) := by
+  have key : (mk fun n => (OMA.S_oeis_a269439.a (n + 1) : ℚ)) =
+      (mk fun n => (((n + 2).choose 1 : ℕ) : ℚ)) +
+      90 • (mk fun n => (((n + 2).choose 2 : ℕ) : ℚ)) +
+      1449 • (mk fun n => (((n + 2).choose 3 : ℕ) : ℚ)) +
+      7528 • (mk fun n => (((n + 2).choose 4 : ℕ) : ℚ)) +
+      16200 • (mk fun n => (((n + 2).choose 5 : ℕ) : ℚ)) +
+      15120 • (mk fun n => (((n + 2).choose 6 : ℕ) : ℚ)) +
+      5040 • (mk fun n => (((n + 2).choose 7 : ℕ) : ℚ)) := by
     ext n
-    simp only [map_add, map_nsmul, PowerSeries.coeff_mk]
+    simp only [map_add, map_nsmul, coeff_mk]
     rw [a269439_formula (n + 1)]
     simp only [nsmul_eq_mul]
     push_cast
@@ -469,13 +473,13 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a269439.main := by
   have g7 := hl_gf_shift 2 7 (by norm_num)
   norm_num at g2 g3 g4 g5 g6 g7
   rw [key]
-  generalize (PowerSeries.mk fun n => (((n + 2).choose 1 : ℕ) : ℚ)) = G1 at g1 ⊢
-  generalize (PowerSeries.mk fun n => (((n + 2).choose 2 : ℕ) : ℚ)) = G2 at g2 ⊢
-  generalize (PowerSeries.mk fun n => (((n + 2).choose 3 : ℕ) : ℚ)) = G3 at g3 ⊢
-  generalize (PowerSeries.mk fun n => (((n + 2).choose 4 : ℕ) : ℚ)) = G4 at g4 ⊢
-  generalize (PowerSeries.mk fun n => (((n + 2).choose 5 : ℕ) : ℚ)) = G5 at g5 ⊢
-  generalize (PowerSeries.mk fun n => (((n + 2).choose 6 : ℕ) : ℚ)) = G6 at g6 ⊢
-  generalize (PowerSeries.mk fun n => (((n + 2).choose 7 : ℕ) : ℚ)) = G7 at g7 ⊢
+  generalize (mk fun n => (((n + 2).choose 1 : ℕ) : ℚ)) = G1 at g1 ⊢
+  generalize (mk fun n => (((n + 2).choose 2 : ℕ) : ℚ)) = G2 at g2 ⊢
+  generalize (mk fun n => (((n + 2).choose 3 : ℕ) : ℚ)) = G3 at g3 ⊢
+  generalize (mk fun n => (((n + 2).choose 4 : ℕ) : ℚ)) = G4 at g4 ⊢
+  generalize (mk fun n => (((n + 2).choose 5 : ℕ) : ℚ)) = G5 at g5 ⊢
+  generalize (mk fun n => (((n + 2).choose 6 : ℕ) : ℚ)) = G6 at g6 ⊢
+  generalize (mk fun n => (((n + 2).choose 7 : ℕ) : ℚ)) = G7 at g7 ⊢
   have e : (G1 + 90 • G2 + 1449 • G3 + 7528 • G4 + 16200 • G5 + 15120 • G6 + 5040 • G7) * (1 - X) ^ 8 =
       (G1 * (1 - X) ^ 2) * (1 - X) ^ 6 +
       90 * ((G2 * (1 - X) ^ 3) * (1 - X) ^ 5) +

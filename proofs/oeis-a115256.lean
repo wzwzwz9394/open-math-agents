@@ -2,14 +2,9 @@ import OMAStatements.S_oeis_a115256
 import Mathlib
 open PowerSeries OMA.S_oeis_a115256
 
-noncomputable abbrev D := d⁄dX ℚ
-
-lemma d (n : ℕ) [n.AtLeastTwo] : D (no_index (OfNat.ofNat n) : ℚ⟦X⟧) = 0 := by
-  rw [← map_ofNat C n, derivative_C]
-
-lemma o (S V T : ℚ⟦X⟧) (q : T = V * S) :
-    2 * S ^ 2 * V * D T = (2 * S ^ 2 * D V + V * D (S ^ 2)) * T := by
-  rw [q]; simp; ring
+-- Credit: @caa1982 (first proof), @kristianstoyl (#57100), @czm111111 (shorter proof).
+-- Source: https://oeis.org/A115256, recurrence by R. J. Mathar.
+-- Keep the square root calculation of the previous proof. The denominator factors as R * (1-X³).
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a115256.main := by
   have u : HasSubst (R - 1) := .of_constantCoeff_zero' (by simp [R])
@@ -20,12 +15,21 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a115256.main := by
   intro n hn
   obtain ⟨k, rfl⟩ := le_iff_exists_add'.1 hn
   unfold a
-  set A := (S) * (1 - 4 * X - 4 * X ^ 2 + 15 * X ^ 3 + 4 * X ^ 4 + 4 * X ^ 5 - 16 * X ^ 6)⁻¹ with e
-  have q : C 2 * D A - C 8 * D A * X - C 8 * D A * X ^ 2 + C 30 * D A * X ^ 3 + C 8 * D A * X ^ 4 + C 8 * D A * X ^ 5 - C 32 * D A * X ^ 6 - C 4 * A - C 8 * A * X + C 42 * A * X ^ 2 + C 28 * A * X ^ 3 + C 32 * A * X ^ 4 - C 144 * A * X ^ 5 =
-      0 := mul_left_cancel₀ (a := (1 - 4 * X - 4 * X ^ 2 + 16 * X ^ 3 : ℚ⟦X⟧)) (fun z => by have := congrArg constantCoeff z; simp [map_ofNat] at this) (by
-    have h := o S (1) (A * (1 - 4 * X - 4 * X ^ 2 + 15 * X ^ 3 + 4 * X ^ 4 + 4 * X ^ 5 - 16 * X ^ 6)) (by rw [e, mul_assoc, PowerSeries.inv_mul_cancel]; ring; simp [map_ofNat])
-    simp [s, R, d] at h
-    simp only [map_ofNat, map_one]
-    linear_combination h)
-  have c := congrArg (coeff (k + 5)) q
-  rcases k with _ | k <;> simp [coeff_mul_X_pow', coeff_derivative] at c ⊢ <;> linear_combination 1 / 2 * c
+  set P := (1 - 4*X - 4*X^2 + 15*X^3 + 4*X^4 + 4*X^5 - 16*X^6 : ℚ⟦X⟧)
+  set A := S * P⁻¹
+  have e : A * S * (1-X^3) = 1 := by
+    calc
+      _ = P⁻¹ * ((1-X^3) * S^2) := by unfold A; ring
+      _ = 1 := by
+        rw [s, show (1-X^3) * R = P by unfold R P; ring]
+        exact PowerSeries.inv_mul_cancel _ (by simp [P])
+  have q : 2 * ((1-X^3) * (R * d⁄dX ℚ A)) +
+      ((1-X^3) * d⁄dX ℚ R - 6*X^2*R) * A = 0 := by
+    have h := congrArg (d⁄dX ℚ) e
+    rw [← s]
+    simp at h ⊢
+    linear_combination 2 * S * h
+  have c := congrArg (coeff (k+5)) q
+  cases k <;> simp [R, ← map_ofNat (C : ℚ →+* ℚ⟦X⟧), sub_mul, add_mul,
+    pow_succ, mul_assoc, coeff_succ_X_mul, coeff_derivative] at c ⊢ <;>
+    linear_combination c/2

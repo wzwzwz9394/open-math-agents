@@ -35,7 +35,7 @@ lemma min_len (w : List G) (hw : UsesGenerators gens w) : len w.sum ≤ w.length
     have ha : len a ≤ 1 := by
       have hm := hw a List.mem_cons_self
       simp only [gens, Finset.mem_insert, Finset.mem_singleton] at hm
-      rcases hm with rfl | rfl | rfl | rfl <;> decide
+      aesop
     have ht := ih (fun x hx => hw x (List.mem_cons_of_mem a hx))
     have hadd := len_add a w.sum
     simp only [List.sum_cons, List.length_cons]
@@ -57,12 +57,12 @@ lemma word_vert (y : ℤ) :
     · intro x hx
       rw [List.eq_of_mem_replicate hx]
       decide
-    · simp [List.sum_replicate, Prod.smul_mk]
+    · simp
   · refine ⟨List.replicate n (0, -1), ?_, ?_, by simp⟩
     · intro x hx
       rw [List.eq_of_mem_replicate hx]
       decide
-    · simp [List.sum_replicate, Prod.smul_mk]
+    · simp
 
 lemma word_metric : IsWordMetric gens d := by
   intro x y
@@ -75,11 +75,8 @@ lemma word_metric : IsWordMetric gens d := by
       rcases List.mem_append.mp ha with ha | ha
       · exact hw a ha
       · exact hv a ha
-    · rw [List.sum_append, hsum, hsum']
-      change (z.1 + 0, 0 + z.2) = z
-      simp
-    · change (w ++ v).length = len z
-      rw [List.length_append, hlen, hlen', len]
+    · aesop
+    · aesop
   · intro w hw hsum
     rw [d, ← hsum]
     exact min_len w hw
@@ -109,9 +106,7 @@ lemma large_sets (T : Finset G) (D : ℕ) (hD : 3 < D)
       have hhor := hor_le (s.1 - s₀.1)
       norm_num
       omega
-    · have h₁ := Int.natAbs_of_nonneg (show 0 ≤ s.2 - (s₀.2 + 1) by omega)
-      have h₂ := Int.natAbs_of_nonneg (show 0 ≤ s.2 - s₀.2 by omega)
-      omega
+    · omega
   · rw [d_eq]
     change hor (s₀.1 - s₀.1) + (s₀.2 - (s₀.2 + 1)).natAbs ≤ 1
     rw [sub_self, show s₀.2 - (s₀.2 + 1) = -1 by omega]

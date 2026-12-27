@@ -1,0 +1,6405 @@
+import OMAReductions.R_oeis_a308247_R1_H2_R1_H2_R1_H2_R1_H2_R1
+
+-- Step oeis-a308247.R1.H2.R1.H2.R1.H2.R1.H2.R1.H1: hypothesis H1 of reduction oeis-a308247.R1.H2.R1.H2.R1.H2.R1.H2.R1
+-- Credit: @Cameron-Lyons
+-- H1 := ∀ d : ℕ, 0 < d → d < 51292187 →     (∀ p < 32, Nat.Prime p → ¬ p ∣ d) →     ∃ x ∈ Nat.smoothNumbers 32, ∃ y ∈ Nat.smoothNumbers 32, x = y + d ∧ x ≤ 4096 * 51292187
+
+-- Source: Esteban Crespi de Valldaura, https://oeis.org/A308247
+-- Source: my sharp height results for 23 and 29, https://lefttosolve.com/r/146713
+-- and https://lefttosolve.com/r/146929
+-- Credit: @TataSatyaPratheek for the original prime-power fold
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a308247.R1.H1.lean (via LTS Wiki)
+-- Credit: @vavo for the primorial divisibility test
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a308247.R1.H2.R1.H1.lean (via LTS Wiki)
+-- The original statement and reductions are due to @Dugongue,
+-- @evelyn-pearce3 and @jeremymccartycollective-ai.
+
+/-!
+# Sharp height for differences of 31-smooth numbers
+
+For 0 < d < 51292187, minimize x among pairs of positive 31-smooth
+integers with x = y+d. The maximum of these minima is 29502569304,
+attained only at d = 50367679. The extremal pair is
+
+    29502569304 = 2^3 * 3^3 * 13^2 * 29^2 * 31^2
+    29452201625 = 5^3 * 7 * 11^6 * 19.
+
+The same maximum holds when d has no prime divisor below 32.
+
+## Positive differences
+
+Take W = 8388608 and Y = 2W-1. Store the first operands as exponents
+x and the second operands as exponents Y-y. We use powers of B = 2^33.
+For every factor the checker validates positivity and smoothness by
+divisibility into the 38th power of the product of the allowed primes.
+The 45172 seeds have exponents of two that are multiples of three.
+Using each at scales 1, 2 and 4 recovers 106739 first operands, and
+reading the smaller ones backwards gives the second operands. Only
+soundness of the decoded exponents is needed.
+
+For d in (a,a+W], take the first-operand blocks starting at a and a+W,
+each of length 2W. Pair them with the reversed second-operand blocks
+starting at W and 0 respectively, each of length W. The two products
+therefore have the same origin a+W. A pair contributing at slot
+W-1+d-a represents exactly d. Add individual checked terms for 1833
+differences outside the coverage of these products.
+
+A bound on the total number of terms rules out any carry into an
+absent slot. The low 32 bits suffice to witness a nonzero 33-bit slot.
+Five shifts and unions followed by a mask read those bits for a whole
+block. We perform the check for six full blocks and one shorter block.
+
+## Optimality
+
+The converse to the smoothness test holds through 2^38-1. We prove a
+prime-power traversal is exhaustive within this range. Grouping by
+the exponents of two and three keeps each reduction short. At the
+critical difference, no y up through 29452201624 works. At 51292187,
+no x up through 210092797952 works. The latter is a finite result.
+Unbounded exclusion is a separate part of the original conjecture.
+-/
+
+namespace S31
+
+def check (x : ℕ) := Nat.beq (Nat.mod (Nat.pow 200560490130 38) x) 0
+def cap (d : ℕ) := bif Nat.beq d 50367679 then 29502569304 else 29502569303
+def testX (i _ : ℕ) := check i && Nat.ble i 75497471
+def testY (i _ : ℕ) := Nat.ble i 16777215 && check (Nat.sub 16777215 i)
+def extra (s y : ℕ) :=
+  let d := Nat.sub s 16777215
+  Nat.ble 16777215 s && check y && check (Nat.add y d) && Nat.ble (Nat.add y d) (cap d)
+
+def times (d z : ℕ) := Nat.shiftLeft z (Nat.mul 33 d)
+
+inductive Tape where
+  | nil
+  | point (y : ℕ)
+  | run (n w scale data : ℕ)
+  | pair (delta : ℕ) (a b : Tape)
+
+def series (ok : ℕ → Bool) (w scale : ℕ) : ℕ → ℕ → ℕ → ℕ
+  | 0, _, _ => 0
+  | n+1, data, base =>
+    let d := Nat.mul scale (Nat.mod data (Nat.shiftLeft 1 w))
+    let i := Nat.add base d
+    bif ok i then times d (Nat.add 1 (series ok w scale n (Nat.shiftRight data w) i)) else 0
+
+def read (ok : ℕ → ℕ → Bool) : Tape → ℕ → ℕ
+  | .nil, _ => 0
+  | .point y, z => bif ok z y then 1 else 0
+  | .run n w s t, z => series (fun i => ok i 0) w s n t z
+  | .pair d a b, z => Nat.add (read ok a z) (times d (read ok b (Nat.add z d)))
+
+def weight : Tape → ℕ
+  | .nil => 0
+  | .point _ => 1
+  | .run n _ _ _ => n
+  | .pair _ a b => Nat.add (weight a) (weight b)
+
+/- The input is a collection of short gap codes. A code can be used
+at several scales and in either order. The logical argument works for
+every Tape, so correctness of the decoding strategy is unnecessary. -/
+inductive Code where
+  | row (first last n w data : ℕ)
+  | branch (a b : Code)
+
+def flip (w : ℕ) : ℕ → ℕ → ℕ → ℕ
+  | 0, _, acc => acc
+  | n+1, data, acc => flip w n (Nat.shiftRight data w)
+      (Nat.add (Nat.shiftLeft acc w) (Nat.mod data (Nat.shiftLeft 1 w)))
+
+def join (a b : ℕ × Tape) : ℕ × Tape :=
+  (a.1,.pair (Nat.sub b.1 a.1) a.2 b.2)
+
+def decode (rev : Bool) (s : ℕ) : Code → ℕ × Tape
+  | .row x y n w t =>
+    bif rev then (Nat.mul s y,.run (n+1) w s (Nat.shiftLeft (flip w n t 0) w))
+    else (Nat.mul s x,.run (n+1) w s (Nat.shiftLeft t w))
+  | .branch a b =>
+    let u := decode rev s a
+    let v := decode rev s b
+    bif rev then (v.1,.pair (Nat.sub v.1 u.1) v.2 u.2) else join u v
+
+def forward (base scale : ℕ) (c : Code) :=
+  let p := decode false scale c
+  Tape.pair (Nat.sub p.1 base) .nil p.2
+
+def backward (base scale : ℕ) (c : Code) :=
+  let p := decode true scale c
+  Tape.pair (Nat.sub (Nat.sub 16777215 base) p.1) .nil p.2
+
+end S31
+
+namespace S31
+
+/- A Bag P v n certifies that v is a sum of at most n powers of B,
+with each exponent satisfying P. Occurrences may repeat. -/
+def B : ℕ := 2^33
+lemma Bpos : 0 < B := by decide
+
+lemma times_eq (d z : ℕ) : times d z = B^d * z := by
+  change z <<< (33*d) = (2^33)^d * z
+  rw [Nat.shiftLeft_eq,pow_mul,mul_comm]
+
+inductive Bag (P : ℕ → Prop) : ℕ → ℕ → Prop where
+  | nil (n : ℕ) : Bag P 0 n
+  | unit {i : ℕ} (hi : P i) : Bag P (B^i) 1
+  | add {x y n m : ℕ} (a : Bag P x n) (b : Bag P y m) : Bag P (x+y) (n+m)
+
+variable {P Q R : ℕ → Prop} {x y n m : ℕ}
+
+lemma Bag.up (h : Bag P x n) (d : ℕ) (f : ∀ i, P i → Q (d+i)) :
+    Bag Q (B^d * x) n := by
+  induction h with
+  | nil n => rw [mul_zero];exact .nil n
+  | @unit i hi => rw [← pow_add];exact .unit (f i hi)
+  | add _ _ ha hb => rw [mul_add];exact .add ha hb
+
+lemma Bag.change (h : Bag P x n) (f : ∀ i, P i → Q i) : Bag Q x n := by
+  induction h with
+  | nil n => exact .nil n
+  | @unit i hi => exact .unit (f i hi)
+  | add _ _ ha hb => exact .add ha hb
+
+lemma Bag.prod (a : Bag P x n) (b : Bag Q y m)
+    (f : ∀ i j, P i → Q j → R (i+j)) : Bag R (x*y) (n*m) := by
+  induction a with
+  | nil n => rw [zero_mul];exact .nil _
+  | @unit i hi => rw [one_mul];exact b.up i (fun j hj => f i j hi hj)
+  | add _ _ ha hb => rw [add_mul,add_mul];exact .add ha hb
+
+/- If d is absent, write the number as a multiple of B^(d+1)
+plus a remainder whose size is bounded by the number of terms.
+The extra factor of B makes the bound valid also at d = 0. -/
+lemma Bag.split_missing (h : Bag P x n) {d : ℕ} (hd : ¬ P d) :
+    ∃ u v, x = v + B^(d+1)*u ∧ B*v ≤ n*B^d := by
+  induction h with
+  | nil n => exact ⟨0,0,by simp,by simp⟩
+  | @unit i hi =>
+    rcases lt_or_gt_of_ne (show i ≠ d from fun e => hd (e ▸ hi)) with hl | hg
+    · refine ⟨0,B^i,by simp,?_⟩
+      rw [one_mul,← pow_succ']
+      exact Nat.pow_le_pow_right Bpos hl
+    · obtain ⟨u,hu⟩ := pow_dvd_pow B (show d+1 ≤ i from hg)
+      exact ⟨u,0,by simpa using hu,by simp⟩
+  | add _ _ ha hb =>
+    obtain ⟨s,t,ht,ha⟩ := ha
+    obtain ⟨u,v,hv,hb⟩ := hb
+    refine ⟨s+u,t+v,?_,?_⟩
+    · rw [ht,hv,mul_add]
+      ac_rfl
+    · rw [mul_add,add_mul]
+      exact Nat.add_le_add ha hb
+
+lemma Bag.recover (h : Bag P x n) (hn : n < B) {d i : ℕ}
+    (lo : 33*d ≤ i) (hi : i < 33*(d+1)) (hbit : x.testBit i = true) : P d := by
+  by_contra hd
+  obtain ⟨u,v,he,hv⟩ := h.split_missing hd
+  have hv' : v < B^d :=
+    Nat.lt_of_mul_lt_mul_left (hv.trans_lt (Nat.mul_lt_mul_of_pos_right hn (pow_pos Bpos d)))
+  have hv2 : v < B^(d+1) := hv'.trans_le (Nat.pow_le_pow_right Bpos (Nat.le_succ d))
+  have hm : x % 2^(33*(d+1)) = v := by
+    rw [pow_mul,he]
+    change (v + B^(d+1)*u) % B^(d+1) = v
+    rw [Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt hv2]
+  have h0 : v.testBit i = false := Nat.testBit_eq_false_of_lt
+    (hv'.trans_le (by rw [B,← pow_mul];exact Nat.pow_le_pow_right (by decide) lo))
+  have h1 := congrArg (fun a : ℕ => a.testBit i) hm
+  simp [Nat.testBit_mod_two_pow,hi,hbit,h0] at h1
+
+end S31
+
+namespace S31
+
+def supported (f : ℕ → ℕ → Bool) (base i : ℕ) := ∃ y, f (base+i) y = true
+
+lemma shifted {f : ℕ → ℕ → Bool} {z d v n : ℕ}
+    (h : Bag (supported f (z+d)) v n) : Bag (supported f z) (times d v) n := by
+  rw [times_eq]
+  apply h.up
+  intro i hi
+  simpa only [supported,add_assoc] using hi
+
+lemma singleton {f : ℕ → ℕ → Bool} {z y : ℕ} (h : f z y = true) :
+    Bag (supported f z) 1 1 := by
+  have hi : supported f z 0 := ⟨y,h⟩
+  simpa only [pow_zero] using (Bag.unit hi)
+
+lemma series_ok (f : ℕ → ℕ → Bool) (w scale n data z : ℕ) :
+    Bag (supported f z) (series (fun i => f i 0) w scale n data z) n := by
+  induction n generalizing data z with
+  | zero => exact .nil 0
+  | succ n ih =>
+    let d := Nat.mul scale (Nat.mod data (Nat.shiftLeft 1 w))
+    rw [series]
+    change Bag (supported f z) (bif f (z+d) 0 then
+      times d (1 + series (fun i => f i 0) w scale n (Nat.shiftRight data w) (z+d)) else 0) (n+1)
+    cases he : f (z+d) 0 with
+    | false => exact .nil _
+    | true =>
+      rw [cond_true,Nat.add_comm n 1]
+      exact shifted (.add (singleton he) (ih _ _))
+
+lemma read_ok (f : ℕ → ℕ → Bool) (t : Tape) (z : ℕ) :
+    Bag (supported f z) (read f t z) (weight t) := by
+  induction t generalizing z with
+  | nil => exact .nil _
+  | run n w s x => exact series_ok f w s n x z
+  | pair d a b ha hb => exact .add (ha z) (shifted (d:=d) (hb _))
+  | point y =>
+    rw [read]
+    cases he : f z y with
+    | false => exact .nil _
+    | true => exact singleton he
+
+end S31
+
+namespace S31
+
+structure Data (f : ℕ → ℕ → Bool) (z : ℕ) where
+  value : ℕ
+  terms : ℕ
+  cert : Bag (supported f z) value terms
+
+def piece {f : ℕ → ℕ → Bool} {z : ℕ} (t : Tape) (n v : ℕ)
+    (hw : weight t = n) (hv : v = read f t z) : Data f z :=
+  ⟨v,n,by rw [hv,← hw];exact read_ok f t z⟩
+
+def fuse {f : ℕ → ℕ → Bool} {z : ℕ} (d : ℕ) (a : Data f z) (b : Data f (z+d)) :
+    Data f z :=
+  ⟨a.value + times d b.value, a.terms + b.terms, .add a.cert (shifted b.cert)⟩
+
+end S31
+
+namespace S31
+
+def spread : ℕ → ℕ → ℕ
+  | 0, v => v
+  | n+1, v => spread n (v ||| (v >>> (Nat.shiftLeft 1 n)))
+
+/- The low bit in each of l successive base-B digits. -/
+def ones (l : ℕ) := (times l 1 - 1) / (B - 1)
+
+lemma ones_spec (l : ℕ) : (B-1)*ones l + 1 = B^l := by
+  have h : ∃ s, (B-1)*s+1 = B^l := by
+    induction l with
+    | zero => exact ⟨0,by simp⟩
+    | succ l ih =>
+      obtain ⟨s,hs⟩ := ih
+      refine ⟨1+B*s,?_⟩
+      rw [pow_succ',← hs]
+      have hB : B = B-1+1 := (Nat.sub_add_cancel Bpos).symm
+      generalize B-1 = u at hB ⊢
+      rw [hB]
+      ring
+  obtain ⟨s,hs⟩ := h
+  unfold ones
+  rw [times_eq,mul_one,← hs,Nat.add_sub_cancel,Nat.mul_div_cancel_left _ (by decide : 0 < B-1)]
+
+lemma ones_succ (l : ℕ) : ones (l+1) = 1 + B*ones l := by
+  have h := ones_spec (l+1)
+  rw [pow_succ',← ones_spec l] at h
+  change 8589934591 * ones (l+1) + 1 = 8589934592 * (8589934591 * ones l + 1) at h
+  change ones (l+1) = 1 + 8589934592*ones l
+  omega
+
+lemma ones_bit {i l : ℕ} (h : i < l) : (ones l).testBit (33*i) = true := by
+  induction l generalizing i with
+  | zero => omega
+  | succ l ih =>
+    rw [ones_succ]
+    cases i with
+    | zero =>
+      rw [mul_zero,Nat.testBit_zero,Nat.add_mod,Nat.mul_mod,show B%2 = 0 from rfl,zero_mul]
+      decide
+    | succ i =>
+      rw [Nat.mul_succ,Nat.testBit_add]
+      have he : (1 + B*ones l)/B = ones l := by
+        rw [Nat.add_mul_div_left _ _ Bpos,Nat.div_eq_of_lt (by decide : 1 < B),zero_add]
+      change ((1+B*ones l)/B).testBit (33*i) = true
+      rw [he]
+      exact ih (by omega)
+
+lemma spread_find {n v k : ℕ} (h : (spread n v).testBit k = true) :
+    ∃ i, k ≤ i ∧ i < k+2^n ∧ v.testBit i = true := by
+  induction n generalizing v with
+  | zero => exact ⟨k,le_rfl,by omega,h⟩
+  | succ n ih =>
+    rw [spread] at h
+    obtain ⟨i,hl,hu,hi⟩ := ih h
+    rw [Nat.testBit_or,Nat.testBit_shiftRight,Bool.or_eq_true] at hi
+    rw [pow_succ]
+    rcases hi with hi|hi
+    · exact ⟨i,hl,by omega,hi⟩
+    · have he : Nat.shiftLeft 1 n = 2^n := (Nat.shiftLeft_eq 1 n).trans (one_mul _)
+      rw [he] at hi
+      exact ⟨2^n+i,by omega,by omega,hi⟩
+
+lemma selected {v : ℕ} {l i : ℕ} (h : spread 5 v &&& ones l = ones l) (hi : i < l) :
+    ∃ j, 33*i ≤ j ∧ j < 33*(i+1) ∧ v.testBit j = true := by
+  have h1 := congrArg (fun a : ℕ => a.testBit (33*i)) h
+  change (spread 5 v &&& ones l).testBit (33*i) = (ones l).testBit (33*i) at h1
+  rw [Nat.testBit_and,ones_bit hi,Bool.and_true] at h1
+  obtain ⟨j,hj,hu,hb⟩ := spread_find h1
+  exact ⟨j,hj,by omega,hb⟩
+
+end S31
+
+namespace S31
+
+def powers (N p : Nat) (f : Nat → Nat) : Nat → Nat → Nat
+  | 0, _ => 0
+  | k+1, s =>
+    bif Nat.ble s N then (f s ||| powers N p f k (Nat.mul s p)) else 0
+
+def collect (N : Nat) (f : Nat → Nat) : List Nat → Nat → Nat
+  | [], s => f s
+  | p :: ps, s => powers N p (collect N f ps) 38 s
+
+abbrev Good (x : ℕ) : Prop := x ∈ Nat.smoothNumbers 32
+def product : Nat := 200560490130
+lemma good_of_check {x : ℕ} (h : check x = true) : Good x := by
+  have hp : Good product := by
+    rw [Good,Nat.mem_smoothNumbers]
+    decide +kernel
+  have hpow : ∀ k, Good (product^k) := by
+    intro k
+    induction k with
+    | zero => rw [pow_zero];exact Nat.mem_smoothNumbers_of_lt (by decide) (by decide)
+    | succ k ih => rw [pow_succ];exact Nat.mul_mem_smoothNumbers ih hp
+  apply Nat.mem_smoothNumbers_of_dvd (hpow 38)
+  exact Nat.dvd_of_mod_eq_zero (Nat.beq_eq.mp h)
+
+def Rep (d bound : ℕ) : Prop :=
+  ∃ x ∈ Nat.smoothNumbers 32, ∃ y ∈ Nat.smoothNumbers 32, x = y+d ∧ x ≤ bound
+
+lemma Rep.mono {d a b : ℕ} (h : Rep d a) (hab : a ≤ b) : Rep d b := by
+  obtain ⟨x,hx,y,hy,he,hb⟩ := h
+  exact ⟨x,hx,y,hy,he,hb.trans hab⟩
+
+lemma cap_bounds (d : ℕ) : 75497471 ≤ cap d ∧ cap d ≤ 29502569304 := by
+  unfold cap
+  cases Nat.beq d 50367679 <;> decide
+
+end S31
+
+namespace S31
+
+def Present (a s : ℕ) : Prop :=
+  ∀ d, a+s = 16777215+d → Rep d (cap d)
+
+lemma from_pair (a b i j : ℕ)
+    (hx : supported testX a i) (hy : supported testY b j) : Present (a+b) (i+j) := by
+  obtain ⟨_,hx⟩ := hx
+  obtain ⟨_,hy⟩ := hy
+  simp only [testX,testY,Bool.and_eq_true,Nat.ble_eq] at hx hy
+  intro d he
+  have hi : Good (a+i) := good_of_check hx.1
+  have hj : Good (16777215-(b+j)) := good_of_check hy.2
+  exact ⟨a+i,hi,16777215-(b+j),hj,by omega,hx.2.trans (cap_bounds d).1⟩
+
+lemma from_exception (a i : ℕ) (hi : supported extra a i) : Present a i := by
+  obtain ⟨y,hy⟩ := hi
+  intro d he
+  have h : Nat.sub (16777215+d) 16777215 = d := Nat.add_sub_cancel_left _ _
+  simp only [he,extra,h,Bool.and_eq_true,Nat.ble_eq] at hy
+  exact ⟨_,good_of_check hy.1.2,_,good_of_check hy.1.1.2,rfl,hy.2⟩
+
+def Valid (a l : ℕ) : Prop := ∀ d, a < d → d ≤ a+l → Rep d (cap d)
+
+
+/- A product for first operands starting at a and reversed second operands
+starting at b is indexed from a+b. Products with the same origin can be
+added before inspecting their digits. -/
+structure Counts (z : ℕ) where
+  value : ℕ
+  terms : ℕ
+  cert : Bag (Present z) value terms
+
+def convolve {a b : ℕ} (x : Data testX a) (y : Data testY b) : Counts (a+b) :=
+  ⟨x.value*y.value,x.terms*y.terms,x.cert.prod y.cert (from_pair a b)⟩
+
+def plus {z : ℕ} (u v : Counts z) : Counts z :=
+  ⟨u.value+v.value,u.terms+v.terms,u.cert.add v.cert⟩
+
+def extras {z : ℕ} (e : Data extra (z+8388608)) : Counts z :=
+  ⟨times 8388608 e.value,e.terms,by
+    have h : Bag (supported extra z) (times 8388608 e.value) e.terms := shifted e.cert
+    exact h.change (from_exception z)⟩
+
+def verify {z : ℕ} (l : ℕ) (u : Counts z) : Bool :=
+  let bits := Nat.shiftRight u.value (Nat.mul 33 8388608)
+  let low := bits &&& Nat.sub (times l 1) 1
+  Nat.ble u.terms 8589934591 && Nat.beq (spread 5 low &&& ones l) (ones l)
+
+lemma correct {a l : ℕ} {u : Counts (a+8388608)}
+    (h : verify l u = true) : Valid a l := by
+  simp only [verify,Bool.and_eq_true,Nat.ble_eq,Nat.beq_eq] at h
+  have n : u.terms < B := Nat.lt_succ_of_le h.1
+  intro d hl hu
+  have hb : spread 5 ((u.value >>> (33*8388608)) &&& (times l 1 - 1)) &&& ones l = ones l := h.2
+  obtain ⟨i,h1,h2,h3⟩ := selected hb (show d-a-1 < l by omega)
+  rw [Nat.testBit_and,Bool.and_eq_true,Nat.testBit_shiftRight] at h3
+  have hp : Present (a+8388608) (8388607+(d-a)) :=
+    u.cert.recover n (by omega) (by omega) h3.1
+  exact hp d (by omega)
+
+end S31
+
+namespace S31
+
+def t0 : Code :=
+  (.branch (.branch (.branch (.branch (.branch (.branch (.branch (.row 1 57 27 3 360423479641580530897554)
+    (.row 63 145 27 4 49530059637765231517744350049297))
+    (.branch (.row 147 247 27 4 43978521181870856090195043050005)
+    (.row 248 375 27 5 16420086081524291104161552636702572517445)))
+    (.branch (.branch (.row 377 520 27 5 9577224101558527657673481612214935979208)
+    (.row 525 680 27 4 111725398578472790735868262468130))
+    (.branch (.row 693 855 27 4 165117450036713882608218360392067)
+    (.branch (.row 867 1080 27 5 12562879327233464273533074118261154585096)
+    (.row 1083 1309 27 5 6169459590534783118304287875941521687650)))))
+    (.branch (.branch (.branch (.row 1311 1547 27 5 11036672862980004069886060467076666400873)
+    (.row 1560 1800 27 5 21016481736269594909633341716265517127757))
+    (.branch (.row 1805 2079 27 5 30687929917646413569447000343419175589258)
+    (.branch (.row 2088 2376 27 5 2499505687309640910004580628709801145957)
+    (.row 2387 2691 27 5 25699474180228044197133710393985924086053))))
+    (.branch (.branch (.row 2695 3003 27 5 5187501914564818107221650313126037728898)
+    (.row 3016 3335 27 5 14072125674914904386434483666393694026377))
+    (.branch (.row 3375 3703 27 6 1298870682153707675643141904153068994531789140742)
+    (.branch (.row 3705 4123 27 6 1746987197440814733331557771924429553797508917199)
+    (.row 4125 4485 27 5 35583622017116986806146711398413467039238))))))
+    (.branch (.branch (.branch (.branch (.row 4488 4872 27 6 1926907399035607477605818326701127128331744533063)
+    (.row 4875 5320 27 6 652331784742880404792024278772689001056225260314))
+    (.branch (.row 5336 5819 27 6 1740320260837947269490409145347737309473272822611)
+    (.branch (.row 5824 6264 27 6 2519651276194490615092474909077422191839524008007)
+    (.row 6279 6727 27 6 669455506146231336607672341832745168604659234830))))
+    (.branch (.branch (.row 6728 7245 27 6 1858527450279450356731404927655699168269880030240)
+    (.row 7293 7744 27 6 879343596869405965764664192280905464448386168214))
+    (.branch (.row 7752 8303 27 6 2011338125698605979124694871811354847999914836208)
+    (.branch (.row 8349 8855 27 6 1378650934140240695878080634441150923275323843787)
+    (.row 8925 9425 27 6 1557598732246416233022907130022974755048020801698)))))
+    (.branch (.branch (.branch (.row 9464 10075 27 7 148942491863154028469598673702572465148890241058900057613)
+    (.row 10115 10695 27 6 3304105634709054614457105518653798955405005627717))
+    (.branch (.row 10725 11319 27 6 1327760286654812912203189465697487359687467119963)
+    (.branch (.row 11339 11979 27 7 67822345741706721814147758797199501828662437376166101917)
+    (.row 12005 12635 27 7 123319161659302254416432382932433784791438318044839004870))))
+    (.branch (.branch (.row 12648 13376 27 7 70020529354953380969793818720489680020526778269204562201)
+    (.row 13377 14136 27 7 191289235590318999571724570258538863938373154551449699534))
+    (.branch (.row 14144 14784 27 7 276528047559607908877620462398030919593700334830635565581)
+    (.branch (.row 14848 15625 27 7 9150531041914626861489585367092533869083610299710341528)
+    (.row 15631 16320 27 7 276145651455183921246932632397019534245869670896429519241)))))))
+    (.branch (.branch (.branch (.branch (.branch (.row 16335 17160 27 7 295738042781983606731988386871972914874409367717794225922)
+    (.row 17199 17901 27 7 159909416229008378517785600833722033323980407287195211832))
+    (.branch (.row 17920 18792 27 7 44363378236097307134864999049583363371803410949857336099)
+    (.row 18837 19665 27 7 56198060091513404245467654097568293461183989035893786396)))
+    (.branch (.branch (.row 19683 20493 27 7 79939046301116307730557125273424506312939012047738670501)
+    (.row 20520 21384 27 8 3799680700495980903422098356575591795808770966675737084875380769))
+    (.branch (.row 21413 22287 27 7 74090896122579278826147033174675792891969820435465634630)
+    (.branch (.row 22295 23205 27 7 620046045314426255260183643809253956650417876439167920305)
+    (.row 23232 24219 27 7 118053874968904294440116459780153458995576458986382264728)))))
+    (.branch (.branch (.branch (.row 24225 25137 27 7 300764660994015833634644314019450301007070202287655078174)
+    (.row 25143 26071 27 7 191330479024456588684306847933355634054161578339216936422))
+    (.branch (.row 26112 27200 27 7 344192779366025952974243610962110340601722926965744649613)
+    (.branch (.row 27209 28215 27 8 16479200525037647616009458874375075376612527766152735137855616016)
+    (.row 28224 29295 27 8 22306057768762120704213551818756930759612987839756660326815069491))))
+    (.branch (.branch (.row 29325 30305 27 7 492373817091663900285534982510716108353943799908949674163)
+    (.row 30345 31465 27 8 488565960833143101774515170074806720695723895593413624171400975))
+    (.branch (.row 31552 32725 27 7 259381724056184415396903039538191763053785018969587288861)
+    (.branch (.row 32760 33640 27 8 2113174218369825062665027639692415949901053747846789520369911560)
+    (.row 33649 34776 27 8 11165217188611668796317635943321863996625639436834134080386309967))))))
+    (.branch (.branch (.branch (.branch (.row 34875 35937 27 7 203463133177678195382677959620563168065019815295036133438)
+    (.row 35960 37323 27 8 34223035689111540776349606691025858629960158812247852196988087863))
+    (.branch (.row 37349 38437 27 8 15274460971437621716762036184954726888340160787925527365988980483)
+    (.branch (.row 38440 39744 27 8 28390322009290005441643039766995102440446270904302898727383470864)
+    (.row 39767 41055 27 8 17427845868093011255406985075461280021784932931436121728162403948))))
+    (.branch (.branch (.row 41067 42427 27 7 120953002564930663268569577363524327309490156206182701277)
+    (.row 42432 43520 27 7 736375061184219105744691288897802836227093722579331270183))
+    (.branch (.row 43560 45056 27 8 4597670576491725770178519052196554837990319450121231401968088621)
+    (.branch (.row 45080 46376 27 8 12817253045765747071703958786195733000067119704688290324379865901)
+    (.row 46400 47616 27 8 55614569953079859463875689320129343098978661943445408677337970251)))))
+    (.branch (.branch (.branch (.row 47685 48960 27 8 35021708615791893874099824489914007312953903485578640447842491160)
+    (.row 49000 50375 27 8 12822047969535604172877752564703820741626381357096441421305873925))
+    (.branch (.row 50421 52136 27 8 54758436979388886521501252925581391835028474289782135538474101870)
+    (.branch (.row 52173 53312 27 8 7068970801764076273445722863266360503648223531035989354409655579)
+    (.row 53352 54665 27 8 7030379568218106478025066930725191997164325422811806848723546633))))
+    (.branch (.branch (.row 54675 56133 27 8 31766234766765223723942891935694536250336754470780490108624648493)
+    (.row 56265 57915 27 8 24771246746451371527914123045156499847112271701267915117462754650))
+    (.branch (.row 57960 59565 27 8 12507000284114506708945124635865113098106016749586441155190210055)
+    (.branch (.row 59584 60928 27 8 36209511951243478303494378154393585594229972916469961829631465029)
+    (.row 60984 62465 27 8 16906215501102018792293593380985164031854212262239008260708967961))))))))
+    (.branch (.branch (.branch (.branch (.branch (.branch (.row 62475 64064 27 8 22640497216296251733677079885556080610144419657984951440157695504)
+    (.row 64125 65856 27 8 8875439250270448083268939849443715767669846995240007247569816336))
+    (.branch (.row 65875 67431 27 8 2521393855163031993075416690343696846626850063967454867043007076)
+    (.row 67473 69192 27 9 885585713261229990570041896331270872858329973534944086186271593073576482)))
+    (.branch (.branch (.row 69223 70875 27 8 14454534847805812809643841309550910826671644665921759889468176672)
+    (.row 71001 72675 27 8 7496988153539682238558247800645974879709928709507624773927070864))
+    (.branch (.row 72765 74375 27 9 420584448685400782364232781149951890198381916982104603039750779456326198)
+    (.branch (.row 74385 76125 27 9 7125353527503782551813306094649810199994132860973273126838818022650851886)
+    (.row 76167 77976 27 8 55563217051451014207177282315529086842550197690427258944915714894)))))
+    (.branch (.branch (.branch (.row 78039 79576 27 8 6654584027671429219645447743583550019302536371886113544090813777)
+    (.row 79625 81627 27 8 11377479895274542598814679830367335002738335586779449987058325062))
+    (.branch (.row 81675 83545 27 8 9875256452183428537376359248865704751895065473616922407381639690)
+    (.branch (.row 83607 85184 27 8 3302785478603758235822259204535702120036667760896240370019483952)
+    (.row 85215 87360 27 8 31171630170836183188753826536958957642630948741657765885129004345))))
+    (.branch (.branch (.row 87400 89001 27 8 27175231721920115937037930935753954435610504692592877100582636851)
+    (.row 89063 91000 27 8 23084940169486536135556121594196650580566628768507693355643251262))
+    (.branch (.row 91035 93119 27 9 722823987416557056437483105047475534148399766052088321710058992627619373)
+    (.branch (.row 93177 95256 27 9 3232395563339633459339237176433537170770776063657360937977167748432950895)
+    (.row 95304 97240 27 8 9922910271026195550298254411851659796884485773187597402310271821))))))
+    (.branch (.branch (.branch (.branch (.row 97336 99176 27 9 884343138040907928990279219664359286330426814728317609320017967185951240)
+    (.row 99225 101277 27 9 2573071322007335276472855486130332718061877432759845464321089915156036146))
+    (.branch (.row 101384 103224 27 8 21009297533373664120569507734053857120794672619370699687297361680)
+    (.branch (.row 103275 105625 27 9 1803088004579292691278451170308875993465087292793239627148469310473122389)
+    (.row 105705 107800 27 8 36295994035465912504442942885222041712045332785573929580069849175))))
+    (.branch (.branch (.row 107811 110200 27 9 1578346962211605017054394297329307231530125435049164635614441973626730053)
+    (.row 110400 112320 27 8 49486090421169216835066459373474727327050833502227226545839418995))
+    (.branch (.row 112375 114345 27 8 33361069974620570178262649682331494877231805475523028191575946250)
+    (.branch (.row 114359 116725 27 9 3375389861272281276520366435092872350439227358403232711586360528138617361)
+    (.row 116875 119016 27 8 6621790674225924267865291557520285895981731076289848730357797666)))))
+    (.branch (.branch (.branch (.row 119025 121365 27 9 2489972126044846056116043264503985210694525263159461125068145888553394782)
+    (.row 121737 123783 27 9 4314645327066628708317194353174007907424366566418741623072252338285328930))
+    (.branch (.row 123823 126225 27 9 4489965655667825465796046178348853054556883949911984824377937276137376920)
+    (.branch (.row 126293 128520 27 8 33182963127354278606910420624399751444605533709652864547765310787)
+    (.row 128547 130560 27 8 84387504747305366899419368335283327732770875229145465823150752778))))
+    (.branch (.branch (.row 130625 133133 27 8 31767054023096178947519691867603215352254058631414362484373459238)
+    (.row 133331 135720 27 8 39161978526798461749806597491640482590762876615511344284078499909))
+    (.branch (.row 136000 138229 27 9 2872208675443162848913347720235122018108022997122015790170220645771123757)
+    (.branch (.row 138411 140679 27 9 1491263353689470664209167457832606391205320564086856351006822663081762317)
+    (.row 140760 143055 27 9 1523135895821048466853377516541018803734931449981305841064412378305408529)))))))
+    (.branch (.branch (.branch (.branch (.branch (.row 143127 145656 27 9 1552300654090306086177389266332781881451783546193970594198153316491624976)
+    (.row 145728 148005 27 8 7435888351058796697309356086672340988321098920279457791882041647))
+    (.branch (.row 148104 150920 27 9 476766987493285457808389381057412725455355736380578106129189293296754704)
+    (.row 151032 153664 27 9 1362991089273507595568954742534004265593076884783650059026346556660454493)))
+    (.branch (.branch (.row 153729 156600 27 9 2242187058188630559695091016584502609003042639761844091168183602969411671)
+    (.row 156975 158840 27 8 33117804489702842405058041638011423159309326919130876685597093180))
+    (.branch (.row 158949 161595 27 9 3396970997023797003943880328149796107672129052996918325379340944042642684)
+    (.branch (.row 161728 164255 27 8 39297859442535440732157889535789115944454613148689624432766546437)
+    (.row 164331 166725 27 8 37052887476103104974268701738806250796647323111390016268945309789)))))
+    (.branch (.branch (.branch (.row 167400 170085 27 9 4810431488200028696955921008371822428485778862340576723216614394116575307)
+    (.row 170221 172887 27 9 428353122702306625189417774692177912588008293813099384958068912747500331))
+    (.branch (.row 173043 176001 27 9 1169754290386308852516350199392852108511288828004040774937496853673220824)
+    (.branch (.row 176088 178752 27 9 1578476772182456294855676775748703653289553096914055995326412654375108631)
+    (.row 178959 181545 27 9 2705886982295838555559660686860852497558236165746851747462996297627493442))))
+    (.branch (.branch (.row 181629 184437 27 9 3232453287655106149433565824250182882673531912711112372816322454719118875)
+    (.row 184512 187272 27 9 1988423625644790454501649899828943737304078756890262649428794676433727656))
+    (.branch (.row 187395 190400 27 9 1853121236089748087177973154474890039276313649013353095648337926276538398)
+    (.branch (.row 190440 193401 27 9 719292552063058513801819086582112386778169160710000835015616245889818647)
+    (.row 193545 196707 27 9 2269436093781642719612106165186084097112023958035058162879434059774242871))))))
+    (.branch (.branch (.branch (.branch (.row 196875 199927 27 9 7234394502894238440433000811998596025540901465360084287533666963088814628)
+    (.row 200000 203112 27 10 207690056286652678978058122390889682194074236388092461478595168261457068618337293))
+    (.branch (.row 203125 206305 27 9 6847203009028812671864448177923865800965213458746134983763399858694390862)
+    (.branch (.row 206336 208845 27 8 49382129615017193755854125834275967132989271630054216790935480824)
+    (.row 208887 212355 27 9 5384720209959461377099136178860327931127801828686465601315589980879376393))))
+    (.branch (.branch (.row 212381 215475 27 9 944920022580309484172962679108861613082021430050352933255619112866206242)
+    (.row 215625 218491 27 9 941452977526590725533607630468576877899683396469011092179559362506601167))
+    (.branch (.row 219240 222053 27 9 802406272861045139461841977448133991074175678635512722017443707665002607)
+    (.branch (.row 222264 225423 27 9 641436845218905111673681326065970542706307005079806089937520249742073968)
+    (.row 225625 228800 27 9 527037683245220851239225858531269692194435146711424219785897468939243615)))))
+    (.branch (.branch (.branch (.row 228888 232232 27 9 2878040896048811416676667079015398277187472010992383864598929271583233211)
+    (.row 232375 235200 27 9 1547027666021023279822542153588462289568099977582562986539849319366336544))
+    (.branch (.row 235224 238680 27 9 3733423672764086052398390899116001097361763923751392936448212335318019293)
+    (.branch (.row 238728 242121 27 9 6299441776691625002759716127853042177706962761432362392951039885807821971)
+    (.row 242440 245245 27 9 2434917707739913665953555016478268983216076774186312920855304130287396672))))
+    (.branch (.branch (.row 245427 249704 27 10 415189363705383905444498987711673559664069409735844784601259225540137390200635445)
+    (.row 249777 252681 27 9 718183555832736083088787119907788074703351113504942470248610264363090094))
+    (.branch (.row 252824 256360 27 9 4013273049493745847631856208784132582595682424989489671441245656354407475)
+    (.branch (.row 256680 260680 27 9 9473742335108101407136707206167343432987019474260990279128292349028378655)
+    (.row 260797 262080 11 8 272269430326755671455860548)))))))))
+
+def t1 : Code :=
+  (.branch (.branch (.branch (.branch (.branch (.row 262144 265727 27 9 2816850225319750455896248685509762824823458552891132152425573662712476216)
+    (.branch (.row 265825 268736 27 9 4197076312685404879167002838186131028935283756623773202586350255263208972)
+    (.row 268800 272136 27 9 3072486428147882366853263958098290608450962350711014916563071740232690689)))
+    (.branch (.branch (.row 272745 275517 27 9 3236758463392903625156184361666359426608346801293110517038111713992691287)
+    (.row 275625 279752 27 9 5164343258325014357750060061113945562075004149291991783642211701173825791))
+    (.branch (.row 279775 284200 27 9 4062837051657517155728979171516182516861655361562764519687608639785283138)
+    (.row 284229 287469 27 9 2319529784762780803332163320060054247960661263660989007401874940239046802))))
+    (.branch (.branch (.row 287496 291525 27 10 86263355960850608773915350437427021955622635178097419460849714237899865830048952)
+    (.branch (.row 291555 295659 27 10 22520181542638046836383460915325393172649431153481455383604434062763742524940381)
+    (.row 295800 299299 27 9 2737686893025451310581809417999588690665116784934632639721071302162451861)))
+    (.branch (.branch (.row 299475 303485 27 10 454294304099757433401511457120210038078440900157841315084819368941959236649541677)
+    (.row 303552 307395 27 9 5387426087934063959604155430708351421702054995939502538778418171397320241))
+    (.branch (.row 307461 311025 27 10 1039460224831861261869849971367434868940315597650641893781900972566168343557464099)
+    (.row 311581 315315 27 10 583727961583517312802550190118362639878400983569344271834372902060547462370885859)))))
+    (.branch (.branch (.branch (.row 315375 319345 27 9 332053799077927927407182920797963495834958812808423719948434333481384465)
+    (.branch (.row 319424 323640 27 9 5716433479187414388961561139856852741591727760628462598490119811535604264)
+    (.row 323785 327845 27 9 3993802457373702751910319201706614085018116419686866914566596410755677216)))
+    (.branch (.branch (.row 328104 331683 27 10 256220825425763510114016235704540656391362833371081233648562471796253850932932629)
+    (.row 331695 335907 27 10 385609832954532938691966637386240544863224608181330403315951565305130122140123217))
+    (.branch (.row 336091 339768 27 9 3956915587148788994174925676230149190982728239772596275470756967817688626)
+    (.row 339864 344375 27 10 1303025043410255165752653919046242335630350705139259280858536636209552759767260328))))
+    (.branch (.branch (.branch (.row 344379 348381 27 9 6101959982058313566415204328308395918329137252882522410983647317915884173)
+    (.row 348480 352495 27 9 2418051556895336967462253813831343894961260259764953034082593116258830184))
+    (.branch (.row 352625 357696 27 10 502198026325357725497561869763148416093622936877314796303005195555251816085091546)
+    (.row 357903 361920 27 9 11850425489677905703693858427353352915170471156934529237846446639654934473)))
+    (.branch (.branch (.row 362297 366415 27 10 259727181174855874455819913987311924109430575243058580212573123480667656736102458)
+    (.row 366520 370760 27 10 593400256578155272433333219719144010314252152324407230473272898109865765412998221))
+    (.branch (.row 370881 374976 27 9 8190823813161927410002074971004835409429656606811410936342949423247360127)
+    (.row 375000 378675 27 10 213188040811411324940292649201791303751613326498076008701412552082133211308672144))))))
+    (.branch (.branch (.branch (.branch (.row 378879 383496 27 9 1595145392326608002888125901775454307532424666665909734939406944662487688)
+    (.branch (.row 383525 387904 27 9 1367325943035967111801776664848267280020497227868382415864102675340607076)
+    (.row 387933 391875 27 10 352017508719816533601107645667986864787317849213036099873684272041951624976174272)))
+    (.branch (.branch (.row 391989 396800 27 10 632294424712914597689182919278833908914507528881940535314768704741489572776550411)
+    (.row 396865 401856 27 10 328021039467154671396936691138750394344140462805989866270340068303332994258970740))
+    (.branch (.row 402040 406875 27 9 779619015961058888824366510813548824152622157211250708987924009129876765)
+    (.row 407160 411825 27 10 189557563805226363363286341569489063264975839253274780239993257285966783391604552))))
+    (.branch (.branch (.branch (.row 411840 417088 27 10 246550535975232879492410653728905268123660375215606837124687285486543467538658624)
+    (.row 417105 421848 27 10 45023892446286932715986004506858338397464188727767117863085937453129474195516695))
+    (.branch (.row 421875 425880 27 9 968764193973441921140763659637003712546852622484026623519018502950086306)
+    (.row 425920 430528 27 10 324711961121544429175247101816476445298021999057219578537152192412234688276556864)))
+    (.branch (.branch (.row 430592 435435 27 9 5396326674582340544451777050915844834382035960029738809736947756831269192)
+    (.row 436392 440000 27 9 3467387830922861214822738402961300013716694689574202380069500302783164449))
+    (.branch (.row 440128 444600 27 9 6628284363844956196442475431286759045451809858099258768617167961970807096)
+    (.row 444675 449673 27 10 1128417628509646684791074864370905869716008150081119678740133192139270884784461920)))))
+    (.branch (.branch (.branch (.row 450120 455175 27 9 4843144977914264029505419497022931558293934541164869308971114208576852073)
+    (.branch (.row 455400 460275 27 10 211828991357978283068515417982357390296961953748060632256091280359062228705650743)
+    (.row 460288 465465 27 10 861551678206031397089140462589518712431877387727900097299870969854475930491271725)))
+    (.branch (.branch (.row 465595 471339 27 10 183659033334636730934758254174672383503705649241301653910825670088143880321543458)
+    (.row 471625 475571 27 10 177891477214969972337894588431038616537501356030836553817196322760246009911108727))
+    (.branch (.row 475695 480675 27 9 5092739092453810967814955557819636608871642882780326874741799991245997766)
+    (.row 481275 485925 27 10 93174707047017476692444282113748047292423728343415068615240982326634375281653573))))
+    (.branch (.branch (.branch (.row 486080 491589 27 10 128051783996634312244534345426479028170735436533623363320039145888196868523994232)
+    (.row 491625 495720 27 9 2347631008782330717681478238954717971739637145762433790617368620821197519))
+    (.branch (.row 495880 501809 27 11 2740355403271336976625962157931296307901402221716941789408432252002445706374091659811061)
+    (.row 501952 507195 27 10 361416468856427108480980347115877445827202528216743539076940701563187176302413048)))
+    (.branch (.branch (.row 507297 512435 27 10 204076491783799897065655409543462071774886913040737736201471067552767899220438103)
+    (.row 512512 517293 27 10 33898215615085038051494845525245419082953095399804955289439520447439216595624025))
+    (.branch (.row 517440 523125 27 10 68140079897113709898179842101244566171272608510284854028811900457364850258111872)
+    (.row 523776 524055 1 9 279)))))))
+
+def t2 : Code :=
+  (.branch (.branch (.branch (.branch (.branch (.row 524535 529000 27 10 74700560953259830410871611523141302984154967592039105097803845565297570825307153)
+    (.row 529375 534905 27 10 32016910282444621011883151391778753686347125163981690308615983831159891334023304))
+    (.branch (.row 535040 539784 27 10 165170339157802935412692035429499450951651893470602417663135241907793595916866600)
+    (.branch (.row 540056 545600 27 10 288027537391890103008776256951484417101267813487704102949085140807318413076631685)
+    (.row 545832 552123 27 10 228573699265395438252135737693503741519464570907906978731259576096720063345253817))))
+    (.branch (.branch (.row 552279 557032 27 10 207581317283814454123397049066952789650406271328481900705217905446109003139538193)
+    (.row 557037 562275 27 10 167211102308779940344487789931372368053130280685062721183413876076433454277975059))
+    (.branch (.row 562419 568008 27 10 287486619854576563792826883690019370671373794207832455809750632407992938284761525)
+    (.branch (.row 568575 574275 27 10 139375791409351594915518124374986101928520207866324775446084416244129965088702025)
+    (.row 574600 580203 27 10 144660563206525409846790553046084975444009724501803539230349462901905471386602717)))))
+    (.branch (.branch (.branch (.row 580635 585585 27 9 6878832965924107670993341427224482988551858777582656652731378705197404325)
+    (.row 585640 591976 27 10 558224913421550772704012355036196334767778467237978717627223097213043176205770840))
+    (.branch (.row 592064 596904 27 10 227966078901611209005382216654215420971016003187420247335874523748802650067629507)
+    (.branch (.row 597051 602547 27 10 115540863097955735886064479824699557925680809162538959804860401457587487548395261)
+    (.row 602888 608855 27 11 21204355638994004854713349643212989949359834430305070442777379402611345583289194850206008))))
+    (.branch (.branch (.row 609000 614125 27 10 92659462333456020942924819006647799863076467919824854259497454235453361336917328)
+    (.branch (.row 615043 621075 27 10 138992842595801487953914189142743523541715170199313037164208619283820022522219637)
+    (.row 621621 626175 27 10 56191911926777121115852660600486214495612816736214511409395206345329844590789786)))
+    (.branch (.row 626535 633213 27 11 16547185032050773296821998271946468011797021729550889569248356229048932661945845254510718)
+    (.branch (.row 633555 639009 27 10 1128424792960394805294558130210527633907807464545526686585313886303470803423911221)
+    (.row 639065 645337 27 10 285556395714231424992225787282767730497061394654780954236641348474242543055449183))))))
+    (.branch (.branch (.branch (.branch (.row 645575 651651 27 10 85493362086268497835811702921326700177665099306925294466236558361680547775052881)
+    (.row 651775 657800 27 10 148658152277064209803598352295171239951477361425905012549168749164869099587000378))
+    (.branch (.row 658053 665000 27 10 598895283923430371907089894582548409034723225555783550606373893601262728073301064)
+    (.branch (.row 665091 670680 27 9 3194072969631308819411076707019401108578873165439211117989405263121285821)
+    (.row 670761 677376 27 10 400458124631987815813720455033084068598957202205003487309419476181130037603617855))))
+    (.branch (.branch (.row 677768 682803 27 10 850382732622170562310079793727283544653920509266003964141501886909203927777142891)
+    (.branch (.row 683240 690345 27 10 268667148124952469461063574558524253313931032594818836950332192700260648225897463)
+    (.row 690525 696725 27 10 54292694932360612629080462643503531006127923544252591246650593402878216674492516)))
+    (.branch (.row 696787 702559 27 10 63306679848639313707035526046077655733641826789086933679664258076791270050740452)
+    (.branch (.row 703040 708288 27 10 1349251065518166095092552525422872129201301655035330353800201048493130976239596584)
+    (.row 708939 714357 27 10 217152332009214205582358135289103968903902914576328337553630290286191126017194182)))))
+    (.branch (.branch (.branch (.row 714560 721525 27 10 335488248335273293056382729520889856425562119497532495454505626452879588974412200)
+    (.row 721875 728433 27 10 283966416627300628940578975769332813926459259462069182167200847975609829521700996))
+    (.branch (.row 728640 735000 27 10 324422417603860584954708813615812812455455443570910986523466832790029644037508184)
+    (.branch (.row 735075 741888 27 10 272463045890534782154721764818325605791399674004806292267046773140723651319220314)
+    (.row 742203 750141 27 10 534290248615360472709171368537269813216346441311429738898598707340973906062991734))))
+    (.branch (.branch (.row 750200 755625 27 10 97086282267741463475042349509156653383952242866989324058010020908741487461810351)
+    (.branch (.row 756059 762671 27 10 337290370077584462880240107876580641837714082154136341215852002472583387812893952)
+    (.row 763048 770385 27 10 467043661108827005276172292781312390417640810438191360629056292287421501060356473)))
+    (.branch (.row 771001 777699 27 10 405881855164844591453482484138747136077137140976866769095722824159313968990752914)
+    (.branch (.row 777728 785175 27 11 37328566762177474678797363484094030892144725384960969477347644231440262824039097424042176)
+    (.row 785213 786335 4 10 102713431227)))))))
+
+def t3 : Code :=
+  (.branch (.branch (.branch (.branch (.branch (.row 786432 791775 27 10 294995512228808157320038582353065773790975360663797332856072304773429048396244136)
+    (.row 791945 798600 27 11 9332482442180148396117613971965286898832775736782789608870071951864093731312004021485623))
+    (.branch (.row 798720 805376 27 10 224635132258755058123385277141017365270888661465653748248445073416496964051343867)
+    (.row 805545 811512 27 10 578265727925340934509295269904758555310643533218025394249665741419476018059588770)))
+    (.branch (.branch (.row 812045 818805 27 10 119014601182324506361168200551917035027667609462079208352944749891204687364046978)
+    (.row 819000 825240 27 10 445365502031554184201265804543135794785537078158515274200899272100926331702856904))
+    (.branch (.row 825384 832832 27 10 948936280002582466032613226632013543774241283702853237396345051144280979801146776)
+    (.row 833000 840123 27 11 15304837366874624113186797404945315220147961637657517102975575601782252955325175112456277))))
+    (.branch (.branch (.branch (.row 840565 847875 27 10 5603504295793304399038571674991308157437803026302503967595095194038883922775315)
+    (.row 847989 856128 27 10 118949246073486500147198071449456589639541567494274206973381024197853332532548851))
+    (.branch (.row 856251 862155 27 10 55776149726782463023542454178774200898908877310192981391093864081893808537748604)
+    (.row 862400 870485 27 10 93002234032939781905802319296224997659496758735207914985068938436909902789166087)))
+    (.branch (.branch (.row 870912 877149 27 10 933823534722684702053404050333803391699825662330081870421941891466023381662725339)
+    (.row 877591 885573 27 10 337445522127265776296245579790780957516151346330117202010535242343957106936537297))
+    (.branch (.row 885735 892584 27 10 533847208071900911498790203783895893553809678503646928150229970087253892915159617)
+    (.branch (.row 893025 900315 27 10 770839127744439113327621174536468299474050541783849870556120283885592180786755010)
+    (.row 900375 907200 27 10 116995651808196209209992255427640717355076452444567315877530804537779115704804688))))))
+    (.branch (.branch (.branch (.branch (.row 907235 915008 27 10 252166433050775656890879614753981990344057874073691246477166925828571320733307370)
+    (.row 915135 922383 27 10 367887864125684120780373425312790194000219170140388619799417820639750846559699514))
+    (.branch (.row 922488 929775 27 10 556109645703505183376638516661422948989327996196708449395629343096896404248199240)
+    (.row 930240 937125 27 10 187208738566560841372455391007611962197132148509741383125813230409149131017905160)))
+    (.branch (.branch (.row 937251 945945 27 11 117494745031429056165392263417659183256187172496989825129061105182843069952008806747166834)
+    (.row 946125 952875 27 10 363605426068675270730783350387098483177094365516499680376289359811322194377006131))
+    (.branch (.row 952952 961400 27 10 741141803425828342208023788833325375105113319776826839052032349184095674009056971)
+    (.branch (.row 961875 969000 27 11 3984113835147409321713727494731035556273433772162104703701509043543517659590820037425238)
+    (.row 969408 978112 27 10 69423638698160371359544551949575711074922136699091466209658491372793272149974577)))))
+    (.branch (.branch (.branch (.row 978120 984808 27 10 102255588446185910445294864746994214679070876787401705364025343213374597018832037)
+    (.row 985320 993720 27 11 14923890025510527820450770372356102763155024986984515086467405483705166092477822333534327))
+    (.branch (.row 994175 1001385 27 11 47869806919413226206430073711786682922894241162457999783390934191476647867946383574204796)
+    (.row 1001832 1010229 27 10 174758152772433328823017156253816842066955799982755886497524849784749780291822640)))
+    (.branch (.branch (.row 1010344 1016991 27 10 67033063749337254535304743138690143516234164549175955775116475366779512281103641)
+    (.row 1017280 1025325 27 10 701097622777488814440541677386278602231950127390157808971462025597343832376516096))
+    (.branch (.row 1025661 1033560 27 11 47869668782439522540753508554283082111354852166966679979740415679906219586496531511278075)
+    (.branch (.row 1033695 1041216 27 10 839702196507994041445562157182582078227385700011683629324618470039830851338982900)
+    (.row 1041352 1048344 26 10 255788244317304017236086707930908453665173396980457636751764928528647112422648)))))))
+
+def t4 : Code :=
+  (.branch (.branch (.branch (.branch (.row 1049191 1056440 27 10 221185608760154956487302535310703867065854936174253943080113094910529773107345454)
+    (.branch (.row 1057224 1066121 27 11 23144366728258438818942950548581529513735110509755793874246533538715409976316308589654277)
+    (.row 1066527 1075305 27 11 28041522727202940529933556000505679413862914777812408066498892848166453070400760048547961)))
+    (.branch (.branch (.row 1075648 1083456 27 10 459620545793489253397871666749539719428115612476384303568230293255165909126359495)
+    (.row 1083537 1091475 27 10 998924176992594056584478064602955886182942335827129963307453144394011999146774866))
+    (.branch (.row 1092025 1100736 27 11 43640677714952741433350075161092995013101809955500010611450664017312114480288146802536486)
+    (.row 1100869 1108536 27 11 6375842689394491588400558075377926889058565479333566552162910049476792553276429863819635))))
+    (.branch (.branch (.branch (.row 1108723 1117935 27 11 16818186633380898925104106694509773115648225686239577053067084902804860769676983445506125)
+    (.row 1118040 1126125 27 10 84276999671457079767909582830060911925327619173094585442568126078018382208696488))
+    (.branch (.row 1126216 1134567 27 11 23904917378403860486489544972202135707201380476441802308695043604675285256367843994419384)
+    (.row 1134705 1143675 27 11 47152467623381885205085041036733807157611224781795129323512504724731266215560772918020294)))
+    (.branch (.branch (.row 1143905 1152312 27 10 1514587830829565709469863808430004203667118729251990105622930440421936401092108383)
+    (.row 1152549 1159683 27 10 524721738011689089132351807896661248629646325989637961528351540023736643698910235))
+    (.branch (.row 1159893 1167615 27 10 472948473927067138944053196449892909664637919924178307813991432682786748294103147)
+    (.row 1168101 1177225 27 11 6097560797006458009551537183417276278296067840660965577811040379869141705854847193006555)))))
+    (.branch (.branch (.branch (.row 1177335 1185600 27 11 79579494643587682589069336988307907852056869634967261922465436320291124897764844667263041)
+    (.branch (.row 1185800 1196569 27 11 62201163436146866460279767974618552252961827901656298967106888019459083171452435782973561)
+    (.row 1196715 1204632 27 10 183872684144224521864333880961294627869795022936138339896827802599314236194152733)))
+    (.branch (.branch (.row 1204875 1215448 27 10 376536052900731568360023081919198366421289391911137065302075946224396373244529826)
+    (.row 1215665 1224531 27 11 1374632373018580852654262705864959820114700205571826801324650128788233364244446222571855))
+    (.branch (.row 1224704 1233225 27 11 55709979471951955160174964577015565358051350396930914208608793984697528051712077322254505)
+    (.row 1233375 1243125 27 11 16911670815704242475983988819868524465978997406997202801931754168882579142379748215309113))))
+    (.branch (.branch (.branch (.row 1243375 1252713 27 10 1040303816290223752107952237336291295515661341383696190514179473310929617149756880)
+    (.row 1252800 1260441 27 10 1056311906664883815958876164165082926151214352010544012452241068850815269813461007))
+    (.branch (.row 1260525 1268520 27 11 12341916899263395632807484314298240752466128702167136033201170643622342135523319856627771)
+    (.row 1269048 1279080 27 11 106319420869729089312129815098310516018308833040505262947971667298174747038229369293941363)))
+    (.branch (.branch (.row 1279091 1287495 27 11 48619661075839363809408804114259153979431165429494940484908769619635090114576764511932486)
+    (.row 1288000 1297032 27 11 47761066609841416514214812522956716654000694971368831018862170016569560387373788484108431))
+    (.branch (.row 1297725 1308625 27 10 927793347810180983342687913000931210518145724762941012011538199427117486520984771)
+    (.row 1308736 1310400 7 10 105165495614164877576))))))
+
+def t5 : Code :=
+  (.branch (.branch (.branch (.branch (.row 1310720 1320000 27 10 695233141540044057992868283186626706524638948970104132783109646923709717766308024)
+    (.branch (.row 1320384 1329125 27 11 60941286067445272216676592181446755882287542921978967962207837191740736930930890173954984)
+    (.row 1329185 1337973 27 10 868191156584866941999304191118402959368628017074395905091399049317371429457720535)))
+    (.branch (.row 1339107 1346961 27 10 623702060327168433801790647867905946097284241311007855988822687425734831445927005)
+    (.branch (.row 1347192 1356600 27 11 40159671763331586632985103453151524493736226120381232276309683849785958532842665923764807)
+    (.row 1356885 1366875 27 11 31098491357441161074655558561570718895080313831205052917531259075233629404682592637338842))))
+    (.branch (.branch (.row 1366936 1376320 27 11 48630894409333749956473672311529800779040903918642170036284822622239091915487550467240379)
+    (.branch (.row 1376375 1388475 27 11 101481820422398768152897041165455295570361896544285833792607818826084057457994226940877374)
+    (.row 1388520 1397480 27 10 1287697288760871557552073701390200574360381132220948116348543278536271326716383337)))
+    (.branch (.branch (.row 1397655 1407672 27 11 130203078414858353494538538853905146674041722783377947686198636987896692076018322005375146)
+    (.row 1408008 1417176 27 11 30245418061757153210083245357876173521664746782154880196096756441906387173568384851839639))
+    (.branch (.row 1417375 1425600 27 11 12327332654275496663865896290165856357535654058824247070185196102552280945261000862462224)
+    (.row 1425655 1436695 27 10 991918983635269988598395797867943510187052155911311056721665573744803257797109449)))))
+    (.branch (.branch (.branch (.row 1436875 1446375 27 11 4863989499629894174967394184565636567422933105461883990421608914585526073159421994434610)
+    (.branch (.row 1446445 1454355 27 10 493546456650975547982263489641380705221755022007925553642853282650890455294853659)
+    (.row 1454520 1465128 27 11 82695000823224939604192648825697984687495361025515234697559829246184602052998434455120904)))
+    (.branch (.branch (.row 1465399 1474875 27 10 200463881911917204213672139852685654934726544276464489131863549415220263682110366)
+    (.row 1475243 1485800 27 11 45772682329332652660471039466142739766545554607340181691556997327709527985081457486747901))
+    (.branch (.row 1486047 1495575 27 11 71546068003291702652153838282413530332298101174829576489164543905994357675732994640687542)
+    (.row 1496000 1507275 27 11 83968475913603202318756124487478298644937792261785831214790404051487341890530102561059129))))
+    (.branch (.branch (.row 1507840 1517760 27 11 41725199547484716105454004686146359997849159511340218708233415706399508258060552439820535)
+    (.branch (.row 1518005 1526175 27 10 701345656868209387863529956155327187037928128433631827875303855809189618619055539)
+    (.row 1526415 1537600 27 11 7960576645383311355438699539135458495157003883789292453760778071752005390442668457839929)))
+    (.branch (.branch (.row 1537803 1547595 27 11 15674427428139429930296161108546858964746439820370979577799416105117128624887540849285557)
+    (.row 1548360 1560000 27 11 83195011086823860271229499225713414911194629238037296322512510748728433556803256041597115))
+    (.branch (.row 1560600 1569375 27 11 13468228194932247672093374989953640583508130083249882698853013980092377496879704788385856)
+    (.row 1570205 1572165 5 10 5635735774858))))))
+
+def t6 : Code :=
+  (.branch (.branch (.branch (.branch (.row 1573000 1584125 27 11 14445328485114046455134459549714165422804982060586129979289819465970518307776505862789725)
+    (.branch (.row 1584375 1592865 27 10 75353524149674487283179410291057968196199780206936878752801696413576936216177718)
+    (.row 1593207 1603125 27 11 14594799328186849522443887613177074064582518470257354662032065152231268062042522820545480)))
+    (.branch (.row 1603525 1615680 27 11 57081264014663420422142424270298713255823563657983250852037528181596636932468629992833299)
+    (.branch (.row 1616216 1625640 27 10 27793013361874625364417924472401814893873033694385475235894945344716590625981839)
+    (.row 1626560 1636335 27 11 177932142728100774821896797683832912335219839141949901113342820687139602809500262178684993))))
+    (.branch (.branch (.row 1636800 1648269 27 11 19199893242075789807925495520590654820622121309680506328648386702321598645293770097003192)
+    (.branch (.row 1648360 1658415 27 11 85792471444694687652143455347222891110956260039631982792002854175889760803013328011708512)
+    (.row 1658475 1669720 27 11 92652625465566376209263791246748930371331846354714724048313769377280684718992492788318613)))
+    (.branch (.row 1669800 1680448 27 11 113577186218508832921467921411701940989102639356454757102999865069952790614880032074059791)
+    (.branch (.row 1680455 1689480 27 10 1691254566933974909846063045674293645365643806340264054028874355339206373714042106)
+    (.row 1689765 1700595 27 11 54113234704565350823665779787817123791411529735749597436267455315143047101811653784693275)))))
+    (.branch (.branch (.branch (.row 1700937 1711424 27 10 554438259454511191488889781393910134173607784373848361964936726951719556732715071)
+    (.branch (.row 1711913 1723528 27 11 87418239088115387690625176649669203206460957028546293237446674854848070456793436975935798)
+    (.row 1723800 1734605 27 11 18913668806355435354426169230140405481622883477756465834730334848729083527206113519913623)))
+    (.branch (.row 1734867 1746360 27 11 91424690758744322058241553138252924320131844967937048926314102553110602994446031587969484)
+    (.branch (.row 1747005 1757184 27 10 118933242476985119612108916412008871388977692764903624630315323117715068740337899)
+    (.row 1757545 1769261 27 12 4121964752760245047704625891221150434468251363870021666005459897693776410191528531264886735794751))))
+    (.branch (.branch (.row 1769625 1781787 27 11 3359068521253369768379435401031135443022856245575068086084924239848000671286900430678159)
+    (.branch (.row 1782891 1793505 27 11 7164149041116684426576732816088170196958756215225982372620631304872236106296170708871696)
+    (.row 1794375 1803200 27 11 71498236247992840959452905722880364193050912437349332695040401967047713812333848538368145)))
+    (.branch (.row 1803384 1816875 27 11 7483551420484723970789630744805703354383685893401595204727279243051510510416144544453169)
+    (.branch (.row 1817088 1828125 27 11 14551744098011323666091562238120590798867020382407857315560731885461029364673399820436008)
+    (.row 1828827 1834963 18 10 603975804906393751275571495809755374960628810135185426))))))
+
+def t7 : Code :=
+  (.branch (.branch (.branch (.branch (.row 1835008 1847677 27 12 976386157647157711520626774024076500167266331943176473749130030205334607187897409371274100273544)
+    (.row 1848000 1859375 27 11 14810941553061870128990563924939945578206838983743435309100001265281666263580569833463823))
+    (.branch (.row 1859625 1869543 27 11 64951495557250537671244400696460662715335961721453677760837657734822721700851306350751834)
+    (.branch (.row 1869885 1881000 27 11 113391157309636945631054225501270821566091177261500322501722400459335576756843154706211254)
+    (.row 1881152 1892440 27 11 116258657740617560844557943507888097809649629174286586865924606770094491861296334508145088))))
+    (.branch (.branch (.row 1892457 1904952 27 11 19032280222786108466645673810519944560732727910236740115651648985420004520168419056810327)
+    (.branch (.row 1905849 1917195 27 11 20932289655925407997761070388715458162565932751755826914690516087666941439299577791355156)
+    (.row 1917480 1926848 27 11 30852507873857593121660384047939157477328516640310844312638059744011225500316748428837009)))
+    (.branch (.row 1926925 1940625 27 11 119366386723682957113127197621659883770575359956073584597601104223559524449878792823789984)
+    (.branch (.row 1942080 1953125 27 11 15569588115621885687989931794415872796530674384045595997196442924496926861166536064055704)
+    (.row 1953640 1961960 27 10 410316137977956518506626664807445499237895876169390626876806888847323454600885483)))))
+    (.branch (.branch (.branch (.row 1962225 1976777 27 11 2127299011384207267026549859934587689367559902280314886055358136421458453856006670468263)
+    (.row 1976832 1989603 27 11 25263446151007792562118895699217878625582714865724721376739996970451777020717961947818952))
+    (.branch (.row 1989765 2001384 27 11 47780922907196450833563391988968642133779941397573462184640311872923888332984519131486288)
+    (.branch (.row 2002104 2013297 27 11 102584398605851186992744086922080507172125768693929846258574198359273146243186347670800880)
+    (.row 2013696 2026944 27 11 114445114168408587548502834569385836312803606292423275309489407061964483578672234574166080))))
+    (.branch (.branch (.row 2027025 2040885 27 12 1752832966892685868266729130975633875324379901448477792227893741379096720324194483973290396570095)
+    (.branch (.row 2041455 2052765 27 11 234365971422997309772213317810556978480585211177812487122896499075581683354971685127886929)
+    (.row 2052855 2064825 27 11 54860503872611244636418244506610744218103035787099120633745497547433865660045439105432042)))
+    (.branch (.row 2064920 2079000 27 12 643316340184767317260829089399424951877093224662710653538550811129842058684986526372555958756745)
+    (.branch (.row 2079168 2091544 27 10 313700071102304553348697619814444208281137521663947759261460983491586813806958520)
+    (.row 2091663 2096640 14 10 429354950333760791414016718048521159160881))))))
+
+def t8 : Code :=
+  (.branch (.branch (.branch (.branch (.row 2097152 2110185 27 11 100716154585390574474797656667360642052025318214492292092988589002580996515208096085590464)
+    (.row 2110976 2121175 27 11 68396044363265963171165827698650140147102914496098085721590837336744045572668250986289493))
+    (.branch (.row 2121795 2131935 27 11 16816739857381119439640609126459192475392062734968100280035816353720492332622819544934448)
+    (.branch (.row 2132325 2145825 27 11 25028376110203573069645784103233673424902120142649552307442288172613810099640998162202779)
+    (.row 2145913 2158065 27 11 111915335116762032452211345038069110169462264330837933428157803422220047382373089984973119))))
+    (.branch (.branch (.row 2158499 2170560 27 11 134941437254552582723964444393136462619258760636244962138299196868956927526032920773171293)
+    (.row 2171016 2186275 27 11 11330144018037658956386667735857463603372772767299095822223854774252845319411989616652357))
+    (.branch (.row 2186600 2197845 27 11 89525791413405746873232362559065036800555233544672145543961925852214486567457314747002905)
+    (.branch (.row 2198287 2209320 27 11 49737030767135512960528038026994695482332992444046112643354526384199717735510905774451065)
+    (.row 2209339 2223936 27 11 10099946696900648510045771927135572132043740877839100406100499962616792539063506232714982)))))
+    (.branch (.branch (.branch (.row 2224445 2236248 27 11 34846200786572108838994035331011676762907736178580628895949750385619089442313211126100548)
+    (.row 2236520 2250600 27 11 22059040670083916191422776711144274885441403387135357854001444948988305774503772786664205))
+    (.branch (.row 2251125 2265408 27 11 171217555338153933453504041394105330606042778771355874905641749002753452378455943314756016)
+    (.branch (.row 2265480 2277000 27 11 101844235178868365633977510660293358245262356192626035024001165061279666513225389948219537)
+    (.row 2277184 2289443 27 11 37243589312729418740106268717672127217179180470241180789173262513692963910466409051361371))))
+    (.branch (.branch (.row 2290275 2301817 27 11 46876663337816690396628600548906672826335642111319226443145382031786815007124295297292882)
+    (.branch (.row 2302344 2316537 27 11 113399989666270683230864206204625255511224134567317317099818780327479768983906186879898167)
+    (.row 2316600 2332200 27 12 3075384536756317246904822617074096446743156202526274589850987170957067778153378266830344779039075)))
+    (.branch (.row 2332440 2345057 27 12 5693137041297746428022733740681310394340781586537124993398091590119645203062287953696636166042257)
+    (.branch (.row 2346120 2358811 27 11 11350252525288774748250203245381151770135276374538359556694299590093544155339161663717936)
+    (.row 2359005 2359005 0 1 0))))))
+
+def t9 : Code :=
+  (.branch (.branch (.branch (.branch (.row 2359296 2372760 27 11 24250838836191539262758244267615243434117520021375261510867851645330360341352813246437880)
+    (.row 2372895 2384525 27 11 36085693180597066070174974024828541617957886955460248616072586521880036756852428784314452))
+    (.branch (.row 2386120 2399040 27 11 47766178226663354020018951958038969247762191300580771910092574796193905301509226054531952)
+    (.row 2399544 2414425 27 12 4990565090946096314737905149669575986010802172798088757794219333136153706509050396512401369305111)))
+    (.branch (.branch (.row 2414511 2424603 27 11 50122044080105268852319961081179959169469375007309327267063063636940031156076795345234409)
+    (.row 2425920 2437149 27 11 3611982376885247204686493983255487457212245279534334412137432535176117719424014770032715))
+    (.branch (.row 2437632 2455089 27 11 47763079151528624735888261778514300646772357655816370117808354411064114700196090721184779)
+    (.branch (.row 2455488 2466360 27 11 45938231626688969875671060127483125367673516124643792145246846854605623204436739837264607)
+    (.row 2466856 2478175 27 11 11848158392248077254841349661968109210724436589069929743122590588379373807488015441621601)))))
+    (.branch (.branch (.branch (.row 2478600 2495625 27 11 144351060697106006593688611952478257654180751720197448140682805002907443964801426982955808)
+    (.row 2496000 2509312 27 12 2211084458980478331107648014892243139970597523015920718458816791544414924437086519282540262855007))
+    (.branch (.row 2509760 2522625 27 11 13104858699796186453284121613060237115179325069795389426397598120423350144148872366320763)
+    (.branch (.row 2523000 2539200 27 11 23960957061717955045509727665451465223771423689660082571138081972269138107568196093532296)
+    (.row 2539768 2554760 27 11 11942590927647471016679210319715904090451103724607235392775725598230692530007088110430835))))
+    (.branch (.branch (.row 2555392 2567565 27 11 2693816902090701852215461687294513693300649709001945298352806368128947556848123199154496)
+    (.row 2568192 2583672 27 12 2604320413758447849774194194037659973493913045164808829279973418060624386913353271704146910056640))
+    (.branch (.row 2583819 2595645 27 11 40529847066259951665046336939941490332908630840082192140295380919507021182702928765618357)
+    (.branch (.row 2596167 2608320 27 11 11812962992627038701254166694572378135294038142262902058000337965641020937386157927776401)
+    (.row 2608515 2620275 19 12 101742708445181706734966477757371471733953529727964197360498439127285))))))
+
+def t10 : Code :=
+  (.branch (.branch (.branch (.branch (.row 2621608 2635000 27 11 94542428581498402041665808690201852956115403110918891030940730694512824859664562769800235)
+    (.row 2636535 2648107 27 11 57446303372097848665552663441411942131779134143063657703892772430220619219400038298698177))
+    (.branch (.row 2648657 2664375 27 11 129870063524865619257512465875904317511400269170858029529875570477927674526053074899478946)
+    (.row 2665845 2678585 27 11 103620023841320197158061856056959195079621589127393306925080641426171660603864832426033803)))
+    (.branch (.branch (.row 2678741 2692035 27 11 88294629931327214181535338653703853513095328160767582971995876766090672018922306498343246)
+    (.row 2692613 2705927 27 11 11467807825339523912987789810936748513752438974295265228239940968129342155956597747865787))
+    (.branch (.row 2706417 2720256 27 11 67028999384825155167286535086251979341564895564244036104253760701416309738431444479527558)
+    (.branch (.row 2720952 2736448 27 11 127210397333136814229276604657968462739848423624936263349559790212697402218081891211667915)
+    (.row 2736741 2751375 27 11 106678396836180097144596357659633769329506012775698666453460746257315802777281453236125955)))))
+    (.branch (.branch (.branch (.row 2751903 2766400 27 11 43715944487809900186789894813208270632855848036419123433783049619397097949714731723215838)
+    (.row 2766555 2781064 27 11 195589727607649983710423721775537059671506491893063459563878895407152741939144768575101522))
+    (.branch (.row 2781625 2795208 27 11 128342734048865994483158559857222600013994903293016886336942454075608126352442584488429942)
+    (.row 2795584 2811375 27 12 2528440408300430001097385564594564743142641378364964346462558586213624435294893866010827965939921)))
+    (.branch (.branch (.row 2811392 2826369 27 11 173323222596035298161547077991580639388246519249741117092411304519994339985225362510051689)
+    (.row 2827200 2844072 27 12 5432861743766234477587196877037021806847358304824932003000067238867522319944536589654440107327827))
+    (.branch (.row 2845800 2859400 27 11 52847825024475325026894352928798194958596490459530175282278451515742939498546478499108025)
+    (.branch (.row 2860165 2875176 27 12 1468865968029443785652813725779228307198724005096862732835233965106787806824790829295800449987396)
+    (.row 2875873 2883000 13 11 653622210241963376932736396511153350273255))))))
+
+def t11 : Code :=
+  (.branch (.branch (.branch (.branch (.row 2883584 2900625 27 12 3504690135735827623102919500475795275294441969664462087013501166745859149465331755000282526351976)
+    (.row 2901015 2918125 27 11 113209059940536979221710418195729731119762910017698916856562849653111592784785821758221564))
+    (.branch (.row 2918685 2930499 27 11 37269630076929668628448414975523622047658974919848263777474792966858405138690809239175971)
+    (.row 2931225 2946240 27 12 6408101863968591154442379864065285070828832048079460328105262744496924374361138702824159783710815)))
+    (.branch (.branch (.row 2947560 2960320 27 11 54719584695056801024213843025013164209056240074177225290196854324703200748368989457254640)
+    (.row 2961112 2975544 27 11 17927937661147193073294206301696817758104559705171753560189985205154416878196004025634231))
+    (.branch (.row 2975625 2990625 27 11 147223829241033640225253549693501305647915178476055015534692595040454927877826911378032207)
+    (.row 2991303 3005667 27 12 225573338820339861568956162639322901710196608468393497135408752824529811189064029074502490263744))))
+    (.branch (.branch (.branch (.row 3006003 3020031 27 11 50482574076537377865450777946214061251296401992387285175821504559477734159114640771102725)
+    (.row 3020875 3035136 27 11 56712158868887546627421834192580649329469470167644171214517346787479643418005688232346016))
+    (.branch (.row 3035648 3054744 27 11 12385834608251440377808078188294596800680637996060558652315172328706844806002883821514903)
+    (.row 3054975 3069000 27 11 99478745161551687086599212972798156867678941663927411996202157154932649069730291060484140)))
+    (.branch (.branch (.row 3069248 3083080 27 11 64753052712868914335092684762370049001395645114054554956647671566906816980596520351052833)
+    (.row 3084480 3102449 27 12 11381631499758695140378124115022483988346583451243291313679271692365689445889171481459217513123959))
+    (.branch (.row 3102585 3115905 27 11 108173835194750837628488239410637401428276907454994238147843712938666286578662576449405183)
+    (.branch (.row 3116475 3130231 27 11 80828634148702877525406043694087159647249213049677909284521287728768101901743517941621466)
+    (.row 3130725 3145032 26 12 862243616109520692145637611387903781364978621869147852560088938736251833746650148030880141462))))))
+
+def t12 : Code :=
+  (.branch (.branch (.branch (.branch (.row 3147573 3162816 27 12 3004337046996760696482248952132904755147396051786429868795415045567068904735864498683216388137098)
+    (.row 3163581 3182025 27 12 11892487088641949144310423301536162407830228913115065372796631711886943116523919408910643373835139))
+    (.branch (.row 3182179 3196875 27 11 27404685738231274805337332706956226071745325229797740628030026535752270162462838984278237)
+    (.row 3197805 3214365 27 12 1285512417945730327249638129251677937338662587311707049130574100990976326868718105885787594433070)))
+    (.branch (.branch (.row 3214848 3234168 27 11 22950284608512377109995554041407118661181737683593767387137782948280151281676873389728521)
+    (.row 3234199 3249624 27 11 32463822639702432259386263044485189327540777038938203474520839927055045240667862901076144))
+    (.branch (.row 3250368 3267000 27 12 1010207004307999945344390006752617811802857460904284533287344631239412489721602133341334042271987)
+    (.row 3267145 3284515 27 12 763960144025256033915007714101967492947447534702410838153166172710656197777418607297485330743415))))
+    (.branch (.branch (.branch (.row 3284568 3301128 27 11 218242656555415151814484739944779190306284463357091068777356283026746293733287278349883677)
+    (.row 3301155 3319015 27 12 5842258007188801076336190468379326683833275263042657004687010106891636946800354596850982049812700))
+    (.branch (.row 3320625 3336840 27 11 16973602765032966784262898678184642590197068827802792410859796803335810639873281926663110)
+    (.row 3337243 3351744 27 11 87586684254727270485459886318613605744891554323871826694098204731415304251212155857973934)))
+    (.branch (.branch (.row 3352825 3372149 27 12 246227195618010418578643422167607674541118836654723798251858760141164593971290711109344475828799)
+    (.row 3372375 3385800 27 11 96395473447289866041618766378384433608753645819236390872978285397816016331664507041472174))
+    (.branch (.row 3386880 3402560 27 11 16842342599625517485597096765614714970738534696084417455387546194272661445634988494422760)
+    (.row 3403125 3407360 9 11 99077542760771129212427059339)))))
+
+def t13 : Code :=
+  (.branch (.branch (.branch (.row 3407872 3427320 27 12 11306406827752281517111836349931379894132409164969415198171193879351568934245638792954287386317003)
+    (.branch (.row 3427391 3442857 27 11 4190890653130501522671054496207742226548094072103870742199216265811953662323315837642876)
+    (.row 3443895 3459729 27 12 8060036497522398742876285113442948085896173282465740314176980189945050387597579637638425881006409)))
+    (.branch (.branch (.row 3460275 3474625 27 11 56472603766218733666637477527130880118577599232392619822534820560197569227081056777158981)
+    (.row 3475875 3493875 27 11 38196480208233877688468101269119619505345279705276755289073275606655983185247160975001813))
+    (.branch (.row 3494400 3511755 27 11 101944466511793794189111530161039020596223545468534885503130830606819526670946215811192845)
+    (.row 3511808 3525256 27 11 11316882949385129646697471428926175221156502539529929574866491065818750874833191244540024))))
+    (.branch (.branch (.branch (.row 3526875 3542184 27 12 6214391943649159791845206537008418956121399266660234919676726774669633593188366719784527872733469)
+    (.row 3543771 3558583 27 11 51621883449696022764151225707735727442192403193361544914890302023402926389937270986478492))
+    (.branch (.row 3559112 3576408 27 12 276025003127139362234557151722698935857873503088532455504000656771672632850016421747115468362656)
+    (.row 3576664 3595275 27 12 5711325665855888057080709465018815259181359538345067387774068397719385798668201780005852517766631)))
+    (.branch (.branch (.row 3595449 3614625 27 12 6083162209968937595706127173614528056758018080630564201092243744133612735305156392142963567105326)
+    (.row 3614693 3631641 27 12 5616004454781039000160282405451215660375521086646752920128398786105063855981641394551995979530658))
+    (.branch (.row 3631815 3648000 27 11 109542989967479174359295893081202872583598674780084838823585213152792478997012655285091937)
+    (.row 3648513 3669144 27 12 6334760494035707830891434786371036334952993410666430477700647580574646898887705706643262151307396)))))
+
+def t14 : Code :=
+  (.branch (.branch (.branch (.row 3671745 3687640 27 12 7345685565828266278671677068349113199007703051960773482536410516269711089095645453474672243409015)
+    (.branch (.row 3687936 3705507 27 12 4231940787193075096911525144291818794343414446543872649849397672475111966927173266975982328119616)
+    (.row 3705625 3724760 27 12 7384491480135675847946888707317296199768558523963308369180541228991770196762190971762577276171040)))
+    (.branch (.branch (.row 3725425 3742200 27 11 110820283557748971502606600167360926470616660891556441086335001593187852733873146107035255)
+    (.row 3744216 3760757 27 11 22691980131038516861632142222198882801187655237196930539501821787988169261433982189144183))
+    (.branch (.row 3762315 3778125 27 11 32392322829895029375891247360867585622296061394505983802867533273889857576955826979453229)
+    (.row 3778488 3796632 27 13 120967542799442418766644959321999179514331138961408935242828585877139828808240979350248429885656160117384))))
+    (.branch (.branch (.branch (.row 3796875 3813376 27 11 2666200101645110884086935955209574872173829963665960052956019492532941545027182451086712)
+    (.row 3813992 3832437 27 11 30609176498383099174035857950022989569991354077417846614900311061143157356703284106213593))
+    (.branch (.row 3832605 3855005 27 12 25701160922788346124172709012382162242046355252918046817077421564744458745538824235350425286902075)
+    (.row 3855735 3869635 27 11 52007752336335603133032029030004322265641988970552116691943997832702801132711553154460788)))
+    (.branch (.branch (.row 3869775 3888495 27 12 9137166802176101012391679971845793733534520986807495274384935954425812642306719468144321525371825)
+    (.row 3888640 3905055 27 12 3998223273191737193580030923908163839587819853047333821429667757380498522130847273299149039993245))
+    (.branch (.row 3907008 3929941 27 12 15853468929765513054436766981805127915045128012354245207380825846139280612591795703085727468372913)
+    (.row 3930264 3931675 3 10 498353815)))))
+
+def t15 : Code :=
+  (.branch (.branch (.branch (.row 3932160 3947944 27 12 2661823787924674631700711048200616347856663467803633703399392406364800189071943952249114649035304)
+    (.branch (.row 3949400 3965080 27 11 18947036739053842523616673630269890645585115945784684860752568714421408569676742874227091)
+    (.row 3965585 3984375 27 12 2132695444408870083706773245938921268185777079478155111242502487932888958816666585354277528596655)))
+    (.branch (.branch (.row 3984957 4002075 27 11 84025113001640651632195608910469818560946119125368579031164936640272950823668641554493750)
+    (.row 4002565 4023045 27 12 7051088039904757114172850277807322564124249714122457116973624475366540747555139103064964769632630))
+    (.branch (.row 4023459 4039875 27 12 5901619686379170096772683813265992928178535470431775715222021438109774953457639341720993667965216)
+    (.row 4039951 4060287 27 12 517654108792690862565631624593735834278186932207130949473938931227420432631222922722039082492836))))
+    (.branch (.branch (.row 4060875 4080375 27 11 85123083280140979233309647386281052364412882911275977423884104498281508054108446525452834)
+    (.branch (.row 4081088 4096575 27 12 4799664390304122172735676914708004895477910154182861756517750887221044377585834426455032231260177)
+    (.row 4096576 4113747 27 11 194755794631263294890514798774867088559702624296897700868986257061096618788556219401642151)))
+    (.branch (.branch (.row 4115400 4133376 27 12 960556265054552846088259992290713193693772960611783871564808865379968928518317850013887332676241)
+    (.row 4134375 4151485 27 12 1301988071387742479023788487579071315263158064343006001211475229589228090224153666445465686487065))
+    (.branch (.row 4152512 4172259 27 12 14519338906474865708390166612158852687215262861546023180517654096192395301631568498331606119084552)
+    (.row 4172685 4193475 25 12 253698656198268543319864578265391220157257703075377582529238608663705717201807070399201715)))))
+
+def t16 : Code :=
+  (.branch (.branch (.branch (.row 4196280 4212243 27 12 18924231464142853197396471838087604082558611814783689207975735434480553340970236304965356779016328)
+    (.branch (.row 4213440 4232000 27 12 2670862764009713079541526429272132325843032552821737440027898363922259892191884764055171760148795)
+    (.row 4232943 4251136 27 12 2815151432620885322912691339583953191612132056467587960277361026370808733174282476893763051836588)))
+    (.branch (.branch (.row 4251528 4271211 27 12 2028234390021615170636781849672089455055544726836897604597883798771805293692406258915198002979413)
+    (.row 4271352 4288680 27 12 2547884035118640241803307265387636794672300309437575107624230234826435728874309755887835537756483))
+    (.branch (.row 4290048 4307256 27 12 7434735461386508033322959723683652826154951586162329639070024665458505671730703499150566291190453)
+    (.row 4308480 4326945 27 12 7262392857142311294918788142656694547043466549739071893578091112567460814793287133578706787819575))))
+    (.branch (.branch (.row 4327197 4348872 27 12 4131866899043874184924666472829650124362776325577041960556712704534927914462043605826338501802075)
+    (.branch (.row 4349943 4369183 27 12 17172013718251231618049517157964441039978295215632582179331405574820240232110107936815252417262785)
+    (.row 4369833 4386816 27 11 23552088567247569295811890334726597900570084052058192635356636825480595693357711876778335)))
+    (.branch (.branch (.row 4386872 4412265 27 12 502718441642090480255128085317398859266306671107564323742437770957064603520238889709459675894843)
+    (.row 4412408 4428675 27 12 3229873770797406912539317454075710796429568913355326955805559605928962270549772401438144393204232))
+    (.branch (.row 4430272 4448925 27 11 87316550708462953731300550624521127653764221732694056375709049695742650065090668064654600)
+    (.row 4449325 4456296 10 11 25630364987262861215496989916411)))))
+
+def t17 : Code :=
+  (.branch (.branch (.branch (.row 4456448 4475625 27 12 2572297806780283509857293831662599680535609355569060975732458506950883622676212021141469571994552)
+    (.branch (.row 4476875 4498200 27 12 6008179398075708973767662909540015122627278727781745352695959340564111799138939314887976316735540)
+    (.row 4498659 4519800 27 12 1736229012375999577131835634307929622661279855868237910642292742820833611349939113949957318308326)))
+    (.branch (.row 4519960 4540725 27 12 1579984389445516181999157391479432836982384752303379381127116827205965023951123742599578262857545)
+    (.branch (.row 4541400 4562625 27 12 1669035601633576204722204249357003398133910920251886590046680142016677740178172440954261965710125)
+    (.row 4562831 4581304 27 12 17181144210321372385196180070302143035287584468132839290727075762933139710124978401088615576613033))))
+    (.branch (.branch (.row 4582435 4600299 27 12 2497683234896829463123422915119829676981663623247233426435098663588744660865811097454600789578549)
+    (.branch (.row 4601025 4619527 27 11 72532949317585034576544273195085995448919716362214474686010773802016898948025261627907348)
+    (.row 4620800 4645641 27 12 4684797914905599520673436094512591630201211263802739352486802170869559082628970104547159338656561)))
+    (.branch (.branch (.row 4646400 4666585 27 11 103590488266486668430425671034504709684148287870346258214088740614358030843699205297602685)
+    (.row 4667544 4685120 27 11 30472897788461380839293561610096199814987024544002867225805888904566105089179034353738133))
+    (.branch (.row 4685625 4705800 27 11 104528083041148377939122762878489596219125903386102212397290168284832549641481058282993863)
+    (.row 4705960 4716712 11 12 288447373328104749284780801229474514737)))))
+
+def t18 : Code :=
+  (.branch (.branch (.branch (.row 4719000 4740120 27 12 6750615456173918143777383478853790912210300507184748883726087260462297937961228626567372611360535)
+    (.branch (.row 4741632 4757688 27 11 48648087873663531862895127089343449501269283621623190746440502731799234556244142370096472)
+    (.row 4758325 4775589 27 12 2980705126069590888769411903410347093853213722593753896281407459931498387823737626339841511523019)))
+    (.branch (.row 4776387 4800445 27 12 1110348305554650216157440583606777047861343640062120831704178606457429464657593500099459352236053)
+    (.branch (.row 4800675 4819880 27 12 6719021087309366050971652334303857718292985021908300460928474320503807232388263134436588718391560)
+    (.row 4820376 4840000 27 12 8210996953965728935366888670004510185472740278890349702569510044873564228169742717096798258144309))))
+    (.branch (.branch (.row 4841408 4861701 27 12 9989201504361332697729625534567056522653401899386996068196931058479518272560432970481215522249048)
+    (.branch (.row 4862025 4884763 27 12 4990009062252502858863413655176852312110282856393339386509667955290229660532246506237660053555558)
+    (.row 4885375 4903704 27 12 3363303262248777388765680999195615941482893400782950580792410071484145782253768028410102259728554)))
+    (.branch (.branch (.row 4903871 4926600 27 12 9789984853967777789351024370957697064982453083366131166529350377116780644031164814912569056469104)
+    (.row 4927195 4948125 27 12 14369958771809505507097641091761370083251399832001135470049244348447233652541966876066045965992160))
+    (.branch (.row 4950855 4970875 27 12 3039966817426554040526984832155386517980997785608720378471719886004249460392105818464457307066480)
+    (.row 4972775 4980360 11 12 745787659280828902099211909462848499905)))))
+
+def t19 : Code :=
+  (.branch (.branch (.branch (.row 4980736 5000211 27 12 1761173165012054059836273604343626298418548238752105463776768217488735309737811418947439896396840)
+    (.branch (.row 5000325 5018247 27 12 1127442985160338834409702751253457744782665399188728426188752893311935252781741302391080936030382)
+    (.row 5019165 5046552 27 12 7735734716555322226446595790790235049916840514426718642246705083154658702652274234506315391989332)))
+    (.branch (.row 5046875 5064640 27 11 183023669491217320215294803594175160657023716617197735146343600272757627352300943070271088)
+    (.branch (.row 5065704 5084955 27 12 1502342897289936173534276765993199213046083475543655612829470689604156462938820628661984653537441)
+    (.row 5086400 5105984 27 12 1597240373058111731377012279309065304333332614196273639862882474468052188147951516080608428611219))))
+    (.branch (.branch (.row 5106552 5131875 27 12 4231331440603733666787744612434209836021634050375896321752673794769877984809247260758495037829768)
+    (.branch (.row 5132565 5151425 27 11 37358748399211939097232712328834383623786450704563808359218417419121695549288039662035754)
+    (.row 5153967 5178880 27 12 27160015259015001626306402522140181000524031477866169896510922941872866462055472826833332020163673)))
+    (.branch (.row 5179545 5198400 27 11 44988291928237681300718058798007890970745966404621715944205880401985632652312213205711271)
+    (.branch (.row 5199909 5222175 27 12 2905037752222814197335493866074862824800311311227973272460055181902172023437551894280681290693251)
+    (.row 5222400 5242069 24 12 42395377371686783660412430797084642295007715791318142592544182344154795414609427072704)))))
+
+def t20 : Code :=
+  (.branch (.branch (.branch (.row 5242968 5264424 27 12 9088193448008061187247004090409053057409147119343331965986380447819404352449858517151699426640296)
+    (.branch (.row 5264805 5285952 27 12 4602801204714369062807549759094761678280177807307964882153533380744664181448722206514818208858307)
+    (.row 5286120 5313000 27 12 10556095945185198498795817693461098449099121633025562080192213992837211663339962226383045357937945)))
+    (.branch (.row 5314683 5335875 27 12 12843186205955460807601611787168352560656005044805690021158272517067100412825968568296648759120477)
+    (.branch (.row 5336000 5357275 27 12 9596079620700244875011516079336948675649593059272952993325240652987669555558338355348618552693760)
+    (.row 5358080 5380515 27 12 1431059367140505060796509467203657687208989939417119652858405809130985864295549905482942975931320))))
+    (.branch (.branch (.row 5383125 5405253 27 12 577897412998390228364446218551996393907639604272983887091616978198660218251646822137042636812723)
+    (.branch (.row 5405400 5425000 27 12 16687555847435538058825860733161042107931666005754450570982084268654070995023844993202358461952225)
+    (.row 5425992 5450445 27 12 9763017519395778176106171781682414294320075046112829211721748944818607345643619668558475024066943)))
+    (.branch (.row 5450625 5474280 27 13 134792956810206898003307196463202954048461478890218323729307297543143639936698145198917138768737460551871)
+    (.branch (.row 5474755 5496920 27 12 3579989921086602921604465272221534744462643186762244798657595295439706309809095994341111650325565)
+    (.row 5497800 5504889 8 12 10525632731026931232366993969)))))
+
+def t21 : Code :=
+  (.branch (.branch (.branch (.row 5505024 5526549 27 12 12926020320486259788416601325491227482332997856843523925152183576836720297861100762752869229851800)
+    (.branch (.row 5526675 5548152 27 12 3536068544350034163905194329718110067585875206629775427758151952215937467556169994189860468109762)
+    (.row 5548608 5573568 27 12 1696480706680050523364498002266846674203970799550383885488362845176741069052717376117227859637160)))
+    (.branch (.row 5573800 5595975 27 12 11566382706745002982720928286167075986450174998347909652277591444877644237946369877587727972696560)
+    (.branch (.row 5596855 5617293 27 12 4826406611980757391017573991018420392470019460966385676463790911229544613409374751733867626102793)
+    (.row 5617521 5637632 27 12 7068172959022467235303742172609877776136409301969380220980730873262069999874530852350094619378951))))
+    (.branch (.branch (.row 5638611 5658120 27 12 3880325502430774536285138850358830541475872864180288395457781833038103375590040121926150206709964)
+    (.branch (.row 5658248 5685160 27 13 201610185016245484785300382446079261692904206716410779379147399169870194776362131150565641681387223359915)
+    (.row 5685225 5709375 27 13 1395374314759402361806891396573977583003916986783997811836123920194347700965232807564855184865567021671350)))
+    (.branch (.row 5709704 5731635 27 12 3738104272062880493442696855592426524814977733628171176467957014356418392040135554138788800189131)
+    (.branch (.row 5733000 5754840 27 12 3880627417310038690976087068913622641238501110027609379730688957379091081973342466784718729503305)
+    (.row 5756049 5767125 12 12 4956390854442078323619658322636754544088466)))))
+
+def t22 : Code :=
+  (.branch (.branch (.branch (.row 5767488 5788125 27 12 18925123702778989702982404615901703424356326497365304442820228945132153976931329467029562739983267)
+    (.row 5788160 5811065 27 12 1344820895449015405430415584622388582796405749048489117336321881809497733868369343101585362883495))
+    (.branch (.row 5811663 5832309 27 11 10457453760833145373089079537580263776653182363962972028458893511997232601103038172955040)
+    (.branch (.row 5833176 5863104 27 12 12341768230831949167818272148094896862700858401647944318538372324827118625520830566697857392015328)
+    (.row 5864445 5885440 27 12 1863215789770551545591370225553710614409432534131347432423791523415148621289605916827699821203870))))
+    (.branch (.branch (.row 5885880 5909761 27 12 2389659892009129990779786986992535040527071392732253663666024968736671716857240606376898947342581)
+    (.branch (.row 5911360 5934175 27 12 2061449979680879481875066137505719555461828773564336527049432596792223784155261781497628198781695)
+    (.row 5934929 5966136 27 13 572916427449741699229966674111641335733781447391421327676058994842327111261429276045093193769291740258479)))
+    (.branch (.row 5966779 5987751 27 12 1930859957600238810562147408894672591998514826282648879184333744098155719632423040368943227928797)
+    (.branch (.row 5990936 6013440 27 12 2098321296447768033890962492837953971781647769338251342727234455132876199323054597884405260697649)
+    (.row 6013512 6028911 21 12 606342852302726927100711863844527295410919047685139099513694331916498632864)))))
+
+def t23 : Code :=
+  (.branch (.branch (.branch (.row 6029312 6056505 27 12 29036354956312947504945913024887623298971883368086795301805096899369886970188322948022125620659008)
+    (.row 6057723 6080832 27 12 6945370027927145721832646449868031448054013899907914004138291081677837113101044231006011437576334))
+    (.branch (.row 6080855 6105125 27 12 6182973076276329120665905437750665328749464376557554481165718940805868763430965099713130445721820)
+    (.branch (.row 6107400 6128925 27 13 732970752818881255486496610178996859260292059266635931286235165263918263416845482932623343432673151853435)
+    (.row 6130880 6158565 27 13 151569299287854400773286690594278547879050724469465194375685842717393276004798338278568789645551286247669))))
+    (.branch (.branch (.row 6159049 6180928 27 12 2529464123806065173440817099905565212286408432563587385198144290327782999283109760512332208919514)
+    (.branch (.row 6181175 6206200 27 12 2070672043560774050070068882461304684837510787319067699153339002395876693743685355193944865076425)
+    (.row 6208587 6230840 27 12 6876251445158416855604678022920848057430788629319678277872618170538137979725764685337249080713468)))
+    (.branch (.row 6232149 6259128 27 12 8371887989966259025258540942977637459411919910329419105078863310371067804099982198460350969644779)
+    (.branch (.row 6260760 6283200 27 12 11055750127642724856606744470456039976945535034815831734339513803778298286935016770327062556543005)
+    (.row 6283251 6290680 8 11 114860893350174407488158965)))))
+
+def t24 : Code :=
+  (.branch (.branch (.branch (.row 6291456 6312488 27 12 4233476188825353096116795589946894159528253417267636016966803778275968693807261064203015825347467)
+    (.row 6312933 6334965 27 12 6383437334191471119117756933750294031936459035376610292730367370442252011650585812312673702175402))
+    (.branch (.row 6335253 6357960 27 12 2929849936590169531145072108230403674242879500034577710554542544902457088326388334628558813757747)
+    (.branch (.row 6359661 6387395 27 12 1694192788633870349740308976223868528122278813684823527573132862775368695098221110721020106081774)
+    (.row 6387675 6409000 27 12 760982698625304375390907052317871667221894889342299500708393513422057961110725370728774098423900))))
+    (.branch (.branch (.row 6409935 6434856 27 12 259732934231516162106038797478868824508349162983924760347402863214503538470445153596456082383856)
+    (.branch (.row 6435000 6455295 27 12 20195115607326966013608616891527024259832013522072588499650304956027253415000825664257054699909640)
+    (.row 6455592 6484632 27 12 5082908647369008506230791243181126396521228317285583280221888240481142798365246244724049223480385)))
+    (.branch (.row 6485160 6511680 27 12 27163019781146265530795413518138137418355943698045500375451485740339449580811545517606792024559935)
+    (.branch (.row 6511736 6540625 27 12 11868684522020540957204698297359906215501530924410144070134657303657534694065284537865913912099784)
+    (.row 6541821 6552000 13 11 2480193890911741476389674832802086488532248)))))
+
+def t25 : Code :=
+  (.branch (.branch (.branch (.row 6553600 6575976 27 12 22829406477328826382362235104100373162672936746797868159292499630333843058301318612153283964175256)
+    (.row 6576185 6601920 27 12 12441330565347263809390581660053051003140997408984419416241829276553839973284815527453621494846215))
+    (.branch (.row 6603072 6626529 27 12 3151522981116194698246502705830395416876529938202807259423083331884916859068198851267423601483797)
+    (.branch (.row 6626760 6653647 27 12 2689566629658691259590585710637513431128107636865724874154004241576561009956123787154282999386687)
+    (.row 6654375 6675075 27 11 216428316785697270376934546119269494753993585045879530921287282880837572710266194674795121))))
+    (.branch (.branch (.row 6675669 6705075 27 13 283925315237186681890986715051591889918147547190020819599823331482727890712250104349405539524646513607283)
+    (.row 6705699 6727000 27 12 2336735722921622398906775107680263958553752474634987678056117374384140803268013625391637681029186))
+    (.branch (.row 6728000 6757101 27 12 10522352387057807544733214978797652598504050304998223760837257038593882817962460338515878075664136)
+    (.branch (.row 6758775 6783912 27 13 510663443323971678077182735468774476861796853253290239646765507748301756458195545288145829057064778138825)
+    (.row 6784425 6815319 24 13 88924042803138420988059082425247003791651494072035205550527810352762030358437729757562545559)))))
+
+def t26 : Code :=
+  (.branch (.branch (.branch (.row 6817272 6839525 27 12 14136134481539784101137666075144367069362247143166578824770924226022361256909213527021441485415753)
+    (.row 6839763 6862401 27 12 4281312493897129207394628083782782729362368255091438882434479659281540007767212351835079163150573))
+    (.branch (.row 6862625 6888960 27 12 8636402349090342815581263772008526843497293533451403831910404185796388827627592890829190616786310)
+    (.branch (.row 6889792 6914880 27 12 4634114832366972570185540209653323682634308696458073471828433042258754738835052821154367119528328)
+    (.row 6915480 6946875 27 13 283904963135472522379521423878647853102045480456540718373919169764097601061010179608907390575357367911319))))
+    (.branch (.branch (.row 6949611 6973109 27 12 977207483632163276238053983324421766942092019325533376965897729086553889410351829004539278823613)
+    (.row 6974520 6999552 27 13 146269522496983469072243635854881695597703883528775100558580160270275393073205910301995751347264705438176))
+    (.branch (.row 7000000 7022925 27 12 3904967854303404574376525329360166279946598143407729059626339332228500937426065277243637736120775)
+    (.branch (.row 7024640 7055631 27 12 6058214511601503360178119198522156719654160799202579084540649813624301887229683215921814501705871)
+    (.row 7057911 7077015 21 13 1078317682754261588691564224280862455779200594933124546847948691640146324529538074)))))
+
+def t27 : Code :=
+  (.branch (.branch (.branch (.row 7077888 7101549 27 12 1873144252111395661696647704356898700811025396551833171981228761237066967943626630279363407255016)
+    (.row 7102216 7127736 27 12 1930511701933573945631466398157897826738480480597828051337474769736313925262826005581654885874400))
+    (.branch (.row 7128000 7158592 27 12 1937435031260064786737427104952219505533100514328792282592174844381996404655037763612623374569747)
+    (.branch (.row 7159295 7185591 27 12 8060523287479179594014049115110895685943407633463953253219366295810639330906353908091563607393961)
+    (.row 7186465 7210125 27 12 3847633311440807131424484237134121306866277085469763906657604459307698709471719524240724488499460))))
+    (.branch (.branch (.row 7210203 7239365 27 13 85153369638058545400217155961677828273027423996832249003071792468400850078538387224884295522692338320732)
+    (.row 7239375 7259425 27 11 192106460096867726068676535558453452673553088989731865969444328191401851479966882662269513))
+    (.branch (.row 7260071 7289464 27 13 329827228141273943463768882696776430639856259422182621969269396824635419181043239931259989214028898281153)
+    (.branch (.row 7291200 7315000 27 12 17558095159910099853997251460638965032773321408890402710704908126461603267852425054557467338797800)
+    (.row 7316001 7338408 22 12 7143669334402743223832354285543416616729209746427456878659164517264867335046247)))))
+
+def t28 : Code :=
+  (.branch (.branch (.branch (.row 7340625 7367360 27 12 7478393530751203298777929049840230807744117050149691773694424171020962455927178026438726727340455)
+    (.row 7368669 7393280 27 12 15060989949441037652185952063852827212785642571671594003748590540136551615778204351947294331515456))
+    (.branch (.row 7394247 7425000 27 12 2296336817243196164825221195430654599526514587173993634613165253846746407074964738831145259930248)
+    (.branch (.row 7425600 7448760 27 12 6341637619612813571688468280524227133540047915467769575559776706622549553434240568176373600359960)
+    (.row 7449672 7480000 27 12 17154787867809085143219095429137412234321287548402509165491768259353497596909455272190436801512888))))
+    (.branch (.branch (.row 7481565 7503125 27 12 4174524868406841404150426368823331329721241501372241066439382470717302109119735723556245844701795)
+    (.row 7503936 7539200 27 13 1162996963329364080460003639567604268933888077555816241336700142023922577080068411223038878640545023705649))
+    (.branch (.row 7540104 7565085 27 12 5926598130820125073071015695118064460806882322941156461609868408760208618305078266575116097167691)
+    (.branch (.row 7567560 7595000 27 12 10057406887672347711687467514318913522161649785281719729263644961347512336677264266821944899686715)
+    (.row 7595775 7600411 6 12 105043418859382154146)))))
+
+def t29 : Code :=
+  (.branch (.branch (.branch (.row 7602176 7628709 27 12 21561321949490853395358726322845773062098138836583221252223953558754087230746059441534119013208483)
+    (.row 7628985 7663656 27 13 1921720083454026115424037807266679918628864395343319447092990733718230111651857724778137343888417674551647))
+    (.branch (.row 7663975 7691200 27 12 18233050850252768000441088824592129705328499358357297894982752724300752923142146216186262041264145)
+    (.branch (.row 7691775 7717857 27 12 12366519522041112959834037363453269854895763355557503902466483633743973676839012772808401536277372)
+    (.row 7719075 7745625 27 13 300200237946209685512516299905334766143199664641608515968157261820366218605759240558636972605561820807717))))
+    (.branch (.branch (.row 7748125 7770840 27 12 3580927023195032073552680325192766262013251515482849523679284229225409059119529765015394793550180)
+    (.row 7771608 7803000 27 12 2415122245904179425053697726297013765181579336313080017237172478970476723611677055556872160051447))
+    (.branch (.row 7803072 7827456 27 12 9813687958646157065168935455644862753444810070840222150950651560151365745539248169926926847738104)
+    (.branch (.row 7831040 7856640 27 12 17088271168223024456989923430584097156369655268973182566075811435968912042471008359134249238762520)
+    (.row 7857927 7863401 4 12 177021794126009)))))
+
+def t30 : Code :=
+  (.branch (.branch (.branch (.row 7864824 7889000 27 12 2302382351528086569325128578606105764340655581711597356242512634484575038525027900048667952742576)
+    (.row 7889427 7922145 27 13 18494097679565950623191205280687136430239372510950198100621020886710303859383865779147603737973701304698))
+    (.branch (.row 7923960 7952175 27 12 20151989781328441780123468964477873027377927826876266836895885039268655944954224618705251466171080)
+    (.row 7953400 7979183 27 12 3930974675174336583912776446797191243761744895086689382747043969198695984968462331865269696281568)))
+    (.branch (.branch (.row 7979400 8012763 27 12 14047121376954490021921995079888774522433956701377766083003180566151605290762063984736947302808573)
+    (.row 8014656 8037304 27 12 661193592379741893505909318628684613132160491666590673838771154222170667999831195452149776810368))
+    (.branch (.row 8041275 8072701 27 12 18811617891267563494739044180997395433383583682748093913745108745483956292078290842614946648193541)
+    (.branch (.row 8073000 8096760 27 12 10813514211724087793581493584316184694768646656873733796473079394032528590683705400270988240753615)
+    (.row 8098461 8125000 26 12 1060895542851752503468610194907679188027693120778178677801117375751248965123553231688294027894)))))
+
+def t31 : Code :=
+  (.branch (.branch (.branch (.row 8126464 8152375 27 13 769937916813569824320063385231716497709086427836877105146565731699908871767793153713065977225589490230904)
+    (.row 8153600 8192525 27 13 191259794165642788682981986733113096868725682932677490283087738967608423126302088869252884335295197422103))
+    (.branch (.row 8194095 8219211 27 12 2391118650011337060226976315465988111014427988771605969386699828103891341900220479281786873545081)
+    (.row 8220160 8248383 27 13 142869395797833767179846589923363750085444188306751143416249455810955220167999217099320727074297844277863)))
+    (.branch (.branch (.row 8250123 8277093 27 12 9924048504009847192233491222972948524267617984637057180997115694751064834753958087192182786614550)
+    (.row 8279425 8303000 27 12 5074894630656117279030928744567437175735612747705332292320965629933390799550917972903620713022015))
+    (.branch (.row 8303040 8336601 27 13 1364024371532148806743860718537646062045549212256633429323607455231679218633227190486320854271899602062720)
+    (.branch (.row 8337384 8362432 27 12 10747742307264192303974053084257545626839888905776910788249460552803457583050801920357861569175783)
+    (.row 8363520 8387379 22 12 4539596835977832499153365291525220762411455724576829064524434913833808647287009)))))
+
+def t32 : Code :=
+  (.branch (.branch (.branch (.row 8388975 8421336 27 12 3364737831314042716076728795276771612477490920618110211328983470235356461697643208824304579994006)
+    (.row 8421875 8447400 27 12 28312549600212738838780278774215133828372814394106498174870270785870887408247751351806335032301060))
+    (.branch (.row 8448825 8481600 27 13 329932589597462582719954611861153407333435290419468046911779830324152666781252334149288341917418816610598)
+    (.row 8482617 8510920 27 12 10557874653751738487596477677892221714970137446668566494968677774788081559684600501615912582986188)))
+    (.branch (.branch (.row 8512000 8544375 27 12 4911314207928658361165652297776069091275156405407779348230478371274103284486542238589663912338605)
+    (.row 8547175 8572928 27 12 10104377176070061292458498379044684786034875954542690949352089597762803674621682988491844314270833))
+    (.branch (.row 8573763 8609475 27 13 56031282608040277214547014135354135991818096877292647020030676142717047442326237191644601312281308897628)
+    (.branch (.row 8609599 8640801 27 12 6683955177624610076801047763730719441579536947548040251361267975478325859905811673620025670106122)
+    (.row 8641215 8649685 7 12 3235236181319200077935650)))))
+
+def t33 : Code :=
+  (.branch (.branch (.branch (.row 8650752 8675784 27 12 5950557005069724600206900414730165283150011351745352031154309909585027662766682723588043372050232)
+    (.row 8676635 8707776 27 13 501703314468931145199025242922913256070888191250370482249300746211125020766849526653523241974487161692325))
+    (.branch (.row 8708427 8738280 27 12 14819029905276335413299362887829962935552844684400923240014438029113580916479895607881877993206858)
+    (.row 8739640 8774675 27 12 5301139844303338652398391173407687460507451166485068068680677918982481937033507058616315904657915)))
+    (.branch (.branch (.row 8775000 8804429 27 12 11255797267774573176227917091404044344884858402244759826108101991999379442181846172793055444540719)
+    (.row 8804565 8836416 27 13 115989431145546757897227734232070233510688715529205975522958929657195473944369220050762593423691836466230))
+    (.branch (.row 8838720 8862777 27 12 3482103992530912839319486019584637236385981621262364273120568996105416270007858548189822887571797)
+    (.branch (.row 8863272 8895315 27 13 154113349418269137205817187773718882318091043596119874473929946814626903646865368466962784400772939874887)
+    (.row 8895705 8912376 12 12 4557736056925177068972822506251488797579751)))))
+
+def t34 : Code :=
+  (.branch (.branch (.branch (.row 8914455 8942745 27 13 193181201327868056012165537189403412523484295384695870843061900362607037880637536297291381390967363543841)
+    (.row 8943480 8973909 27 12 10922326422047940091397577848455845137226492088214611663458980421205852937589230839204655960163144))
+    (.branch (.row 8974485 9001993 27 13 171415801105087534594855573633898456932850466314651920867765990195422644522754691615166303058082203919299)
+    (.row 9003456 9028173 27 12 16172572513033982814223870010455456614067893606170519933237864750389648126785542116198136674186392)))
+    (.branch (.branch (.row 9028800 9060093 27 13 627135228017748829357192787737987482651210214497997761107739039382236761651968038779156179949692204065443)
+    (.row 9061195 9095680 27 12 460372923156686439711816759320670595857940410578397071565195903013489501708264373208187054982550))
+    (.branch (.row 9096256 9127895 27 13 552131883830252337949549921527656445851725661598992195128058228726615402272963036347556144856864313442408)
+    (.branch (.row 9129329 9160375 27 13 138526596843957661018597277243115310152823236915203189868760136098241109416135198258498124930198316254130)
+    (.row 9161152 9174815 14 13 807489161490859649316289544223497180558171232122758968)))))
+
+def t35 : Code :=
+  (.branch (.branch (.branch (.row 9175040 9210915 27 12 26459386392202094748130148612112126291908641913874348177827408766493360342430076827351735633315080)
+    (.row 9211125 9240000 27 13 774407607057227708469074336430057829409620498592428991637192763539889897689061815489218201151496824464110))
+    (.branch (.row 9240075 9269568 27 13 318354352671079726044024345914725254130680065375300974734954326652085583518686417381997426807545065301246)
+    (.row 9270261 9303875 27 13 347243495523621406491414176422400199833219700357951730744936245177581148346065329716743841658738200250084)))
+    (.branch (.branch (.row 9304295 9332687 27 12 9404082833000021427454711714662438396370002450205289556998681286223185562473577002436329331537377)
+    (.row 9334377 9373749 27 12 13193883980177490527084945028443913123337736843250885589772191293034200293105873558515724373358767))
+    (.branch (.row 9374400 9405000 27 13 2553317211654038018081407248087948856649230393550125450432421878075392660359945945326148511183775709454936)
+    (.branch (.row 9405760 9430200 27 12 6467788861858150918807221093389745640223813398192256813402582143640280918655588372521088733319695)
+    (.row 9430344 9435096 5 12 188895620334412557)))))
+
+def t36 : Code :=
+  (.branch (.branch (.branch (.row 9442719 9471975 27 12 6735842579159311361866562198047645428504658138271706643283270553636426555830269886938913578955166)
+    (.row 9472320 9498632 27 12 3648287100914376813613038339128809191287035490314650709693232576674873040745539383753190026622072))
+    (.branch (.row 9503325 9537801 27 13 399240522752119927399646778657659691287094711010330113376020649720297351709255535134143824946311942963204)
+    (.row 9541800 9573720 27 13 654066938665031511037046315682304620013029989080429667054450174262798721054804344595210042984007571460275)))
+    (.branch (.branch (.row 9574785 9605960 27 12 8719400201312745813694342229098984972482055250280504576015519531303618905209083173175485501379110)
+    (.row 9607675 9638643 27 13 888642721546672100417630938965609350413919811593130565046385600161063595803187302755411145131003120169064))
+    (.branch (.row 9639000 9681672 27 13 470399524315008502675997717849897718704150914545556034375458450013071030844934605803766230011925310940432)
+    (.row 9682075 9698325 13 12 16174711669603526768249232973437110047669679630))))
+
+def t37 : Code :=
+  (.branch (.branch (.branch (.row 9701952 9731211 27 13 608118382831635180450379610862513804664217877606298504240314100379891301650638205507534514564417675043368)
+    (.row 9732096 9761400 27 12 9542658321303821211934846665870414715304142003703241303717399449278004416473589273341952207915039))
+    (.branch (.row 9762675 9794435 27 13 592498061534291709910475838530152374919966141404229477879003909750637624452972420803941344455118409696885)
+    (.row 9795240 9821575 27 12 19817867386139872818633803779002268437758809466350176230197293781215382228810310417754006646784920)))
+    (.branch (.branch (.row 9822449 9860928 27 13 129383634338068152931677005980312141746763724547419528824775814874449143965626879236793510027015165756068)
+    (.row 9862125 9896040 27 12 13218968778211237693263381077139062830914825077909642003638393328165378676222068456245591370707035))
+    (.branch (.row 9898119 9927099 27 12 21478711321704676340946086223453395328889164887556931516797382315030961929517410967430195501015810)
+    (.row 9929920 9957376 26 13 22625193453886438370581734004555591776227314624262717763661213335151055891934234591101398451548148071))))
+
+def t38 : Code :=
+  (.branch (.branch (.branch (.row 9961875 9992385 27 13 730818236213854827580648488607816444729145766141469052703673837007637770859775599467870183551637955912485)
+    (.row 9993753 10034375 27 13 859555584078210797974819337738220635012105182098009886223485079040503952128482180671427506810781970673855))
+    (.branch (.row 10034717 10063872 27 12 2338745918876003755540030494598198802958820039894566733331898167121417420789852881632202560108795)
+    (.row 10065088 10096793 27 12 1276977233940592163722321286123455792732272904337239090651254586341476690157255398075631104996725)))
+    (.branch (.branch (.row 10097379 10130211 27 13 51038433518344049702332765709403579035190722828978544778558697747494632249531739740404895375182025077045)
+    (.row 10132629 10162872 27 12 15353206288335997343948204404670192084898185874145564028414597915463928423943582709911150631159123))
+    (.branch (.row 10163195 10197096 27 12 6838616098471857610036661551619857961079783306719064300591955149743641943980066052347087876491781)
+    (.row 10200000 10222355 22 12 1991873069337439342815259070095849151675084820576282275405469393201060123042455))))
+
+def t39 : Code :=
+  (.branch (.branch (.branch (.row 10223616 10251241 27 13 968139031301919062210742832850432411116170114005648662176453369784071231462230779179724699315294607565409)
+    (.row 10254205 10291008 27 13 752668541719270742326870929711628782907176223833728245027773306742649495601698200436865322807857740710083))
+    (.branch (.row 10292744 10320453 27 12 8788947016647069387940561045573898785670254613253146110863391189738117995094947532403283996008779)
+    (.row 10321920 10358712 27 13 468851143115029412791120696195751404723167288781120612966402226733275751418545551451494404960720787506601)))
+    (.branch (.branch (.row 10359375 10395840 27 12 7009491938991737447986958534035724660043751851224040772230675394493814508530596393155019617496970)
+    (.row 10398024 10428264 27 12 5332490288934909900930061682924765869351393430015341414641594910567896348747885713839013103409680))
+    (.branch (.row 10431880 10465000 27 13 114869629331626728249517131314197524429430507717017120888607009844172683624639471634831678602418059322003)
+    (.row 10468315 10483239 18 12 1007300368049394370754772631755521997648364966770814155126575789))))
+
+def t40 : Code :=
+  (.branch (.branch (.branch (.row 10485760 10521555 27 13 2447773272244377605072207360659967761394278246492363156799203798275381230092045909322535380535868599043520)
+    (.row 10521896 10556609 27 13 13478395136109493176172407071337326954840636009237087250787193723535899847698523427872557218746786342104))
+    (.branch (.row 10557000 10586376 27 13 28641851663541863632337363291525497282294240928174549322398709260491548050759686211583471690664336164091)
+    (.row 10586624 10621975 27 13 3166548152052462417774016179977915029248729054423107365013126686617536231089465098608403909095838558473645)))
+    (.branch (.branch (.row 10624320 10653696 27 12 3832532836904776779272922659531541218778293534409385835173701582485379200528565944070086611481256)
+    (.row 10653832 10685775 27 12 7262441513364103811877448000496831984753560903076019217309812359026743150501990031044250535265488))
+    (.branch (.row 10685961 10729565 27 13 190945014466183268229735121303892041151917817634747428050328540595300805390147307387679926351097137333823)
+    (.row 10729992 10747825 12 13 29682880094982921355825418337926563074616517776))))
+
+def t41 : Code :=
+  (.branch (.branch (.branch (.row 10748199 10782200 27 13 2611604782180657901538768801737952478119911947538626211509787908395500470854598019162424825070147460408472)
+    (.row 10783773 10818885 27 13 763856933402401529805132301288681992540771621282779873225699138197448329262366024849034292932509907763552))
+    (.branch (.row 10820160 10848981 27 12 13404141421791931681248367620782107810780452880723034452691744807237881918995600597299553735129216)
+    (.row 10850112 10891881 27 13 529485626341667768422540076100840174550689584128328492505496610908716014681735015590844521739741329547368)))
+    (.branch (.branch (.row 10892904 10927345 27 13 475961010729815885161342376830171798759577884785352034013395337327252532116608517243278349326818159453400)
+    (.row 10928841 10956792 27 13 576199150355782700012071700933321195401179095697200663633085685214431991492159517725237515218239931876087))
+    (.branch (.row 10959960 10996875 27 12 7431322068168403551009784894111866303241696074457206038592698219546304142875158721910920919123560)
+    (.row 10999296 11007432 8 12 44043751776333026236704797376))))
+
+def t42 : Code :=
+  (.branch (.branch (.branch (.row 11010560 11044600 27 13 215599437037140560141522813684577835484654074550108423497904386559454449204121316651674447909874415264184)
+    (.row 11045727 11090625 27 13 979908766109761863626069512340113310271126556354516232402367991075011453729850363354942270454244137755497))
+    (.branch (.row 11091003 11122225 27 12 7019648569838766375314584671936191977264492805047585403087039784052226263863971300798507232245362)
+    (.row 11125125 11155111 27 12 22213227881500488999415332040707684248650480958894940443739915439279299109643288998831509792469891)))
+    (.branch (.branch (.row 11159225 11190375 27 13 165314812297671875677572894280485119744006567916703838724655762596127271805787920472284713232359699980295)
+    (.row 11191000 11223927 27 12 17122940181643386414875231652921722987597966459866573848169411315885256091174770412700004829952592))
+    (.branch (.row 11224675 11269368 27 13 825939662506930074662827680884830576339156277767355386688660693296189217519665719620089289386289427514325)
+    (.row 11269632 11271104 2 11 214360))))
+
+def t43 : Code :=
+  (.branch (.branch (.branch (.row 11274417 11313512 27 13 277788517252038200426091198106386970928248979148896789931744261009170243304677095048409761960296340054799)
+    (.row 11315655 11340885 27 12 15728201708253568106248872987230855270377493194213988018613393047727410225944530396761616585257610))
+    (.branch (.row 11341176 11379375 27 13 4075949528158337112157628368744253537034539795341566629412969549724919448211955267048755271274166389481)
+    (.row 11379480 11410875 27 12 18296402728857730103952354532777198331816366008038366842075143911161071640245872919056293073778065)))
+    (.branch (.branch (.row 11410944 11448393 27 13 659707023807323884232733708065273410338129150552881878603808625604579280508460568076871119417910438355400)
+    (.row 11451375 11489280 27 13 277326307837628029973784989107158805181709259466079136410473777375482567066630614995718214370798052386769))
+    (.branch (.row 11492663 11523875 27 13 1018587603439185066488266816634583556217834878448920937175142398547405141987047713386163337359090747966337)
+    (.row 11524032 11531784 8 12 20950477313562910798903149312))))
+
+def t44 : Code :=
+  (.branch (.branch (.row 11536200 11573991 27 13 1184846504034169936709813527858685638927683062837918281061777380545086079486110895199422689641691435418205)
+    (.branch (.row 11575872 11607651 27 12 15447701641352154043332077751672038477289979334650954490630716943820589387407488868935723083269504)
+    (.row 11608905 11647125 27 12 2253936249494999850407773639040736872185169076130132077949218399316613453611182272612174167880100)))
+    (.branch (.branch (.row 11647251 11687000 27 13 662609028333199413948336707137551517597667194454168752465114231798172344626204310851326783072099814818822)
+    (.row 11688040 11723859 27 13 373567461901697440243348443283028061980102332064416293225103282440399237809282935847226163177908232593968))
+    (.branch (.row 11725285 11766040 27 13 89654396536602449185843492162598456583135717383485122452985319500494903388053956629843204231773021767678)
+    (.row 11767301 11796113 25 12 541205469008832227751339278853165314186876390121066037551282733500939090999979305632256507))))
+
+def t45 : Code :=
+  (.branch (.branch (.row 11796480 11837133 27 13 682261122514267057789843578021052783055811941330318425371300533294797185155993110949373183319408270206584)
+    (.branch (.row 11838528 11874240 27 13 1948741793380670163354625248765699354195475548889688407880223169594370290230455486674326266375930874087287)
+    (.row 11875000 11907000 27 12 3680635681486689818753084571820018174779223343079148616298154891936072639877231816028237070296665)))
+    (.branch (.branch (.row 11907072 11943360 27 13 243767043632154841812429194397998173853167454111033102823827094473697252745673058101337635129531890917528)
+    (.row 11943503 11980800 27 13 465933080095433604972841226109827877034892105076574670928900026209019066440139061506194919430829937255817))
+    (.branch (.row 11983391 12014080 27 12 11573562627641000678847264078241655396358960600453868776356610737233218751342197982817671577180129)
+    (.row 12015135 12058200 22 13 43577280118220130144294740042722076279877399438983785315851145439794498309086992418508))))
+
+def t46 : Code :=
+  (.branch (.branch (.branch (.row 12059775 12093224 27 12 870648663678327807327757883673650156300583514418801800165544163749741604214549466233154878503809)
+    (.row 12095160 12126712 27 13 1111030481441025573235134203408023093004615331867394934329803582543135547006476599610761859185225391145352))
+    (.branch (.row 12128061 12165795 27 13 920223959604161862002083795138350987031368304738985511412230586683255890994096644513423026030336212395523)
+    (.row 12166080 12196899 27 13 55491593325083685167735858561998638544069987544382735649625314533825618069430100471084439423764198024088)))
+    (.branch (.branch (.row 12200856 12246120 27 13 1570624504232291198270290855323391131498046311234724685954276537638446879453182852218034007246206320141232)
+    (.row 12247599 12284545 27 12 7420769761637393051340350927370190239479871425017998097623598767113862524898093491710200996169681))
+    (.branch (.row 12285000 12318625 27 13 807012418530312350505727861413849109260666917332020624829641349584397156037253579939665690584162179197880)
+    (.row 12319125 12319125 0 1 0))))
+
+def t47 : Code :=
+  (.branch (.branch (.row 12321491 12364440 27 13 3536089428048550613983363666317340824322729661451395427133674830482717215312314339576684618199567046207694)
+    (.branch (.row 12365223 12393000 27 12 3833151944222207088632697227427057779020093570546617118404271997627075779172353284714123181588632)
+    (.row 12395499 12433344 27 12 15426734364219702284814708007968218254413588035865303465150142388167667894496515529105580124403165)))
+    (.branch (.branch (.row 12434565 12480000 27 13 1050118024204775887283811386840175686666080346105089292426047051157258522625304166072785666381262869365139)
+    (.row 12480237 12509875 27 13 131588780378606625178554420294587216202258082753590827894175265700092925615528359190032085690253390300056))
+    (.branch (.row 12511557 12554535 27 13 223779280781829639135434826911735214722362419168209135683796500255820369541762407815203923841994150892644)
+    (.row 12555000 12580425 15 13 9378914679502672035250931020756436242161338903852803356153))))
+
+def t48 : Code :=
+  (.branch (.branch (.row 12582955 12617451 27 13 991693472964438015854083973182855012842355540422602628950611823210935881685527832539517646743483361068053)
+    (.branch (.row 12618375 12672072 27 13 1693373345117572461505581361912888680466852589044476121059339569243054214480382381359897286411357030649345)
+    (.row 12673000 12714515 27 13 2962098583126493024611199842585551938387028871931870537322899015188371440847511330593351984458383815477200)))
+    (.branch (.branch (.row 12714975 12743325 27 12 3379851019698007465776998859504301248832211047261048023589884752806965716815811200767022250492385)
+    (.row 12744459 12782385 27 13 985507245841930291715576630296610753557391694973002545465003757099736018992572006572670996610787649364384))
+    (.branch (.row 12784343 12814056 27 12 3530869879895484055209707085024303062967636690344472564353313336346100417236657794402386190423628)
+    (.row 12815025 12844741 20 13 220779608232090419351292126744720321467204592993876488341337067753168069012111))))
+
+def t49 : Code :=
+  (.branch (.branch (.row 12845056 12889800 27 13 1718464052383291307366757013773490193521411287269438534825411285391552463188666092951305373505223601939001)
+    (.branch (.row 12890625 12930255 27 13 295121464266030268960210580673547566118735237977577857545906222003000797119631888704315627730868848429783)
+    (.row 12931875 12963145 27 13 465933155488033044270175760955049536186531888579445943229593219930530684192892427265108006249979760501186)))
+    (.branch (.branch (.row 12964479 13005120 27 13 67192918924008589774403116623388316054431647649223668445441122838346766694731834425955873286739261653049)
+    (.row 13010525 13041600 27 12 3963512065578994859691085178616156218626458192124054834172796942154014334587117066573723029505955))
+    (.branch (.row 13042575 13089195 27 13 1340737017552262574415094627935510497286060689607132969047917590975589945374992208409017785832443929322697)
+    (.row 13090680 13107017 7 13 1705226837667397972066526765))))
+
+def t50 : Code :=
+  (.branch (.branch (.row 13107549 13141440 27 12 6800655078832186840890478425810346416302900354969821446984700615520554611660666239257455479173611)
+    (.branch (.row 13141947 13183313 27 12 5328390182993894109651798839609927920372677851569355139200767946717866791321603062298185424293516)
+    (.row 13183891 13221376 27 13 276080548191182039408923720590693921654385551997953848105696896736080651679595313920236257839317226488837)))
+    (.branch (.branch (.row 13224000 13254696 27 13 599874363436845184230996347878141551222967131092620086516414536001994595364478789177907677771862503129728)
+    (.row 13255407 13297473 27 13 287403106068699289637262589309602344427452802355888434243584255154701763981826616209473189571714795468014))
+    (.branch (.row 13299000 13346368 27 13 951454218104581389222029941143385429387833928019199101307184275987261766005452806649457808505188616603247)
+    (.row 13346775 13368888 15 13 736400921071501549240288780784419076134969211582034158768))))
+
+def t51 : Code :=
+  (.branch (.branch (.row 13369344 13402664 27 13 302040007200924156639978551683927154703041592779668708392294783697508648077401588797434793488058853098056)
+    (.branch (.row 13403208 13443640 27 13 31558697804953120651622884171266863258060009585528846663980915873611924185560614695581586218816465028563)
+    (.row 13444535 13478400 27 12 3130030578584488257799444925089681371774211843543997637088660024500224635096775467463483046483025)))
+    (.branch (.branch (.row 13478920 13522432 27 13 2414600716862618551335567452132966451872700275081643450986028168116964203060381011544212890482756688455984)
+    (.row 13526760 13565475 27 13 2759411116875960866293430078978697377620478981282938501612211070387616320976178913498878659862607008097648))
+    (.branch (.row 13566475 13608000 27 13 282237998736151049775923992451064412352888372435976698194467537695710521658184600723161598167620665565834)
+    (.row 13608256 13630771 17 13 945785237657251622910597747127261969617430543378249220706054734093))))
+
+def t52 : Code :=
+  (.branch (.branch (.row 13632192 13680576 27 13 1244822089938389184203770868169081193049552521321323080888097203553994563180490145162728533879887900168029)
+    (.branch (.row 13682229 13711680 27 12 22569959384213886677953286719687522419797382492091440096553637090237380921339985079692712348221451)
+    (.row 13712209 13756875 27 13 2402140607924849412106017582850619203585592513687573745157292686052242983784347425568555201428971317167207)))
+    (.branch (.branch (.row 13759515 13800897 27 13 502556401424061640389013205824393751651329160562843917133138638349475227191929419723715638650431125742930)
+    (.row 13803075 13839496 27 13 613729433082210100654502732152135914361023991966581320968721865445508870874665971768905848049460776814234))
+    (.branch (.row 13840227 13876840 27 13 433971597196949137960604821108066574758703892308927348546554921929977198739826422596140030262823808864093)
+    (.row 13878936 13890275 6 13 11881856715324259372640))))
+
+def t53 : Code :=
+  (.branch (.branch (.row 13894335 13929375 27 13 257608931700722522431007249158521388664732041146203909421660760340059710020241581012222582692951494763801)
+    (.branch (.row 13931008 13976040 27 13 1170999497983925246551585438477078595754554351962387783300222008624983587933117171473320981787717164666015)
+    (.row 13977920 14023675 27 12 21109841885596676030512941643808487560130888724079313977589179357704955822268735822003089399788565)))
+    (.branch (.branch (.row 14025000 14064960 27 13 2511321665908672645164360476924545379272369992296526049071956450445496937527806255399240795721951598153712)
+    (.row 14067459 14101047 27 13 698353287102095007217901650345570379582205323532295682621652813667524530350987496268860872126472500750709))
+    (.branch (.row 14101857 14149440 27 13 425578314019352305303986132506021252721918293488485349963972162139637142605103284096453518802957599763527)
+    (.row 14149485 14154088 4 11 13450790201995))))
+
+def t54 : Code :=
+  (.branch (.branch (.row 14156615 14196819 27 13 276860357635914675562989331061783546913853276877335019842614506751213428041942557393265333648729094160769)
+    (.branch (.row 14199705 14250600 27 13 1900135401886038581336593020868770728029820175353670367467644539538948926752939279967735395064840935776751)
+    (.row 14252679 14286195 27 12 12268752208016413382033609443095741646052512330241492846221721507647034754419735378481069908132961)))
+    (.branch (.branch (.row 14289605 14325696 27 12 24630741602286378155952801730203485288692194460633530764115440352232450194750817065207205342704196)
+    (.row 14326767 14372864 27 13 1309727653105294741898806130300542798043265432375806931508411836186848492853035758566010640040635459430746))
+    (.branch (.row 14373415 14413399 27 13 109900263699020906043072098873317261964390422640959286799759145783082919970119866440764132302617467617945)
+    (.row 14413824 14415813 6 10 915887814418240563))))
+
+def t55 : Code :=
+  (.branch (.branch (.row 14417920 14469312 27 13 295166892974834193857296834640781127698484429829393039162573172452499028257253764496063004228594295900136)
+    (.branch (.row 14474295 14517048 27 12 9790887663799696059736446734890508169328282895212205062598424498435355581801834165029619322319178)
+    (.row 14520000 14558375 27 13 953575701330666227599851442646692712215313629177943849131054759986454168335444698631319264929893832601199)))
+    (.branch (.row 14560840 14608440 27 13 2132262769743697664802440733129689262742918090993725388585316923715240258219406484954819819439754517965712)
+    (.branch (.row 14609375 14643200 27 13 680905851564265739625825161575234843466322258081950577096771152838661916416372214906211097659527755884630)
+    (.row 14644152 14679704 25 13 18866085357857953048765518847278249285790462728974791769461918508192124698276998226188330331501128))))
+
+def t56 : Code :=
+  (.branch (.branch (.row 14680064 14717703 27 13 254983687747716327227574430360673417891315050563278922603996673954608018599706963052107603543004981814521)
+    (.branch (.row 14725000 14771295 27 13 389311171338559397296028005160140330514260782718043528943824036515285449818903760040185959844266826737631)
+    (.row 14772120 14809227 27 13 1978823570946138631291445043668639596450581860154437191283749590012107267566643114890412338759292084875329)))
+    (.branch (.row 14812875 14856192 27 13 1249849953268231872574276610074334788440336899806015094982808730929928188975656538488247558887329238639789)
+    (.branch (.row 14857425 14895221 27 12 13260631877912727448321513630312394172399536779232039543381366655991872389138318300436953000310071)
+    (.row 14896640 14941080 27 13 400420543990596952996125197701057551729855156309132030335453961859648535138265208565959411615970237993149))))
+
+def t57 : Code :=
+  (.branch (.branch (.row 14942208 14983488 27 13 196575488989422876692182006254846131269305634374751080472245488604422872954300994284129664570728479526008)
+    (.branch (.row 14986915 15027480 27 13 691700353245697026901981264298868111684041329617609373705319898265767199753823808692055574410882816450845)
+    (.row 15028200 15063048 27 13 388051536081022038768970482693039855074093730740614110155993437949461420866940582501871994024560957751431)))
+    (.branch (.branch (.row 15063675 15104375 27 12 2828079166633202770093299196273398766678390658979445801723246650596475353276243754122358893000570)
+    (.row 15106455 15147000 27 13 314183692412508279149223202326403238653451566002043945786067444080807999306390846466679265197050472073482))
+    (.branch (.row 15148224 15191488 27 12 16554774784582789836134825703420594498804049753598656245612208274320285792821302274091567270252249)
+    (.row 15193920 15197595 2 12 1981560))))
+
+def t58 : Code :=
+  (.branch (.branch (.row 15205320 15252992 27 12 12161934570089672786548785655130954313131044947681491862845690284729109924052502505799483504486917)
+    (.branch (.row 15253623 15298283 27 13 666467130012571542319331327486236428802276977843026740696175563137120207148312422540424327299734050144958)
+    (.row 15299845 15336216 27 12 26293103822934983587274408564410661313293271282929473730677250513093304674634731008034765028460091)))
+    (.branch (.row 15336363 15379968 27 12 777747901770008798803235460149758621272482485147284289734540206798229503779600073198291823527085)
+    (.branch (.row 15383688 15416973 27 12 13125894892784422125790181304561999936332614925565899792176238483465022689032094307147796461540555)
+    (.row 15418728 15465373 25 13 1112563932252700397396039622257382994927583100788709301434686291928453030278679300311960955251241))))
+
+def t59 : Code :=
+  (.branch (.branch (.row 15467672 15516160 27 13 1097562077612407771627062062875288579983152972143862603519253814712204432714724291225139681109911722541873)
+    (.branch (.row 15517320 15561000 27 14 18344798841572157417697832622357588779851892250540158374850421115083841564555275263863632300000142597814467955487)
+    (.row 15563625 15607800 27 13 2001776343164971508991307843907815982285455424954178510960399796111325267135039250315661678840765639369879)))
+    (.branch (.row 15609685 15646785 27 13 86329702352935929606905823029919730457890269084725574578096025212050533775194367219344079074593702871432)
+    (.branch (.row 15647317 15682205 27 12 5050156698598860338771886869619672406335814484862511388875519992187107824014258969674223612273228)
+    (.row 15682296 15726207 22 13 15894344171522111002607206092091522393969187448460159699077814577227963682664888665288))))
+
+def t60 : Code :=
+  (.branch (.branch (.row 15728904 15779400 27 12 10643273943208503931934089461337904293837187202722791422658790096092283412102708701337103014397176)
+    (.branch (.row 15782715 15817905 27 12 27109575581289754325044669556951555538444790850152088575978477223689237931401432874573907924605445)
+    (.row 15822400 15866389 27 13 517599101197461559956284117092973518916496987409663392592696097287618533448991036801203843786029879984808)))
+    (.branch (.row 15867033 15916824 27 13 909555099617238914676965965871151619594432905886483362290008511188495288099287921360687271470788283491396)
+    (.branch (.row 15917265 15954939 27 12 18223672829570249865186105355668592005764295982193397564742964565701554156139949359723670485336919)
+    (.row 15956200 15990513 21 13 2757051541326938075392691123688408288912132811756195239758426877810892237895632623))))
+
+def t61 : Code :=
+  (.branch (.branch (.row 15991815 16044600 27 13 2217658773355276561199070641853500370152914550740182235949293137449329249030748024694443177241040810388572)
+    (.branch (.row 16045120 16084299 27 13 97601488501809895907965936318344343931578120280432566839732590018558847157993124487575694841537776190339)
+    (.row 16084992 16134720 27 13 725142952779047208927534002920561657631626312235669246554163958198948840305333471589812185032777231234920)))
+    (.branch (.row 16136120 16178305 27 13 123443863423954598584197394424004580665854810387765010715637859243185193898028526024938754648143024827575)
+    (.branch (.row 16180736 16222437 27 13 1275075528175593908200319946563993046038722606537242168407955175028914667758596233086702370032504366173376)
+    (.row 16223625 16252467 16 13 31508746509600043774378693440466488677615693981424036611499295))))
+
+def t62 : Code :=
+  (.branch (.branch (.row 16253055 16295825 27 13 812024430191706295010503093868175866201146230883803880645617274472035220584238474670438972528633047527297)
+    (.branch (.row 16296984 16351335 27 13 1965465429169555691776305837352477289115148460921631280786165755171971277060629031418341634511998035630317)
+    (.row 16351875 16385600 27 12 6217237878664991839763042709264465834555660980958939231070576073728699201562710185335311723631165)))
+    (.branch (.row 16385733 16439085 27 14 83049041310523491327468534341063620648861723179471980387141232479890318285590694990365293222565582060345795527748)
+    (.branch (.row 16442391 16479936 27 13 2948137225177362068811733182366740641482063018350664695081584514416188819514839738457593997471913347908193)
+    (.row 16482375 16514667 16 13 81962165250026936977130852478658859079145061973640579611652025))))
+
+def t63 : Code :=
+  (.branch (.branch (.row 16515072 16568280 27 13 1486686965306601875265940419970902537760086442616162789968051310401637546371672211603690897880280647970248)
+    (.branch (.row 16570281 16618635 27 13 957670102874424738171262507875511957841396390923089331693317088431334906494618662891352662382374990645519)
+    (.row 16619064 16656255 27 13 35326223745547047819237259740265037883951405574658421468439605476565051594222976802690248156378944574216)))
+    (.branch (.row 16661568 16713125 27 13 209555994963678235183996986463280448668285117586657467166500902905984823023063309775018310967037931808552)
+    (.branch (.row 16713216 16750440 27 12 335981348173979869667726640676262107501699557770096390750183055468042696167874454548877604662089)
+    (.row 16752463 16776177 14 12 279294355654588440014073172251954309794254329583064))))
+
+def t64 : Code :=
+  (.branch (.branch (.row 16777216 16822429 27 13 694386286883405247658272829773697433131959672146066553146840839884433418234683812674403303083324764823811)
+    (.branch (.row 16823235 16875000 27 13 240226024306620098393031474210551076621473627609563849601193173324947510804033007548779275221758893277574)
+    (.row 16881480 16916445 27 12 5110892832972329359699076245001900244790432616221710106210427406916728530539573461813656536475805)))
+    (.branch (.row 16919847 16959635 27 13 302001853608118581711088220109819071783864469876747921399185399400474370944958369755599693640400374334169)
+    (.branch (.row 16963144 17014536 27 13 542070727261258544376375092829323335466191418885573318493478440588156268336433086797928246376180579919680)
+    (.row 17015625 17036800 16 13 80354154144345224408200687475008165153563483307753731289055927))))
+
+def t65 : Code :=
+  (.branch (.branch (.row 17039360 17090424 27 13 1250165269010367048145168469729696172017174139655000723484568270045235525171878793378745503112814754800631)
+    (.branch (.row 17093160 17143191 27 13 801345192520305472502824727427370491826716860973478447470810523785767924944605742009529790526146268209299)
+    (.row 17144568 17193561 27 13 104421476513076802607523017981057977769118595959289266112627660063700099726174509987431969915939902198536)))
+    (.branch (.row 17194905 17232696 27 13 909998497880643721510380798849677970093519669416391729550654012593475474786310064757785655176398197237327)
+    (.branch (.row 17234613 17284608 27 13 1348517383985931233741156333919555098027304809770759947642852665565528635062751287981214823777754332636126)
+    (.row 17284680 17301375 12 13 30446291204895591781293846420919872426760421769))))
+
+def t66 : Code :=
+  (.branch (.branch (.row 17302464 17339400 27 13 797961016205371138614634152987882470180273350372881088089425044658151021688484648212646752411047348019736)
+    (.branch (.row 17341632 17391000 27 13 920097652082357343106931957294471692602891267666944784160022104812966251011182678930138996939252609876661)
+    (.row 17393649 17448375 27 13 1970656812996420287464275105644750083002277462334856872393491519441395770788323910627120313561914330957372)))
+    (.branch (.row 17448536 17493000 27 13 112164957305140943045810305809037551041235491417940704989730295977494632812367696498961262080548094363785)
+    (.branch (.row 17494785 17537553 27 13 171430081803933742708045931839490222710965045628181018947891971427190637937952701855442297883169729348151)
+    (.row 17538560 17563329 13 13 1280933293396179805276411151710306651082171607865))))
+
+def t67 : Code :=
+  (.branch (.branch (.row 17563975 17608248 27 12 473505772755637011786135914134012902665224117165478087899964816949687485455449540648616906196153)
+    (.branch (.row 17609375 17655651 27 13 2119956804986775365127812843502938390818399495323760171187433161469115252138075505915712656290149860885558)
+    (.row 17656320 17702984 27 13 1128291738499277781295149662783379899658305336909249657415802142457894271944926912203817774376332772876763)))
+    (.branch (.row 17706689 17760600 27 13 270563822250679248345552538962143795569196714515648349667982153091953978627719685637384902470782829003263)
+    (.branch (.row 17762745 17803456 27 13 521351244100625402401051748122162897379747220079720847207974157007049377738081480589174685015868785338575)
+    (.row 17804787 17825000 12 12 17164307732808725664568528636829307377021453))))
+
+def t68 : Code :=
+  (.branch (.branch (.row 17826237 17882040 27 14 6200177879952702223469183449914518988756005737532224138291671281013308813165569654297517201476013687004735063204)
+    (.row 17882648 17922624 27 12 871688725563357542805255701294095743428060131349866709017285390840850649573684866729926204248736))
+    (.branch (.row 17922681 17980248 27 14 58622705342040623634813644338716905796760908098615097427261215650767901115483502762286787330005205358402871823522)
+    (.branch (.row 17981271 18041016 27 13 268784139288003673542222477506477245383004596727086366353970991979559766616836088512783350091990579063340)
+    (.row 18045720 18086733 27 13 575614478372810006397446752341373497031948141082481208711794188235804140172002904324573694358946223785091))))
+
+def t69 : Code :=
+  (.branch (.branch (.row 18087936 18131960 27 13 560611944902076960253844699645779122673468529455261294022139800448394607187449205446061276863062548152384)
+    (.branch (.row 18133016 18183880 27 13 492990499252558813498946560701590064560216499074920157321664693788615031312900088725121332634014646534880)
+    (.row 18184375 18224325 27 12 20445763611657189763369700607185188350897954619831182758607372892666870586560040316777102881199080)))
+    (.branch (.row 18225000 18275625 27 13 422191337824663744342671284465401682823078082468395701712253296570762851034491342343994329011545038749903)
+    (.branch (.row 18276360 18332160 27 13 1631170808758800800213209702784276613656879473402915141582108839363055757060572316786037287230088204157827)
+    (.row 18334107 18345720 6 13 109466710867641772261794))))
+
+def t70 : Code :=
+  (.branch (.branch (.row 18351256 18393375 27 13 411596860616525886471094458073844589873196073585766042127004202429703510037154978144907838605825559014056)
+    (.branch (.row 18396504 18439680 27 13 828853128683773409040827326418017796026264616575831983673881464904335557283217418730558846207784047780211)
+    (.row 18441280 18498375 27 14 89254583422388315373482705961309188969597227576076913289541960824371958322998556814093152952194832659292789411464)))
+    (.branch (.row 18498601 18535640 27 13 1189907456490330452262410471220823967478097101317134841642533209454260983369546793292116410642449831690362)
+    (.branch (.row 18536749 18590208 27 13 887581448960467870004620556564971947049119008506260962233314308317416487594058084825790340665737991154795)
+    (.row 18593211 18611736 8 14 3336154439001600993101848533155973))))
+
+def t71 : Code :=
+  (.branch (.branch (.row 18612552 18664776 27 13 2162008978868327435014876315133539593511319906874023548114863431738380410958937952323818954799889670022735)
+    (.branch (.row 18665472 18711352 27 13 197144936349308580896651284780083688299657437902106520636990487046167359590238777172055258206400244590347)
+    (.row 18712512 18762975 27 13 1410553175955206078368668894750056370301190886497947740512816890760244440811095370437225587612831769192661)))
+    (.branch (.row 18768960 18816875 27 13 1041042147589711777507996399374486650527960590603333520811718261350443252061583141940418741204640583631613)
+    (.branch (.row 18819405 18862875 27 13 1931904049737583920696379752287408073569304056531829668413459936646776313705954336033175959936869353694875)
+    (.row 18865000 18872040 5 12 436899200451504005))))
+
+def t72 : Code :=
+  (.branch (.branch (.row 18874368 18921408 27 13 3384843800366852999569891050127105024303703164072896183402093079662672842614128952646753224703313556209801)
+    (.branch (.row 18922176 18975000 27 13 3307605814582704066113128732283621559049017598536007642732656499160079774560298866293245170065405433471561)
+    (.row 18976867 19018240 27 13 64902026837766141601704176528716658421127713942474422090583176940460524168367696288722632826600648551173)))
+    (.branch (.row 19019000 19066880 27 13 58823545160172454341175967332778668707552605175131485105357044876747582758473149984816663482668237876992)
+    (.branch (.row 19069960 19124224 27 13 250925801620270321701573722891591614580346394992577342461203843296583473281978200299515651820374540076093)
+    (.row 19125000 19136000 5 13 5211609301812848455))))
+
+def t73 : Code :=
+  (.branch (.branch (.row 19138691 19178159 27 13 19362512055266404250093392151449197578527346354040883436602788936293806557544222564021144034247583728325)
+    (.branch (.row 19181448 19229805 27 13 1454168493269038106889489362821685726111820534432954450946413740703262211725076431549819284288409114555024)
+    (.row 19232829 19295640 27 13 1281709744087305220993452831948763953590121258463417727804876967435039296089699808226235470818290562762270)))
+    (.branch (.row 19296875 19333080 27 12 715794181695767931862340460494437799049471968493049101378672051774434764125266373058140521043940)
+    (.branch (.row 19336968 19383273 27 13 466468988453215526017840066957906777369320221311321304420303528898471598836679103910559081648602115671096)
+    (.row 19386783 19396824 7 12 11565575980614966194807226))))
+
+def t74 : Code :=
+  (.branch (.branch (.row 19400017 19453896 27 13 1023163983216036119537429160014276841314516202576990315615397213786951016905685718519590781551250362890444)
+    (.row 19454435 19500481 27 13 439161192124064632974121710468718402698967366538773811360684168183007506621130916221455772970495826699285))
+    (.branch (.row 19501056 19569088 27 14 98905451981006821617157719081549419469562038971692069710076795143248088476903619838523288145527862169575084752965)
+    (.branch (.row 19569693 19631040 27 14 26868983084883038221719784795833616597455155690043231524835210566599652715501814942594622885761701801586568921946)
+    (.row 19633145 19658375 14 13 1777252496425945991766890973901683542825824757905753919))))
+
+def t75 : Code :=
+  (.branch (.branch (.row 19660800 19697832 27 12 10076655540908448399171413768651264327801166657036144181649080136378112759777219794929594744310472)
+    (.branch (.row 19699200 19753920 27 13 1145099731016156221558943078250595879647980256608787687597647236045329191846933652062671982066252320629496)
+    (.row 19754595 19794632 27 13 144013118726400847580032705567838167093277135909688157582037448585394146327770727912405659895983925259218)))
+    (.branch (.row 19798625 19840275 27 13 1708492642448328654040516616616963968879898828736828652585977616673706058543056635321014226949725789152607)
+    (.branch (.row 19843395 19903947 27 14 143618489501298432180391264041405874105175654240735498388873984528318144245925831465105115759727698864096268501862)
+    (.row 19904875 19921875 8 13 3157371004750012071673533366997))))
+
+def t76 : Code :=
+  (.branch (.branch (.row 19924785 19984965 27 13 2402292349611813602774104888960478362675985044755000762511110880939409851192027879825165432906670034593294)
+    (.row 19985625 20027007 27 13 998084483191307292948399176745471710456844804705514130610796987200826835192164689379773097612043985028687))
+    (.branch (.row 20028125 20088775 27 14 29123634480540180664139711839906117124177635514096112544445538216925001217091641299058583644456603105753752535803)
+    (.branch (.row 20092215 20134400 27 13 936305784130242344139132595580096052085108622131617469016225362036806279133526369998456489970455758443185)
+    (.row 20135709 20184593 26 14 1360464638598570576868355437561669653691044973152352073453231154347240459441614753046503383175286310552193892))))
+
+def t77 : Code :=
+  (.branch (.branch (.row 20185088 20250120 27 13 1817050631984331714470170599330263037038096513629191702260627904349711975132591342363295877088202650882264)
+    (.row 20252765 20307105 27 13 1528826742784098741981928278245870830297916819909657095913022099494907186876232779002506423098771444802578))
+    (.branch (.row 20309575 20353275 27 13 601963135964186543437240217288576272265975869707791062714271759434026929644202186550022752833559749322794)
+    (.branch (.row 20357568 20413593 27 13 519789305849525539160071946716342497152803870363306964528907495525096756822973812913048289136833665589325)
+    (.row 20416000 20445957 15 13 1601841419987963143822962255360600692325329890557765110583))))
+
+def t78 : Code :=
+  (.branch (.branch (.row 20449000 20485629 27 12 10464343763792981506602986385141578734893075957577479421879308937900072591182936300105958643849984)
+    (.branch (.row 20486760 20543985 27 13 1461491886278853881672797819294028891885100576914436818927428109906911916981124242256033228345547729859945)
+    (.row 20545536 20597577 27 12 5857551462727605633466202482025244834500792782613306810561720801981555734458224521083839707239936)))
+    (.branch (.row 20602296 20659165 27 13 941982387457275120218796301449937407450903297607714715616422032898429168234772907654117238328382129547907)
+    (.branch (.row 20662616 20706725 27 13 3926965345464121058321521693965952206641618467940328120577319965579598791976322438325890492594234532282537)
+    (.row 20707245 20708625 1 11 1380))))
+
+def t79 : Code :=
+  (.branch (.branch (.row 20711691 20757425 27 13 436812444027382193735891853128225886708320625005059072573067352228037699300416529136308608090525806437036)
+    (.row 20762560 20816840 27 13 1095132721502269450809754181713568571081717444963724005038137781318983820315863765802851259536379944118824))
+    (.branch (.row 20817027 20865600 27 14 54450276617195443462933300488689152921811796998580826450884716090931387709568968931380039492640200365614615775228)
+    (.branch (.row 20865800 20924225 27 13 372646898577127362661660019901969475296795748600608785664088172263711888954928144765654450203636303880797)
+    (.row 20925000 20967375 19 14 18454578951791178128505635101988978516169812633654437758044821598279224601871423))))
+
+def t80 : Code :=
+  (.branch (.branch (.row 20972864 21025000 27 14 15935795055844381713501070317654832653682927866824628551732057658589853755376947249014646245891745699386240688472)
+    (.row 21025719 21079201 27 14 198454254320976144245877206966548227450945695970848040021130967767591724644266026475706362357733606496954498892361))
+    (.branch (.row 21080000 21133125 27 13 7436312817797137663810333025997405695670040621375119016203151548773617618475734210480661299739423818221)
+    (.branch (.row 21133320 21180440 27 13 877985750513940658536371691559152533628593522093128642695652988214033230485076256613339299688844401397229)
+    (.row 21181160 21231045 24 13 1778434245933995876541806874647534984603124026373582710884546700436868801948663162413435457136))))
+
+def t81 : Code :=
+  (.branch (.branch (.row 21233664 21291039 27 13 2010789966345317900746213576751403470008100402346774334837097601259844179247452279179631031190032907268536)
+    (.row 21296121 21353085 27 13 524342863841603619685723851838914956521804147128217271374242415857132293787070146674902049274124217525298))
+    (.branch (.row 21354840 21400695 27 13 1450912838097048705246582266619480851598856591568678309540696562108570890400997019837933553652553439782079)
+    (.branch (.row 21401600 21455360 27 13 228539227046702549387791417442837426245765691518493315053278459956522864134379765293899008059893596882496)
+    (.row 21455720 21494375 19 13 48313876345474663091979791569224376322620969653564448809185925438514899291))))
+
+def t82 : Code :=
+  (.branch (.branch (.row 21497265 21542400 27 13 837802830534794071761281975729363120867294133981877054777408452240887271936350220248216038605344294970127)
+    (.row 21542675 21596103 27 13 116159903281331429307474340904781021936186447962227708859371516134694307595062191104121565548534910776282))
+    (.branch (.row 21597576 21656504 27 13 1380427484409782456994690251262342076898243469373527230944707700555626225749518363297335095426053655511939)
+    (.branch (.row 21657375 21718125 27 14 1128346344544330181175086955574308084668575016916289378814241158843172898728503544994897776164591290560625365546)
+    (.row 21719880 21757736 24 13 1019652762992014661092987560804127751090687792451180505652551462116822076638780277216429737976))))
+
+def t83 : Code :=
+  (.branch (.branch (.row 21760875 21805245 27 13 271023440928804822534244637583673546139776558490111458903231217420209084684785452042723678773911778600085)
+    (.row 21811335 21872081 27 14 138624430170149734184998066995852679536411537891997778082059086122005745495772514044069772764125423306807786000278))
+    (.branch (.row 21873600 21910824 27 12 31350473685426169704507580017709874179698434873887901624759291524975617140313573993663741407004024)
+    (.branch (.row 21911617 21973952 27 13 1583225337075332611645206355306700418346463400637341288894359626197289684040307732774733508549994083501540)
+    (.row 21976920 22015224 20 14 159964079673344570706779450666175843434313784591888642644972895330393594649398788285))))
+
+def t84 : Code :=
+  (.branch (.branch (.row 22021875 22082137 27 13 50534183535736558531980884868778813580704076533355691565247391911879985318495454911505181308530830484725)
+    (.row 22083105 22128645 27 12 2112010464263698660171347320582312116635788672682956558100637601886043365136983383553050058527550))
+    (.branch (.row 22131200 22185000 27 13 176512798138619877041613303793112276842122704910048337484792465436161191075264459870864710467821165077720)
+    (.branch (.row 22185240 22244625 27 13 1965474177105644353640716997009770592016302720643381031975296349384316449106191245248570969245548301535109)
+    (.row 22246625 22281480 18 13 675841709469928325849836415125833069376590960641332069303743717377887))))
+
+def t85 : Code :=
+  (.branch (.branch (.row 22282240 22341165 27 14 93382193278584368908775389346767554685419170399172012262824246761403550044322414891975979088578103223432839956363)
+    (.row 22343373 22399608 27 13 1422821248116512724069440320961180702738250482595083891594575866949936919258627527073997957877754882753139))
+    (.branch (.row 22402413 22467159 27 13 1768881131603526767628462662962839454187291144787166593921455246215455841347694422787983571924485697645947)
+    (.branch (.row 22472640 22513491 27 13 942538912197541181300722269902146698437974269775193426664131082163418177449624423635845570181208687624277)
+    (.row 22514240 22535064 10 14 18385160047904491325795473727699491015621))))
+
+def t86 : Code :=
+  (.branch (.branch (.row 22544600 22599800 27 14 30063264746278918221158127900074165821247313606020617702844773971819206136596413320376351232517038763921112189200)
+    (.row 22603557 22651200 27 13 344934982018079477838545791640451719920297924966868154169287762481166276413664831467376098836521538581952))
+    (.branch (.row 22657600 22719528 27 13 3028206335604601961427649937133651123623243861293303185361552208743926189944311135672292079588536056604936)
+    (.branch (.row 22720320 22787325 27 13 1301958823757759540429779444699453873293006914287446397290581950458007320375440580681962983862232828930744)
+    (.row 22790115 22806175 8 13 235923476425937213598507778558))))
+
+def t87 : Code :=
+  (.branch (.branch (.row 22806528 22863555 27 14 7035997552449714041646756217970583131108644689700595837776406778848035566899227016882719181390907123092148438249)
+    (.row 22864296 22916280 27 13 2298710245469546193629730001543167534332781597232466981208384310545495669570364939900910397768060851848897))
+    (.branch (.row 22920625 22984000 27 14 125057115800236633879315186316011138658947556330441093698770568640445847439649467277618909432615335381842372821342)
+    (.branch (.row 22990968 23038400 27 13 2253915393271431427170708216050408561020335777851221781548186281953168658240513039389292333291498621108861)
+    (.row 23038587 23067045 14 13 2278627212132497164207313113154152018638695720886666629))))
+
+def t88 : Code :=
+  (.branch (.branch (.row 23068672 23126040 27 13 2192379011921924490939422496655283464181544683133969505582230313239831341500137122560330596373240305136448)
+    (.row 23126775 23195592 27 14 70009609615441809612450323193199724468510051426009635282055091179110776083694851842132357769416868502654141251913))
+    (.branch (.row 23199475 23251137 27 13 502590649904988323794323861393261087699576978232413023171489902643394341731497601739404229113403719091021)
+    (.branch (.row 23253048 23302080 27 13 2130620854233510558966504282179249465294671768693573410865792911513556316845422260931826387780430846870827)
+    (.row 23302359 23328760 12 13 21019163196564363135797658874896681234637226604))))
+
+def t89 : Code :=
+  (.branch (.branch (.row 23332925 23385687 27 13 48825469274340867131541768443674088354130394511618624267431225613463887425204498163837764265010383250144)
+    (.row 23385880 23429120 27 13 557309102591256056008466917541388345872641978726214339515783359270710036112037177145225090528510390800373))
+    (.branch (.row 23431275 23496264 27 13 1760757561423038188963227579392950736537572861227100305094419809631180876065890602120639513063518664819822)
+    (.branch (.row 23496915 23560000 27 13 500435315011760592090154142926038907675668049005783049695541823307335740756862149248647787935151504066930)
+    (.row 23560551 23590203 10 13 1103779703600591017477999709145281980642))))
+
+def t90 : Code :=
+  (.branch (.branch (.row 23594472 23647680 27 13 1380407745170574332487387524528942953057077944184115645992983949715005990139083766025041507493981227450896)
+    (.row 23648625 23696555 27 13 772726872491418280117036298056442449664857189624352262155267794956687247173009364698030752184881293099151))
+    (.branch (.row 23700600 23764104 27 13 604189809200053133012543458186877624016259686220360841238408406087947619657559778754075959588291860962696)
+    (.branch (.row 23765625 23810325 27 13 1372040170798810077923929593135765231929872093215463757926949437904852068511400006733479353910143098839751)
+    (.row 23816975 23854519 19 13 82800898767509848082920223706717045536637737758162129902112205570357224369))))
+
+def t91 : Code :=
+  (.branch (.branch (.row 23855104 23910471 27 13 2655789024279752940933962325940068510406166770066930459227694975690624396106965397185491173235338039223693)
+    (.row 23912625 23985320 27 14 133965994911126533760484242050560046074748732542451469363814904650043432937377086918846288566721846500654982234127))
+    (.branch (.row 23986677 24041992 27 13 436262346715942836504646702617977814390655455359369904720287693195231147228300927767823549984510383632851)
+    (.branch (.row 24043968 24091992 27 13 1325489551593453529070224047158792758343627470599241373695407097525249227211078527530062774226269807248512)
+    (.row 24095375 24115520 11 13 3223360614626623815034279523306958433947577))))
+
+def t92 : Code :=
+  (.branch (.branch (.row 24123825 24171875 27 13 866354781160311110472118852427301120181223495151350163693169596099724196775365033794589600098740999627302)
+    (.row 24175125 24227840 27 13 1590273456292393111061612179270857756269632127468650073040940240435770877920527586742609090832386974794898))
+    (.branch (.row 24228315 24286275 27 14 6014404442375429478805264603531427952084697555554203800950970015051324307123506719214319345738314267660000744530)
+    (.branch (.row 24286392 24353343 27 13 463924292380667598925602995797455319742053775368531367437559556662210469654145183940644869626698720472880)
+    (.row 24354200 24376385 7 13 418648134257412515712003553))))
+
+def t93 : Code :=
+  (.branch (.branch (.row 24379392 24437160 27 13 1285114020824700780808944429228818231195538401305261028937541663556691256576141663456071430875533476492136)
+    (.row 24437952 24488568 27 13 1281264629637263364179008889718262595499232115375030681570280640100081381113882055478154079229983131346723))
+    (.branch (.row 24489920 24550295 27 14 176423837759025281864197008514371435431358398256128171459261492009152417551268355956253296588178107784958290641176)
+    (.branch (.row 24552000 24607800 27 14 52617580595424603384059855261502211321513823325290305985816697013173177376946934752230567128820498893503434196928)
+    (.row 24609375 24640803 19 13 16647686937941211858109974574624918527065662047593631094628465407331746728))))
+
+def t94 : Code :=
+  (.branch (.branch (.row 24643465 24708645 27 14 128855236188225417035715743116038283857503793043570034230910195236395721748992131151833040110489596693770338435215)
+    (.row 24712611 24776037 27 14 12119388306306511623545967915627581668026308533817345636002020779860753038158773978755492637443439809874570401885))
+    (.branch (.row 24779625 24843000 27 13 1679871446809580964790672301121949389779902804997274328279096608638856204514970208520270504223048299457014)
+    (.row 24845535 24901800 27 13 1570716365341181729013795345989715550030109142875171329030930095910799153420018986090875866044342205500386)))
+
+def t95 : Code :=
+  (.branch (.branch (.row 24903680 24952320 27 13 1329012046697879290471782959664341936370416683733095491900705709554139782510002112778777289142039342113429)
+    (.row 24955000 25009803 27 14 7634965678609276127993259007431646847063182263035066940680616824713144084940792560457276903197964274850299350069))
+    (.branch (.row 25012152 25066665 27 13 126330150636661160749530745108105672060260632531562170061805770343427371681500388586694258563328948421301)
+    (.branch (.row 25067520 25122555 27 13 2859085633143269428469162592591940774690016653498636532458790797560816227933487794104313943171656369365312)
+    (.row 25126465 25162137 17 14 50717229001162218490150124961269041425461924090006672998631598762984908))))
+
+def t96 : Code :=
+  (.branch (.branch (.row 25166925 25245000 27 14 35137523248788468245241303060106527198966944094191711100798078798196655597395080179715229075689431623968569230530)
+    (.row 25247040 25292800 27 13 1635073831001822450257749093273915577158180159992490423984680593178844570762878593462073309785353219011768))
+    (.branch (.row 25295193 25354560 27 14 76469872171369316435903708098769216211370688456736210121328952549021309659381267258989360124680386770794537502751)
+    (.branch (.row 25356760 25415000 27 13 342243635541558740882831965889914218786544860158780452960246194572032073237899344100103627434725041260409)
+    (.row 25416776 25424775 5 12 253407901271288209))))
+
+def t97 : Code :=
+  (.branch (.branch (.row 25432000 25485720 27 13 1113790384474843251922593149508667062886457342040917545568639003588432354462266397513039692319520151447640)
+    (.row 25486505 25553176 27 13 3597124216621080554659246908646427528330144064619409484146384472322732635341008586668006916973684439985375))
+    (.branch (.row 25553385 25633125 27 13 988252786543964247163848731948394040050875764910753292720759486872030975058389356817582406704475763865540)
+    (.row 25633280 25688000 24 14 14397755700364046137816745215644273320918437532554835439146634078619270766862662159478525865871298663)))
+
+def t98 : Code :=
+  (.branch (.branch (.row 25694955 25741485 27 13 1275849558337912238406947715134239269788043581802416465605572579816137645969038049710380113168449955628757)
+    (.row 25745533 25817792 27 13 1254398731502446187387507199454176049137039883698551191003588355632277928459031130532205469519908255182019))
+    (.branch (.row 25818903 25873344 27 13 670262421006367153077253976066001209248943720886597601426679184422072587697341565267059899571447249072129)
+    (.branch (.row 25873592 25938549 27 13 1987609213046398556896635549358728057104780405114213173298503148873009148979066111103824136118239645533568)
+    (.row 25939375 25949896 8 13 2082836234632629826951654553056))))
+
+def t99 : Code :=
+  (.branch (.branch (.row 25952256 26017992 27 14 39681299393160306374982822163325990642317788867155133268205241966796069890806765130536652248917565944369465152936)
+    (.row 26019075 26089375 27 14 149985528348484721372745305716233584310585542430566759384429328699287977384238763120800681136778116242013131902186))
+    (.branch (.row 26089560 26142651 27 13 1932414150782926596126101515885637042135065104186507484749885745096987432904103918245017401731247247983657)
+    (.branch (.row 26147849 26209512 27 13 510902798979496699226005380902296866184135630582925315976496606242372985428969157481277393680942518937783)
+    (.row 26210345 26210345 0 1 0))))
+
+def t100 : Code :=
+  (.branch (.branch (.row 26214840 26283257 27 13 247204727441643005555024867884093131625588637002146619779283499156945588149969082921607556834194112185248)
+    (.row 26284032 26343625 27 13 1962699927580278259079207793654622390943564352399047685183656462095396449338544491762014516709232695951453))
+    (.branch (.row 26347167 26413287 27 13 1280694356933279784665266285406994149050355467061357008490091553439191242368188358099893928339971747589153)
+    (.branch (.row 26413695 26471025 27 13 504001654976813650489110704082598427096097974400811278319653813943743934713541139244867909392962670029986)
+    (.row 26472264 26475579 1 12 3315))))
+
+def t101 : Code :=
+  (.branch (.branch (.row 26482599 26552097 27 15 560150774067913467102279328814555615606667688089773294317467408345480631777991128858946338678536341141216192871278020346)
+    (.row 26552120 26603895 27 13 142914361622749973084899687253712316642869692123407018147798796400288327137351168169317608786267645136125))
+    (.branch (.row 26604864 26666200 27 14 113673440297391749195244114452572789842272236883625878340247132384994634907699126546076813363749793512450499413957)
+    (.branch (.row 26670633 26726805 27 13 47616452660324156980017790454675644360434421823849507889206121420198102575667208095963356374577014940695)
+    (.row 26730899 26737128 4 12 172558252083349))))
+
+def t102 : Code :=
+  (.branch (.branch (.row 26741000 26800640 27 13 1766640374173977294160206266105948045868922311153564170528635497758026862175742960083696164958131643509053)
+    (.row 26800704 26867295 27 13 544354984301184253021168660945486822127883016145882158651656094086176471497440440290240541549787959100463))
+    (.branch (.row 26868413 26935293 27 13 514287992434192514005284471270281532226782715645066744525174646611867771883506890999373286781266854339395)
+    (.row 26941464 27000000 24 14 8544327786685993691260313917040863462562685665518926672930222604266005708783647933901558158390349247)))
+
+def t103 : Code :=
+  (.branch (.branch (.row 27001755 27056568 27 13 1397603812721614454463618051794201449219079937428985935452234485977465421538689313698879935936342629993706)
+    (.row 27059175 27112239 27 13 231889135795682250518670168042015673374382636774609119267777449150578517042545359825674568292691127099865))
+    (.branch (.row 27114615 27176625 27 13 352848798976984487641409003956622683112627979927715570913289009562455873673449771291924213402900192952705)
+    (.branch (.row 27176919 27236209 27 13 1841838657121923601474006981345075298521406320363540926062355447515606806459892808474143638136693337181472)
+    (.row 27237089 27259925 10 13 173682335464250024421328096681129894471))))
+
+def t104 : Code :=
+  (.branch (.branch (.row 27262976 27316224 27 13 425780074932432472855421379107878265960395092202836106604923129610151834885572156541389634008002587330136)
+    (.row 27320832 27403985 27 14 157223876790315416670115745060863931498411774448915875992170734773636737437913330637866645817865270272570649477855))
+    (.branch (.row 27405000 27470625 27 14 152764573885389323489728040850886627488532901153491651947225094870907100506663174480887605527936947373727951536709)
+    (.row 27475672 27524445 25 14 380761023454601754034755712295248656207687751323597161969138704298079787116021143879118981521444154462824)))
+
+def t105 : Code :=
+  (.branch (.branch (.row 27525120 27594840 27 13 627450832152056328309961882896460138080954793079615326493196066946466413180552908834173286318205124218648)
+    (.row 27598285 27655488 27 14 107584573353501612287076862980296997503032073189450460089194155672837527540568541134230314947583057911475127813306))
+    (.branch (.row 27656343 27712125 27 14 209114286932942285601354027958107500249244212927688595379906222886187020979286925679358569748057878650359417782362)
+    (.branch (.row 27713400 27771939 27 13 1488936499724359934908272547159314146021311969908404381297248429570921295736428170971978336740395669980891)
+    (.row 27776385 27785835 6 13 98395621948225138217232))))
+
+def t106 : Code :=
+  (.branch (.branch (.row 27787656 27867840 27 14 38141813984819351163818338592375900088925566568028314164225018475746669248918053660793368193034495726015817631277)
+    (.row 27869000 27937448 27 14 177064845217736454183735031020287252072637593308254035656378685324291520398495368475336276356004452510457171282352))
+    (.branch (.row 27943965 27993600 27 13 1088711159499820565481652709477194543786594738736405504158781790941598253462242382076640716748716980167036)
+    (.row 27994680 28048275 23 13 304775479547652939283150075851561097683176913066254558142316166044191904330338515666691336)))
+
+def t107 : Code :=
+  (.branch (.branch (.row 28054845 28121247 27 14 145498908239350539740196144600190109210340165611790004894141337922038093470247996332960782555256837520270847625803)
+    (.row 28121600 28176525 27 14 57311138718863847896860939702253504599016730834014282846117536239043502371718519097085925499107052295129937167936))
+    (.branch (.row 28177875 28243215 27 14 8698770721142525800802612343050124745710748460687381123338271217369849202200026553805751797180222595173945002213)
+    (.branch (.row 28246673 28302144 27 14 24919468707058297852436000044399704057312844475470923689564895929299106158621802509268355345484253405081835015535)
+    (.row 28302400 28305288 2 11 4123499))))
+
+def t108 : Code :=
+  (.branch (.branch (.row 28328157 28392000 27 14 25598433076237403395853415132235520563820557860179372206689847995724218953304027688731024678535929179624659109082)
+    (.row 28400625 28450125 27 12 29741606417118570125068322790812844077597468357102179606389041552451699023396990250288647092963575))
+    (.branch (.row 28451115 28511875 27 14 46972314909352694550535622994459835452292154233614387652661619853879462102503635129042588732401701510297634604317)
+    (.row 28518919 28571985 20 14 282805569087043089725366140423643484148088134207414111993552129933068524504322851897)))
+
+def t109 : Code :=
+  (.branch (.branch (.row 28574280 28629151 27 14 20707375459977191997801014289476853412099019084207026614760933829938592189332148516147623517436640735434427469179)
+    (.row 28634375 28690475 27 13 154449376601028288535289921999234063412933728216368654497813304178419483313326714368426303559156445826826))
+    (.branch (.row 28691520 28763592 27 14 52308165177691276776924133518510928573427293571245576832368383420278171900930582455835058874755549593743942338657)
+    (.row 28764375 28835625 23 14 2372964535956845678921012404045348511374925448290274939592713349242843303252204067621164247976862)))
+
+def t110 : Code :=
+  (.branch (.branch (.row 28837440 28894509 27 13 38948590569759167771618582121159358237442157782887629602971868049798194499867685133325980616589970956536)
+    (.row 28896625 28947800 27 13 515207116970070617306161376157668537900988396957583908030300939775399274251152061311942737733290151708999))
+    (.branch (.row 28950376 29033235 27 14 159139905944421781055035753849193735713451057013047047928692423456590955249647845057870508708076286410738508858393)
+    (.branch (.row 29040165 29094208 27 13 788641376466058567504733199523762125465203116762833932468044849238894586198842947781861951369426817296667)
+    (.row 29094975 29096600 2 11 3276825))))
+
+def t111 : Code :=
+  (.branch (.branch (.row 29102080 29160000 27 13 604795697464468301838509646603403628360317971244463616460595646785619123112118716159924710076311697482169)
+    (.row 29161125 29223909 27 13 3164769233423499252055936681279792227752089397197325860000571903535930823567580665860110948636658228912548))
+    (.branch (.row 29226560 29304600 27 14 173761686615917750783023763990175768551954965539341799077430797184875559681469309190406256764976005281166374439049)
+    (.row 29308125 29354325 16 13 58919019002169431461711068434760495942472275248853497015958755)))
+
+def t112 : Code :=
+  (.branch (.branch (.row 29362905 29419093 27 14 9529631565884856889580600876709694807338639517501402472649142283627027488769336627384678481227529336266608331344)
+    (.row 29419775 29484675 27 14 123090178646839094843478727730261916242581365956324420646069390716240956758724587774364217253873161882475918951328))
+    (.branch (.row 29485701 29559816 27 13 1689314018462796331694732721500230687526162594082768958392248651440863557573682147120792287880655446475352)
+    (.row 29560635 29621760 27 13 537679363352281039410249135913343025457106758877452433654988063459565217256128585906098888946042735206877)))
+
+def t113 : Code :=
+  (.branch (.branch (.row 29624000 29683225 27 13 2021404586503316802175999842393046059209448529003735356836288373531190325722036237887383247849217255606769)
+    (.row 29683368 29760696 27 14 26155957397013727432875415043803072145867394507670168143148754941096120743297292806917244579860517214519882633872))
+    (.branch (.row 29762759 29835000 27 14 41527184674820149489868543680038339006260234506317550896381213850799592954201195755428624319395528406851625190802)
+    (.row 29841000 29883256 20 13 1128794764612384122720435230561071309603420863920824067422066421703380756007909)))
+
+def t114 : Code :=
+  (.branch (.branch (.row 29885625 29954680 27 14 35807341303255774635809813583441496523759787330626725197548541646507165710482906563335417259100318900931843589471)
+    (.row 29954925 30035187 27 14 136293431746342533141703342733924385269627522581587776710387114603321174388986584316980672796479106358339733755460))
+    (.branch (.row 30037504 30096171 27 14 152040871806103161670245420573529056258385690174767470096965957496716448715114102602097897104687021925255632912888)
+    (.row 30098375 30144555 20 13 387958764142447503413546352400480174747382726365035320886464294599418490716305)))
+
+def t115 : Code :=
+  (.branch (.branch (.row 30146560 30218265 27 13 2285447915313668839032031755989031755965464446057844922344815443972980670474280080497178436569262377734208)
+    (.row 30222920 30289344 27 14 715586181689444274190477962915209036003452993176905786154632234323526468245819256354187704780536930920649703521))
+    (.branch (.row 30289920 30367848 27 14 40711062599821933613619347113106781294331803405104370309596498744141736994652503488862603053527712672203463426507)
+    (.row 30368832 30407832 22 13 28609894596896441588018894650618155137861457500837275136732044850735404150036693100147)))
+
+def t116 : Code :=
+  (.branch (.branch (.row 30410688 30476875 27 14 25636455334633313226854375638455651886570140229176120002935057452329013616881712873081144290353152826235621918784)
+    (.row 30481920 30546875 27 13 1094851870590764809818993783260701647338798079658515401151052450010622829404299639350164622220057501148312))
+    (.branch (.row 30548609 30617600 27 13 2421742823158722416939561562199617356230675549271002296892062053059270043063064127696574600716580796235912)
+    (.row 30621825 30667065 25 14 115501337965535343008202380490307355892079030658628563937853091907481137663579559317825631337608162493631)))
+
+def t117 : Code :=
+  (.branch (.branch (.row 30670848 30745800 27 14 370663577282051833946054274844684033854662640031998674039640272799756067759454756383482548963349126738257628710691)
+    (.row 30746009 30833685 27 14 93191501481518686930693349410795735631539673117787267207990430936072539298762035145005974094168411186101868381439))
+    (.branch (.row 30834375 30904640 27 14 56936115923078222645998278202010718430388513240875387919710333739685091587236222477938739204266242759471917454881)
+    (.row 30905875 30932928 16 13 6837022142429721966221141651290983551560846115071076311085216)))
+
+def t118 : Code :=
+  (.branch (.branch (.row 30933045 31002624 27 14 22887157641261331355778214422864845180960265293270735349034778088652639822103577280509073849930146746761349816868)
+    (.row 31011904 31076864 27 13 407729990142463875199577325497970241908244275935159467062576474352292910998949119920632633464891638423016))
+    (.branch (.row 31078125 31145400 27 13 70041390380747084295367063843846812813203374331509509232155960252657672315662392692841694017283764426858)
+    (.row 31147520 31194371 17 14 8061485424689252573040243067409609600123380253407388549640480377670144)))
+
+def t119 : Code :=
+  (.branch (.branch (.row 31195136 31267539 27 14 71926357697136134946456505314601384515431766016490870864708035213365801396909100876448464364923767195970588170760)
+    (.row 31271625 31358360 27 14 110669725544230442120024551640102754153213451998819194532807785638143879518339208053266032611476956025214550264287))
+    (.branch (.row 31358976 31420224 27 13 2222404174846808866208013125983251171043179989212522396541226444807381195419697358265345831945130127749120)
+    (.row 31422573 31453400 16 13 184949243394218618225450057937792565062632581059007553977450523)))
+
+def t120 : Code :=
+  (.branch (.branch (.row 31457280 31519839 27 14 42057755822775000512157641282897455099358742704442702636256986274456887819364918832904278870919955960059641319744)
+    (.row 31519936 31595200 27 14 378588672251225590838047687228692318863450848482396400467536545723787202277326527615902585875020698826606751519573))
+    (.branch (.row 31598424 31655360 27 13 1447695275824880475777873441920733232054198543284207607056221428592364629876075904286344685935492884951520)
+    (.row 31656625 31713000 22 13 20035914565128757253457277323288385437134866543934970365472175314560613525134650933071)))
+
+def t121 : Code :=
+  (.branch (.branch (.row 31719424 31782231 27 14 32146454515200385379832165371715664457743881493460934182000570277863960573609664575171175505854166903585202373824)
+    (.row 31783752 31872960 27 14 264381321949143966833414380280914489354921946442104159093319013292357839160383377819254053256519868204761511003435))
+    (.branch (.row 31875000 31939817 27 13 549888787616032716644344709302939448095200721775953024984280933513934052206206735197269313041337547877409)
+    (.row 31941000 31979584 17 13 230047142996469425389836539877593925974447140794123166463810866104)))
+
+def t122 : Code :=
+  (.branch (.branch (.row 31982080 32041737 27 13 771477248371934701307467489755274389705541313108838766147859969183110212559186166943137613398834755578603)
+    (.row 32044545 32126055 27 14 42364403414608073154116609485245353420913661185622101600833774196006156457398547962684810439672789874537883812295))
+    (.branch (.row 32129361 32188247 27 13 321983632267796806920654873575423783880470630450626631031805328904168045390989588995086488895629358687972)
+    (.row 32188695 32243475 21 13 14795743148138258913445035775181977389010880870773090859542671173830245930008715856)))
+
+def t123 : Code :=
+  (.branch (.branch (.row 32244520 32313344 27 13 1141979340196033070032959804960096928267155170921071944057531454253903048644872477593506714940106916560973)
+    (.row 32317803 32395000 27 14 406435350972797469987745515983257108111656798591363642290971897404393261276736223960615636315737307804301023249581))
+    (.branch (.row 32399433 32480448 27 14 44459842749576476847520913055077686397029539789168060116253518948052557938060339269910567772032240920550738182903)
+    (.row 32481800 32501875 13 12 2576918635985823303075421467921492063528546800)))
+
+def t124 : Code :=
+  (.branch (.branch (.row 32506245 32572232 27 13 1713042883111720220879589394876063397063758829045527260190083533677720849775942735272650238159729642386442)
+    (.row 32576947 32656320 27 13 347730269879446051018944857365601379356221140319234157139745517417516779965568331516178040910351362408309))
+    (.branch (.row 32656711 32718400 27 13 1341069174076525787247149893921896670220428395524271130619870438172269735425762377692962994373249288758162)
+    (.row 32725000 32764797 17 13 1973485591646342055229715670679625098909987141908468883325960196400)))
+
+def t125 : Code :=
+  (.branch (.branch (.row 32768000 32824071 27 13 625069248566743663232266910433499617456084709552398419984108643933476742432559892596828553371925499417080)
+    (.row 32829720 32904333 27 14 71031383808884853990635539163816028513318141514131224653403607346437158698410632551197081174917336867798838527016))
+    (.branch (.row 32906445 32984000 27 13 2262152146553596635033550666761616406703628994918407297156583026894989313008387623028839325009061036191179)
+    (.row 32987955 33025135 12 13 31663138381435857658645105000837278342904015470)))
+
+def t126 : Code :=
+  (.branch (.branch (.row 33031680 33082425 27 14 51749221149924691842408967233407361980550806302125416876662757274442118149630687377842327389937558377718944875816)
+    (.row 33083200 33175177 27 14 72612757946949892548770900786853705199325511650394252636318156055730229680955124481607190942915062447939060288384))
+    (.branch (.row 33176000 33251400 27 13 4433217011044044159837002239702469804766645863246867780804235785538265753175331849680544986052885154239208)
+    (.row 33254793 33290985 18 13 1677152972885990421559633727488923590796748800441937105241351887824306)))
+
+def t127 : Code :=
+  (.branch (.branch (.row 33292800 33357825 27 13 2522696732265296409710883339480244799995170216081999492193794415239503277630337493101913653397351009698217)
+    (.row 33359040 33424704 27 14 29427234274586150478676001865591811143430608622801885551416211344965542850543767261644994925351075991694505377945))
+    (.branch (.row 33426624 33521664 27 14 59343808920025396541332139356738302951094543134148885637565145318191674902184042134590205730876847430588947532227)
+    (.row 33522840 33553377 11 13 3553040970850165572460581559433562631309799)))
+
+def t128 : Code :=
+  (.branch (.branch (.row 33559515 33615959 27 14 352695714952436991245978159205756423385735746573892511717833435226103741712041759044019348601166827007992965498020)
+    (.row 33618663 33682649 27 14 107062460693219236646533853728680741048350428428807528449579002988486484178471921016805671141502580065598836100961))
+    (.branch (.row 33693621 33774125 27 13 431593824088795318795094633439797433203559140350522657075050350541871617562799396641596869782250723353330)
+    (.row 33776875 33813312 17 13 128555450133487463688592014491212957538248473593328533497413372181)))
+
+def t129 : Code :=
+  (.branch (.branch (.row 33819016 33884961 27 13 2623879804459964174043469019710744622912826822811789176727695414657151677181064919623274002182026162037520)
+    (.row 33888704 33960465 27 14 27099080822574090483786160578452230011247364312640706964673482295849068859845814466691138673992995478715994981504))
+    (.branch (.row 33964623 34034175 27 14 85243130590851485523681820439266024156071848856830729156929971239781613968852103647065682821684929751067765375921)
+    (.row 34035768 34076595 10 14 2299024639424923697432791395958623097293)))
+
+def t130 : Code :=
+  (.branch (.branch (.row 34080904 34153735 27 14 343267307164408739668981334992642359221339772182958280709136925314256089258343018333605833887595707780863232791888)
+    (.row 34155000 34212024 27 13 1799357345055307327126814926942029450500329474894577690281343259793791214075014663706422307296209323862728))
+    (.branch (.row 34214400 34289255 27 14 111791526644241240627663483827764180001710796007224938339167112159115678135112512994932905212896710380295866959144)
+    (.row 34292160 34337160 20 13 944531070493099482463599537422648681911917122512455809947213603157523363112235)))
+
+def t131 : Code :=
+  (.branch (.branch (.row 34341307 34415199 27 14 55585877038039352869578689929379404301473782417826502149480664337012819064054410367799400958588434161382565577042)
+    (.row 34415667 34493445 27 14 56819538458754206626093945183497901922818635235071646577913850408033053962294020263904457498737845464681551268340))
+    (.branch (.row 34495032 34566168 27 14 97098624697442379962345943515776564803758735932478571643528397134684773752795529408016482942076733794767314748360)
+    (.row 34571625 34595352 12 13 36229471879020902500309993137082672255399813439)))
+
+def t132 : Code :=
+  (.branch (.branch (.row 34608600 34706112 27 14 51750246055343828017040979132660495284826631767540232994831128324359614635562728094272139026237680878332708161303)
+    (.row 34711875 34772375 27 14 17142062881465459332374670675993037043219489164386552355417328976369739784476958148586621640644598241354960208061))
+    (.branch (.row 34773585 34845525 27 14 10726362951396087168568142278309053424060510545505362071432355194203406163048382041139030444031846635607926375527)
+    (.row 34847875 34864960 5 14 47782001229974495805)))
+
+def t133 : Code :=
+  (.branch (.branch (.row 34865152 34934328 27 14 40586924513439991386802138875205891426875389079479807602788867436723803379960926127413677212267913223188485357961)
+    (.row 34937000 35003493 27 14 45770228271767597659133624817359236246558835406866681921473636835142789292665179864389886208232051541258145007459))
+    (.branch (.row 35003969 35080175 27 14 101989939189214619399936454556884734104183812428391016905185159340685408107369551431353719128970619921943392994436)
+    (.row 35080344 35126784 17 14 96638559291663360050543776375530739074354357975810560674948952992582365)))
+
+def t134 : Code :=
+  (.branch (.branch (.row 35127729 35217600 27 14 31021816622035456580319193405029264565131592988204975868191248063161680089762179406680002923261610613581084989722)
+    (.row 35221875 35301903 27 14 99167485844675593952317223508863890582419026121442053719031293967182229563183818939780253831663559844063673434437))
+    (.branch (.row 35303424 35371875 27 14 90420203817567064569303998788528082363696589466414009387349707744624053843627697941942714613423181709577688592183)
+    (.row 35372376 35388339 6 13 120433451538594196043599)))
+
+def t135 : Code :=
+  (.branch (.branch (.row 35389440 35468392 27 14 165043538887880610166172338215957654398356459466487681179106523292992447431546977003353628423680554050192123384680)
+    (.row 35477640 35548227 27 14 17362468304168420994721571080002337239515223880360591129883915701860738765785283732093842267592519938932687259040))
+    (.branch (.row 35553280 35616581 27 14 161633798965253503500105742531154363989370843109142912530939526386781021230047680501641629987040280820708426006623)
+    (.row 35622400 35650368 11 13 436676827332987235561684044882467538927936)))
+
+def t136 : Code :=
+  (.branch (.branch (.row 35651584 35721000 27 13 740902639060288170726518755662596168894426471455473493040085280492145835445352815036169238597312531299776)
+    (.row 35721216 35796475 27 14 132084695427850482049372179156899991034962881321037464636920769100667437377112403063755440709856203009654046278088))
+    (.branch (.row 35802536 35893800 27 14 53030775178020193768179228146631893777469150356898694078119850631199639146113632860528198700788917474240816744864)
+    (.row 35895272 35911512 6 13 90891401846440017529647)))
+
+def t137 : Code :=
+  (.branch (.branch (.row 35915880 35977032 27 13 1627815757492975837103692423537223243251658836345337632250322859540762494924506107984046763059060824810967)
+    (.row 35979840 36048320 27 13 917822651142052678592457180494410834952388533048012211799074750187514773639040624772990412344899069832381))
+    (.branch (.row 36050625 36133383 27 14 117804233201753867921386925851400197695102690720150588268997493431113549151424073071281712036449902155901380526470)
+    (.row 36138872 36174600 12 14 196692926788514606994015397125789443536018487772808)))
+
+def t138 : Code :=
+  (.branch (.branch (.row 36179000 36249525 27 14 249135633526613006679778403625683111290355082728386201524294403743142597523913554442327836720377471763281977852229)
+    (.row 36252160 36328125 27 14 87366185628614371033586312117129857378516018439248526052316819097710041020025832880716612936596978433171373314607))
+    (.branch (.row 36328677 36426705 27 14 17479411930323356635001904757894157181131450855286320418705248592828220145684258216875288894175393147082825845211)
+    (.row 36432120 36434875 2 12 10928215)))
+
+def t139 : Code :=
+  (.branch (.branch (.row 36440625 36501000 27 13 895947318714252627181510063198631025474780592287645029217230593352392655308058167891813742648259790677210)
+    (.row 36501465 36568896 27 14 165946613510769991184856837418892346145118418091329299563208552267405688808229167895761179624716664921389163218079))
+    (.branch (.row 36575000 36658125 27 14 289092710059917181526260491710100808410956288679006433286649387560409579593370905624131361106236308320866326074253)
+    (.row 36659480 36698688 14 14 16085219888696044459003842994010328602641345615091441457553)))
+
+def t140 : Code :=
+  (.branch (.branch (.row 36700776 36768875 27 13 280011804357338538695911950043104247795757251259394803955226979920985590781034902335400913327845637187885)
+    (.row 36774400 36846225 27 14 108227571802787267049933620106829140689841848332999261236366920758049556223765066054340291138698165162878996481031))
+    (.branch (.row 36850880 36929536 27 13 2551933987984087191320211004434792513629375585597353442911458572100577277924297946317143252221984762585176)
+    (.row 36933435 36957375 12 13 12923746706107068218251022058351015787747804333)))
+
+def t141 : Code :=
+  (.branch (.branch (.row 36964473 37059435 27 14 47353809074052105341171946287566969110951456713943235509978669735413455201437658241380962507217745013513618245511)
+    (.row 37059880 37142280 27 14 29876213995295459825140862279105728182309251988772309031559209453965573363832487536127786653479033234687446958808))
+    (.branch (.row 37144107 37209600 27 13 126146918474877386494336010542722920556911474052716155670578133750884848704552854372732300960777765610365)
+    (.row 37209920 37223095 6 13 43658773128907666948251)))
+
+def t142 : Code :=
+  (.branch (.branch (.row 37225408 37311197 27 14 130472707687119701676703479940883482195622697381729174566435146014746093335285495969897187488525170746237282978461)
+    (.row 37312960 37389352 27 14 112863555728380561128851472394724132240148236732133970769566236655265651855695135218534255901827405023840044156155))
+    (.branch (.row 37389375 37470312 27 14 132244472674109826082094313113092080238582357505812157377174846442895361881303117634075695175472771259009503723865)
+    (.row 37474360 37485000 5 12 1137293622263502515)))
+
+def t143 : Code :=
+  (.branch (.row 37486592 37554165 27 14 94884123420069899149545208349863269753943513777417526821241311778938764023964244396830435674374256366953320925369)
+    (.branch (.row 37558080 37646400 27 14 252524415161054728550557787779851833633926098075360271982557620532065112175417587319636889282403801717149338222952)
+    (.row 37647680 37741275 27 14 172477352886529428193355709423593661584286664179739875680302653664776111055220268337215812434835558990397669276040)))
+
+def t144 : Code :=
+  (.branch (.branch (.row 37748865 37821875 27 14 237115348259681428622297061897695928123178539605320558962001603161866366611590168816729501698771085607621304501984)
+    (.row 37825425 37909235 27 14 97327378698760114451353006804697886316012656715734012036569755956142658839659081379232912983862630521370238799142))
+    (.branch (.row 37910187 37992552 27 14 307266472884630741166183640406457260695729880886228130374238030247942491538340469452949880474073287175047295273005)
+    (.row 37995425 38007144 6 13 187753010855045384555984)))
+
+def t145 : Code :=
+  (.branch (.branch (.row 38010880 38080000 27 13 4300700905878713811100291961461023354563789373493630086037463577234965464625577419572099784984747361296960)
+    (.row 38081241 38158848 27 14 117843539059816896327721988542186471814785216472399615690634279576604905962885758930565386620746129558408181501735))
+    (.branch (.row 38159505 38229975 27 13 680388129641694636750041999773231712977893339338675401834290622864664656073797410224703515300405180441446)
+    (.row 38233377 38269539 12 14 9461577782170781737960324953342988176161807598816)))
+
+def t146 : Code :=
+  (.branch (.branch (.row 38276469 38370808 27 15 9017718603503083407023862477281903414575636635569254405102349982517885291190100647800469775255439998772908333850985500107)
+    (.row 38370915 38438543 27 14 5376676346497948130048323705082739954309728419625537122850634697521703874264869697137724811957584716990471262810))
+    (.branch (.row 38438712 38522880 27 15 4108328523386592182297999671115960136521398203823714357153441212387413295409678823209459296038102488203699417516530042120)
+    (.row 38525760 38534223 4 13 859909636624943)))
+
+def t147 : Code :=
+  (.branch (.branch (.row 38535168 38619648 27 13 1668200098883179013209782291578372894897967191613453034051592223207243045833802154429405314811994678732459)
+    (.row 38620141 38683125 27 14 39572539046975087483832007755625378703564730763024181148427747629950295782217269990995318011569981309149118840987))
+    (.branch (.row 38685843 38765304 27 14 28568699643420989294584641023656808079716069246020575549043744984459907751054053934456904443192239548104061453170)
+    (.row 38766707 38796975 10 14 114870533899617890614860621651790616496748)))
+
+def t148 : Code :=
+  (.branch (.branch (.row 38798760 38864448 27 14 64451939562410563847205479325652790488460442679755010760296358451344928138907023018121641931684461803178736911951)
+    (.row 38864595 38966720 27 14 27848805796860452984877470963484626351875684488377269778518923506625680573980648773129232763958525999479525601389))
+    (.branch (.row 38976000 39046875 27 14 93912729770424932877564263639225065095013565785447998016160172789563201172963265720512221710647452540614986825873)
+    (.row 39051072 39056875 4 11 7515936592925)))
+
+def t149 : Code :=
+  (.branch (.branch (.row 39061869 39130889 27 14 118899328238595556017090166550628421428699739075554603224152795394440271190149577313146793456447387957011036718739)
+    (.row 39131400 39215000 27 13 717109347851304228813355626616253462022510916707051458099785733803194985063579879994501486051599890247577))
+    (.branch (.row 39220335 39300800 27 14 33692259304753923508413791592636614092544748366649970524863822299078494504710731592310923967228840284030321953465)
+    (.row 39301119 39321051 4 14 17797953634650945)))
+
+def t150 : Code :=
+  (.branch (.branch (.row 39322647 39392320 27 13 1231988472232467460843441067322665050332276242461637066788568175579478471024881131418943155078331523532225)
+    (.row 39395265 39465387 27 13 1099407925060622948682090134959454516562742906926185818260696985199669049386405015137436771129504571983906))
+    (.branch (.row 39470277 39560640 27 13 1223153282446559806553395806633069429043398981058117207323674887773068710332745143817565512228226098808212)
+    (.row 39562944 39575575 4 13 2392353366869549)))
+
+def t151 : Code :=
+  (.branch (.branch (.row 39585000 39669245 27 14 192283270617911903407094915510283078673275045223297295681945780502174912767017585161466364557766428236318514681487)
+    (.row 39672000 39744000 27 14 55315010206691380851424707785117480791371133001345440178238717475200996795491789326865934569037112235310948368859))
+    (.branch (.row 39748800 39820625 27 14 72006217182475015901475308564616254466930482672998420478938016372970148299068771304778137115609774665162416292629)
+    (.row 39821625 39842880 6 14 336771479789878002753894)))
+
+def t152 : Code :=
+  (.branch (.branch (.row 39845888 39916625 27 14 65761279497303438069221163151191059614847852939494165975344774040802317365896417836666174631806329799538515219233)
+    (.row 39918125 40002600 27 14 34272018267147155440212173730610213966636987965002331281389166453969496905341953098071792820168108410077812102611))
+    (.branch (.row 40003992 40088125 27 14 303811860916534843149710316294947356133977580968613405834542300848056402082574179043728434378421456156206044299808)
+    (.row 40093515 40106664 6 12 415958036271298414029)))
+
+def t153 : Code :=
+  (.branch (.branch (.row 40108032 40178775 27 14 145467986963291317326527794048964810091835488332430299708758576896193176686188714298513078811562839863345171268096)
+    (.row 40181115 40277432 27 14 252779665924573063802557677945016681288328457692317388775819371788073750813311950505367945492021038750503844762514))
+    (.branch (.row 40277853 40365000 27 14 56183838866087815499088826801049045328259846701344042145793493218687346478352402836006707848199075609469973809876)
+    (.row 40369875 40369875 0 1 0)))
+
+def t154 : Code :=
+  (.branch (.branch (.row 40372416 40443816 27 13 3951016363062856150229400290921482674457580288176399513934629540884342669060239093540441846635647914977816)
+    (.row 40448967 40517120 27 13 137368976566553781551453325367117589595312586315666953595588344804815936651719548603344580674816086058745))
+    (.branch (.row 40523665 40619579 27 14 257450008677060366721562807812845452454569680879510668881830848642182038620867618028415818340987447704434323359663)
+    (.row 40622400 40625000 1 12 2600)))
+
+def t155 : Code :=
+  (.branch (.branch (.row 40632320 40696425 27 14 128591539600536384341355955279669183757860635054992993114071940099782117704755128840305772853402217460120984620352)
+    (.row 40699425 40778408 27 13 703513554678014516246523450194770344378737781526725759186755973046098788108966862742682473868740563511198))
+    (.branch (.row 40783680 40857817 27 14 2442832929413197422766411443661092611304461784291388223552219283471431252679763931009703665134616704152377007451)
+    (.row 40864200 40892313 7 13 2084559757419776072637260400)))
+
+def t156 : Code :=
+  (.branch (.row 40896576 41011481 27 15 4534313157651735017106542357579500277251774094373853586098930064936118502269159103058767969841611736006467740880999285128)
+    (.branch (.row 41013000 41074176 27 13 837893112381726246124909960790582893171747756557863603912804113532108203699392221736096320779388833046776)
+    (.row 41075281 41154399 26 13 287036051902079700132865891499700003322242347486289960639633461059711557719407857118911445130853858650)))
+
+def t157 : Code :=
+  (.branch (.branch (.row 41158845 41240640 27 14 235423962679464967385585780929740692262877082178330251864892734507962597943793171286745127023948220924664378688643)
+    (.row 41241915 41321984 27 14 36383898756467608618805153510515701419273977799063032507351842289797963007418089156471605130665040568075675655389))
+    (.branch (.row 41325000 41405000 27 14 86770729385297591704509680994653727958160131300565802238522072987772535827107420172486533285360744513401312248288)
+    (.row 41409225 41414295 1 13 5070)))
+
+def t158 : Code :=
+  (.branch (.row 41420925 41503000 27 14 175676318312820337130972922614795364064025361683653248672571173270463085206965716720581492803919002970329150546058)
+    (.branch (.row 41507235 41572399 27 14 35098843754954335735022660639645722018201534643807606157399956348149596768523578729113745363873288231817087373941)
+    (.row 41575743 41670825 24 15 69236048162971892016698476019989183224831611829204705559339814860059884495855759269456854302003468942379936)))
+
+def t159 : Code :=
+  (.branch (.branch (.row 41681497 41765625 27 14 100447918745714954644364591061594884310012852669907983083848703430434967546975738218369130409145652137599528256996)
+    (.row 41767453 41829571 27 13 1364056525690406514517163049123213818424419475056799227885930537295893921965277236777739001637421476349451))
+    (.branch (.row 41839875 41933760 27 14 211946870848821544172054048892222795481391437051922546590357861537790146180113681334280517714176807964212371521789)
+    (.row 41936552 41936895 1 9 343)))
+
+def t160 : Code :=
+  (.branch (.branch (.row 41943744 42021000 27 13 1890200478641804032587720691565312643927657780416598400397486427981568916167592393177975605059864737203307)
+    (.row 42026075 42106680 27 14 75723269916019009367816477099238136350848405142672203612105401603287926531514639677269102563201654940820851116973))
+    (.branch (.row 42109375 42181080 27 13 2679559796445175269388626818575361253115994212151539285731699960621458664836194723026394536185841457461121)
+    (.row 42181425 42204149 5 14 127696617712877791442)))
+
+def t161 : Code :=
+  (.branch (.row 42205184 42283208 27 14 149220937469187835488672318999257631889682584876811045052556234409153496583847874268304319412497264267372485333352)
+    (.branch (.row 42287616 42374625 27 14 56369494444106859644845690536276233931551933798622345771758907023555805360046232081040568235109586479795301762368)
+    (.row 42375016 42465475 22 14 102211035732542635483671818511430259142251409758087056031620836443873372475661307132474602917)))
+
+def t162 : Code :=
+  (.branch (.branch (.row 42469427 42532776 27 13 105172108253836929567411630433875282627871976159456231041810350153209525443157828714614945435845156430242)
+    (.row 42533575 42634176 27 15 14041261379517989361515689108161142445209560126139664631861739688131788814498441163664345014916784476298504238586039371985))
+    (.branch (.row 42637400 42711867 27 14 11841186988861578318334882650252374132278285157903466379272621612311945516359697787711430497242376057544894795648)
+    (.row 42718935 42727256 2 13 44084092)))
+
+def t163 : Code :=
+  (.branch (.branch (.row 42729687 42806680 27 14 41528838228924872060140324344616189673925358989426800154952414343915387742442760943064699920354854489444081255401)
+    (.row 42806784 42890391 27 13 3228714068582634566744141205487128752118416866700358744551653132286435830889628654096444510899478888418973))
+    (.branch (.row 42891000 42987483 27 14 269883095522460385070159466855770622763062431738153234055548770472464230543649147683868666207395863065684856553936)
+    (.row 42987672 42987672 0 1 0)))
+
+def t164 : Code :=
+  (.branch (.row 42999489 43095363 27 14 13654646830596452024480160359855448215746431061471565574891636457362545235444832845790147208693806312878729742758)
+    (.branch (.row 43108065 43186689 27 14 77559172095322067381748191644554107878510273986838451288006022567820682845389094398741256066379454285057168312162)
+    (.row 43186715 43248425 24 14 8425604808463566664648100026710335054821287275909673749124338507521657420706317290503427873854309925)))
+
+def t165 : Code :=
+  (.branch (.row 43253760 43341480 27 14 58924071839361841226886138001790528300551669521164365724398912332732117687574628749231717874136074657477105817528)
+    (.branch (.row 43352064 43430400 27 14 41789636945289367306126474551778997221254516112442810568569152833194889215128808204360842401962187536058370837368)
+    (.row 43430920 43515225 26 14 13417633240761440401388319797824494418224314384499300342525921192424286246059694825150904710229787897465165496)))
+
+def t166 : Code :=
+  (.branch (.row 43517331 43606528 27 14 43326773830571195696223443480058885625326679515676382650114347373758839821147979298688006842879839912494703624986)
+    (.branch (.row 43610112 43691400 27 14 333684417044398677627399610844980802938536231814168379370740962787806306511464575169283635379849081839178960487255)
+    (.row 43691697 43771875 19 14 98786414452540227374664894209831508541873837077026821615045610136142213547560455)))
+
+def t167 : Code :=
+  (.branch (.branch (.row 43779879 43870200 27 14 18953764114109551608326909748543239581483232107219451350798258063812690924430248223861130136181681531313181720972)
+    (.row 43872192 43953000 27 14 32365178258823682731221769516301262793007415519693473724741451032004044859623981234246968187613805131623636026527))
+    (.branch (.row 43955379 44029440 27 14 46043796675152671472626053970206887289663701253466613741971394848382154403182160525761347503368219087758477330490)
+    (.row 44032329 44039112 2 13 35654015)))
+
+def t168 : Code :=
+  (.branch (.branch (.row 44040192 44125965 27 14 207615900601837250540035647409593369998467929950547093479145468479828330532349159809542674049606467440575312858859)
+    (.row 44126208 44204811 27 14 72830198285414427020759262441836765020941782138822541314406854879347125468501589252130520365507386321026174078381))
+    (.branch (.row 44212392 44294040 27 14 94698959376781846401308901064687619776713238609946962151430992883969358140650685939327022482606295374925856392176)
+    (.row 44295608 44296875 2 11 2447432)))
+
+def t169 : Code :=
+  (.branch (.row 44302336 44381832 27 15 15653706292805944883594623808236524505519370921450290359703345936078789019827370275730954513666235973545816154008578132392)
+    (.branch (.row 44382195 44465625 27 14 114996637951779329605509349616565765815993159647823005505625482170088311222155691181314901585228471268039303318477)
+    (.row 44469557 44561880 23 14 1656777890432872546778470969829531965768572702979531935382434427212953360599082079252827288000011)))
+
+def t170 : Code :=
+  (.branch (.row 44567336 44658600 27 13 1666768729858069310212361155144732575658946372994482442075889679246564160535280623728770340072056085701848)
+    (.branch (.row 44660616 44734599 27 14 235958561857311430680935462088153288603256132371377989021978686117029808127768533303671188881440779191660166416195)
+    (.row 44736472 44823240 25 14 300290591531474494206759262329445278825621033139034847404671774519182955891902085382428394534361279186299)))
+
+def t171 : Code :=
+  (.branch (.branch (.row 44826624 44907863 27 14 203801931481573912097902382486394955321630039792188678198730934957419002397866701636055989960821800321259686463544)
+    (.row 44908305 44996875 27 14 87005521908080118656900865006450742326592814858318148437335174393874837785632477783458479689791569113352008373999))
+    (.branch (.row 44997120 45062325 27 13 2363634464263639663317743490543087201182523963066803312135452687656982151536020162717770194800138636953288)
+    (.row 45062336 45086601 10 13 265189204883618656712803774636945147693)))
+
+def t172 : Code :=
+  (.branch (.row 45090045 45164223 27 14 45665850966522427650599148910422083551563819337408826532152659146209664007666495926172263976900263371795044761675)
+    (.branch (.row 45168320 45261240 27 13 1111040293305724750874856572107848257735708426726411460845472371149240817220692815562896485275355400570637)
+    (.row 45264960 45347445 21 14 16112836252069385394925082947091659664144685812392709540283481181465197479435770441106432)))
+
+def t173 : Code :=
+  (.branch (.row 45353000 45441000 27 14 63247542007493987104945689311011320907135535772069525985735701038189657652535041306656222788074684109389837398503)
+    (.branch (.row 45444672 45515925 27 13 2267955642366341558853794293013718761624552861369724388598509472146878831908377703005304564444982047304960)
+    (.row 45520200 45600256 22 14 218059540001092954304926720414252499887122761476128913803130919176426395580639700869141628464)))
+
+def t174 : Code :=
+  (.branch (.branch (.row 45615960 45698125 27 14 19746750992672890438590357892343620635409354172476397089023684036384658600079776437092774435935102767271156909072)
+    (.row 45700200 45774421 27 14 41688312236305548162163632291974538526688238990557840471875641365402474764213372914248288483627327690603524836205))
+    (.branch (.row 45777600 45868680 27 14 175861820596579220675125676079920835631862237873981653807251248409421934190600236478450918228050818042634930297463)
+    (.row 45874075 45874296 1 8 221)))
+
+def t175 : Code :=
+  (.branch (.row 45875200 45952137 27 13 2069631191532869479149069388953952841950965532475883429713245209989926737343393801788627498820480778199549)
+    (.branch (.row 45953856 46055625 27 14 39469697446500545863448757633403374344439147589284768926447717902899347529584803989259664689487558706011791692792)
+    (.row 46059375 46137000 21 14 14142806815192163518243370444234629083274799610997704557225373733449775029569365588197801)))
+
+def t176 : Code :=
+  (.branch (.row 46139625 46208448 27 13 942629760862268144067713962374733682878327446892275762587743042940250821881162817551735494567998985445655)
+    (.branch (.row 46213440 46293975 27 14 267509062324160241032849348232541074357380813192088435161521393165231874332041640605044850659268610834759015522176)
+    (.row 46301255 46396119 26 14 915718412373212373924299213455692329944325004196522487013187126460892016083164337815241740486484877516785646)))
+
+def t177 : Code :=
+  (.branch (.row 46400000 46488520 27 14 48401263413313183116101310159270099759100381646857359152285924679425667803615139894737825917112118357295091731400)
+    (.branch (.row 46490625 46575000 27 14 64842588848991811998939671679562929389133247589640789810475744240259489078925734564646587758727524518614711108124)
+    (.row 46575529 46658472 24 14 5742471873736210473470449984707763240526472630637726982772134164486561636694527731434703244252009448)))
+
+def t178 : Code :=
+  (.branch (.row 46662561 46747125 27 14 153505795989829540811667743054895176696399112353032274144364470752200498392841719968295612407682979941197825262442)
+    (.branch (.row 46750697 46861243 27 14 15156152211070634618353001479593340652936186758981055641652233308065978438266861970212844675229438704871187586258)
+    (.row 46868745 46921875 15 14 105460366811891646736936588558843393631545585974642077768746479)))
+
+def t179 : Code :=
+  (.branch (.branch (.row 46927800 46998336 27 13 1060330629126910213623903383537078408433192318865046196055826069107195128977067308025341609382820754751807)
+    (.row 46999575 47081736 27 14 7796413923557471734285813668759830790648855703991421815269264031740368810101179389359715521806584699143102793705))
+    (.branch (.row 47083520 47170240 27 14 33706762086900011591018569581319556101622739543897263198794771182064962654915404079272057062128736073392690349837)
+    (.row 47172125 47181256 3 12 44220833051)))
+
+def t180 : Code :=
+  (.branch (.row 47186712 47279375 27 13 592428155911628846981315326298052833764516903710437739112447130026782518042274594675205329830461146992360)
+    (.branch (.row 47281975 47367320 27 14 214941571262865003570054222120205864562770850330405834466813769970755738369919579240537478285797389326864173859538)
+    (.row 47370015 47443968 25 14 184782429976651801530287570753419552526256890503090505796548288807417041573774279938935202516921103637196)))
+
+def t181 : Code :=
+  (.branch (.row 47453715 47543925 27 14 155009028297431910593035026246368612081506679693674822588693111438845903391058785902298633678418379857184910357677)
+    (.branch (.row 47544651 47671855 27 15 5270732879574920924632140282775174707021340765012784943166871905429942360674793327735711408067512853065497496881021836694)
+    (.row 47671893 47709000 9 14 9174981698792061580390328476320388011)))
+
+def t182 : Code :=
+  (.branch (.row 47720904 47796875 27 14 57871573085224986591754859477072928877339901630131517832639596804348428162888525298912329952498068823045388230648)
+    (.branch (.row 47799801 47886552 27 14 246206221184787331683294672542135311220580491521511382274251266511767758743237301768695330999278230476721999055439)
+    (.row 47887011 47971539 24 14 38141204062398940096366441225695013904152166561402138375856277171525232732972165000099462225721176925)))
+
+def t183 : Code :=
+  (.branch (.row 47975445 48074025 27 14 75199795334983292923927916582723281447714276219331520922732023173435220190259859163027736186101334073214763787540)
+    (.branch (.row 48078303 48165000 27 14 276865256353504810732549666377062958113858500179953020056084103000949605484794871691812878977264059738163942150120)
+    (.row 48171200 48234375 21 13 5719823605645277212873613557257189924950761157645944304950215016356289817137971591)))
+
+def t184 : Code :=
+  (.branch (.row 48234496 48328704 27 14 53563178715925278923205034589901380101885291283033291360539835843068013676232641981252345011563445043284641825745)
+    (.branch (.row 48328875 48448125 27 15 44382873057625781777756803045179560633767051793608452297994498383652832413225535129226506848794700609025718261252759127381)
+    (.row 48452040 48491625 12 14 82788903632190314323939883130999984978602066758125)))
+
+def t185 : Code :=
+  (.branch (.row 48508416 48582831 27 14 21433068360889055878904631292548930972030228823765401346785095333930160676958469379638394122580656149878027175193)
+    (.branch (.row 48584657 48674808 27 14 147797262634127996645276126858440551109424979698967035382456286905183621102890324652416175667021859998205513615284)
+    (.row 48676355 48757401 24 15 134826249100299875103269238964852013940038374097079263622477900891902166499140372894024289055434756584313706)))
+
+def t186 : Code :=
+  (.branch (.row 48759165 48855807 27 14 335648392723578200213992878510035531013102930606720867127312738263304955593725801967403282647769527784450367540987)
+    (.branch (.row 48857949 48942575 27 14 165355109144422297205456283209916267332793901397760581360252108281907431473339480547667362305826563018380996134115)
+    (.row 48956600 49019256 24 13 449119715362124645934344733457557753707807109898858942871515654995276172084089984512049425736)))
+
+def t187 : Code :=
+  (.branch (.row 49020928 49115625 27 14 127019205968796638246789954246151663404686788128521841007815236667601700371536736513843668410153811448564088858856)
+    (.branch (.row 49116375 49212603 27 14 172787471232477485968948314280255475788668197479776139033159944310741419000692995702490493285640394184429250855209)
+    (.row 49213725 49282560 16 14 3752502138868011202224888064440551546390499068188856726402350712379)))
+
+def t188 : Code :=
+  (.branch (.row 49288512 49378815 27 14 18263997537992226372581978438236044255850142007160364809105280668629660850770854977551525573983957583435029006409)
+    (.branch (.row 49380563 49466025 27 14 249546761341284907213102479768912339719170541987492884997319152717747906994830657736107421574420592631456015025534)
+    (.row 49468419 49544001 20 14 580553586964523261691506087011808540521941480482831942657653822499888686539055304469)))
+
+def t189 : Code :=
+  (.branch (.row 49545216 49645477 27 14 131270230661789473006514993486844689779515859081722647184378844334273948898623767859997546244767671870299911416152)
+    (.branch (.row 49647616 49738941 27 14 148112636847074979615377613124198875675568903878076009827580715050537761195671483203714208450300289178966419621824)
+    (.row 49740075 49786880 17 13 680852149537404820296831657258567404981883524994835764120382959570)))
+
+def t190 : Code :=
+  (.branch (.row 49809375 49887279 27 14 102585323983596912049782987800664933809417355332432710044466387347045867938010699210295005726722915332985903907993)
+    (.branch (.row 49892535 49984704 27 15 6032546047437951412830787002326769758117764465844923655920554135620268626242880682210081653448666410090566697895499400785)
+    (.row 49990200 50068935 14 14 24123857639059073071209692566098151507193799749697711643773)))
+
+def t191 : Code :=
+  (.branch (.row 50071851 50171875 27 14 120659850348833878090751637627215038997076290501509528354140196321385196246886122709174534616655796573012405535893)
+    (.branch (.row 50173376 50255000 27 13 766150731694268009606717692380662488203624615456375001259657221208527695882195344516336589402555125776593)
+    (.row 50257389 50328531 24 14 26409842932705130767390845196742978450435691263522155518066605786222381150277501995664006956286398856)))
+
+def t192 : Code :=
+  (.branch (.row 50331648 50429952 27 14 143056192077942060870139227782380903098134201497489857146997553540323173945991453455965039585012720791449540739849)
+    (.branch (.row 50432319 50515245 27 14 237685023203514078616298683719712463171502232020039311062598531705625562777838157457946952593054283789323750038857)
+    (.row 50519784 50585625 21 14 2675293751366095304066997989504825016843251797084091367735285134643721006241425398782115)))
+
+def t193 : Code :=
+  (.branch (.row 50600000 50684480 27 15 6193542260619240491473687690386305833156247312084002991634059167080373831472153638964415359967669007393971317962582854873)
+    (.branch (.row 50688000 50765715 27 14 3389352960032038321094188496904303683163222710384607789357568842660657809919449570420871766144879217695129716600)
+    (.row 50775375 50855875 23 14 239985266730741136024545683752145641820580797038984191538858186099679128884765158288438561589937)))
+
+def t194 : Code :=
+  (.branch (.row 50856120 50964992 27 14 250112686806891390764206918574090956454280623151219210223558535746152469252794296896955502913057272944695281339575)
+    (.branch (.row 50968805 51066477 27 14 73055509179209482918457630782821985054323080759370786234657603584456518287492280118693446907518519716224356577572)
+    (.row 51070635 51112831 16 14 1737790938194582510327441186258480757805018740016705246379688087196)))
+
+def t195 : Code :=
+  (.branch (.row 51118080 51211225 27 14 37588666186922574523068496460674583450063342180880843693502287083585196699718813589645646748232180664894967303141)
+    (.branch (.row 51212007 51308569 27 14 122098179098138976319203179723365568264028638633488319521681454283914574621245202557136466807979301873554542580104)
+    (.row 51317955 51375269 16 14 10553314632793695704813061785527106384326469193630254481212053816466)))
+
+def t196 : Code :=
+  (.branch (.row 51384375 51474368 27 14 337930891701882931348848156188436810137898053882364482585953937583325615161907588544653935923923404714763514989457)
+    (.branch (.row 51475725 51552605 27 13 2127946513691232442242834096976224323157057680196664058791098941196640877994028864649103642862073859572412)
+    (.row 51554880 51642360 24 14 75662139048029547984157285576183678480367090836362904376645739479516716411358428359122473986625142979)))
+
+def t197 : Code :=
+  (.branch (.row 51642855 51752675 27 14 464073087942029851556997609726796643017625666238157796074532291168211196672296113223568226980068792275213327091545)
+    (.branch (.row 51752960 51855219 27 14 44303403688463037185206436174990269032399825207895085574334711653992348592167220963982830205245403770048607962688)
+    (.row 51864705 51904125 11 14 11416223561104933730107869692142754739840042175)))
+
+def t198 : Code :=
+  (.branch (.row 51907392 51992512 27 14 89896302758658813157462175845494375735811945013832250756623065702527055220542946472143097726922698184039789102272)
+    (.branch (.row 51996399 52093440 27 15 795883586754339700778810904520440511784686524335438406611338449815471480829607696210295201016871934618271514561675560592)
+    (.row 52093888 52162695 20 14 390702252740641378203945788097974740758140054549509215433398893057701307487251710169)))
+
+def t199 : Code :=
+  (.branch (.row 52168071 52259823 27 14 29996856769898098674196255651034392665070248441174583359201448971091688907187644960831910264572896266088238420801)
+    (.branch (.row 52264960 52352163 27 13 1524968160541967513131723004705847573148211304803906279711021222040245907943132522245883682001369076736792)
+    (.row 52360000 52423371 20 14 211332735587715065096049937157048488954993272576714384406220763394901156254484644265)))
+
+def t200 : Code :=
+  (.branch (.row 52428800 52516475 27 13 2223733585885917305714922111253183235195059276831555765659428902616249012535438728904086704155273176349888)
+    (.branch (.row 52516728 52615680 27 15 7618212137911666245510739374225749207833041059446087314224568256236433294869031498939664760796708734022132100887544202863)
+    (.row 52624299 52689987 16 14 69168449244747054444454194686895428743187394938311192216731664860)))
+
+def t201 : Code :=
+  (.branch (.row 52691925 52785000 27 14 47686381957507336045739510733931344792455729376194025809466516110395504359645789267957649770590800212663261466155)
+    (.branch (.row 52791375 52878840 27 14 51293259447651297071391242460709213159176070708289274056255511040687043794261899090650487624565779940864660244832)
+    (.row 52889949 52950625 20 14 1047519844537280616650662237967592334897739127836109233464778162043298084116806684923)))
+
+def t202 : Code :=
+  (.branch (.row 52953912 53054365 27 14 8322952867621401234239107108945145768322119915032957007545611164008818973732096665212105239506907301887140660883)
+    (.branch (.row 53066520 53145400 27 13 690182524768693910788693252726094495645292141499351140544410779010378465209970142984239305972409406841312)
+    (.row 53150823 53213927 17 14 128986695651200496563446305987876459098485923330689386760580495021233774)))
+
+def t203 : Code :=
+  (.branch (.row 53215232 53302293 27 13 585329716159864110514244985885642978949872381379529487062459350969942004160104376915494348802529325222773)
+    (.branch (.row 53308125 53402895 27 14 72598982807312774707591856329598902642014964326450056379159657506492449720359860634516628852214500453437945547083)
+    (.row 53405352 53475000 20 14 436383449835394465534389753241170626039267881496490873036447833187029058923672520879)))
+
+def t204 : Code :=
+  (.branch (.row 53478711 53621568 27 15 4926522043366660343465476773506979893832309784547847052937192725693188650301144175293307829845352850386786677829549592044)
+    (.branch (.row 53623800 53713800 27 14 53230103224814133333527593250746314605571842040593632463788933733037089670773499995947008306003251358668204655792)
+    (.row 53713829 53739125 9 13 106222681417994270284974829654649755)))
+
+def t205 : Code :=
+  (.branch (.row 53740995 53837485 27 14 222321006331399783573759899488152482808922645291418830985575861171158121502297714913877493803816953365482754365176)
+    (.branch (.row 53838400 53943813 27 15 3106910765073057113788404872039426517031128951748441204491222962769158141449304123499688050757882647547001782340493115829)
+    (.row 53946035 54000891 16 14 939710209858091081962665671048141439947308615241973286955727967702)))
+
+def t206 : Code :=
+  (.branch (.row 54006875 54118701 27 14 162562904532171486068083776672417570566960381119623105252815346430371548794167828235430216653675065691288261905613)
+    (.branch (.row 54120960 54208440 27 14 16542948512294135976402995541780226356441057562341270092168116084517205313548239734161231569131304692263581909640)
+    (.row 54215623 54262208 15 14 201790063048476644563264141632704087996895430644557690898023524)))
+
+def t207 : Code :=
+  (.branch (.row 54263808 54371520 27 14 64948805736480056231210813750902185882250688014003858144395441655346372814635998247849098861611021419678250565824)
+    (.branch (.row 54372171 54483895 27 14 66709836200374009801336947340317864426011635349600055127903659842181547511178109122389157039692119442883782560525)
+    (.row 54501720 54522552 7 13 210392611296733673171620597)))
+
+def t208 : Code :=
+  (.branch (.row 54526675 54623240 27 14 65234274985693013335953771668486445849736718204087521581090653408621313338846646439441828974557964148125667044589)
+    (.branch (.row 54625000 54716200 27 14 353788720895237794203260525610816163286126767003088093745946416624059208134328240347245197482072504509423416380688)
+    (.row 54718104 54783960 17 14 138710613969421962135467226240097669405574309776914177925515424189105689)))
+
+def t209 : Code :=
+  (.branch (.row 54788096 54881253 27 14 18541094893400001242261753850208421091869941748031893840242321618783580624547685280035482416438192298268021362688)
+    (.branch (.row 54891200 54987741 27 14 126488226239812198616830744927185649999711902489099640788849336849868171254408611821440720553186986885188618948416)
+    (.row 54996480 55043807 13 14 2487141220504269009179738059377533382828875550908763584)))
+
+def t210 : Code :=
+  (.branch (.row 55052800 55146663 27 14 18606510659897789108109359232184263423251820055053360724261834422811214335940219555976397386784743021139973112776)
+    (.branch (.row 55148544 55235397 27 14 31454170781013531335471642328449447033808424802216338434884388577827820126375693364219658327046092305205442527936)
+    (.row 55239171 55308123 17 14 29126028917197808241393982540968007819377902410391413428781458200905002)))
+
+def t211 : Code :=
+  (.branch (.row 55314600 55449576 27 15 11491565867013230994638914009631248231630688004801489031077910998824620895146239434620805963476132280781362884258431013208)
+    (.branch (.row 55453125 55539000 27 14 77302550021761728270382610566425971951358219355893917169408651754854010874473646058214182357399283202693344642683)
+    (.row 55540800 55572439 10 14 127191045850066430351714630463466317136537)))
+
+def t212 : Code :=
+  (.branch (.row 55575000 55665225 27 14 31958665843777006783981667777033973814743696421073317534015279914625967690860402244382412908274631259479508426165)
+    (.branch (.row 55673800 55770624 27 14 178685432126659647329479121099116717415400892228599163899169137249281439413855533333326399430350158140571066603057)
+    (.row 55775555 55835208 13 15 15644714058056949000581467511360129188199894697149802713070)))
+
+def t213 : Code :=
+  (.branch (.row 55836755 55907709 27 13 845032335239820295805408458395161017306606538617740875524328718877098905810273891309034578690246210225029)
+    (.branch (.row 55913000 56010955 27 14 26872005929640271515360982706481498066019271238302141195765548252763745998749576241136855449917249287281644114769)
+    (.row 56021504 56097600 18 14 3648415104061134064195706693891139047986247031777808493771899793223891133825)))
+
+def t214 : Code :=
+  (.branch (.row 56102592 56189133 27 14 32251973906174514285005585323282317506676005496252850277519313692457500766414894011271399484952137820470167603840)
+    (.branch (.row 56197120 56332152 27 15 6113177785009466317842169810935897721269758136362562083615709401452711850249361449490576213508939620563205896418189380241)
+    (.row 56336995 56355520 5 13 2345632224643770790)))
+
+def t215 : Code :=
+  (.branch (.row 56365533 56467125 27 14 2939603114803169338848255900701975868986726147351099692525184232250721196537812126374857643964643895946179565976)
+    (.branch (.row 56470337 56567560 27 14 1846833496057541884640129608196232635686153761126143938793733764595546650986263040089552169293659982626694579527)
+    (.row 56572824 56616120 13 13 425321331020907177822723584563883346381288547005771)))
+
+def t216 : Code :=
+  (.branch (.row 56623104 56705880 27 14 54695687664122470920129782635684733235460786892222246676143336176360297026369488918715053325602641207533679804827)
+    (.branch (.row 56709471 56807829 27 14 4002265880315997578915413863170612577197698323791488165653564650986033712001861427014918922042538404388085506178)
+    (.row 56810600 56883853 21 15 6372115910080981991286799905256294031567926627280451808372634918157185940494344405495472883456)))
+
+def t217 : Code :=
+  (.branch (.row 56885248 56979195 27 14 157824057808416433845951811542854928743087387559082086673514910686883645530065540355158310014031206565963499159704)
+    (.branch (.row 56979648 57078945 27 14 140739992395894613457151073913029064414628937715686301080182205082768131633946690792745093491323105812692153583845)
+    (.row 57081024 57143800 18 14 1682162896196229546526426364696163780908363035722039138457083317469908879413)))
+
+def t218 : Code :=
+  (.branch (.row 57149631 57274360 27 14 99021410816927700566914968801424510048301423407682838762511841813269750352917276394873846498079389730221753615266)
+    (.branch (.row 57277987 57380589 27 14 210020945634952632031955232790579747583767665668944935143322209225124816214747585509728273266164434553077578884893)
+    (.row 57396625 57408000 4 13 1908548328284567)))
+
+def t219 : Code :=
+  (.branch (.row 57416073 57495207 27 15 3548231928890464139367803604772458181749913736099475437241652601564343716129287967049093184834357577187667154986263873615)
+    (.branch (.row 57499200 57605625 27 14 454273509470332012992153005497939472306362367180282225624559079383182981054714946018455202103004136308839974832632)
+    (.row 57610280 57667584 16 14 7939945086966542521689282538933846755073437698893669338845823656839)))
+
+def t220 : Code :=
+  (.branch (.row 57672648 57765400 27 14 170712887098850695483940814724597512002636128476348506133636253855271497763852167926759400630347863811813500867128)
+    (.branch (.row 57774080 57881593 27 14 57869679950698222270316711112205091359097456562830097775614332336899563120425771218025433669439594121240179577531)
+    (.row 57886400 57931848 16 13 26138741945561755756989691561125070407293052156019030268781064)))
+
+def t221 : Code :=
+  (.branch (.row 57933824 58029000 27 14 151557287864968614356048525769240404032589132348335682795031512461830478548454509169995260947313816475360176508283)
+    (.branch (.row 58032128 58139411 27 14 330488509211723832771299303127518140075342643481510333099202290919383464049654863653961178228688286851099289606127)
+    (.row 58145472 58190472 13 14 2748868781394288003216135995932128473402643766456665912)))
+
+def t222 : Code :=
+  (.branch (.row 58199375 58329817 27 15 547382471133634847556912199904887847106556260206769183708249597671527064735619285329986832139018086478992290447139144356)
+    (.branch (.row 58335552 58421979 27 14 274874661164994103156928655490711009017276958244170191861957558778826090309463354597569789645948578486290234507507)
+    (.row 58428864 58457475 6 14 16469290951560683787305181)))
+
+def t223 : Code :=
+  (.branch (.row 58461513 58544640 27 14 286203396575848510092338331714231437964165745435960100105137349678830504036056605760180718728014492686471439090586)
+    (.branch (.row 58546215 58667000 27 15 2100640326333853619723281068688854233805339726698651040994616163213272400442523766445876171400107004480927252357215851993)
+    (.row 58674888 58711653 10 14 218981128444196275462188115579436294735736)))
+
+def t224 : Code :=
+  (.branch (.row 58722825 58830200 27 15 2017746359835002268436964496648323554338283418892936467407636949211019357068891895483958534457916747802200757224310933631)
+    (.branch (.row 58835403 58949115 27 14 97115693103532363261186383772705739879543122963906341181276217249074053606126238914749315203478364086676460520526)
+    (.row 58949352 58980565 12 13 25214451183020561863760845473068658597697187517)))
+
+def t225 : Code :=
+  (.branch (.row 58982400 59072832 27 14 158085578724059051753305965463711002290604705500787438944095750131800338912842242363032464968390603947547416715352)
+    (.branch (.row 59076567 59213025 27 14 318693223077934192608321519249894586702097064800004912919122113974423640476357650725560439399286650001525321699984)
+    (.row 59214375 59241000 5 14 677290024984061170353)))
+
+def t226 : Code :=
+  (.branch (.row 59246275 59324475 27 14 36978014349808633886118920083401764609715811301915565170997781984197535745822298596471740164334482423193502319362)
+    (.branch (.row 59341815 59434375 27 14 49979383450236081289189593717036429780486399039501917545745696491303222527949277206466379266421038953680210320713)
+    (.row 59441880 59506083 22 14 15400779941308458513140213625316855783782919682486339496477108186849640180635351711204707619)))
+
+def t227 : Code :=
+  (.branch (.row 59511672 59609088 27 14 120753369937676969622715484686947755607163797575845001407919093662363696253684240837463560120809981213710567613377)
+    (.branch (.row 59611791 59716800 27 15 3855730030567684931165908013358079866871105362380612297420241544222653609695351560892688065027185311886760602519669179702)
+    (.row 59717515 59765625 11 13 3300971642999473194789646750052996397276077)))
+
+def t228 : Code :=
+  (.branch (.row 59774355 59882823 27 14 5379785144985646864344251876776420733388293644032768233221208952754883417144391348495552786115506716107818502212)
+    (.branch (.row 59885056 59989175 27 14 21616995343422672675934323235374781482907537714520345021577031459663241283332882249988954478513602028318104637663)
+    (.row 59989464 60028865 10 14 328818606929334876702752483774757429397352)))
+
+def t229 : Code :=
+  (.branch (.row 60031125 60127704 27 14 97112444567952855864028710753857682840246217080520549966021850318062993331524197355678108712590235607738910753131)
+    (.branch (.row 60129615 60288767 27 15 30568429584075436040624527402222984220180869015580355126826557007562222319116343324926933093002752839703761072898147131432)
+    (.row 60291000 60291000 0 1 0)))
+
+def t230 : Code :=
+  (.branch (.row 60295872 60386040 27 14 275971624958041195944699777228554473353279099053033020818511644530341999714925688141077583812118078099386126615640)
+    (.branch (.row 60393333 60488505 27 14 108905561883438907557461179853977851112422458038585877451405795364394347120958285783779484373119592073584304374552)
+    (.row 60488856 60553779 16 14 1734434643573600952650942288184699971132717094399388511635413125504)))
+
+def t231 : Code :=
+  (.branch (.row 60555264 60683337 27 14 197851631592854211010273408400100403392735180640549590489626906341930473029113900715361256137605922002642468085144)
+    (.branch (.row 60688793 60768897 27 14 101355270360674165659971381417357064747928082786342428903973640372008859435213914623620168849604425740981674544388)
+    (.row 60773640 60813909 10 14 903538535907437169434553903533038623507792)))
+
+def t232 : Code :=
+  (.branch (.row 60817408 60919111 27 15 8571553923228211071445842377750628837862299555148511766561092443340212378336629840688052568805239477724364529311633083672)
+    (.branch (.row 60921315 61031880 27 14 82979984517902760830920194375000251808966033571099215996722643447922056546247750130952342481870079740117267795932)
+    (.row 61032465 61072935 15 13 1418043014567958156488251048236065369759960584231159752879)))
+
+def t233 : Code :=
+  (.branch (.row 61082112 61218304 27 15 4360088046832247146575433187149397421364223247078988987098753598947862221536589293819332406069609563883359025351811049099)
+    (.row 61228193 61337871 26 14 1263750277472889525579866807845323415918558301117167965418130900866294152338716568003935990310325551755741543))
+
+def t234 : Code :=
+  (.branch (.row 61347000 61449192 27 14 20742362903599675078445186216813929392584392899685710346517980244701815286182364707669019800076241955239989993728)
+    (.branch (.row 61449781 61557720 27 15 5032021452985149623412917356100578431129350715173394321489313938385159799897244180097137789892159415677471233771493524820)
+    (.row 61557867 61595625 11 14 3484902255498119115913023199632643804057684053)))
+
+def t235 : Code :=
+  (.branch (.row 61607455 61694919 27 14 17115368938430281999791026276545391336442140473077737455453083687896743186173092870512952605581885709648171929092)
+    (.branch (.row 61706205 61814961 27 14 303389017686446901494398253528479916943709757485535254733165346309763160077011267489783965951835252455746594032738)
+    (.row 61822200 61858225 13 13 302638344460362483444078276787450865642682633644976)))
+
+def t236 : Code :=
+  (.branch (.row 61867520 61960712 27 14 218659896881159445263789759531298709127688280361023321839761516983255067880966815397795111364712635407459140554176)
+    (.branch (.row 61962705 62060232 27 14 497778550344810675625693241427574959710754605749767628229630994858345758898818747203747112813151614483107804498167)
+    (.row 62064925 62125875 19 14 29961892424778698870175012790066251059539337272386508645725101072718777053430059)))
+
+def t237 : Code :=
+  (.branch (.row 62135073 62247591 27 15 5462425177508577099267178054780623927250543650731653475361599609606266517157732679734688337272716785220999147808921323524)
+    (.row 62251875 62386632 27 14 220169915754768907875567931348985329206985531102876498276761054260228957209038199200635371453722245596555589918898))
+
+def t238 : Code :=
+  (.branch (.row 62390625 62475000 27 14 243392245226632960148797711013015324199602880317662303611254311074034805798035583883476978349890823617075453912223)
+    (.branch (.row 62481375 62596471 27 15 10132472324862984179880045668673295687274221063542074458178469199099963751616138921189112020055873793304776847807331436521)
+    (.row 62596800 62648320 10 14 29426983224488542088009679070451954483800)))
+
+def t239 : Code :=
+  (.branch (.row 62656704 62752536 27 14 112845104844036425150966074132437336633848554465743993406859158695057245899021015899210785764974539663593360638213)
+    (.branch (.row 62756928 62871627 27 15 20706300427486394915282376913442012229837247270054647084518605586156605395516402477053375422579563469369194224916919845917)
+    (.row 62881280 62907208 8 13 12587210520340672089845535413248)))
+
+def t240 : Code :=
+  (.branch (.row 62914775 63013951 27 15 5401564471427128103400317187088395246046268267319492497477993558210318679023880288304968321883850333243121025815385476841)
+    (.branch (.row 63021176 63121344 27 15 5797456509412185869554384072747211653325383815021105499628740252303011189158515933701798349693729564832861368845764398024)
+    (.row 63126063 63175112 12 15 5266955203944370327230200498315622170219632979345513)))
+
+def t241 : Code :=
+  (.branch (.row 63183645 63320920 27 14 164647899120257197161157348928918695618204157231286512334988921242946605276625192661878500058089695629326692469595)
+    (.branch (.row 63332225 63428365 27 14 201604283831035590153662013879182287996059377756121504556947662552073167058779261283167718451757875359484500905663)
+    (.row 63435789 63438375 2 12 10383411)))
+
+def t242 : Code :=
+  (.branch (.row 63442368 63546125 27 14 99395276718486293983543465080895259639152858686421091198248763385389855468422232778257981272468150647932579648135)
+    (.branch (.row 63554568 63669375 27 14 189667143473782613582000276946849833369262567602659763308194765785730993751150078779595065548321731054391297962896)
+    (.row 63669760 63693135 8 13 12969402444577635712402938597312)))
+
+def t243 : Code :=
+  (.branch (.row 63700992 63804147 27 14 155843996308386117683596945798984811112791841991812439537777945249588652990952133203924252833254948337677881789051)
+    (.branch (.row 63814464 63913941 27 15 5084314062139908684858911769885646723808666697973189310744903432174629844763515071751949248751308197056065993911023929897)
+    (.row 63919944 63959355 8 14 2481454257751210909955535082915563)))
+
+def t244 : Code :=
+  (.branch (.row 63964472 64068165 27 14 136968196405028096262765941675038337625454217676000944148110680578643764680478023867174588359412401213754658254728)
+    (.branch (.row 64070280 64186560 27 14 497647213561198979799707913132126544500682081214000794383710940209471789412053356060279601132382890979415275307161)
+    (.row 64187112 64223705 10 13 810883308532983180832315052782589683152)))
+
+def t245 : Code :=
+  (.branch (.row 64225280 64350720 27 15 51746218799912782361573386562165308354603642349718991282344755995172046126479887778258458143849560601117780051039259298589)
+    (.branch (.row 64361115 64476405 27 15 11423564703398140444276565041605487177444989871504903304015185341701367698393299501894218168812611941031977542975950849456)
+    (.row 64477875 64483720 2 13 4879490)))
+
+def t246 : Code :=
+  (.branch (.row 64491795 64598391 27 15 7353642839849046701402432513134594267452226036728818206121037171333989792584413308765234214027957702100625742936105650477)
+    (.branch (.row 64600000 64694520 27 14 189731249491735419292049352978123866382610667559768609818941273367577930393051261130747273486227750485671086149735)
+    (.row 64696320 64747375 11 15 3846643346835260147679772795240717932832664848832)))
+
+def t247 : Code :=
+  (.branch (.row 64749568 64837864 27 14 159665590243465673281978595033625833866509627183016865862078367054784297748216821329661081442117534297508953313041)
+    (.branch (.row 64841553 64962117 27 14 79563577864872722018099863127722201643218079236235564903504050969585374391423148853755187907512833892838911378927)
+    (.row 64969135 65007371 12 14 6760264817478846344199420230288362149748088324473)))
+
+def t248 : Code :=
+  (.branch (.row 65011712 65130065 27 15 7414215480855758678347764800946904484817016789495595363312467916673027625615294453987043113694042662438998265480273474496)
+    (.branch (.row 65138688 65233641 27 14 21090334837361053613054107270450365998511260649193786475993831274965737228667474563443373953528976509135704934264)
+    (.row 65235456 65273208 9 14 15593356434949907127937755851709187803)))
+
+def t249 : Code :=
+  (.branch (.row 65275925 65390625 27 14 157259134271257408822646982053345305801101096587512811339621149193805524712512056085932097181011862145878627097132)
+    (.row 65396160 65535085 21 15 57465065134992049748347952239805465463219914712809854782609016626875471859159812958245670486799))
+
+def t250 : Code :=
+  (.branch (.row 65537472 65635215 27 14 24283183087721255911327673751244250702138068696386266396074142153335068062762984529943913539488221516138442768657)
+    (.branch (.row 65637000 65728355 27 13 4006104998992053563035206082922263899648558370812079931734055924813861621933386672188004819486819949130936)
+    (.row 65732183 65786175 15 14 239072872190841773709030326644274178916585912183825213617783073)))
+
+def t251 : Code :=
+  (.branch (.row 65799405 65919455 27 14 94957106693365478828822704420515951105063513252976898015908519954869723296167495606407018665123790617988609329939)
+    (.branch (.row 65921856 66015625 27 15 8112477829514915447499233991118277869272817858299890951852855310243328612188268900127436822197860630981663951576106011320)
+    (.row 66017600 66045672 9 14 21013431430760494953306536975872508179)))
+
+def t252 : Code :=
+  (.branch (.row 66065625 66186120 27 14 80604047157409856410302950842634552354293460365502819521640382381206001699554140362206138663169967057343686168287)
+    (.branch (.row 66188480 66287403 27 14 22380540247670002718393751203464668328012529787642419027008755037370112763726027322609386850634513955722993238411)
+    (.row 66289664 66318021 6 14 4454750355359560628461888)))
+
+def t253 : Code :=
+  (.branch (.row 66322432 66417975 27 14 240467488421039534310823944336172422925043955513686315792496181705232117506479373634012485636595959048067810919173)
+    (.branch (.row 66419136 66552535 27 14 162050611075090800300118470542333734495832028972450445680358193915690079300658438678067152610818968425891556758272)
+    (.row 66554055 66583275 7 15 1879256167442271770402213069745)))
+
+def t254 : Code :=
+  (.branch (.row 66591720 66724352 27 14 37849599138351624027878695514777109408372965714178385973771991455331226024339574229449323388206839574598391825944)
+    (.branch (.row 66726632 66830400 27 14 174395119138432482014819087122993953727342755303314107876020050403975116900552414597124033244533032952587582493784)
+    (.row 66838475 66844440 2 13 4920565)))
+
+def t255 : Code :=
+  (.branch (.row 66846720 66943800 27 14 598944918400932686770598859353287304193117833844601269605742315151419579272664494991688519224110151156630775810920)
+    (.branch (.row 66946880 67070185 27 14 374303672625094098139549889854382972354955316649827025181308550801651121233082863201971480135160642173782606843559)
+    (.row 67077087 67108095 8 13 15524612338982971912085774515937)))
+
+def t256 : Code :=
+  (.branch (.row 67109625 67218200 27 14 10522224487662801885606824542306223144272548445999443921419627843077661788095517877744837742294598791166062904022)
+    (.branch (.row 67222675 67349205 27 14 22748398956740896114678534925257308932884244027820834482132653889796760691714292369961876905762968923702731819344)
+    (.row 67350528 67370688 5 14 192612374534229416715)))
+
+def t257 : Code :=
+  (.branch (.row 67375000 67470501 27 14 111155986551374494717615490303515486438829742613142921571995258049365322046914025365493218428022409138768448674523)
+    (.branch (.row 67473000 67598817 27 15 3329031258758031181021493254505873175750913867432611271131268938407195399749741861068564017435288054324732658320721478040)
+    (.row 67604544 67623128 4 14 44205011752583816)))
+
+def t258 : Code :=
+  (.branch (.row 67633800 67766920 27 15 2763991639031101377426045841818104188325542973078515398397869377909345971409620639304407240058458748302885282925970823984)
+    (.branch (.row 67771704 67883200 27 15 5548293073693660083062451169864301937045788544086659415020554747599503718557284802069223980052749235997499851254774205189)
+    (.row 67883751 67891200 2 13 23966124)))
+
+def t259 : Code :=
+  (.branch (.row 67913664 68006653 27 14 9518453577600564951449262503400767704545758848902205478091527957855569121180573598698139432751405950475370368576)
+    (.branch (.row 68006952 68124672 27 15 9259980852676475612960073619720467861120345536714903406328324549158530866317161310864076468016311333343121822420390166992)
+    (.row 68133195 68153855 4 13 3825505451636622)))
+
+def t260 : Code :=
+  (.branch (.row 68158584 68284125 27 14 598414907124738599757935669895224652776202905551492764179411063130639544860579286579892349500597342762281938717000)
+    (.branch (.row 68294457 68405519 27 14 68391438956515612090083095830798400333882647703392259879015144311148706688575617952477355479587215551614268787412)
+    (.row 68411145 68418525 3 13 19183697975)))
+
+def t261 : Code :=
+  (.branch (.row 68419584 68530176 27 15 6294475426078414932756940379074405029244093401266739822788291649147462678906989469020430575388073691103967227010719583931)
+    (.branch (.row 68539240 68629815 27 14 158388706043143675355839079285591983384927661607532734392785883089784334633118746552761862131908702048483727626904)
+    (.row 68635125 68679167 11 14 1800805857451760064241482655002784189483246211)))
+
+def t262 : Code :=
+  (.branch (.row 68687109 68819520 27 15 7890675625359165600455237991949194557244091013081826914618920415834268531944897244844103825458923849799795299502216185374)
+    (.row 68822325 68942016 23 14 467288892108862572589421655465379788595214840756426887080405446602192527615071231784622898383140))
+
+def t263 : Code :=
+  (.branch (.row 68943875 69066240 27 14 211934637259509515366349432937296514917035690434583411168950980698537530113405242618378763951916837553942190153661)
+    (.branch (.row 69067647 69178725 27 15 21681871789348407704521143608777600882840771362892583091392345273857079857507155896492772755917144173283390855102915773769)
+    (.row 69186600 69201135 5 13 16463669493188567635)))
+
+def t264 : Code :=
+  (.branch (.row 69206016 69319744 27 14 177970063574803630148961714773530716053863827888734859410097764562967092900719183151636550378274167454502564783865)
+    (.branch (.row 69321747 69414400 27 14 49616833936271094258941502226773066515778970075414758315055554785988804937816805992458319312454000281213842868117)
+    (.row 69429717 69464703 11 14 5562042729336381147048293506491717247390861338)))
+
+def t265 : Code :=
+  (.branch (.row 69471675 69600960 27 15 6392826598782478218806540055257163184797139869235387861166989764176457434378144569142699062047774681196570913626029298509)
+    (.branch (.row 69604920 69697875 27 14 70467378489269582195487573045540876009952057098481815665809609541409096956754335842594367508632146016844683266464)
+    (.row 69698629 69713736 5 13 14013350742591644334)))
+
+def t266 : Code :=
+  (.branch (.row 69733125 69837768 27 14 120739451294274273593178738114352967403560388697272542138701197326645617312541176959122437103330054225547023600772)
+    (.row 69840675 69986280 27 14 212499725360790458948761868551059315733491113816769201089121450787443369555854056299547203816657170993995828748970))
+
+def t267 : Code :=
+  (.branch (.row 69998775 70120512 27 14 80330380844323570325701610937242141993731282143090558219018101037696805293321118583923753909810592022915187411104)
+    (.branch (.row 70125000 70240625 27 15 769584681133208736228116912562111697811519799647842502883816213728363294547433043107054256630604107159202430872117877423)
+    (.row 70241161 70253469 2 14 171214658)))
+
+def t268 : Code :=
+  (.branch (.row 70256835 70357000 27 14 118183265840433211322811509462684881878541914348480802481637497901866041373603892024584668632362304893719008921829)
+    (.branch (.row 70360576 70465395 27 14 107477129909247118819001685046675155400625743392830466547157206399312737255682353323082624608239542052583659984901)
+    (.row 70479360 70509285 8 13 10029198768295956350907343440064)))
+
+def t269 : Code :=
+  (.branch (.row 70520373 70621875 27 14 60539792883316433689332235412144132171184630923163767762864955845343666757703274762419276966128564759338373534227)
+    (.branch (.row 70624375 70753625 27 15 7426740623601237722257854767886954505179889437720451583379396265038462178434479721349154865656683591643654256158243102330)
+    (.row 70762615 70777256 4 13 2203598403747473)))
+
+def t270 : Code :=
+  (.branch (.row 70783075 70873088 27 14 26796557224588829915644784721845694152393901043566373524417369243900100994261449036649642422344619455705718194517)
+    (.branch (.row 70875000 70998525 27 15 36388730867275192315857298364224498865409320234132027881329044941998430613738909799085663345556365582358757980273507140389)
+    (.row 71001000 71037120 10 13 921237763228009734128337372312840523523)))
+
+def t271 : Code :=
+  (.branch (.row 71047680 71198225 27 14 24224923247051568941717744567502655223356765842464193425193774858406035174193764740383181996838342023196609660269)
+    (.row 71198568 71299305 22 14 9457264331487694989492919089006322399399225889906322274368276274097019175973944027557056973))
+
+def t272 : Code :=
+  (.branch (.row 71315640 71412355 27 14 71397656151861745220333515487335243791375941376608091385181695658735416161783054590799093662143827898499865205000)
+    (.branch (.row 71413056 71538824 27 15 11580241701980399918683128407751400136770838997493047344333832528651407296517192953762632663796864996027079387523784935320)
+    (.row 71539200 71563557 5 13 31850515295725619912)))
+
+def t273 : Code :=
+  (.branch (.row 71565312 71678925 27 14 67649781430113467527848814153656700476949465863274809890241168389982399694020400604914639569866507012153226317991)
+    (.branch (.row 71687000 71803584 27 14 289501322330156774503559211857509670261183748256255796924200352616826454592764877241552690120557046489349315501203)
+    (.row 71804551 71827448 7 14 35649519576134287654784092432)))
+
+def t274 : Code :=
+  (.branch (.row 71842221 71967805 27 15 19604229868389435715786609601904993738846568825592722805994400368696701715381638419262762079433699546206071648830116890259)
+    (.branch (.row 71973720 72070040 27 14 24989078220335138100828966864994789719197032638838587198232175864461190717528350966558075186901452069812883751567)
+    (.row 72072000 72079065 4 12 85328259379785)))
+
+def t275 : Code :=
+  (.branch (.row 72089600 72200000 27 14 542889690607887840935931566798397471508139537642601256042152918963583565178343886617644785468815621218818027169672)
+    (.branch (.row 72200128 72335025 27 14 237528388806932556362006018786448070235724266967557967416676516640194316590265184398685078624105973638270435774933)
+    (.row 72335736 72346560 4 13 1448906490751227)))
+
+def t276 : Code :=
+  (.branch (.row 72371475 72480744 27 15 5924048768396093836737104554268515065662324336030725979729792913484245785164922046016958101532141763229429882875159610994)
+    (.branch (.row 72486225 72610587 27 14 155233254950251952254343941973560063376971698125579426385539195489998640512717358878782483429911886137434813809684)
+    (.row 72612288 72612984 1 10 696)))
+
+def t277 : Code :=
+  (.branch (.row 72618475 72747675 27 15 1500606340089016400353261371168412326485670283854139914238261747341607077911628209371788693988523232303601047096856152661)
+    (.branch (.row 72759115 72858345 27 14 31305871350256565934583953401764032803274936260073169449946662300206782643740092328971340586081174578413030097013)
+    (.row 72858825 72870840 2 14 191103327)))
+
+def t278 : Code :=
+  (.branch (.row 72876875 72997848 27 14 168087319170303434775012249850176608847724136110676507751323155285973882891578274474949695392706539369397751702586)
+    (.branch (.row 73011200 73117000 27 14 31578355177356854654040863744269396909605265534943749519982905991679594203190832747893983784840862272402470064104)
+    (.row 73120320 73129155 3 13 278852561669)))
+
+def t279 : Code :=
+  (.branch (.row 73138176 73255000 27 14 53941963764683853407558552276349181654856895465243725379019059928658557945878304548586793563944348337741440449080)
+    (.branch (.row 73258965 73364928 27 15 14948852112364774308557851336315565854060910427523981143973234904321969201894623581085984931104253691085644940666340707766)
+    (.row 73371375 73398520 6 14 10191059499957558372341545)))
+
+def t280 : Code :=
+  (.branch (.row 73400320 73523065 27 14 298434286802394804907468994074890881746943584310205521817871420208452332041697422534326337044274930391856126154973)
+    (.row 73525725 73661952 26 15 458054729028363097787908369081204363932135804696541316670884700840899555815454866935744742243397158022533488809478496))
+
+def t281 : Code :=
+  (.branch (.row 73671455 73786944 27 14 383999965007167334092572592123569272326145188051864804137021066264817067569210965296822103201690266657388364221598)
+    (.branch (.row 73796184 73908936 27 15 2549532448624564081904601620964168611511416458408663156435332193564658253534295663736217776134172055600266448488234489152)
+    (.row 73911285 73922409 5 13 8147190415052532904)))
+
+def t282 : Code :=
+  (.branch (.row 73926853 74082008 27 15 27766800410317038679290865726434310028061403902720214362352720626719300624040641378243799563316686775833526061685397687766)
+    (.row 74082855 74183769 26 14 7452181769421466049007367612639284715528913762798552501009048767959215920597402593703013542371973907089869153))
+
+def t283 : Code :=
+  (.branch (.row 74186944 74309125 27 14 227342808260387343938795340952416360072975870048390072948226035497438411350434961767740069964939592845327277328871)
+    (.branch (.row 74314240 74446400 27 14 293295711173823788335739600733892736433038743759457829043119478545988797515513654592754973702938424509777386254953)
+    (.row 74447709 74447709 0 1 0)))
+
+def t284 : Code :=
+  (.branch (.row 74449375 74575872 27 14 120755744075444374372979819414085624844793438125193635169871870768835002365938604917372759373433280537787907990713)
+    (.branch (.row 74576824 74696985 27 14 157270308320459550214628874169230412761887923222222631678179459252326146633373210269883367119381282960911156928944)
+    (.row 74701825 74705400 1 12 3575)))
+
+def t285 : Code :=
+  (.branch (.row 74711040 74828637 27 15 39634470418137624033022543939761353636091984970845947640028336749248304957132044425804063100340692563432556785071885682623)
+    (.branch (.row 74837400 74968509 27 14 35976382131374836743535777160571795688415829194252212564256631224555284880243750123531462056381046503696552863279)
+    (.row 74972625 74972625 0 1 0)))
+
+def t286 : Code :=
+  (.branch (.row 74977344 75085379 27 14 33785847528893360354810349600266906887670051868649244795801675032592975975484369941641232280401324266177153232711)
+    (.branch (.row 75088728 75199995 27 14 25394256848086612969459586628804626816726474665384610191286405590680707292081631135028167595617595555272038735792)
+    (.row 75202560 75234775 6 14 19066733678951427513598912)))
+
+def t287 : Code :=
+  (.branch (.row 75237393 75346115 27 15 9368462336987312141517664936463481628286822205234395455731591571197541236508213380319083315437734215153061170429109766703)
+    (.branch (.row 75349440 75442752 27 14 43300352659508844087196830335829671504203922358419473505082479122732905786190428930621704078589645981898417815837)
+    (.row 75449000 75490625 8 14 554644804953828184433521879215885)))
+
+
+end S31
+
+namespace S31
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x0 : Data testX 0 := by
+  refine piece
+    (.pair 0 (forward 0 1 (.branch (.branch t0
+    t1)
+    (.branch t2
+    t3)))
+    (.pair 0 (forward 0 2 (.branch t0
+    t1))
+    (forward 0 4 t0))) 18468 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x1 : Data testX 1048576 := by
+  refine piece
+    (.pair 0 (forward 1048576 1 (.branch (.branch t4
+    t5)
+    (.branch t6
+    t7)))
+    (.pair 0 (forward 1048576 2 (.branch t2
+    t3))
+    (forward 1048576 4 t1))) 6606 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x2 : Data testX 2097152 := by
+  refine piece
+    (.pair 0 (forward 2097152 1 (.branch (.branch t8
+    t9)
+    (.branch t10
+    t11)))
+    (.pair 0 (forward 2097152 2 (.branch t4
+    t5))
+    (forward 2097152 4 t2))) 4785 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x3 : Data testX 3145728 := by
+  refine piece
+    (.pair 0 (forward 3145728 1 (.branch (.branch t12
+    t13)
+    (.branch t14
+    t15)))
+    (.pair 0 (forward 3145728 2 (.branch t6
+    t7))
+    (forward 3145728 4 t3))) 3881 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x4 : Data testX 4194304 := by
+  refine piece
+    (.pair 0 (forward 4194304 1 (.branch (.branch t16
+    t17)
+    (.branch t18
+    t19)))
+    (.pair 0 (forward 4194304 2 (.branch t8
+    t9))
+    (forward 4194304 4 t4))) 3309 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x5 : Data testX 5242880 := by
+  refine piece
+    (.pair 0 (forward 5242880 1 (.branch (.branch t20
+    t21)
+    (.branch t22
+    t23)))
+    (.pair 0 (forward 5242880 2 (.branch t10
+    t11))
+    (forward 5242880 4 t5))) 2928 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x6 : Data testX 6291456 := by
+  refine piece
+    (.pair 0 (forward 6291456 1 (.branch (.branch t24
+    t25)
+    (.branch t26
+    t27)))
+    (.pair 0 (forward 6291456 2 (.branch t12
+    t13))
+    (forward 6291456 4 t6))) 2633 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x7 : Data testX 7340032 := by
+  refine piece
+    (.pair 0 (forward 7340032 1 (.branch (.branch t28
+    t29)
+    (.branch t30
+    t31)))
+    (.pair 0 (forward 7340032 2 (.branch t14
+    t15))
+    (forward 7340032 4 t7))) 2403 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage0 : Data testX 0 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x0 x1) (fuse 1048576 x2 x3)) (fuse 2097152 (fuse 1048576 x4 x5) (fuse 1048576 x6 x7)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x8 : Data testX 8388608 := by
+  refine piece
+    (.pair 0 (forward 8388608 1 (.branch (.branch t32
+    t33)
+    (.branch t34
+    t35)))
+    (.pair 0 (forward 8388608 2 (.branch t16
+    t17))
+    (forward 8388608 4 t8))) 2222 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x9 : Data testX 9437184 := by
+  refine piece
+    (.pair 0 (forward 9437184 1 (.branch (.branch t36
+    t37)
+    (.branch t38
+    t39)))
+    (.pair 0 (forward 9437184 2 (.branch t18
+    t19))
+    (forward 9437184 4 t9))) 2072 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x10 : Data testX 10485760 := by
+  refine piece
+    (.pair 0 (forward 10485760 1 (.branch (.branch t40
+    t41)
+    (.branch t42
+    t43)))
+    (.pair 0 (forward 10485760 2 (.branch t20
+    t21))
+    (forward 10485760 4 t10))) 1946 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x11 : Data testX 11534336 := by
+  refine piece
+    (.pair 0 (forward 11534336 1 (.branch (.branch t44
+    t45)
+    (.branch t46
+    t47)))
+    (.pair 0 (forward 11534336 2 (.branch t22
+    t23))
+    (forward 11534336 4 t11))) 1832 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x12 : Data testX 12582912 := by
+  refine piece
+    (.pair 0 (forward 12582912 1 (.branch (.branch t48
+    t49)
+    (.branch t50
+    t51)))
+    (.pair 0 (forward 12582912 2 (.branch t24
+    t25))
+    (forward 12582912 4 t12))) 1736 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x13 : Data testX 13631488 := by
+  refine piece
+    (.pair 0 (forward 13631488 1 (.branch (.branch t52
+    t53)
+    (.branch t54
+    t55)))
+    (.pair 0 (forward 13631488 2 (.branch t26
+    t27))
+    (forward 13631488 4 t13))) 1658 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x14 : Data testX 14680064 := by
+  refine piece
+    (.pair 0 (forward 14680064 1 (.branch (.branch t56
+    t57)
+    (.branch t58
+    t59)))
+    (.pair 0 (forward 14680064 2 (.branch t28
+    t29))
+    (forward 14680064 4 t14))) 1580 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x15 : Data testX 15728640 := by
+  refine piece
+    (.pair 0 (forward 15728640 1 (.branch (.branch t60
+    t61)
+    (.branch t62
+    t63)))
+    (.pair 0 (forward 15728640 2 (.branch t30
+    t31))
+    (forward 15728640 4 t15))) 1519 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage1 : Data testX 8388608 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x8 x9) (fuse 1048576 x10 x11)) (fuse 2097152 (fuse 1048576 x12 x13) (fuse 1048576 x14 x15)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x16 : Data testX 16777216 := by
+  refine piece
+    (.pair 0 (forward 16777216 1 (.branch (.branch t64
+    t65)
+    (.branch t66
+    t67)))
+    (.pair 0 (forward 16777216 2 (.branch t32
+    t33))
+    (forward 16777216 4 t16))) 1461 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x17 : Data testX 17825792 := by
+  refine piece
+    (.pair 0 (forward 17825792 1 (.branch (.branch t68
+    t69)
+    (.branch t70
+    t71)))
+    (.pair 0 (forward 17825792 2 (.branch t34
+    t35))
+    (forward 17825792 4 t17))) 1399 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x18 : Data testX 18874368 := by
+  refine piece
+    (.pair 0 (forward 18874368 1 (.branch (.branch t72
+    t73)
+    (.branch t74
+    t75)))
+    (.pair 0 (forward 18874368 2 (.branch t36
+    t37))
+    (forward 18874368 4 t18))) 1351 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x19 : Data testX 19922944 := by
+  refine piece
+    (.pair 0 (forward 19922944 1 (.branch (.branch t76
+    t77)
+    (.branch t78
+    t79)))
+    (.pair 0 (forward 19922944 2 (.branch t38
+    t39))
+    (forward 19922944 4 t19))) 1308 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x20 : Data testX 20971520 := by
+  refine piece
+    (.pair 0 (forward 20971520 1 (.branch (.branch t80
+    t81)
+    (.branch t82
+    t83)))
+    (.pair 0 (forward 20971520 2 (.branch t40
+    t41))
+    (forward 20971520 4 t20))) 1270 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x21 : Data testX 22020096 := by
+  refine piece
+    (.pair 0 (forward 22020096 1 (.branch (.branch t84
+    t85)
+    (.branch t86
+    t87)))
+    (.pair 0 (forward 22020096 2 (.branch t42
+    t43))
+    (forward 22020096 4 t21))) 1227 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x22 : Data testX 23068672 := by
+  refine piece
+    (.pair 0 (forward 23068672 1 (.branch (.branch t88
+    t89)
+    (.branch t90
+    t91)))
+    (.pair 0 (forward 23068672 2 (.branch t44
+    t45))
+    (forward 23068672 4 t22))) 1191 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x23 : Data testX 24117248 := by
+  refine piece
+    (.pair 0 (forward 24117248 1 (.branch (.branch t92
+    t93)
+    (.branch t94
+    t95)))
+    (.pair 0 (forward 24117248 2 (.branch t46
+    t47))
+    (forward 24117248 4 t23))) 1164 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage2 : Data testX 16777216 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x16 x17) (fuse 1048576 x18 x19)) (fuse 2097152 (fuse 1048576 x20 x21) (fuse 1048576 x22 x23)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x24 : Data testX 25165824 := by
+  refine piece
+    (.pair 0 (forward 25165824 1 (.branch (.branch t96
+    t97)
+    (.branch t98
+    t99)))
+    (.pair 0 (forward 25165824 2 (.branch t48
+    t49))
+    (forward 25165824 4 t24))) 1120 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x25 : Data testX 26214400 := by
+  refine piece
+    (.pair 0 (forward 26214400 1 (.branch (.branch t100
+    t101)
+    (.branch t102
+    t103)))
+    (.pair 0 (forward 26214400 2 (.branch t50
+    t51))
+    (forward 26214400 4 t25))) 1110 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x26 : Data testX 27262976 := by
+  refine piece
+    (.pair 0 (forward 27262976 1 (.branch (.branch t104
+    t105)
+    (.branch t106
+    t107)))
+    (.pair 0 (forward 27262976 2 (.branch t52
+    t53))
+    (forward 27262976 4 t26))) 1074 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x27 : Data testX 28311552 := by
+  refine piece
+    (.pair 0 (forward 28311552 1 (.branch (.branch t108
+    t109)
+    (.branch t110
+    t111)))
+    (.pair 0 (forward 28311552 2 (.branch t54
+    t55))
+    (forward 28311552 4 t27))) 1045 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x28 : Data testX 29360128 := by
+  refine piece
+    (.pair 0 (forward 29360128 1 (.branch (.branch t112
+    t113)
+    (.branch t114
+    t115)))
+    (.pair 0 (forward 29360128 2 (.branch t56
+    t57))
+    (forward 29360128 4 t28))) 1027 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x29 : Data testX 30408704 := by
+  refine piece
+    (.pair 0 (forward 30408704 1 (.branch (.branch t116
+    t117)
+    (.branch t118
+    t119)))
+    (.pair 0 (forward 30408704 2 (.branch t58
+    t59))
+    (forward 30408704 4 t29))) 1000 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x30 : Data testX 31457280 := by
+  refine piece
+    (.pair 0 (forward 31457280 1 (.branch (.branch t120
+    t121)
+    (.branch t122
+    t123)))
+    (.pair 0 (forward 31457280 2 (.branch t60
+    t61))
+    (forward 31457280 4 t30))) 983 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x31 : Data testX 32505856 := by
+  refine piece
+    (.pair 0 (forward 32505856 1 (.branch (.branch t124
+    t125)
+    (.branch t126
+    t127)))
+    (.pair 0 (forward 32505856 2 (.branch t62
+    t63))
+    (forward 32505856 4 t31))) 957 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage3 : Data testX 25165824 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x24 x25) (fuse 1048576 x26 x27)) (fuse 2097152 (fuse 1048576 x28 x29) (fuse 1048576 x30 x31)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x32 : Data testX 33554432 := by
+  refine piece
+    (.pair 0 (forward 33554432 1 (.branch (.branch t128
+    t129)
+    (.branch t130
+    t131)))
+    (.pair 0 (forward 33554432 2 (.branch t64
+    t65))
+    (forward 33554432 4 t32))) 941 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x33 : Data testX 34603008 := by
+  refine piece
+    (.pair 0 (forward 34603008 1 (.branch (.branch t132
+    t133)
+    (.branch t134
+    t135)))
+    (.pair 0 (forward 34603008 2 (.branch t66
+    t67))
+    (forward 34603008 4 t33))) 923 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x34 : Data testX 35651584 := by
+  refine piece
+    (.pair 0 (forward 35651584 1 (.branch (.branch t136
+    t137)
+    (.branch t138
+    t139)))
+    (.pair 0 (forward 35651584 2 (.branch t68
+    t69))
+    (forward 35651584 4 t34))) 900 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x35 : Data testX 36700160 := by
+  refine piece
+    (.pair 0 (forward 36700160 1 (.branch (.branch t140
+    t141)
+    (.branch t142
+    t143)))
+    (.pair 0 (forward 36700160 2 (.branch t70
+    t71))
+    (forward 36700160 4 t35))) 887 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x36 : Data testX 37748736 := by
+  refine piece
+    (.pair 0 (forward 37748736 1 (.branch (.branch t144
+    t145)
+    (.branch t146
+    t147)))
+    (.pair 0 (forward 37748736 2 (.branch t72
+    t73))
+    (forward 37748736 4 t36))) 876 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x37 : Data testX 38797312 := by
+  refine piece
+    (.pair 0 (forward 38797312 1 (.branch (.branch t148
+    t149)
+    (.branch t150
+    t151)))
+    (.pair 0 (forward 38797312 2 (.branch t74
+    t75))
+    (forward 38797312 4 t37))) 857 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x38 : Data testX 39845888 := by
+  refine piece
+    (.pair 0 (forward 39845888 1 (.branch (.branch t152
+    t153)
+    (.branch t154
+    t155)))
+    (.pair 0 (forward 39845888 2 (.branch t76
+    t77))
+    (forward 39845888 4 t38))) 840 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x39 : Data testX 40894464 := by
+  refine piece
+    (.pair 0 (forward 40894464 1 (.branch (.branch t156
+    t157)
+    (.branch t158
+    t159)))
+    (.pair 0 (forward 40894464 2 (.branch t78
+    t79))
+    (forward 40894464 4 t39))) 825 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage4 : Data testX 33554432 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x32 x33) (fuse 1048576 x34 x35)) (fuse 2097152 (fuse 1048576 x36 x37) (fuse 1048576 x38 x39)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x40 : Data testX 41943040 := by
+  refine piece
+    (.pair 0 (forward 41943040 1 (.branch (.branch t160
+    t161)
+    (.branch t162
+    t163)))
+    (.pair 0 (forward 41943040 2 (.branch t80
+    t81))
+    (forward 41943040 4 t40))) 819 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x41 : Data testX 42991616 := by
+  refine piece
+    (.pair 0 (forward 42991616 1 (.branch (.branch t164
+    t165)
+    (.branch t166
+    t167)))
+    (.pair 0 (forward 42991616 2 (.branch t82
+    t83))
+    (forward 42991616 4 t41))) 802 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x42 : Data testX 44040192 := by
+  refine piece
+    (.pair 0 (forward 44040192 1 (.branch (.branch t168
+    t169)
+    (.branch t170
+    t171)))
+    (.pair 0 (forward 44040192 2 (.branch t84
+    t85))
+    (forward 44040192 4 t42))) 797 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x43 : Data testX 45088768 := by
+  refine piece
+    (.pair 0 (forward 45088768 1 (.branch (.branch t172
+    t173)
+    (.branch t174
+    t175)))
+    (.pair 0 (forward 45088768 2 (.branch t86
+    t87))
+    (forward 45088768 4 t43))) 774 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x44 : Data testX 46137344 := by
+  refine piece
+    (.pair 0 (forward 46137344 1 (.branch (.branch t176
+    t177)
+    (.branch t178
+    t179)))
+    (.pair 0 (forward 46137344 2 (.branch t88
+    t89))
+    (forward 46137344 4 t44))) 766 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x45 : Data testX 47185920 := by
+  refine piece
+    (.pair 0 (forward 47185920 1 (.branch (.branch t180
+    t181)
+    (.branch t182
+    t183)))
+    (.pair 0 (forward 47185920 2 (.branch t90
+    t91))
+    (forward 47185920 4 t45))) 754 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x46 : Data testX 48234496 := by
+  refine piece
+    (.pair 0 (forward 48234496 1 (.branch (.branch t184
+    t185)
+    (.branch t186
+    t187)))
+    (.pair 0 (forward 48234496 2 (.branch t92
+    t93))
+    (forward 48234496 4 t46))) 753 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x47 : Data testX 49283072 := by
+  refine piece
+    (.pair 0 (forward 49283072 1 (.branch (.branch t188
+    t189)
+    (.branch t190
+    t191)))
+    (.pair 0 (forward 49283072 2 (.branch t94
+    t95))
+    (forward 49283072 4 t47))) 729 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage5 : Data testX 41943040 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x40 x41) (fuse 1048576 x42 x43)) (fuse 2097152 (fuse 1048576 x44 x45) (fuse 1048576 x46 x47)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x48 : Data testX 50331648 := by
+  refine piece
+    (.pair 0 (forward 50331648 1 (.branch (.branch t192
+    t193)
+    (.branch t194
+    t195)))
+    (.pair 0 (forward 50331648 2 (.branch t96
+    t97))
+    (forward 50331648 4 t48))) 720 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x49 : Data testX 51380224 := by
+  refine piece
+    (.pair 0 (forward 51380224 1 (.branch (.branch t196
+    t197)
+    (.branch t198
+    t199)))
+    (.pair 0 (forward 51380224 2 (.branch t98
+    t99))
+    (forward 51380224 4 t49))) 713 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x50 : Data testX 52428800 := by
+  refine piece
+    (.pair 0 (forward 52428800 1 (.branch (.branch t200
+    t201)
+    (.branch t202
+    t203)))
+    (.pair 0 (forward 52428800 2 (.branch t100
+    t101))
+    (forward 52428800 4 t50))) 716 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x51 : Data testX 53477376 := by
+  refine piece
+    (.pair 0 (forward 53477376 1 (.branch (.branch t204
+    t205)
+    (.branch t206
+    t207)))
+    (.pair 0 (forward 53477376 2 (.branch t102
+    t103))
+    (forward 53477376 4 t51))) 693 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x52 : Data testX 54525952 := by
+  refine piece
+    (.pair 0 (forward 54525952 1 (.branch (.branch t208
+    t209)
+    (.branch t210
+    t211)))
+    (.pair 0 (forward 54525952 2 (.branch t104
+    t105))
+    (forward 54525952 4 t52))) 689 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x53 : Data testX 55574528 := by
+  refine piece
+    (.pair 0 (forward 55574528 1 (.branch (.branch t212
+    t213)
+    (.branch t214
+    t215)))
+    (.pair 0 (forward 55574528 2 (.branch t106
+    t107))
+    (forward 55574528 4 t53))) 673 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x54 : Data testX 56623104 := by
+  refine piece
+    (.pair 0 (forward 56623104 1 (.branch (.branch t216
+    t217)
+    (.branch t218
+    t219)))
+    (.pair 0 (forward 56623104 2 (.branch t108
+    t109))
+    (forward 56623104 4 t54))) 675 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x55 : Data testX 57671680 := by
+  refine piece
+    (.pair 0 (forward 57671680 1 (.branch (.branch t220
+    t221)
+    (.branch t222
+    t223)))
+    (.pair 0 (forward 57671680 2 (.branch t110
+    t111))
+    (forward 57671680 4 t55))) 655 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage6 : Data testX 50331648 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x48 x49) (fuse 1048576 x50 x51)) (fuse 2097152 (fuse 1048576 x52 x53) (fuse 1048576 x54 x55)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x56 : Data testX 58720256 := by
+  refine piece
+    (.pair 0 (forward 58720256 1 (.branch (.branch t224
+    t225)
+    (.branch t226
+    t227)))
+    (.pair 0 (forward 58720256 2 (.branch t112
+    t113))
+    (forward 58720256 4 t56))) 663 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x57 : Data testX 59768832 := by
+  refine piece
+    (.pair 0 (forward 59768832 1 (.branch (.branch t228
+    t229)
+    (.branch t230
+    t231)))
+    (.pair 0 (forward 59768832 2 (.branch t114
+    t115))
+    (forward 59768832 4 t57))) 647 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x58 : Data testX 60817408 := by
+  refine piece
+    (.pair 0 (forward 60817408 1 (.branch (.branch t232
+    t233)
+    (.branch t234
+    t235)))
+    (.pair 0 (forward 60817408 2 (.branch t116
+    t117))
+    (forward 60817408 4 t58))) 642 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x59 : Data testX 61865984 := by
+  refine piece
+    (.pair 0 (forward 61865984 1 (.branch (.branch t236
+    t237)
+    (.branch t238
+    t239)))
+    (.pair 0 (forward 61865984 2 (.branch t118
+    t119))
+    (forward 61865984 4 t59))) 630 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x60 : Data testX 62914560 := by
+  refine piece
+    (.pair 0 (forward 62914560 1 (.branch (.branch t240
+    t241)
+    (.branch t242
+    t243)))
+    (.pair 0 (forward 62914560 2 (.branch t120
+    t121))
+    (forward 62914560 4 t60))) 629 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x61 : Data testX 63963136 := by
+  refine piece
+    (.pair 0 (forward 63963136 1 (.branch (.branch t244
+    t245)
+    (.branch t246
+    t247)))
+    (.pair 0 (forward 63963136 2 (.branch t122
+    t123))
+    (forward 63963136 4 t61))) 624 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x62 : Data testX 65011712 := by
+  refine piece
+    (.pair 0 (forward 65011712 1 (.branch (.branch t248
+    t249)
+    (.branch t250
+    t251)))
+    (.pair 0 (forward 65011712 2 (.branch t124
+    t125))
+    (forward 65011712 4 t62))) 610 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x63 : Data testX 66060288 := by
+  refine piece
+    (.pair 0 (forward 66060288 1 (.branch (.branch t252
+    t253)
+    (.branch t254
+    t255)))
+    (.pair 0 (forward 66060288 2 (.branch t126
+    t127))
+    (forward 66060288 4 t63))) 605 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage7 : Data testX 58720256 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x56 x57) (fuse 1048576 x58 x59)) (fuse 2097152 (fuse 1048576 x60 x61) (fuse 1048576 x62 x63)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x64 : Data testX 67108864 := by
+  refine piece
+    (.pair 0 (forward 67108864 1 (.branch (.branch t256
+    t257)
+    (.branch t258
+    t259)))
+    (.pair 0 (forward 67108864 2 (.branch t128
+    t129))
+    (forward 67108864 4 t64))) 597 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x65 : Data testX 68157440 := by
+  refine piece
+    (.pair 0 (forward 68157440 1 (.branch (.branch t260
+    t261)
+    (.branch t262
+    t263)))
+    (.pair 0 (forward 68157440 2 (.branch t130
+    t131))
+    (forward 68157440 4 t65))) 597 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x66 : Data testX 69206016 := by
+  refine piece
+    (.pair 0 (forward 69206016 1 (.branch (.branch t264
+    t265)
+    (.branch t266
+    t267)))
+    (.pair 0 (forward 69206016 2 (.branch t132
+    t133))
+    (forward 69206016 4 t66))) 591 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x67 : Data testX 70254592 := by
+  refine piece
+    (.pair 0 (forward 70254592 1 (.branch (.branch t268
+    t269)
+    (.branch t270
+    t271)))
+    (.pair 0 (forward 70254592 2 (.branch t134
+    t135))
+    (forward 70254592 4 t67))) 584 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x68 : Data testX 71303168 := by
+  refine piece
+    (.pair 0 (forward 71303168 1 (.branch (.branch t272
+    t273)
+    (.branch t274
+    t275)))
+    (.pair 0 (forward 71303168 2 (.branch t136
+    t137))
+    (forward 71303168 4 t68))) 576 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x69 : Data testX 72351744 := by
+  refine piece
+    (.pair 0 (forward 72351744 1 (.branch (.branch t276
+    t277)
+    (.branch t278
+    t279)))
+    (.pair 0 (forward 72351744 2 (.branch t138
+    t139))
+    (forward 72351744 4 t69))) 573 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x70 : Data testX 73400320 := by
+  refine piece
+    (.pair 0 (forward 73400320 1 (.branch (.branch t280
+    t281)
+    (.branch t282
+    t283)))
+    (.pair 0 (forward 73400320 2 (.branch t140
+    t141))
+    (forward 73400320 4 t70))) 566 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def x71 : Data testX 74448896 := by
+  refine piece
+    (.pair 0 (forward 74448896 1 (.branch (.branch t284
+    t285)
+    (.branch t286
+    t287)))
+    (.pair 0 (forward 74448896 2 (.branch t142
+    t143))
+    (forward 74448896 4 t71))) 563 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def xPage8 : Data testX 67108864 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 x64 x65) (fuse 1048576 x66 x67)) (fuse 2097152 (fuse 1048576 x68 x69) (fuse 1048576 x70 x71)))
+
+
+end S31
+
+namespace S31
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y0 : Data testY 0 := by
+  refine piece
+    (.pair 0 (backward 0 1 (.branch (.branch t60
+    t61)
+    (.branch t62
+    t63)))
+    (.pair 0 (backward 0 2 (.branch t30
+    t31))
+    (backward 0 4 t15))) 1519 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y1 : Data testY 1048576 := by
+  refine piece
+    (.pair 0 (backward 1048576 1 (.branch (.branch t56
+    t57)
+    (.branch t58
+    t59)))
+    (.pair 0 (backward 1048576 2 (.branch t28
+    t29))
+    (backward 1048576 4 t14))) 1580 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y2 : Data testY 2097152 := by
+  refine piece
+    (.pair 0 (backward 2097152 1 (.branch (.branch t52
+    t53)
+    (.branch t54
+    t55)))
+    (.pair 0 (backward 2097152 2 (.branch t26
+    t27))
+    (backward 2097152 4 t13))) 1658 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y3 : Data testY 3145728 := by
+  refine piece
+    (.pair 0 (backward 3145728 1 (.branch (.branch t48
+    t49)
+    (.branch t50
+    t51)))
+    (.pair 0 (backward 3145728 2 (.branch t24
+    t25))
+    (backward 3145728 4 t12))) 1736 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y4 : Data testY 4194304 := by
+  refine piece
+    (.pair 0 (backward 4194304 1 (.branch (.branch t44
+    t45)
+    (.branch t46
+    t47)))
+    (.pair 0 (backward 4194304 2 (.branch t22
+    t23))
+    (backward 4194304 4 t11))) 1832 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y5 : Data testY 5242880 := by
+  refine piece
+    (.pair 0 (backward 5242880 1 (.branch (.branch t40
+    t41)
+    (.branch t42
+    t43)))
+    (.pair 0 (backward 5242880 2 (.branch t20
+    t21))
+    (backward 5242880 4 t10))) 1946 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y6 : Data testY 6291456 := by
+  refine piece
+    (.pair 0 (backward 6291456 1 (.branch (.branch t36
+    t37)
+    (.branch t38
+    t39)))
+    (.pair 0 (backward 6291456 2 (.branch t18
+    t19))
+    (backward 6291456 4 t9))) 2072 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y7 : Data testY 7340032 := by
+  refine piece
+    (.pair 0 (backward 7340032 1 (.branch (.branch t32
+    t33)
+    (.branch t34
+    t35)))
+    (.pair 0 (backward 7340032 2 (.branch t16
+    t17))
+    (backward 7340032 4 t8))) 2222 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def yPage0 : Data testY 0 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 y0 y1) (fuse 1048576 y2 y3)) (fuse 2097152 (fuse 1048576 y4 y5) (fuse 1048576 y6 y7)))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y8 : Data testY 8388608 := by
+  refine piece
+    (.pair 0 (backward 8388608 1 (.branch (.branch t28
+    t29)
+    (.branch t30
+    t31)))
+    (.pair 0 (backward 8388608 2 (.branch t14
+    t15))
+    (backward 8388608 4 t7))) 2403 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y9 : Data testY 9437184 := by
+  refine piece
+    (.pair 0 (backward 9437184 1 (.branch (.branch t24
+    t25)
+    (.branch t26
+    t27)))
+    (.pair 0 (backward 9437184 2 (.branch t12
+    t13))
+    (backward 9437184 4 t6))) 2633 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y10 : Data testY 10485760 := by
+  refine piece
+    (.pair 0 (backward 10485760 1 (.branch (.branch t20
+    t21)
+    (.branch t22
+    t23)))
+    (.pair 0 (backward 10485760 2 (.branch t10
+    t11))
+    (backward 10485760 4 t5))) 2928 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y11 : Data testY 11534336 := by
+  refine piece
+    (.pair 0 (backward 11534336 1 (.branch (.branch t16
+    t17)
+    (.branch t18
+    t19)))
+    (.pair 0 (backward 11534336 2 (.branch t8
+    t9))
+    (backward 11534336 4 t4))) 3309 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y12 : Data testY 12582912 := by
+  refine piece
+    (.pair 0 (backward 12582912 1 (.branch (.branch t12
+    t13)
+    (.branch t14
+    t15)))
+    (.pair 0 (backward 12582912 2 (.branch t6
+    t7))
+    (backward 12582912 4 t3))) 3881 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y13 : Data testY 13631488 := by
+  refine piece
+    (.pair 0 (backward 13631488 1 (.branch (.branch t8
+    t9)
+    (.branch t10
+    t11)))
+    (.pair 0 (backward 13631488 2 (.branch t4
+    t5))
+    (backward 13631488 4 t2))) 4785 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y14 : Data testY 14680064 := by
+  refine piece
+    (.pair 0 (backward 14680064 1 (.branch (.branch t4
+    t5)
+    (.branch t6
+    t7)))
+    (.pair 0 (backward 14680064 2 (.branch t2
+    t3))
+    (backward 14680064 4 t1))) 6606 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 3000000 in
+def y15 : Data testY 15728640 := by
+  refine piece
+    (.pair 0 (backward 15728640 1 (.branch (.branch t0
+    t1)
+    (.branch t2
+    t3)))
+    (.pair 0 (backward 15728640 2 (.branch t0
+    t1))
+    (backward 15728640 4 t0))) 18468 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def yPage1 : Data testY 8388608 :=
+  (fuse 4194304 (fuse 2097152 (fuse 1048576 y8 y9) (fuse 1048576 y10 y11)) (fuse 2097152 (fuse 1048576 y12 y13) (fuse 1048576 y14 y15)))
+
+
+
+end S31
+
+namespace S31
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 2000000 in
+def e0 : Data extra 16777216 := by
+  refine piece
+    .nil 0 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 2000000 in
+def e1 : Data extra 25165824 := by
+  refine piece
+    .nil 0 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def row2p0 : Tape :=
+  (.pair 1955768 (.pair 1787768 (.point 32266884)
+  (.pair 125104 (.point 20412665)
+  (.point 19376640)))
+  (.pair 279910 (.point 24722841)
+  (.pair 2336030 (.point 17098081)
+  (.point 18353984))))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 2000000 in
+def e2 : Data extra 33554432 := by
+  refine piece
+    (.pair 3477774 .nil row2p0) 6 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def row3p0 : Tape :=
+  (.pair 5665030 (.pair 3178524 (.pair 1624714 (.pair 1039504 (.pair 851410 (.pair 735090 (.point 19501125)
+  (.point 17825792))
+  (.pair 136496 (.point 39267585)
+  (.point 23241680)))
+  (.pair 209102 (.pair 143786 (.point 19145104)
+  (.point 17320875))
+  (.pair 39684 (.point 20840742)
+  (.pair 193690 (.point 19365632)
+  (.point 18935943)))))
+  (.pair 720620 (.pair 184488 (.pair 3878 (.point 24149664)
+  (.point 18841600))
+  (.pair 450738 (.point 20289500)
+  (.point 23340273)))
+  (.pair 539806 (.pair 484218 (.point 24439779)
+  (.point 26365521))
+  (.pair 55434 (.point 18991665)
+  (.pair 158216 (.point 47110624)
+  (.point 23645215))))))
+  (.pair 1507870 (.pair 746850 (.pair 530086 (.pair 383836 (.point 31995392)
+  (.point 17234613))
+  (.pair 169914 (.point 38579035)
+  (.point 32589459)))
+  (.pair 448596 (.pair 43792 (.point 153780224)
+  (.point 23369472))
+  (.pair 140356 (.point 17516928)
+  (.pair 37734 (.point 20131375)
+  (.point 18849753)))))
+  (.pair 434280 (.pair 267728 (.pair 39246 (.point 17218750)
+  (.point 19001853))
+  (.pair 39870 (.point 22508640)
+  (.point 20028125)))
+  (.pair 45440 (.pair 21176 (.point 18024160)
+  (.point 19348875))
+  (.pair 94798 (.point 20701184)
+  (.pair 353804 (.point 29846245)
+  (.point 22400000)))))))
+  (.pair 1623360 (.pair 843420 (.pair 270776 (.pair 85944 (.pair 61266 (.point 22870015)
+  (.point 22495725))
+  (.pair 145356 (.point 17502724)
+  (.point 18600192)))
+  (.pair 223728 (.pair 105714 (.point 22248512)
+  (.point 24488568))
+  (.pair 57376 (.point 23789568)
+  (.pair 66282 (.point 30604288)
+  (.point 19897650)))))
+  (.pair 181362 (.pair 63972 (.pair 25860 (.point 21787623)
+  (.point 19080655))
+  (.pair 99840 (.point 17805375)
+  (.point 28117375)))
+  (.pair 322184 (.pair 286434 (.point 22226412)
+  (.point 16903040))
+  (.pair 64498 (.point 20744735)
+  (.pair 166668 (.point 17546899)
+  (.point 44296875))))))
+  (.pair 476400 (.pair 214824 (.pair 136730 (.pair 121662 (.point 39884383)
+  (.point 19393600))
+  (.pair 18250 (.point 40288640)
+  (.point 22984000)))
+  (.pair 50390 (.pair 26418 (.point 17832564)
+  (.point 24700000))
+  (.pair 151588 (.point 26904969)
+  (.pair 20348 (.point 95009481)
+  (.point 25562600)))))
+  (.pair 281754 (.pair 186666 (.pair 113696 (.point 20961408)
+  (.point 24808680))
+  (.pair 16010 (.point 20382592)
+  (.point 18911232)))
+  (.pair 88308 (.pair 50450 (.point 25479285)
+  (.point 18612704))
+  (.pair 10844 (.point 21231045)
+  (.pair 187060 (.point 19049877)
+  (.point 22137192))))))))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 2000000 in
+def e3 : Data extra 41943040 := by
+  refine piece
+    (.pair 28602 .nil row3p0) 72 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def row4p0 : Tape :=
+  (.pair 1898484 (.pair 1101836 (.pair 791174 (.pair 335340 (.pair 289134 (.pair 51084 (.point 19232950)
+  (.pair 87720 (.point 21427200)
+  (.point 17065161)))
+  (.pair 11022 (.point 22146267)
+  (.pair 12938 (.point 23619600)
+  (.point 21630375))))
+  (.pair 121964 (.pair 26384 (.point 19482012)
+  (.pair 59052 (.point 20289500)
+  (.point 32115776)))
+  (.pair 54976 (.point 20503125)
+  (.pair 126126 (.point 22991605)
+  (.point 46094055)))))
+  (.pair 114420 (.pair 83452 (.pair 29626 (.point 17077500)
+  (.pair 41964 (.point 35186670)
+  (.point 23813118)))
+  (.pair 13118 (.point 18898594)
+  (.pair 8260 (.point 22460625)
+  (.point 17996580))))
+  (.pair 73566 (.pair 25546 (.point 27168911)
+  (.pair 31014 (.point 32715625)
+  (.point 23807875)))
+  (.pair 4878 (.point 25509168)
+  (.pair 88206 (.point 135923840)
+  (.point 30455568))))))
+  (.pair 452140 (.pair 255378 (.pair 184888 (.pair 21640 (.point 21669025)
+  (.pair 130127 (.point 31379751)
+  (.point 27261542)))
+  (.pair 18150 (.point 16891497)
+  (.pair 49716 (.point 21093875)
+  (.point 28537600))))
+  (.pair 131020 (.pair 8232 (.point 37193013)
+  (.pair 20628 (.point 30242360)
+  (.point 49380563)))
+  (.pair 28880 (.point 22071168)
+  (.pair 4816 (.point 18915363)
+  (.point 19740672)))))
+  (.pair 164480 (.pair 68568 (.pair 21858 (.point 17353845)
+  (.pair 8124 (.point 18129265)
+  (.point 19038019)))
+  (.pair 67680 (.point 20659165)
+  (.pair 11634 (.point 40536925)
+  (.point 17246619))))
+  (.pair 36144 (.pair 16492 (.point 29965166)
+  (.pair 10572 (.point 35323904)
+  (.point 20844992)))
+  (.pair 11224 (.point 18895500)
+  (.pair 107930 (.point 17332693)
+  (.point 28230098)))))))
+  (.pair 841046 (.pair 282036 (.pair 161432 (.pair 127566 (.pair 60290 (.point 63392868)
+  (.pair 24130 (.point 87679718)
+  (.point 16928373)))
+  (.pair 8168 (.point 19539052)
+  (.pair 20092 (.point 31490048)
+  (.point 17767431))))
+  (.pair 76068 (.pair 26154 (.point 21998561)
+  (.pair 37174 (.point 22230000)
+  (.point 20588575)))
+  (.pair 612 (.point 20007000)
+  (.pair 29058 (.point 21772881)
+  (.point 17408000)))))
+  (.pair 245340 (.pair 98690 (.pair 23898 (.point 23699200)
+  (.pair 10212 (.point 19487559)
+  (.point 16919847)))
+  (.pair 18876 (.point 34590699)
+  (.pair 116352 (.point 18753525)
+  (.point 18192839))))
+  (.pair 118038 (.pair 56606 (.point 17267992)
+  (.pair 33460 (.point 22677678)
+  (.point 190021546)))
+  (.pair 23496 (.point 43771875)
+  (.pair 105872 (.point 31131595)
+  (.point 66226875))))))
+  (.pair 431368 (.pair 155698 (.pair 50148 (.pair 18054 (.point 18885572)
+  (.pair 12804 (.point 17332693)
+  (.point 29681964)))
+  (.pair 31120 (.point 43908480)
+  (.pair 61242 (.point 19554304)
+  (.point 19050187))))
+  (.pair 103082 (.pair 54516 (.point 18657585)
+  (.pair 21440 (.point 27060804)
+  (.point 19001853)))
+  (.pair 79534 (.point 28520667)
+  (.pair 70896 (.point 19939113)
+  (.point 87206625)))))
+  (.pair 235716 (.pair 36716 (.pair 12710 (.point 24025000)
+  (.pair 20178 (.point 21971125)
+  (.point 23298275)))
+  (.pair 102552 (.point 24683750)
+  (.pair 11830 (.point 23209875)
+  (.point 17401131))))
+  (.pair 61602 (.pair 16392 (.point 23381800)
+  (.pair 30030 (.point 20416000)
+  (.point 26380816)))
+  (.pair 18062 (.point 24207040)
+  (.pair 4210 (.point 24419655)
+  (.point 16822429))))))))
+
+def row4p1 : Tape :=
+  (.pair 1310872 (.pair 754806 (.pair 397560 (.pair 139570 (.pair 124612 (.pair 1968 (.point 31984875)
+  (.pair 105400 (.point 17514845)
+  (.point 21849100)))
+  (.pair 7116 (.point 33175177)
+  (.pair 4940 (.point 16900576)
+  (.point 29299976))))
+  (.pair 158982 (.pair 10668 (.point 23827995)
+  (.pair 15678 (.point 25929211)
+  (.point 25397320)))
+  (.pair 81404 (.point 32361472)
+  (.pair 8602 (.point 23000393)
+  (.point 21535360)))))
+  (.pair 230028 (.pair 53938 (.pair 22230 (.point 38269539)
+  (.pair 20862 (.point 27521087)
+  (.point 18413057)))
+  (.pair 110852 (.point 30905875)
+  (.pair 216 (.point 37717700)
+  (.point 27276183))))
+  (.pair 103278 (.pair 21538 (.point 17820000)
+  (.pair 16364 (.point 18774375)
+  (.point 17428719)))
+  (.pair 436 (.point 31697624)
+  (.pair 1620 (.point 31684455)
+  (.point 22498432))))))
+  (.pair 301494 (.pair 230022 (.pair 168352 (.pair 94276 (.point 17635968)
+  (.pair 49394 (.point 17266560)
+  (.point 21249536)))
+  (.pair 40164 (.point 20349175)
+  (.pair 9884 (.point 19292416)
+  (.point 19179930))))
+  (.pair 54094 (.pair 2974 (.point 17599491)
+  (.pair 24386 (.point 18711972)
+  (.point 27493760)))
+  (.pair 956 (.point 19751875)
+  (.pair 3694 (.point 22560768)
+  (.point 19856544)))))
+  (.pair 113662 (.pair 55546 (.pair 5056 (.point 17129825)
+  (.pair 13874 (.point 22639393)
+  (.point 18312485)))
+  (.pair 23262 (.point 17370855)
+  (.pair 27440 (.point 25670425)
+  (.point 25311776))))
+  (.pair 59430 (.pair 2574 (.point 39397347)
+  (.pair 46290 (.point 23385600)
+  (.point 17581315)))
+  (.pair 32234 (.point 43862500)
+  (.pair 40602 (.point 17398395)
+  (.point 26447148)))))))
+  (.pair 675168 (.pair 374424 (.pair 197244 (.pair 64028 (.pair 33926 (.point 17124210)
+  (.pair 28714 (.point 20160000)
+  (.point 21300565)))
+  (.pair 95296 (.point 47081250)
+  (.pair 14162 (.point 17026750)
+  (.point 16777216))))
+  (.pair 131936 (.pair 11832 (.point 20152825)
+  (.pair 38864 (.point 26095041)
+  (.point 32058624)))
+  (.pair 24504 (.point 17693312)
+  (.pair 14586 (.point 18890774)
+  (.point 56582480)))))
+  (.pair 145584 (.pair 95394 (.pair 26460 (.point 20144320)
+  (.pair 68034 (.point 35105863)
+  (.point 20905984)))
+  (.pair 6912 (.point 18822349)
+  (.pair 86 (.point 23744512)
+  (.point 81288256))))
+  (.pair 146162 (.pair 98516 (.point 18144000)
+  (.pair 38904 (.point 35935200)
+  (.point 18766224)))
+  (.pair 2628 (.point 16808715)
+  (.pair 5716 (.point 64507520)
+  (.point 19569088))))))
+  (.pair 257552 (.pair 116868 (.pair 54720 (.pair 630 (.point 40278784)
+  (.pair 51816 (.point 40260352)
+  (.point 22979835)))
+  (.pair 11130 (.point 21300565)
+  (.pair 19946 (.point 33659659)
+  (.point 31116800))))
+  (.pair 32570 (.pair 14984 (.point 19408896)
+  (.pair 16948 (.point 25760000)
+  (.point 24137685)))
+  (.pair 34314 (.point 22580415)
+  (.pair 63288 (.point 25882857)
+  (.point 27798444)))))
+  (.pair 72139 (.pair 35598 (.pair 22830 (.point 25676339)
+  (.pair 10906 (.point 18244864)
+  (.point 18117946)))
+  (.pair 29616 (.point 22832280)
+  (.pair 4912 (.point 20107175)
+  (.point 17369154))))
+  (.pair 45089 (.pair 10871 (.point 18764460)
+  (.pair 20808 (.point 27216512)
+  (.point 32576947)))
+  (.pair 2368 (.point 17455889)
+  (.pair 7514 (.point 22595125)
+  (.point 16979382))))))))
+
+def row4p2 : Tape :=
+  (.pair 723870 (.pair 375260 (.pair 225360 (.pair 126200 (.pair 118784 (.pair 71246 (.point 27369576)
+  (.pair 15640 (.point 33228125)
+  (.point 28022625)))
+  (.pair 3210 (.point 17298645)
+  (.pair 384 (.point 23836032)
+  (.point 17416854))))
+  (.pair 56710 (.pair 23350 (.point 17620400)
+  (.pair 28916 (.point 23803485)
+  (.point 17152641)))
+  (.pair 2736 (.point 28672000)
+  (.pair 35514 (.point 21229450)
+  (.point 23034375)))))
+  (.pair 63096 (.pair 21458 (.pair 2078 (.point 21180250)
+  (.pair 18492 (.point 17479280)
+  (.point 18392000)))
+  (.pair 2916 (.point 134907696)
+  (.pair 14794 (.point 24156440)
+  (.point 149631079))))
+  (.pair 61074 (.pair 34350 (.point 21665776)
+  (.pair 12722 (.point 16866432)
+  (.point 50091600)))
+  (.pair 5990 (.point 17372368)
+  (.pair 2686 (.point 25376512)
+  (.point 33840625))))))
+  (.pair 126544 (.pair 67270 (.pair 47310 (.pair 5616 (.point 30321472)
+  (.pair 27190 (.point 22463375)
+  (.point 30515625)))
+  (.pair 8734 (.point 38758657)
+  (.pair 11160 (.point 29059303)
+  (.point 17667148))))
+  (.pair 31824 (.pair 14480 (.point 17661952)
+  (.pair 3484 (.point 39715247)
+  (.point 37152973)))
+  (.pair 584 (.point 22160350)
+  (.pair 1350 (.point 38999394)
+  (.point 27531875)))))
+  (.pair 93042 (.pair 14966 (.pair 696 (.point 18142719)
+  (.pair 2828 (.point 19811015)
+  (.point 33073920)))
+  (.pair 35748 (.point 42280700)
+  (.pair 35386 (.point 22680875)
+  (.point 26057515))))
+  (.pair 49254 (.pair 18902 (.point 19709676)
+  (.pair 8476 (.point 40507614)
+  (.point 26642880)))
+  (.pair 16176 (.point 20387522)
+  (.pair 20300 (.point 60261768)
+  (.point 26796875)))))))
+  (.pair 414906 (.pair 222314 (.pair 162560 (.pair 92306 (.pair 1316 (.point 20201181)
+  (.pair 15280 (.point 38609136)
+  (.point 20822841)))
+  (.pair 57402 (.point 19758816)
+  (.pair 8286 (.point 19643904)
+  (.point 20002268))))
+  (.pair 32824 (.pair 10834 (.point 53504000)
+  (.pair 1874 (.point 88771059)
+  (.point 31531344)))
+  (.pair 13650 (.point 23287176)
+  (.pair 4976 (.point 20295603)
+  (.point 38445075)))))
+  (.pair 58104 (.pair 42070 (.pair 11550 (.point 24586627)
+  (.pair 22126 (.point 25352525)
+  (.point 20195136)))
+  (.pair 13892 (.point 21588028)
+  (.pair 343 (.point 24203529)
+  (.point 18385920))))
+  (.pair 59632 (.pair 16030 (.point 45001899)
+  (.pair 19382 (.point 21146125)
+  (.point 17298000)))
+  (.pair 63518 (.point 20426875)
+  (.pair 10416 (.point 30111744)
+  (.point 21966228))))))
+  (.pair 169202 (.pair 92162 (.pair 31112 (.pair 22068 (.point 20342350)
+  (.pair 3176 (.point 41608138)
+  (.point 27521087)))
+  (.pair 9540 (.point 20736000)
+  (.pair 36252 (.point 17167304)
+  (.point 35441175))))
+  (.pair 55236 (.pair 18238 (.point 17373125)
+  (.pair 22304 (.point 27192256)
+  (.point 44737875)))
+  (.pair 2304 (.point 23120000)
+  (.pair 18312 (.point 18708704)
+  (.point 24548000)))))
+  (.pair 70768 (.pair 11620 (.pair 6358 (.point 17827425)
+  (.pair 3632 (.point 36735721)
+  (.point 22892544)))
+  (.pair 13980 (.point 24370150)
+  (.pair 12446 (.point 28334529)
+  (.point 32868803))))
+  (.pair 44810 (.pair 6198 (.point 24816736)
+  (.pair 3426 (.point 63274288)
+  (.point 54257112)))
+  (.pair 7098 (.point 18423207)
+  (.pair 23104 (.point 36169728)
+  (.point 17141760))))))))
+
+def row4p3 : Tape :=
+  (.pair 516510 (.pair 338530 (.pair 216504 (.pair 62158 (.pair 12504 (.point 46690875)
+  (.pair 14068 (.point 24676792)
+  (.point 48450000)))
+  (.pair 55176 (.pair 22010 (.point 17063424)
+  (.point 17904128))
+  (.pair 59780 (.point 20317462)
+  (.point 24206000))))
+  (.pair 73144 (.pair 7068 (.pair 6288 (.point 20614528)
+  (.point 18167240))
+  (.pair 36796 (.point 53655800)
+  (.point 19131876)))
+  (.pair 28262 (.pair 8372 (.point 17549350)
+  (.point 16798280))
+  (.pair 13398 (.point 24931445)
+  (.point 34554863)))))
+  (.pair 91104 (.pair 28278 (.pair 14420 (.point 21332025)
+  (.pair 8034 (.point 25189632)
+  (.point 17086700)))
+  (.pair 33446 (.pair 31596 (.point 21662420)
+  (.point 24068231))
+  (.pair 27760 (.point 16802460)
+  (.point 34490365))))
+  (.pair 46820 (.pair 15866 (.pair 14166 (.point 133798912)
+  (.point 22000363))
+  (.pair 4330 (.point 19461871)
+  (.point 31596370)))
+  (.pair 35466 (.pair 28470 (.point 23006984)
+  (.point 17231071))
+  (.pair 2964 (.point 29419775)
+  (.point 27168372))))))
+  (.pair 142170 (.pair 67440 (.pair 11754 (.pair 3688 (.point 17346050)
+  (.pair 7346 (.point 37081198)
+  (.point 28308176)))
+  (.pair 49246 (.pair 41340 (.point 19705907)
+  (.point 90935460))
+  (.pair 1620 (.point 24351616)
+  (.point 59885056))))
+  (.pair 45450 (.pair 37602 (.pair 7294 (.point 17943296)
+  (.point 21064527))
+  (.pair 258 (.point 183987258)
+  (.point 26068361)))
+  (.pair 7824 (.pair 7734 (.point 27424418)
+  (.point 36979173))
+  (.pair 21154 (.point 35175840)
+  (.point 38148352)))))
+  (.pair 160974 (.pair 36594 (.pair 26920 (.pair 17754 (.point 25694955)
+  (.point 18756612))
+  (.pair 7268 (.point 21238875)
+  (.point 21893928)))
+  (.pair 17926 (.pair 15694 (.point 46748000)
+  (.point 17563315))
+  (.pair 7758 (.point 29811795)
+  (.point 26025213))))
+  (.pair 71106 (.pair 7530 (.pair 6738 (.point 26712917)
+  (.point 19066240))
+  (.pair 39858 (.point 24174612)
+  (.point 16999129)))
+  (.pair 27720 (.pair 2574 (.point 17200755)
+  (.point 20866405))
+  (.pair 7522 (.point 18067995)
+  (.point 24643465)))))))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 2000000 in
+def e4 : Data extra 50331648 := by
+  refine piece
+    (.pair 11090 .nil (.pair 5978370 (.pair 3559328 row4p0
+  row4p1)
+  (.pair 1469936 row4p2
+  row4p3))) 349 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def row5p0 : Tape :=
+  (.pair 791856 (.pair 336796 (.pair 147780 (.pair 43324 (.pair 14526 (.pair 1594 (.point 17401131)
+  (.pair 5418 (.point 46853829)
+  (.point 17216199)))
+  (.pair 12588 (.point 21266000)
+  (.pair 15288 (.point 17216199)
+  (.point 31668003))))
+  (.pair 58536 (.pair 27666 (.point 52461850)
+  (.pair 23970 (.point 27971933)
+  (.point 33955375)))
+  (.pair 23094 (.point 18243225)
+  (.pair 20982 (.point 43655469)
+  (.point 68035275)))))
+  (.pair 76066 (.pair 19300 (.pair 9102 (.point 17740775)
+  (.pair 4092 (.point 19036325)
+  (.point 17597125)))
+  (.pair 9134 (.point 22920625)
+  (.pair 25758 (.point 19289985)
+  (.point 19353600))))
+  (.pair 52844 (.pair 19640 (.point 17369550)
+  (.pair 15958 (.point 17072300)
+  (.point 26642880)))
+  (.pair 40522 (.point 84805721)
+  (.pair 7472 (.point 21798720)
+  (.point 22812125))))))
+  (.pair 222638 (.pair 53804 (.pair 40170 (.pair 14394 (.point 39016600)
+  (.pair 25392 (.point 21300565)
+  (.point 16920640)))
+  (.pair 2850 (.point 215409040)
+  (.pair 6818 (.point 18193357)
+  (.point 17625825))))
+  (.pair 64006 (.pair 18964 (.point 35252560)
+  (.pair 16478 (.point 56156035)
+  (.point 18351256)))
+  (.pair 70644 (.point 20252765)
+  (.pair 31962 (.point 17065161)
+  (.point 31042935)))))
+  (.pair 102360 (.pair 54750 (.pair 36420 (.point 24673664)
+  (.pair 13380 (.point 33306944)
+  (.point 17802525)))
+  (.pair 18772 (.point 23674880)
+  (.pair 14478 (.point 23674880)
+  (.point 16817185))))
+  (.pair 7278 (.pair 3348 (.point 16796969)
+  (.pair 2250 (.point 20976956)
+  (.point 18828656)))
+  (.pair 72994 (.point 27646976)
+  (.pair 23780 (.point 32824071)
+  (.point 17887077)))))))
+  (.pair 282690 (.pair 153774 (.pair 116154 (.pair 81978 (.pair 30238 (.point 18667275)
+  (.pair 4272 (.point 54761454)
+  (.point 20966880)))
+  (.pair 22920 (.point 21490625)
+  (.pair 6340 (.point 20025225)
+  (.point 22554112))))
+  (.pair 29662 (.pair 5656 (.point 106923596)
+  (.pair 7380 (.point 22861440)
+  (.point 20983125)))
+  (.pair 84 (.point 30511936)
+  (.pair 6924 (.point 23089792)
+  (.point 17603443)))))
+  (.pair 71734 (.pair 18040 (.pair 690 (.point 17418125)
+  (.pair 1840 (.point 19845120)
+  (.point 22336875)))
+  (.pair 6000 (.point 21515625)
+  (.pair 39282 (.point 18564650)
+  (.point 21849696))))
+  (.pair 29298 (.pair 13428 (.point 62732800)
+  (.pair 8 (.point 20519289)
+  (.point 26919200)))
+  (.pair 10172 (.point 21923188)
+  (.pair 9148 (.point 21754089)
+  (.point 18435681))))))
+  (.pair 128916 (.pair 89298 (.pair 31104 (.pair 18234 (.point 23118777)
+  (.pair 9814 (.point 21006590)
+  (.point 26670633)))
+  (.pair 40594 (.point 18891648)
+  (.pair 3216 (.point 17301504)
+  (.point 25769263))))
+  (.pair 26332 (.pair 15948 (.point 81640625)
+  (.pair 7360 (.point 19611648)
+  (.point 19171971)))
+  (.pair 606 (.point 21329152)
+  (.pair 9644 (.point 19766916)
+  (.point 17616137)))))
+  (.pair 74178 (.pair 31902 (.pair 27258 (.point 18330858)
+  (.pair 3756 (.point 45946875)
+  (.point 44015567)))
+  (.pair 19870 (.point 18220059)
+  (.pair 16958 (.point 29522064)
+  (.point 22054950))))
+  (.pair 61222 (.pair 6766 (.point 26195000)
+  (.pair 47138 (.point 27731250)
+  (.point 59515904)))
+  (.pair 15162 (.point 19393941)
+  (.pair 5400 (.point 17546899)
+  (.point 17546899))))))))
+
+def row5p1 : Tape :=
+  (.pair 494042 (.pair 262224 (.pair 98880 (.pair 49490 (.pair 27470 (.pair 15752 (.point 24276850)
+  (.pair 4348 (.point 19260072)
+  (.point 26755762)))
+  (.pair 2884 (.point 17335220)
+  (.pair 9018 (.point 18184375)
+  (.point 60201856))))
+  (.pair 17580 (.pair 12040 (.point 19035648)
+  (.pair 2924 (.point 21521376)
+  (.point 20374211)))
+  (.pair 16962 (.point 18825408)
+  (.pair 2082 (.point 17357571)
+  (.point 23143239)))))
+  (.pair 100190 (.pair 78272 (.pair 24420 (.point 23442048)
+  (.pair 21582 (.point 17313750)
+  (.point 39414180)))
+  (.pair 2664 (.point 46015625)
+  (.pair 15096 (.point 24137569)
+  (.point 18949441))))
+  (.pair 25074 (.pair 9766 (.point 47012251)
+  (.pair 4016 (.point 22370117)
+  (.point 16901577)))
+  (.pair 12568 (.point 33941600)
+  (.pair 21200 (.point 19037875)
+  (.point 18481673))))))
+  (.pair 141228 (.pair 50658 (.pair 23792 (.pair 4280 (.point 21424500)
+  (.pair 10422 (.point 39040625)
+  (.point 17906427)))
+  (.pair 19540 (.point 18246800)
+  (.pair 5586 (.point 18004800)
+  (.point 22798336))))
+  (.pair 24378 (.pair 4008 (.point 27993600)
+  (.pair 12924 (.point 121680000)
+  (.point 18194400)))
+  (.pair 42104 (.point 19774125)
+  (.pair 8392 (.point 58557989)
+  (.point 29699085)))))
+  (.pair 62340 (.pair 44984 (.pair 6894 (.point 21340375)
+  (.pair 27758 (.point 32665600)
+  (.point 17393649)))
+  (.pair 6078 (.point 19051935)
+  (.pair 7296 (.point 22781250)
+  (.point 18554928))))
+  (.pair 12894 (.pair 210 (.point 27932736)
+  (.pair 1574 (.point 25637479)
+  (.point 18685485)))
+  (.pair 8174 (.point 18311040)
+  (.pair 6394 (.point 18239368)
+  (.point 17609375)))))))
+  (.pair 317820 (.pair 184632 (.pair 105532 (.pair 83458 (.pair 2718 (.point 24610311)
+  (.pair 69490 (.point 1035103293)
+  (.point 18195760)))
+  (.pair 1050 (.point 29587888)
+  (.pair 18594 (.point 23324323)
+  (.point 26190625))))
+  (.pair 40550 (.pair 28458 (.point 28917544)
+  (.pair 3764 (.point 31526721)
+  (.point 43175444)))
+  (.pair 14170 (.point 46010250)
+  (.pair 3758 (.point 29492739)
+  (.point 17918901)))))
+  (.pair 71130 (.pair 49680 (.pair 17706 (.point 18597150)
+  (.pair 9810 (.point 23422763)
+  (.point 63276840)))
+  (.pair 8436 (.point 20401875)
+  (.pair 5242 (.point 22524320)
+  (.point 23734375))))
+  (.pair 21228 (.pair 10552 (.point 22496049)
+  (.pair 2534 (.point 16891497)
+  (.point 17365088)))
+  (.pair 9850 (.point 18389696)
+  (.pair 15422 (.point 17522596)
+  (.point 34171875))))))
+  (.pair 173118 (.pair 87070 (.pair 57232 (.pair 6370 (.point 29145696)
+  (.pair 49890 (.point 28274176)
+  (.point 25483731)))
+  (.pair 4118 (.point 21760000)
+  (.pair 13030 (.point 66563840)
+  (.point 23018170))))
+  (.pair 22712 (.pair 7988 (.point 32369920)
+  (.pair 8370 (.point 19722500)
+  (.point 23791625)))
+  (.pair 17058 (.point 19267584)
+  (.pair 40260 (.point 20000000)
+  (.point 18375850)))))
+  (.pair 30736 (.pair 13026 (.pair 1756 (.point 16953125)
+  (.pair 6288 (.point 41461300)
+  (.point 17219776)))
+  (.pair 9754 (.point 38599000)
+  (.pair 4100 (.point 35405968)
+  (.point 31696875))))
+  (.pair 1800 (.pair 1344 (.point 28540512)
+  (.pair 42 (.point 32494293)
+  (.point 33776875)))
+  (.pair 776 (.point 20659165)
+  (.pair 16222 (.point 27005061)
+  (.point 32357475))))))))
+
+def row5p2 : Tape :=
+  (.pair 454666 (.pair 211038 (.pair 83440 (.pair 35016 (.pair 18282 (.pair 3882 (.point 41465600)
+  (.pair 13336 (.point 31753579)
+  (.point 17001600)))
+  (.pair 10168 (.point 22080000)
+  (.pair 5996 (.point 54375000)
+  (.point 21587904))))
+  (.pair 23982 (.pair 10282 (.point 17826237)
+  (.pair 8492 (.point 26737776)
+  (.point 19348175)))
+  (.pair 5500 (.point 21807104)
+  (.pair 4902 (.point 29962075)
+  (.point 17203264)))))
+  (.pair 72822 (.pair 41978 (.pair 14060 (.point 22395744)
+  (.pair 7212 (.point 18139680)
+  (.point 26132600)))
+  (.pair 11208 (.point 18241691)
+  (.pair 2092 (.point 20717543)
+  (.point 19575000))))
+  (.pair 12078 (.pair 1830 (.point 52278655)
+  (.pair 3354 (.point 19101744)
+  (.point 101034400)))
+  (.pair 2682 (.point 55748875)
+  (.pair 36060 (.point 37223095)
+  (.point 21095872))))))
+  (.pair 113892 (.pair 23490 (.pair 7944 (.pair 4920 (.point 30165696)
+  (.pair 2208 (.point 33049751)
+  (.point 21560175)))
+  (.pair 1734 (.point 17040452)
+  (.pair 10750 (.point 42017625)
+  (.point 28599360))))
+  (.pair 68830 (.pair 26448 (.point 31120364)
+  (.pair 12450 (.point 27998208)
+  (.point 24727923)))
+  (.pair 15024 (.point 17021511)
+  (.pair 866 (.point 34373079)
+  (.point 20333173)))))
+  (.pair 75526 (.pair 43366 (.pair 25806 (.point 23235267)
+  (.pair 5782 (.point 26156405)
+  (.point 33016516)))
+  (.pair 4340 (.point 21173248)
+  (.pair 13300 (.point 16954763)
+  (.point 22656250))))
+  (.pair 33054 (.pair 13830 (.point 17066368)
+  (.pair 8114 (.point 45450622)
+  (.point 21642309)))
+  (.pair 1826 (.point 26735390)
+  (.pair 17692 (.point 19593333)
+  (.point 36036009)))))))
+  (.pair 236526 (.pair 118976 (.pair 55590 (.pair 28244 (.pair 7626 (.point 23030293)
+  (.pair 5406 (.point 57767904)
+  (.point 57066880)))
+  (.pair 1680 (.point 40632320)
+  (.pair 966 (.point 19799390)
+  (.point 17752553))))
+  (.pair 16244 (.pair 1962 (.point 23154901)
+  (.pair 2724 (.point 191599375)
+  (.point 19428892)))
+  (.pair 25770 (.point 23642801)
+  (.pair 6996 (.point 18540599)
+  (.point 32899568)))))
+  (.pair 48405 (.pair 19248 (.pair 954 (.point 17334272)
+  (.pair 8644 (.point 17547488)
+  (.point 29603200)))
+  (.pair 21400 (.point 24345684)
+  (.pair 3720 (.point 17514845)
+  (.point 19160955))))
+  (.pair 38449 (.pair 18823 (.point 34196162)
+  (.pair 4730 (.point 17954335)
+  (.point 20135709)))
+  (.pair 4274 (.point 32673388)
+  (.pair 24606 (.point 17274686)
+  (.point 17332133))))))
+  (.pair 49064 (.pair 27180 (.pair 16956 (.pair 8444 (.point 32325517)
+  (.pair 4822 (.point 19688448)
+  (.point 18659200)))
+  (.pair 8442 (.point 19591936)
+  (.pair 6 (.point 17925915)
+  (.point 25601664))))
+  (.pair 12264 (.pair 3528 (.point 21981537)
+  (.pair 7920 (.point 19720000)
+  (.point 65060864)))
+  (.pair 2132 (.point 44837625)
+  (.pair 3778 (.point 21464352)
+  (.point 17014536)))))
+  (.pair 38824 (.pair 20914 (.pair 2332 (.point 33502053)
+  (.pair 7980 (.point 24530121)
+  (.point 130842624)))
+  (.pair 3602 (.point 46758789)
+  (.pair 12283 (.point 19157187)
+  (.point 19430464))))
+  (.pair 14112 (.pair 630 (.point 24980004)
+  (.pair 9948 (.point 20349175)
+  (.point 24019801)))
+  (.pair 1316 (.point 18532125)
+  (.pair 27258 (.point 18253818)
+  (.point 26384255))))))))
+
+def row5p3 : Tape :=
+  (.pair 359860 (.pair 176088 (.pair 94036 (.pair 21858 (.pair 8290 (.pair 4884 (.point 31777284)
+  (.pair 346 (.point 23113728)
+  (.point 18258658)))
+  (.pair 4328 (.point 24211548)
+  (.pair 8820 (.point 19629375)
+  (.point 19658375))))
+  (.pair 50436 (.pair 6562 (.point 27851175)
+  (.pair 36996 (.point 17609375)
+  (.point 21607465)))
+  (.pair 12220 (.point 17493000)
+  (.pair 1866 (.point 22012263)
+  (.point 26797392)))))
+  (.pair 54558 (.pair 29204 (.pair 8508 (.point 21300565)
+  (.pair 19820 (.point 17559640)
+  (.point 19568640)))
+  (.pair 21304 (.point 27104000)
+  (.pair 3336 (.point 20713208)
+  (.point 17678122))))
+  (.pair 18750 (.pair 1412 (.point 32266102)
+  (.pair 3154 (.point 28856250)
+  (.point 19567170)))
+  (.pair 2100 (.point 39317005)
+  (.pair 3992 (.point 18508581)
+  (.point 19757621))))))
+  (.pair 90778 (.pair 70648 (.pair 14112 (.pair 3918 (.point 34870784)
+  (.pair 8148 (.point 31194371)
+  (.point 40209624)))
+  (.pair 50584 (.point 17455889)
+  (.pair 2004 (.point 21489462)
+  (.point 44806300))))
+  (.pair 3398 (.pair 2430 (.point 19882681)
+  (.pair 72 (.point 19458736)
+  (.point 50274304)))
+  (.pair 4536 (.point 54262208)
+  (.pair 1926 (.point 20130176)
+  (.point 19757621)))))
+  (.pair 59112 (.pair 31904 (.pair 19974 (.point 23650536)
+  (.pair 8988 (.point 20231937)
+  (.point 46409077)))
+  (.pair 10560 (.point 21547757)
+  (.pair 3186 (.point 20252672)
+  (.point 22491136))))
+  (.pair 15120 (.pair 3048 (.point 20726199)
+  (.pair 10940 (.point 22282240)
+  (.point 21356811)))
+  (.pair 3530 (.point 21510559)
+  (.pair 10770 (.point 20462645)
+  (.point 34768019)))))))
+  (.pair 181746 (.pair 112556 (.pair 54230 (.pair 30960 (.pair 24188 (.point 26643199)
+  (.pair 336 (.point 17809625)
+  (.point 232232058)))
+  (.pair 5976 (.point 19824640)
+  (.pair 4224 (.point 34013781)
+  (.point 21600397))))
+  (.pair 27724 (.pair 4708 (.point 46500000)
+  (.pair 5972 (.point 20726199)
+  (.point 34584704)))
+  (.pair 7950 (.point 20588575)
+  (.pair 4986 (.point 26039013)
+  (.point 20138716)))))
+  (.pair 12364 (.pair 7260 (.pair 3160 (.point 23215625)
+  (.pair 3288 (.point 25459525)
+  (.point 29422393)))
+  (.pair 2184 (.point 61054686)
+  (.pair 1308 (.point 24976917)
+  (.point 34597290))))
+  (.pair 45200 (.pair 21720 (.point 30116537)
+  (.pair 5624 (.point 54950940)
+  (.point 41900733)))
+  (.pair 1926 (.point 17725645)
+  (.pair 9310 (.point 39718371)
+  (.point 52690176))))))
+  (.pair 89190 (.pair 41910 (.pair 11700 (.pair 308 (.point 33750171)
+  (.pair 1884 (.point 22363263)
+  (.point 24283875)))
+  (.pair 23132 (.point 18214735)
+  (.pair 3466 (.point 22014864)
+  (.point 17856000))))
+  (.pair 17138 (.pair 10514 (.point 23814448)
+  (.pair 2730 (.point 17825000)
+  (.point 17034017)))
+  (.pair 9964 (.point 16964640)
+  (.pair 8852 (.point 28552095)
+  (.point 20000330)))))
+  (.pair 66294 (.pair 16104 (.pair 5688 (.point 57054375)
+  (.pair 2372 (.point 20952789)
+  (.point 20571768)))
+  (.pair 20336 (.point 38471680)
+  (.pair 6628 (.point 35932325)
+  (.point 18491473))))
+  (.pair 45198 (.pair 14678 (.point 30077437)
+  (.pair 22996 (.point 43501073)
+  (.point 22363263)))
+  (.pair 2702 (.point 28813725)
+  (.pair 24670 (.point 28835840)
+  (.point 17760117))))))))
+
+def row5p4 : Tape :=
+  (.pair 388186 (.pair 244720 (.pair 126862 (.pair 91446 (.pair 18286 (.pair 2202 (.point 72059403)
+  (.pair 12610 (.point 22977570)
+  (.point 28910115)))
+  (.pair 17868 (.point 21509824)
+  (.pair 53790 (.point 20069434)
+  (.point 17843584))))
+  (.pair 23734 (.pair 366 (.point 34531250)
+  (.pair 19830 (.point 27168911)
+  (.point 21702846)))
+  (.pair 170 (.point 22418208)
+  (.pair 7830 (.point 28203125)
+  (.point 22121216)))))
+  (.pair 71982 (.pair 47612 (.pair 16434 (.point 41018637)
+  (.pair 1370 (.point 43571616)
+  (.point 28608320)))
+  (.pair 7030 (.point 17455889)
+  (.pair 7278 (.point 38178459)
+  (.point 21852544))))
+  (.pair 32090 (.pair 6878 (.point 21409375)
+  (.pair 13648 (.point 43571616)
+  (.point 23149125)))
+  (.pair 11326 (.point 40495104)
+  (.pair 2324 (.point 38971660)
+  (.point 28559432))))))
+  (.pair 72372 (.pair 33860 (.pair 17414 (.pair 917 (.point 30318123)
+  (.pair 7695 (.point 18450406)
+  (.point 89306631)))
+  (.pair 6630 (.point 35892389)
+  (.pair 7810 (.point 51966824)
+  (.point 60555264))))
+  (.pair 21876 (.pair 102 (.point 34242560)
+  (.pair 2442 (.point 18389306)
+  (.point 19110125)))
+  (.pair 4420 (.point 21793779)
+  (.pair 9300 (.point 20000000)
+  (.point 24698520)))))
+  (.pair 26748 (.pair 9270 (.pair 902 (.point 19133125)
+  (.pair 2842 (.point 16796969)
+  (.point 21880935)))
+  (.pair 4364 (.point 28344976)
+  (.pair 2128 (.point 19160064)
+  (.point 29327584))))
+  (.pair 22136 (.pair 18342 (.point 20612475)
+  (.pair 1748 (.point 20591250)
+  (.point 20285408)))
+  (.pair 5374 (.point 42084112)
+  (.pair 11876 (.point 21130813)
+  (.point 22812125)))))))
+  (.pair 215384 (.pair 78698 (.pair 27014 (.pair 4274 (.pair 2558 (.point 19165069)
+  (.pair 648 (.point 59989464)
+  (.point 23347200)))
+  (.pair 1774 (.point 18938799)
+  (.pair 1400 (.point 22324896)
+  (.point 21048105))))
+  (.pair 24222 (.pair 13650 (.point 21925563)
+  (.pair 5424 (.point 18428663)
+  (.point 41485689)))
+  (.pair 12238 (.point 17766125)
+  (.pair 14174 (.point 22612128)
+  (.point 20463534)))))
+  (.pair 52788 (.pair 17206 (.pair 10566 (.point 19891100)
+  (.pair 1270 (.point 17064432)
+  (.point 20748475)))
+  (.pair 19614 (.point 30670848)
+  (.pair 3728 (.point 20006259)
+  (.point 19682923))))
+  (.pair 57844 (.pair 9210 (.point 27968000)
+  (.pair 21978 (.point 29559816)
+  (.point 21596103)))
+  (.pair 17154 (.point 18304000)
+  (.pair 7560 (.point 21446656)
+  (.point 18700000))))))
+  (.pair 47344 (.pair 20794 (.pair 15076 (.pair 12900 (.point 23000393)
+  (.pair 510 (.point 64923518)
+  (.point 19119815)))
+  (.pair 1434 (.point 18835600)
+  (.pair 3492 (.point 17621968)
+  (.point 41713600))))
+  (.pair 15752 (.pair 11196 (.point 16828410)
+  (.pair 3602 (.point 19013778)
+  (.point 21998561)))
+  (.pair 2758 (.point 27246375)
+  (.pair 956 (.point 17098081)
+  (.point 24747008)))))
+  (.pair 17742 (.pair 6560 (.pair 2426 (.point 18302625)
+  (.pair 340 (.point 20796875)
+  (.point 22816000)))
+  (.pair 978 (.point 46543739)
+  (.pair 3222 (.point 24087861)
+  (.point 24120576))))
+  (.pair 48264 (.pair 44046 (.point 48855807)
+  (.pair 2108 (.point 19472340)
+  (.point 18750095)))
+  (.pair 16520 (.point 25649050)
+  (.pair 3582 (.point 30460600)
+  (.point 36975400))))))))
+
+def row5p5 : Tape :=
+  (.pair 254570 (.pair 137726 (.pair 89846 (.pair 44576 (.pair 35814 (.pair 17532 (.point 24591681)
+  (.pair 16844 (.point 18334525)
+  (.point 18347472)))
+  (.pair 2726 (.point 36434875)
+  (.pair 1630 (.point 23604075)
+  (.point 21618688))))
+  (.pair 18250 (.pair 8614 (.point 31238945)
+  (.pair 7320 (.point 25103925)
+  (.point 40693003)))
+  (.pair 19986 (.point 34904023)
+  (.pair 2862 (.point 20855296)
+  (.point 27084519)))))
+  (.pair 28474 (.pair 22924 (.pair 4366 (.point 21635042)
+  (.pair 4538 (.point 32534926)
+  (.point 34165625)))
+  (.pair 3792 (.point 18120895)
+  (.pair 354 (.point 65521500)
+  (.point 21600397))))
+  (.pair 11006 (.pair 8454 (.point 19979190)
+  (.pair 702 (.point 27073024)
+  (.point 26893762)))
+  (.pair 1509 (.point 22472725)
+  (.pair 6721 (.point 25157678)
+  (.point 31826925))))))
+  (.pair 49596 (.pair 14778 (.pair 10218 (.pair 1848 (.point 25561250)
+  (.pair 6808 (.point 22216586)
+  (.point 19096831)))
+  (.pair 528 (.point 84146972)
+  (.pair 3174 (.point 27404000)
+  (.point 35638902))))
+  (.pair 6022 (.pair 1930 (.point 17095364)
+  (.pair 858 (.point 16822429)
+  (.point 24260445)))
+  (.pair 8160 (.point 39866112)
+  (.pair 10085 (.point 29757952)
+  (.point 18070272)))))
+  (.pair 46150 (.pair 18882 (.pair 990 (.point 19667691)
+  (.pair 16324 (.point 38410400)
+  (.point 21713692)))
+  (.pair 2370 (.point 22876605)
+  (.pair 18606 (.point 20483715)
+  (.point 20848833))))
+  (.pair 10590 (.pair 1110 (.point 18949441)
+  (.pair 758 (.point 25079131)
+  (.point 20333173)))
+  (.pair 1514 (.point 38021875)
+  (.pair 2320 (.point 19958562)
+  (.point 24610311)))))))
+  (.pair 150841 (.pair 92190 (.pair 58474 (.pair 44316 (.pair 42 (.point 31195136)
+  (.pair 37054 (.point 29738100)
+  (.point 30459375)))
+  (.pair 10648 (.point 27753680)
+  (.pair 2238 (.point 19787976)
+  (.point 20596741))))
+  (.pair 18252 (.pair 2216 (.point 34328125)
+  (.pair 9850 (.point 22295000)
+  (.point 20911360)))
+  (.pair 2420 (.point 30935520)
+  (.pair 3688 (.point 22938797)
+  (.point 40094704)))))
+  (.pair 45364 (.pair 21690 (.pair 3492 (.point 22683321)
+  (.pair 12900 (.point 18600000)
+  (.point 18322304)))
+  (.pair 3642 (.point 25605008)
+  (.pair 1930 (.point 23088800)
+  (.point 33256366))))
+  (.pair 3870 (.pair 1506 (.point 18844245)
+  (.pair 486 (.point 23648508)
+  (.point 25390625)))
+  (.pair 2150 (.point 19287639)
+  (.pair 4110 (.point 29362905)
+  (.point 22014864))))))
+  (.pair 71475 (.pair 34673 (.pair 21731 (.pair 15773 (.point 20948382)
+  (.pair 2422 (.point 28543424)
+  (.point 23437500)))
+  (.pair 5934 (.point 27405581)
+  (.pair 4824 (.point 20856800)
+  (.point 22229109))))
+  (.pair 14446 (.pair 4578 (.point 23437829)
+  (.pair 3760 (.point 21613851)
+  (.point 20074496)))
+  (.pair 16484 (.point 17272255)
+  (.pair 3348 (.point 25940640)
+  (.point 22078628)))))
+  (.pair 47448 (.pair 31628 (.pair 8376 (.point 24586627)
+  (.pair 22040 (.point 21381376)
+  (.point 20515586)))
+  (.pair 3366 (.point 18373124)
+  (.pair 4336 (.point 18038900)
+  (.point 43691697))))
+  (.pair 12188 (.pair 3806 (.point 19874530)
+  (.pair 4662 (.point 28203125)
+  (.point 44890625)))
+  (.pair 11334 (.point 21241500)
+  (.pair 3478 (.point 18657585)
+  (.point 23332704))))))))
+
+def row5p6 : Tape :=
+  (.pair 224775 (.pair 109242 (.pair 56112 (.pair 26312 (.pair 24018 (.pair 2910 (.point 16999129)
+  (.pair 7830 (.point 28909375)
+  (.point 19871264)))
+  (.pair 888 (.point 25173395)
+  (.pair 606 (.point 307664973)
+  (.point 26531050))))
+  (.pair 13536 (.pair 10206 (.point 35693217)
+  (.pair 1290 (.point 108140043)
+  (.point 123005696)))
+  (.pair 8064 (.point 29346057)
+  (.pair 7924 (.point 17625600)
+  (.point 20231937)))))
+  (.pair 33380 (.pair 25500 (.pair 428 (.point 26609229)
+  (.pair 286 (.point 46991009)
+  (.point 40930912)))
+  (.pair 3039 (.point 29626545)
+  (.pair 3945 (.point 17079478)
+  (.point 19055385))))
+  (.pair 8034 (.pair 3420 (.point 17616137)
+  (.pair 1498 (.point 182367092)
+  (.point 20460979)))
+  (.pair 3630 (.point 20116250)
+  (.pair 2080 (.point 26813952)
+  (.point 29422393))))))
+  (.pair 62168 (.pair 32528 (.pair 12048 (.pair 2738 (.point 59803887)
+  (.pair 4998 (.point 20497400)
+  (.point 22934795)))
+  (.pair 3272 (.point 66675114)
+  (.pair 7380 (.point 18865980)
+  (.point 28589750))))
+  (.pair 13512 (.pair 6622 (.point 23468211)
+  (.pair 4374 (.point 19049877)
+  (.point 22239679)))
+  (.pair 4918 (.point 17890875)
+  (.pair 10286 (.point 16928000)
+  (.point 41784743)))))
+  (.pair 42162 (.pair 23400 (.pair 1660 (.point 19531094)
+  (.pair 8736 (.point 17713059)
+  (.point 28169295)))
+  (.pair 7062 (.point 44786819)
+  (.pair 2070 (.point 20525120)
+  (.point 23190279))))
+  (.pair 6388 (.pair 60 (.point 22963932)
+  (.pair 5490 (.point 79296875)
+  (.point 16832907)))
+  (.pair 1070 (.point 29374912)
+  (.pair 2136 (.point 25416776)
+  (.point 38787200)))))))
+  (.pair 117716 (.pair 53075 (.pair 22245 (.pair 8271 (.pair 1635 (.point 23855104)
+  (.pair 2580 (.point 41009683)
+  (.point 376230400)))
+  (.pair 3542 (.point 22283668)
+  (.pair 10290 (.point 17217816)
+  (.point 37247600))))
+  (.pair 22032 (.pair 18792 (.point 22499428)
+  (.pair 390 (.point 30551337)
+  (.point 35684352)))
+  (.pair 3746 (.point 40061952)
+  (.pair 894 (.point 32464730)
+  (.point 17129825)))))
+  (.pair 36612 (.pair 5350 (.pair 862 (.point 26475579)
+  (.pair 1626 (.point 26296875)
+  (.point 54506250)))
+  (.pair 6740 (.point 17416854)
+  (.pair 9148 (.point 1016600000)
+  (.point 20873216))))
+  (.pair 16594 (.pair 2526 (.point 24966760)
+  (.pair 11428 (.point 17913665)
+  (.point 20118735)))
+  (.pair 8616 (.point 23016448)
+  (.pair 2156 (.point 26377182)
+  (.point 19611801))))))
+  (.pair 78759 (.pair 50995 (.pair 37975 (.pair 17821 (.point 18451888)
+  (.pair 3368 (.point 40857817)
+  (.point 42243824)))
+  (.pair 2880 (.point 18539928)
+  (.pair 996 (.point 25254460)
+  (.point 26938912))))
+  (.pair 11592 (.pair 5630 (.point 28032768)
+  (.pair 3756 (.point 20363993)
+  (.point 24302729)))
+  (.pair 7140 (.point 18158661)
+  (.pair 9018 (.point 22734811)
+  (.point 29419093)))))
+  (.pair 42060 (.pair 13956 (.pair 2956 (.point 18708704)
+  (.pair 654 (.point 29815552)
+  (.point 28589561)))
+  (.pair 2676 (.point 19287639)
+  (.pair 17344 (.point 20984832)
+  (.point 19867900))))
+  (.pair 19500 (.pair 5908 (.point 23083214)
+  (.pair 11102 (.point 84040411)
+  (.point 35477640)))
+  (.pair 4476 (.point 18023555)
+  (.pair 1342 (.point 21627243)
+  (.point 72072585))))))))
+
+def row5p7 : Tape :=
+  (.pair 219296 (.pair 143486 (.pair 79148 (.pair 43202 (.pair 20270 (.pair 14238 (.point 23966782)
+  (.pair 1950 (.point 21097923)
+  (.point 17853750)))
+  (.pair 3562 (.point 17792915)
+  (.pair 14778 (.point 22991605)
+  (.point 26667792))))
+  (.pair 12294 (.pair 5964 (.point 19296875)
+  (.pair 5892 (.point 29046875)
+  (.point 21120120)))
+  (.pair 544 (.point 34665386)
+  (.pair 17012 (.point 21779329)
+  (.point 32045442)))))
+  (.pair 29710 (.pair 19128 (.pair 1560 (.point 26576424)
+  (.pair 10068 (.point 18560000)
+  (.point 17594577)))
+  (.pair 2836 (.point 16959488)
+  (.pair 5504 (.point 21721700)
+  (.point 22517253))))
+  (.pair 11564 (.pair 1178 (.point 24633000)
+  (.pair 436 (.point 23030293)
+  (.point 65228800)))
+  (.pair 2574 (.point 17385152)
+  (.pair 702 (.point 21484375)
+  (.point 78113750))))))
+  (.pair 26956 (.pair 9414 (.pair 3982 (.pair 166 (.point 34293483)
+  (.pair 3104 (.point 42696192)
+  (.point 32156250)))
+  (.pair 2738 (.point 22620000)
+  (.pair 2430 (.point 58512575)
+  (.point 42128975))))
+  (.pair 6892 (.pair 100 (.point 21269664)
+  (.pair 1358 (.point 21173248)
+  (.point 70621875)))
+  (.pair 434 (.point 18623800)
+  (.pair 8950 (.point 33728000)
+  (.point 27066193)))))
+  (.pair 33530 (.pair 9464 (.pair 8538 (.point 23892375)
+  (.pair 458 (.point 30706389)
+  (.point 30820736)))
+  (.pair 18432 (.point 23521088)
+  (.pair 4738 (.point 30631250)
+  (.point 26335368))))
+  (.pair 6528 (.pair 438 (.point 31074725)
+  (.pair 1876 (.point 30438639)
+  (.point 21159424)))
+  (.pair 5976 (.point 19973750)
+  (.pair 336 (.point 28048275)
+  (.point 75542288)))))))
+  (.pair 177904 (.pair 90874 (.pair 59400 (.pair 45046 (.pair 28524 (.point 20088000)
+  (.pair 5122 (.point 27847424)
+  (.point 30410380)))
+  (.pair 11594 (.point 64891827)
+  (.pair 2364 (.point 22583808)
+  (.point 17809625))))
+  (.pair 11322 (.pair 3202 (.point 17504168)
+  (.pair 4568 (.point 22418019)
+  (.point 97799933)))
+  (.pair 4260 (.point 17960976)
+  (.pair 5190 (.point 19224216)
+  (.point 22387776)))))
+  (.pair 29796 (.pair 8880 (.pair 2918 (.point 17909824)
+  (.pair 5038 (.point 46268456)
+  (.point 47306523)))
+  (.pair 14142 (.point 28391319)
+  (.pair 4380 (.point 46374016)
+  (.point 19870597))))
+  (.pair 23564 (.pair 11070 (.point 71296875)
+  (.pair 4226 (.point 17389357)
+  (.point 43775732)))
+  (.pair 4372 (.point 22113000)
+  (.pair 2150 (.point 17570592)
+  (.point 21343517))))))
+  (.pair 73920 (.pair 32912 (.pair 9882 (.pair 18 (.point 21970000)
+  (.pair 6464 (.point 150586096)
+  (.point 36315125)))
+  (.pair 12044 (.point 22032850)
+  (.pair 9862 (.point 21176883)
+  (.point 19188256))))
+  (.pair 5826 (.pair 540 (.point 52345125)
+  (.pair 4818 (.point 18611600)
+  (.point 31681195)))
+  (.pair 10144 (.point 17767431)
+  (.pair 6494 (.point 17681895)
+  (.point 114907793)))))
+  (.pair 11106 (.pair 2918 (.pair 92 (.point 17306649)
+  (.pair 36 (.point 33841152)
+  (.point 46662561)))
+  (.pair 2814 (.point 18940625)
+  (.pair 3774 (.point 23817920)
+  (.point 18336500))))
+  (.pair 23492 (.pair 3192 (.point 17603443)
+  (.pair 6812 (.point 20689760)
+  (.point 218640708)))
+  (.pair 1320 (.point 18383651)
+  (.pair 10668 (.point 22360508)
+  (.point 20341673))))))))
+
+def row5p8 : Tape :=
+  (.pair 237968 (.pair 100604 (.pair 34782 (.pair 17460 (.pair 12210 (.pair 4142 (.point 20316160)
+  (.pair 2886 (.point 20093184)
+  (.point 18392000)))
+  (.pair 1518 (.point 20926087)
+  (.pair 1850 (.point 46191925)
+  (.point 20353275))))
+  (.pair 8550 (.pair 1982 (.point 17059105)
+  (.pair 1096 (.point 27451875)
+  (.point 63457713)))
+  (.pair 2160 (.point 23535616)
+  (.pair 554 (.point 22886656)
+  (.point 17292352)))))
+  (.pair 25448 (.pair 18228 (.pair 12296 (.point 27948544)
+  (.pair 1606 (.point 18588623)
+  (.point 26565000)))
+  (.pair 2754 (.point 18831043)
+  (.pair 578 (.point 27332032)
+  (.point 19679744))))
+  (.pair 18862 (.pair 7080 (.point 24286115)
+  (.pair 8428 (.point 18241691)
+  (.point 36152200)))
+  (.pair 8648 (.point 20449000)
+  (.pair 7438 (.point 85133750)
+  (.point 22528000))))))
+  (.pair 60210 (.pair 30150 (.pair 17214 (.pair 2854 (.point 28411097)
+  (.pair 3540 (.point 19329765)
+  (.point 19407438)))
+  (.pair 3336 (.point 24747008)
+  (.pair 9174 (.point 26544672)
+  (.point 20751500))))
+  (.pair 7278 (.pair 1740 (.point 20696067)
+  (.pair 3496 (.point 18266534)
+  (.point 17143191)))
+  (.pair 4432 (.point 20577893)
+  (.pair 13550 (.point 18482706)
+  (.point 18241691)))))
+  (.pair 19750 (.pair 9328 (.pair 966 (.point 26737128)
+  (.pair 3232 (.point 28203125)
+  (.point 21087297)))
+  (.pair 2162 (.point 34577694)
+  (.pair 5890 (.point 26067125)
+  (.point 69587443))))
+  (.pair 43596 (.pair 17996 (.point 20911462)
+  (.pair 16632 (.point 25254515)
+  (.point 23363584)))
+  (.pair 8864 (.point 45736306)
+  (.pair 3544 (.point 27736352)
+  (.point 17164288)))))))
+  (.pair 94044 (.pair 33630 (.pair 9954 (.pair 6660 (.pair 4716 (.point 92135813)
+  (.pair 690 (.point 20285408)
+  (.point 36758007)))
+  (.pair 1164 (.point 17569148)
+  (.pair 618 (.point 19232829)
+  (.point 35549312))))
+  (.pair 9168 (.pair 1200 (.point 17608858)
+  (.pair 6813 (.point 29937843)
+  (.point 28989180)))
+  (.pair 3042 (.point 16959635)
+  (.pair 5482 (.point 32163200)
+  (.point 22706159)))))
+  (.pair 27562 (.pair 10992 (.pair 1992 (.point 26413287)
+  (.pair 862 (.point 24968736)
+  (.point 20421115)))
+  (.pair 3774 (.point 34941375)
+  (.pair 2284 (.point 26825337)
+  (.point 18539928))))
+  (.pair 26360 (.pair 13022 (.point 31710525)
+  (.pair 8070 (.point 35113500)
+  (.point 21509824)))
+  (.pair 2250 (.point 86870556)
+  (.pair 54 (.point 33732743)
+  (.point 19807232))))))
+  (.pair 51586 (.pair 23082 (.pair 7858 (.pair 2616 (.point 59515904)
+  (.pair 156 (.point 24681668)
+  (.point 24976917)))
+  (.pair 5058 (.point 16905915)
+  (.pair 7832 (.point 20827125)
+  (.point 54987741))))
+  (.pair 15684 (.pair 11064 (.point 18458141)
+  (.pair 4302 (.point 48703232)
+  (.point 23020166)))
+  (.pair 640 (.point 18954000)
+  (.pair 9966 (.point 48518595)
+  (.point 17062500)))))
+  (.pair 21212 (.pair 12104 (.pair 7836 (.point 24186448)
+  (.pair 3926 (.point 24445267)
+  (.point 22830080)))
+  (.pair 5082 (.point 24846624)
+  (.pair 760 (.point 27931292)
+  (.point 18050032))))
+  (.pair 24804 (.pair 2620 (.point 61768616)
+  (.pair 15590 (.point 45742671)
+  (.point 22246625)))
+  (.pair 12078 (.point 52195185)
+  (.pair 6978 (.point 54078750)
+  (.point 31245830))))))))
+
+def row5p9 : Tape :=
+  (.pair 268990 (.pair 158236 (.pair 76422 (.pair 48240 (.pair 12396 (.pair 1326 (.point 20555964)
+  (.pair 1618 (.point 23418945)
+  (.point 17205615)))
+  (.pair 12420 (.point 26411000)
+  (.pair 21354 (.point 38376512)
+  (.point 42791408))))
+  (.pair 7302 (.pair 4749 (.point 39439250)
+  (.pair 1357 (.point 18673200)
+  (.point 145239325)))
+  (.pair 8878 (.point 22075625)
+  (.pair 4860 (.point 22307400)
+  (.point 25578000)))))
+  (.pair 59010 (.pair 36652 (.pair 11452 (.point 83534906)
+  (.pair 21570 (.point 22812125)
+  (.point 27820800)))
+  (.pair 7842 (.point 21014125)
+  (.pair 10718 (.point 24111675)
+  (.point 31987319))))
+  (.pair 17148 (.pair 7002 (.point 36125271)
+  (.pair 7818 (.point 24108669)
+  (.point 27421875)))
+  (.pair 2376 (.point 122603915)
+  (.pair 444 (.point 27037395)
+  (.point 17427735))))))
+  (.pair 47520 (.pair 29948 (.pair 13358 (.pair 10188 (.point 41171875)
+  (.pair 2376 (.point 27177904)
+  (.point 22935040)))
+  (.pair 808 (.point 19085625)
+  (.pair 8478 (.point 18184122)
+  (.point 51545760))))
+  (.pair 7432 (.pair 1092 (.point 26287659)
+  (.pair 5530 (.point 37871427)
+  (.point 16805272)))
+  (.pair 3188 (.point 22870015)
+  (.pair 6568 (.point 50124555)
+  (.point 33802307)))))
+  (.pair 23700 (.pair 3618 (.pair 1070 (.point 25563447)
+  (.pair 1795 (.point 21695877)
+  (.point 20212082)))
+  (.pair 8586 (.point 29521765)
+  (.pair 7794 (.point 17769375)
+  (.point 20506624))))
+  (.pair 19766 (.pair 8496 (.point 18329247)
+  (.pair 8382 (.point 21409375)
+  (.point 35434375)))
+  (.pair 6628 (.point 20560905)
+  (.pair 3710 (.point 19549728)
+  (.point 16982784)))))))
+  (.pair 87854 (.pair 57816 (.pair 23834 (.pair 4812 (.pair 510 (.point 19145568)
+  (.pair 2904 (.point 17800200)
+  (.point 28979275)))
+  (.pair 2388 (.point 19531776)
+  (.pair 9032 (.point 143558433)
+  (.point 17713152))))
+  (.pair 28260 (.pair 2302 (.point 31759128)
+  (.pair 17816 (.point 17079478)
+  (.point 51414545)))
+  (.pair 238 (.point 34971875)
+  (.pair 2292 (.point 18532885)
+  (.point 39749589)))))
+  (.pair 17508 (.pair 15896 (.pair 8576 (.point 29465856)
+  (.pair 6084 (.point 18498723)
+  (.point 42628608)))
+  (.pair 1320 (.point 18286016)
+  (.pair 162 (.point 32109056)
+  (.point 18324873))))
+  (.pair 11048 (.pair 4146 (.point 21751296)
+  (.pair 504 (.point 17521075)
+  (.point 20314800)))
+  (.pair 700 (.point 17689760)
+  (.pair 750 (.point 17152641)
+  (.point 29748096))))))
+  (.pair 59220 (.pair 17712 (.pair 10890 (.pair 3066 (.point 17150000)
+  (.pair 7204 (.point 33574457)
+  (.point 23932090)))
+  (.pair 1536 (.point 69600960)
+  (.pair 4612 (.point 18000297)
+  (.point 20706725))))
+  (.pair 9898 (.pair 3220 (.point 20107175)
+  (.pair 5366 (.point 18062500)
+  (.point 21776384)))
+  (.pair 6800 (.point 22024249)
+  (.pair 2788 (.point 18251324)
+  (.point 30759936)))))
+  (.pair 46986 (.pair 40398 (.pair 11850 (.point 20638935)
+  (.pair 10668 (.point 43489094)
+  (.point 20012825)))
+  (.pair 540 (.point 19293750)
+  (.pair 2758 (.point 25238061)
+  (.point 17617743))))
+  (.pair 11094 (.pair 4596 (.point 19639125)
+  (.pair 3364 (.point 18413057)
+  (.point 18623800)))
+  (.pair 2380 (.point 20958938)
+  (.pair 11118 (.point 18264064)
+  (.point 18948168))))))))
+
+def row5p10 : Tape :=
+  (.pair 302394 (.pair 127032 (.pair 59608 (.pair 30892 (.pair 27160 (.pair 20542 (.point 26455163)
+  (.pair 4392 (.point 17907885)
+  (.point 31303552)))
+  (.pair 414 (.point 27771939)
+  (.pair 986 (.point 18423207)
+  (.point 65254721))))
+  (.pair 11910 (.pair 5940 (.point 22517775)
+  (.pair 558 (.point 19304475)
+  (.point 20802925)))
+  (.pair 10230 (.point 16860745)
+  (.pair 920 (.point 17546899)
+  (.point 17907274)))))
+  (.pair 28914 (.pair 13836 (.pair 4794 (.point 18189808)
+  (.pair 6252 (.point 17908254)
+  (.point 24649677)))
+  (.pair 4448 (.point 38974342)
+  (.pair 2518 (.point 25019750)
+  (.point 28102360))))
+  (.pair 24032 (.pair 11996 (.point 44214625)
+  (.pair 6072 (.point 19088597)
+  (.point 19413966)))
+  (.pair 94 (.point 88096996)
+  (.pair 9404 (.point 23222272)
+  (.point 16975104))))))
+  (.pair 77008 (.pair 52260 (.pair 43038 (.pair 450 (.point 20195840)
+  (.pair 25750 (.point 26471025)
+  (.point 18450406)))
+  (.pair 6508 (.point 43542576)
+  (.pair 566 (.point 21266388)
+  (.point 17299370))))
+  (.pair 15028 (.pair 5338 (.point 20824614)
+  (.pair 6552 (.point 19619776)
+  (.point 23250000)))
+  (.pair 3804 (.point 18500211)
+  (.pair 1824 (.point 21955087)
+  (.point 20588575)))))
+  (.pair 36158 (.pair 7344 (.pair 894 (.point 25059328)
+  (.pair 4920 (.point 22310222)
+  (.point 29383305)))
+  (.pair 600 (.point 18976672)
+  (.pair 26168 (.point 17192500)
+  (.point 20368179))))
+  (.pair 52006 (.pair 2184 (.point 43891875)
+  (.pair 43888 (.point 20511149)
+  (.point 41771136)))
+  (.pair 890 (.point 22472640)
+  (.pair 6930 (.point 20484375)
+  (.point 21668075)))))))
+  (.pair 94366 (.pair 49206 (.pair 32974 (.pair 11790 (.pair 9106 (.point 25559469)
+  (.pair 528 (.point 21167406)
+  (.point 22302640)))
+  (.pair 15114 (.point 103212032)
+  (.pair 2580 (.point 37750625)
+  (.point 18703125))))
+  (.pair 7124 (.pair 800 (.point 19837224)
+  (.pair 4792 (.point 40001688)
+  (.point 36997807)))
+  (.pair 8026 (.point 25613280)
+  (.pair 494 (.point 82067013)
+  (.point 35353175)))))
+  (.pair 17430 (.pair 1180 (.pair 258 (.point 19737675)
+  (.pair 616 (.point 26210345)
+  (.point 22408353)))
+  (.pair 5018 (.point 33576751)
+  (.pair 6906 (.point 41583632)
+  (.point 23604075))))
+  (.pair 10752 (.pair 252 (.point 20072376)
+  (.pair 6370 (.point 54433024)
+  (.point 21417370)))
+  (.pair 10648 (.point 80667125)
+  (.pair 840 (.point 24974336)
+  (.point 24825970))))))
+  (.pair 48242 (.pair 27560 (.pair 15068 (.pair 6270 (.point 19055385)
+  (.pair 188 (.point 18927546)
+  (.point 17522688)))
+  (.pair 4936 (.point 21888295)
+  (.pair 198 (.point 28721407)
+  (.point 38072320))))
+  (.pair 10438 (.pair 6204 (.point 25072875)
+  (.pair 904 (.point 16823807)
+  (.point 19222528)))
+  (.pair 5540 (.point 17022100)
+  (.pair 3100 (.point 32772608)
+  (.point 21726133)))))
+  (.pair 26926 (.pair 9442 (.pair 6088 (.point 123527559)
+  (.pair 2528 (.point 24805737)
+  (.point 22641920)))
+  (.pair 2744 (.point 19601920)
+  (.pair 1740 (.point 21168128)
+  (.point 26578123))))
+  (.pair 11606 (.pair 590 (.point 23950875)
+  (.pair 1362 (.point 29094208)
+  (.point 22368236)))
+  (.pair 126 (.point 36560997)
+  (.pair 5148 (.point 161767375)
+  (.point 23811348))))))))
+
+def row5p11 : Tape :=
+  (.pair 168068 (.pair 72102 (.pair 32910 (.pair 17526 (.pair 9692 (.pair 6476 (.point 17546899)
+  (.pair 1894 (.point 58512575)
+  (.point 123982650)))
+  (.pair 2388 (.point 38410400)
+  (.pair 3100 (.point 27217619)
+  (.point 19038019))))
+  (.pair 12710 (.pair 10464 (.point 19406365)
+  (.pair 1368 (.point 21214809)
+  (.point 23136490)))
+  (.pair 1156 (.point 18906615)
+  (.pair 654 (.point 26424307)
+  (.point 25600000)))))
+  (.pair 21840 (.pair 11510 (.pair 4632 (.point 34299693)
+  (.pair 2414 (.point 20814750)
+  (.point 22870015)))
+  (.pair 5556 (.point 21864375)
+  (.pair 3234 (.point 370494243)
+  (.point 34578614))))
+  (.pair 10208 (.pair 860 (.point 17063424)
+  (.pair 6480 (.point 18192839)
+  (.point 23298484)))
+  (.pair 160 (.point 28800941)
+  (.pair 3542 (.point 21589456)
+  (.point 25946039))))))
+  (.pair 38874 (.pair 10160 (.pair 6744 (.pair 1674 (.point 24929125)
+  (.pair 20 (.point 19509523)
+  (.point 18901475)))
+  (.pair 326 (.point 17689000)
+  (.pair 798 (.point 41762952)
+  (.point 20757425))))
+  (.pair 18856 (.pair 6376 (.point 28109312)
+  (.pair 1070 (.point 24586240)
+  (.point 22661775)))
+  (.pair 3534 (.point 18703125)
+  (.pair 44 (.point 17804787)
+  (.point 22475000)))))
+  (.pair 16284 (.pair 3894 (.pair 672 (.point 20287098)
+  (.pair 2750 (.point 27842581)
+  (.point 42841500)))
+  (.pair 156 (.point 25228125)
+  (.pair 9096 (.point 22861440)
+  (.point 25305777))))
+  (.pair 26370 (.pair 11772 (.point 27713664)
+  (.pair 7686 (.point 17070075)
+  (.point 19593333)))
+  (.pair 10320 (.point 22654954)
+  (.pair 2316 (.point 50456549)
+  (.point 32221800)))))))
+  (.pair 143313 (.pair 59064 (.pair 25318 (.pair 17892 (.pair 15670 (.point 18750095)
+  (.pair 1092 (.point 21998561)
+  (.point 17682025)))
+  (.pair 342 (.point 22586795)
+  (.pair 6354 (.point 19280592)
+  (.point 40399510))))
+  (.pair 29642 (.pair 7082 (.point 60236288)
+  (.pair 868 (.point 19194351)
+  (.point 28580283)))
+  (.pair 420 (.point 24845535)
+  (.pair 2790 (.point 29055325)
+  (.point 42799757)))))
+  (.pair 64734 (.pair 28098 (.pair 1794 (.point 18279040)
+  (.pair 16512 (.point 43761536)
+  (.point 44567336)))
+  (.pair 13900 (.point 20081369)
+  (.pair 2100 (.point 17177875)
+  (.point 17365920))))
+  (.pair 15610 (.pair 7795 (.point 40745903)
+  (.pair 2741 (.point 23447718)
+  (.point 37526957)))
+  (.pair 566 (.point 29338848)
+  (.pair 718 (.point 23937549)
+  (.point 57442814))))))
+  (.pair 60651 (.pair 50451 (.pair 29907 (.pair 3309 (.point 18413318)
+  (.pair 24468 (.point 2693617745)
+  (.point 48339261)))
+  (.pair 2220 (.point 19059138)
+  (.pair 15768 (.point 18876000)
+  (.point 18038900))))
+  (.pair 3286 (.pair 1930 (.point 18392000)
+  (.pair 1334 (.point 18515000)
+  (.point 32563520)))
+  (.pair 4524 (.point 46166016)
+  (.pair 848 (.point 18031057)
+  (.point 17809625)))))
+  (.pair 21268 (.pair 7230 (.pair 894 (.point 44320700)
+  (.pair 4630 (.point 44706816)
+  (.point 28655935)))
+  (.pair 2994 (.point 97607997)
+  (.pair 4036 (.point 20644868)
+  (.point 19820572))))
+  (.pair 8340 (.pair 6398 (.point 20371905)
+  (.pair 1258 (.point 70558020)
+  (.point 35711203)))
+  (.pair 3746 (.point 16994934)
+  (.pair 3732 (.point 55257500)
+  (.point 28464800))))))))
+
+def row5p12 : Tape :=
+  (.pair 128448 (.pair 70730 (.pair 50630 (.pair 17568 (.pair 306 (.point 20845825)
+  (.point 25054231))
+  (.pair 23840 (.point 32904144)
+  (.pair 4036 (.point 34167744)
+  (.point 17012125))))
+  (.pair 8380 (.pair 6738 (.point 16866432)
+  (.pair 1176 (.point 19686969)
+  (.point 24686168)))
+  (.pair 4430 (.point 17482392)
+  (.pair 2778 (.point 35496384)
+  (.point 43192919)))))
+  (.pair 15294 (.pair 6394 (.pair 3430 (.point 17602475)
+  (.point 29590353))
+  (.pair 5864 (.point 27394048)
+  (.pair 2698 (.point 40634924)
+  (.point 17067776))))
+  (.pair 24682 (.pair 8380 (.point 18905040)
+  (.pair 5352 (.point 25745533)
+  (.point 22990000)))
+  (.pair 7460 (.point 33364152)
+  (.pair 6784 (.point 19592846)
+  (.point 29143530))))))
+  (.pair 45228 (.pair 25506 (.pair 12462 (.pair 3882 (.point 51390625)
+  (.point 18954000))
+  (.pair 4490 (.point 73937500)
+  (.pair 8244 (.point 17616137)
+  (.point 32857685))))
+  (.pair 7964 (.pair 5112 (.point 21749715)
+  (.pair 1578 (.point 18976896)
+  (.point 17884800)))
+  (.pair 7170 (.point 35138400)
+  (.pair 486 (.point 26976447)
+  (.point 21874410)))))
+  (.pair 14042 (.pair 12060 (.pair 9620 (.point 28993536)
+  (.point 21490625))
+  (.pair 1160 (.point 20802925)
+  (.pair 550 (.point 19662500)
+  (.point 224985600))))
+  (.pair 7632 (.pair 820 (.point 32171480)
+  (.pair 6638 (.point 27456000)
+  (.point 46904832)))
+  (.pair 3250 (.point 19005759)
+  (.pair 1946 (.point 63754405)
+  (.point 21392910)))))))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 2000000 in
+def e5 : Data extra 58720256 := by
+  refine piece
+    (.pair 14036 .nil (.pair 5317294 (.pair 3226146 (.pair 1363570 row5p0
+  (.pair 1038644 row5p1
+  row5p2))
+  (.pair 776814 row5p3
+  (.pair 751450 row5p4
+  row5p5)))
+  (.pair 1464926 (.pair 490260 row5p6
+  (.pair 523668 row5p7
+  row5p8))
+  (.pair 981004 (.pair 491172 row5p9
+  row5p10)
+  (.pair 409362 row5p11
+  row5p12))))) 1196 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+def row6p0 : Tape :=
+  (.pair 184594 (.pair 83962 (.pair 37704 (.pair 24100 (.pair 11602 (.pair 1788 (.point 26426400)
+  (.pair 8424 (.point 23760135)
+  (.point 45849375)))
+  (.pair 2528 (.point 29140992)
+  (.pair 5442 (.point 137134257)
+  (.point 21296000))))
+  (.pair 4404 (.pair 228 (.point 25054231)
+  (.pair 416 (.point 24025248)
+  (.point 36079784)))
+  (.pair 1046 (.point 29005452)
+  (.pair 5460 (.point 41075281)
+  (.point 29452201625)))))
+  (.pair 25858 (.pair 11496 (.pair 3864 (.point 20150000)
+  (.pair 870 (.point 18951075)
+  (.point 24041213)))
+  (.pair 6985 (.point 48059375)
+  (.pair 6329 (.point 39002250)
+  (.point 45638417))))
+  (.pair 11106 (.pair 1968 (.point 19458736)
+  (.pair 3780 (.point 22665097)
+  (.point 23090496)))
+  (.pair 5426 (.point 18408663)
+  (.pair 2614 (.point 20020005)
+  (.point 17055675))))))
+  (.pair 63312 (.pair 27470 (.pair 9782 (.pair 3386 (.point 19228000)
+  (.pair 1800 (.point 19598975)
+  (.point 24823808)))
+  (.pair 7996 (.point 54440960)
+  (.pair 8364 (.point 16986112)
+  (.point 32822955))))
+  (.pair 27748 (.pair 2016 (.point 26427005)
+  (.pair 2670 (.point 18067328)
+  (.point 17039360)))
+  (.pair 6840 (.point 22262526)
+  (.pair 18 (.point 28139760)
+  (.point 26477568)))))
+  (.pair 17796 (.pair 7224 (.pair 156 (.point 49823865)
+  (.pair 1338 (.point 36493975)
+  (.point 17672418)))
+  (.pair 2876 (.point 17682025)
+  (.pair 6220 (.point 48315300)
+  (.point 23400000))))
+  (.pair 10710 (.pair 9404 (.point 24668560)
+  (.pair 876 (.point 24482304)
+  (.point 19079424)))
+  (.pair 4610 (.point 24468895)
+  (.pair 2704 (.point 25008816)
+  (.point 33835725)))))))
+  (.pair 112710 (.pair 46686 (.pair 19304 (.pair 12056 (.pair 6974 (.point 17842112)
+  (.pair 2034 (.point 16867763)
+  (.point 25970625)))
+  (.pair 2460 (.point 20511149)
+  (.pair 1092 (.point 19115096)
+  (.point 18280185))))
+  (.pair 8932 (.pair 3796 (.point 19595264)
+  (.pair 444 (.point 44416512)
+  (.point 60267193)))
+  (.pair 2300 (.point 31379751)
+  (.pair 11590 (.point 29435000)
+  (.point 37850736)))))
+  (.pair 39350 (.pair 23634 (.pair 8072 (.point 17872426)
+  (.pair 36 (.point 28979275)
+  (.point 20206823)))
+  (.pair 1386 (.point 18485005)
+  (.pair 8742 (.point 56070311)
+  (.point 18417664))))
+  (.pair 13224 (.pair 5802 (.point 20659165)
+  (.pair 6666 (.point 18148403)
+  (.point 37123625)))
+  (.pair 5806 (.point 23552000)
+  (.pair 2394 (.point 19007296)
+  (.point 32174125))))))
+  (.pair 85184 (.pair 24206 (.pair 6386 (.pair 848 (.point 24370027)
+  (.pair 1708 (.point 16839680)
+  (.point 77979136)))
+  (.pair 10560 (.point 18721241)
+  (.pair 240 (.point 45054401)
+  (.point 43724681))))
+  (.pair 24054 (.pair 2038 (.point 19279520)
+  (.pair 19872 (.point 33449728)
+  (.point 20951040)))
+  (.pair 4908 (.point 43851422)
+  (.pair 9922 (.point 22440000)
+  (.point 17826237)))))
+  (.pair 45156 (.pair 12054 (.pair 3414 (.point 29293915)
+  (.pair 5688 (.point 28156680)
+  (.point 17880200)))
+  (.pair 4110 (.point 20952789)
+  (.pair 20760 (.point 16822429)
+  (.point 19489080))))
+  (.pair 10728 (.pair 3216 (.point 29833895)
+  (.pair 7117 (.point 18972800)
+  (.point 20851754)))
+  (.pair 5122 (.point 20633600)
+  (.pair 6120 (.point 18855837)
+  (.point 19819261))))))))
+
+def row6p1 : Tape :=
+  (.pair 236850 (.pair 144174 (.pair 54388 (.pair 26610 (.pair 16662 (.pair 1192 (.point 16984836)
+  (.pair 4970 (.point 39373999)
+  (.point 19447168)))
+  (.pair 5892 (.point 17393649)
+  (.pair 40 (.point 19915857)
+  (.point 18038125))))
+  (.pair 16078 (.pair 3732 (.point 16883685)
+  (.pair 3870 (.point 66913469)
+  (.point 26796875)))
+  (.pair 182 (.point 25284375)
+  (.pair 7408 (.point 22599800)
+  (.point 33843940)))))
+  (.pair 38576 (.pair 24842 (.pair 2744 (.point 21049875)
+  (.pair 6910 (.point 34983000)
+  (.point 16956940)))
+  (.pair 4914 (.point 34327881)
+  (.pair 2848 (.point 26704535)
+  (.point 17864145))))
+  (.pair 42436 (.pair 11598 (.point 16905782)
+  (.pair 21430 (.point 16934400)
+  (.point 18907875)))
+  (.pair 1950 (.point 24385536)
+  (.pair 3492 (.point 29641248)
+  (.point 45266944))))))
+  (.pair 56478 (.pair 35548 (.pair 21898 (.pair 14766 (.point 19464192)
+  (.pair 3774 (.point 17294403)
+  (.point 26191872)))
+  (.pair 4740 (.point 17840655)
+  (.pair 1778 (.point 21250000)
+  (.point 18038900))))
+  (.pair 14408 (.pair 5666 (.point 20694219)
+  (.pair 3832 (.point 40455275)
+  (.point 35066115)))
+  (.pair 3100 (.point 19757621)
+  (.pair 1959 (.point 18700864)
+  (.point 16979872)))))
+  (.pair 19438 (.pair 4906 (.pair 2761 (.point 26796875)
+  (.pair 2001 (.point 20610898)
+  (.point 24114272)))
+  (.pair 3980 (.point 27252225)
+  (.pair 6636 (.point 24548238)
+  (.point 21214809))))
+  (.pair 8010 (.pair 1430 (.point 59117721)
+  (.pair 3970 (.point 34432541)
+  (.point 17986000)))
+  (.pair 1398 (.point 38440899)
+  (.pair 4536 (.point 19638400)
+  (.point 17373125)))))))
+  (.pair 138468 (.pair 75364 (.pair 46590 (.pair 30672 (.pair 132 (.point 19393941)
+  (.pair 2490 (.point 17563329)
+  (.point 29591639)))
+  (.pair 2872 (.point 23281664)
+  (.pair 7980 (.point 24682045)
+  (.point 17642150))))
+  (.pair 15352 (.pair 7452 (.point 32845824)
+  (.pair 3216 (.point 18737180)
+  (.point 17246075)))
+  (.pair 5162 (.point 20316160)
+  (.pair 4234 (.point 30245397)
+  (.point 17969770)))))
+  (.pair 31911 (.pair 24476 (.pair 2078 (.point 38515625)
+  (.pair 6160 (.point 18000444)
+  (.point 25397680)))
+  (.pair 1134 (.point 31888098)
+  (.pair 2548 (.point 61509375)
+  (.point 19445184))))
+  (.pair 7667 (.pair 2637 (.point 17120064)
+  (.pair 650 (.point 56883853)
+  (.point 20460979)))
+  (.pair 3502 (.point 21240983)
+  (.pair 3734 (.point 17225362)
+  (.point 72394560))))))
+  (.pair 41206 (.pair 25606 (.pair 21580 (.pair 5272 (.point 17994993)
+  (.pair 16278 (.point 17779581)
+  (.point 18141975)))
+  (.pair 1422 (.point 19824640)
+  (.pair 1452 (.point 56233008)
+  (.point 18677035))))
+  (.pair 4346 (.pair 420 (.point 18572500)
+  (.pair 524 (.point 21170695)
+  (.point 19073880)))
+  (.pair 3934 (.point 17562545)
+  (.pair 1188 (.point 29811795)
+  (.point 38800375)))))
+  (.pair 12294 (.pair 8036 (.pair 5048 (.point 16843750)
+  (.pair 360 (.point 22116864)
+  (.point 25450139)))
+  (.pair 2040 (.point 24610311)
+  (.pair 1980 (.point 21205632)
+  (.point 48560291))))
+  (.pair 10674 (.pair 110 (.point 22125103)
+  (.pair 6852 (.point 28293375)
+  (.point 18023555)))
+  (.pair 3690 (.point 19881936)
+  (.pair 512 (.point 23043240)
+  (.point 40684553))))))))
+
+def row6p2 : Tape :=
+  (.pair 27694 (.pair 18706 (.pair 12414 (.pair 4336 (.point 239159375)
+  (.point 25079131))
+  (.pair 5922 (.point 75288843)
+  (.point 64234296)))
+  (.pair 3644 (.pair 908 (.point 21717639)
+  (.point 25009803))
+  (.pair 156 (.point 19766747)
+  (.pair 1542 (.point 19751526)
+  (.point 19285224)))))
+  (.pair 20042 (.pair 14226 (.pair 9456 (.point 20353275)
+  (.point 21475675))
+  (.pair 4490 (.point 19160037)
+  (.point 42257943)))
+  (.pair 1480 (.pair 472 (.point 23385600)
+  (.point 18680025))
+  (.pair 5504 (.point 21592116)
+  (.pair 348 (.point 21662862)
+  (.point 19214624))))))
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 2000000 in
+def e6 : Data extra 67108864 := by
+  refine piece
+    (.pair 1020 .nil (.pair 457020 row6p0
+  (.pair 445854 row6p1
+  row6p2))) 210 ?_ (by decide +kernel) ?_
+  case refine_2 => conv_rhs => whnf
+
+
+end S31
+
+namespace S31
+
+def counts0 : Counts 8388608 :=
+  plus (convolve (fuse 8388608 xPage0 xPage1) yPage1)
+    (plus (convolve (fuse 8388608 xPage1 xPage2) yPage0) (extras e0))
+
+set_option maxHeartbeats 6000000 in
+lemma part0 : Valid 0 8388608 :=
+  correct (u := counts0) (by decide +kernel)
+
+end S31
+
+namespace S31
+
+def counts1 : Counts 16777216 :=
+  plus (convolve (fuse 8388608 xPage1 xPage2) yPage1)
+    (plus (convolve (fuse 8388608 xPage2 xPage3) yPage0) (extras e1))
+
+set_option maxHeartbeats 6000000 in
+lemma part1 : Valid 8388608 8388608 :=
+  correct (u := counts1) (by decide +kernel)
+
+def counts2 : Counts 25165824 :=
+  plus (convolve (fuse 8388608 xPage2 xPage3) yPage1)
+    (plus (convolve (fuse 8388608 xPage3 xPage4) yPage0) (extras e2))
+
+set_option maxHeartbeats 6000000 in
+lemma part2 : Valid 16777216 8388608 :=
+  correct (u := counts2) (by decide +kernel)
+
+def counts3 : Counts 33554432 :=
+  plus (convolve (fuse 8388608 xPage3 xPage4) yPage1)
+    (plus (convolve (fuse 8388608 xPage4 xPage5) yPage0) (extras e3))
+
+set_option maxHeartbeats 6000000 in
+lemma part3 : Valid 25165824 8388608 :=
+  correct (u := counts3) (by decide +kernel)
+
+def counts4 : Counts 41943040 :=
+  plus (convolve (fuse 8388608 xPage4 xPage5) yPage1)
+    (plus (convolve (fuse 8388608 xPage5 xPage6) yPage0) (extras e4))
+
+set_option maxHeartbeats 6000000 in
+lemma part4 : Valid 33554432 8388608 :=
+  correct (u := counts4) (by decide +kernel)
+
+def counts5 : Counts 50331648 :=
+  plus (convolve (fuse 8388608 xPage5 xPage6) yPage1)
+    (plus (convolve (fuse 8388608 xPage6 xPage7) yPage0) (extras e5))
+
+set_option maxHeartbeats 6000000 in
+lemma part5 : Valid 41943040 8388608 :=
+  correct (u := counts5) (by decide +kernel)
+
+def counts6 : Counts 58720256 :=
+  plus (convolve (fuse 8388608 xPage6 xPage7) yPage1)
+    (plus (convolve (fuse 8388608 xPage7 xPage8) yPage0) (extras e6))
+
+set_option maxHeartbeats 6000000 in
+lemma part6 : Valid 50331648 960538 :=
+  correct (u := counts6) (by decide +kernel)
+
+end S31
+
+namespace S31
+
+theorem covered (d : ℕ) (hl : 0 < d) (hu : d < 51292187) : Rep d (cap d) := by
+  by_cases h0 : d ≤ 8388608
+  · exact part0 d (by omega) (by omega)
+  by_cases h1 : d ≤ 16777216
+  · exact part1 d (by omega) (by omega)
+  by_cases h2 : d ≤ 25165824
+  · exact part2 d (by omega) (by omega)
+  by_cases h3 : d ≤ 33554432
+  · exact part3 d (by omega) (by omega)
+  by_cases h4 : d ≤ 41943040
+  · exact part4 d (by omega) (by omega)
+  by_cases h5 : d ≤ 50331648
+  · exact part5 d (by omega) (by omega)
+  exact part6 d (by omega) (by omega)
+
+theorem covered_uniform (d : ℕ) (h0 : 0 < d) (hd : d < 51292187) : Rep d 29502569304 :=
+  (covered d h0 hd).mono (cap_bounds d).2
+
+theorem covered_elsewhere {d : ℕ} (h0 : 0 < d) (hd : d < 51292187) (hn : d ≠ 50367679) :
+    Rep d 29502569303 := by
+  have h := covered d h0 hd
+  have he : Nat.beq d 50367679 = false := Bool.eq_false_iff.mpr (fun a => hn (Nat.beq_eq.mp a))
+  rwa [cap,he,cond_false] at h
+
+end S31
+
+namespace S31
+
+/- For the lower bound on the optimal cap we need *completeness*, both
+for the divisibility test and for the full traversal. No list of seeds
+occurs in either of these implications. -/
+
+def core : List ℕ := [31,29,23,19,17,13,11,7,5]
+def odds : List ℕ := 3 :: core
+def primes : List ℕ := 2 :: odds
+
+lemma prime_table {p : ℕ} (hp : p.Prime) (hlt : p < 32) : p ∣ product ∧ p ∈ primes := by
+  have table : ∀ q : Fin 32, Nat.Prime q.val → q.val ∣ product ∧ q.val ∈ primes := by
+    decide +kernel
+  exact table ⟨p,hlt⟩ hp
+
+lemma shrink {p u b : ℕ} (hp : 2 ≤ p) (hu : p * u < 2^(b+1)) : u < 2^b := by
+  rw [pow_succ'] at hu
+  have := Nat.mul_le_mul_right u hp
+  omega
+
+lemma divides_power {b z : ℕ} (hz : Good z) (hl : z < 2^b) : z ∣ product^b := by
+  induction b generalizing z with
+  | zero =>
+    have := Nat.ne_zero_of_mem_smoothNumbers hz
+    rw [pow_zero] at hl
+    omega
+  | succ b ih =>
+    by_cases ho : z = 1
+    · rw [ho];exact one_dvd _
+    obtain ⟨p,hp,hd⟩ := Nat.exists_prime_and_dvd ho
+    have hdiv := (prime_table hp (Nat.mem_smoothNumbers'.mp hz p hp hd)).1
+    obtain ⟨u,rfl⟩ := hd
+    have hu : Good u := Nat.mem_smoothNumbers_of_dvd hz (dvd_mul_left _ _)
+    rw [pow_succ']
+    exact Nat.mul_dvd_mul hdiv (ih hu (shrink hp.two_le hl))
+
+lemma check_of_good {x : ℕ} (h : Good x) (hu : x < 2^38) : check x = true :=
+  Nat.beq_eq.mpr (Nat.mod_eq_zero_of_dvd (divides_power h hu))
+
+def Factors (ps : List ℕ) (t : ℕ) : Prop :=
+  0 < t ∧ ∀ p, p.Prime → p ∣ t → p ∈ ps
+
+lemma collect_complete {N z : ℕ} {f : ℕ → ℕ} (hN : N < 2^38) (hz : z ≤ N)
+    (hf : (f z).testBit 0 = true) :
+    ∀ ps : List ℕ, (∀ p ∈ ps, 2 ≤ p) → ∀ s t, 0 < s → z = s*t → Factors ps t →
+      (collect N f ps s).testBit 0 = true := by
+  intro ps
+  induction ps with
+  | nil =>
+    intro _ s t _ he ht
+    have ho : t = 1 := by
+      by_contra hn
+      obtain ⟨p,hp,hd⟩ := Nat.exists_prime_and_dvd hn
+      exact List.not_mem_nil (ht.2 p hp hd)
+    rw [ho,mul_one] at he
+    rw [collect,← he]
+    exact hf
+  | cons p ps ih =>
+    intro hps
+    have hp := hps p List.mem_cons_self
+    have aux : ∀ b s t, 0 < s → z = s*t → Factors (p::ps) t → t < 2^b →
+        (powers N p (collect N f ps) b s).testBit 0 = true := by
+      intro b
+      induction b with
+      | zero =>
+        intro s t _ _ ht hl
+        rw [pow_zero] at hl
+        exact False.elim (Nat.not_lt.mpr ht.1 hl)
+      | succ b step =>
+        intro s t hs he ht hl
+        have hsN : s ≤ N := (Nat.le_mul_of_pos_right s ht.1).trans (he ▸ hz)
+        rw [powers,show Nat.ble s N = true from Nat.ble_eq.mpr hsN,cond_true,
+          Nat.testBit_or,Bool.or_eq_true]
+        by_cases hd : p ∣ t
+        · right
+          obtain ⟨u,rfl⟩ := hd
+          refine step _ u (Nat.mul_pos hs (by omega : 0 < p)) ?_ ?_ (shrink hp hl)
+          · exact he.trans (Nat.mul_assoc s p u).symm
+          · refine ⟨Nat.pos_of_ne_zero ?_,fun q hq hdu => ht.2 q hq (hdu.trans (dvd_mul_left _ _))⟩
+            intro hu
+            have := ht.1
+            simp [hu] at this
+        · left
+          refine ih (fun q hq => hps q (List.mem_cons_of_mem _ hq)) s t hs he ⟨ht.1,?_⟩
+          intro q hq hdq
+          rcases List.mem_cons.mp (ht.2 q hq hdq) with heq|hin
+          · exact False.elim (hd (heq ▸ hdq))
+          · exact hin
+    intro s t hs he ht
+    exact aux 38 s t hs he ht (lt_of_le_of_lt (Nat.le_mul_of_pos_left t hs) (he ▸ hz.trans_lt hN))
+
+lemma all_factors {z : ℕ} (hz : Good z) : Factors primes z :=
+  ⟨Nat.pos_of_ne_zero (Nat.ne_zero_of_mem_smoothNumbers hz),
+    fun p hp hd => (prime_table hp (Nat.mem_smoothNumbers'.mp hz p hp hd)).2⟩
+
+end S31
+
+namespace S31
+
+def hits (d y : ℕ) : ℕ := bif check (Nat.add y d) then 1 else 0
+
+def scan (d N : ℕ) := collect N (hits d) primes 1
+
+lemma excluded {d N : ℕ} (hs : scan d N = 0) (hu : N+d < 2^38) :
+    ¬ Rep d (N+d) := by
+  rintro ⟨x,hx,y,hy,rfl,hb⟩
+  have hyN : y ≤ N := by omega
+  have htest := check_of_good hx (hb.trans_lt hu)
+  have hbit : (hits d y).testBit 0 = true := by
+    change (bif check (y+d) then (1 : ℕ) else 0).testBit 0 = true
+    rw [htest,cond_true]
+    decide
+  have h : (scan d N).testBit 0 = true :=
+    collect_complete (by omega : N < 2^38) hyN hbit primes (by decide)
+      1 y (by decide) (one_mul y).symm (all_factors hy)
+  simp [hs] at h
+
+
+
+/- To keep kernel reduction small, group the tests by the exponents of 2 and 3.
+There are no assumptions on how large an odd part may be. The traversal
+checks its product with the power of two against N. -/
+
+lemma powers_zero {N p : ℕ} {f : ℕ → ℕ} {b s : ℕ}
+    (h : ∀ j, j < b → f (s * p^j) = 0) : powers N p f b s = 0 := by
+  induction b generalizing s with
+  | zero => rfl
+  | succ b ih =>
+    have h0 : f s = 0 := by simpa using h 0 (Nat.zero_lt_succ b)
+    have ht : powers N p f b (s*p) = 0 := by
+      apply ih
+      intro i hi
+      rw [mul_assoc,← pow_succ']
+      exact h (i+1) (Nat.succ_lt_succ hi)
+    rw [powers]
+    change (bif Nat.ble s N then (f s ||| powers N p f b (s*p)) else 0) = 0
+    simp [ht,h0]
+
+
+def entry (d N k : ℕ) :=
+  collect N (hits d) core (2^(k/38) * 3^(k%38))
+
+def Passed (d N a b : ℕ) : Prop := ∀ k, a ≤ k → k < b → entry d N k = 0
+
+lemma via_fin {d N a b : ℕ}
+    (h : ∀ i : Fin (b-a), entry d N (a+i.val) = 0) : Passed d N a b := by
+  intro k hl hu
+  have h1 : entry d N (a+(k-a)) = 0 := h ⟨k-a,by omega⟩
+  rwa [Nat.add_sub_of_le hl] at h1
+
+lemma Passed.combine {d N a b c : ℕ} (u : Passed d N a b) (v : Passed d N b c) :
+    Passed d N a c := by
+  intro k ha hc
+  by_cases h : k < b
+  · exact u k ha h
+  · exact v k (by omega) hc
+
+lemma scanned {d N : ℕ} (h : Passed d N 0 1444) : scan d N = 0 := by
+  unfold scan primes
+  rw [collect]
+  apply powers_zero
+  intro i hi
+  rw [one_mul,odds,collect]
+  apply powers_zero
+  intro j hj
+  have he := h (38*i+j) (by omega) (by omega)
+  rw [entry,show (38*i+j)/38 = i by omega,show (38*i+j)%38 = j by omega] at he
+  exact he
+
+end S31
+
+namespace S31
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases0 : Passed 50367679 29452201624 0 2 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases1 : Passed 50367679 29452201624 2 9 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases2 : Passed 50367679 29452201624 9 40 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases3 : Passed 50367679 29452201624 40 76 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases4 : Passed 50367679 29452201624 76 79 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases5 : Passed 50367679 29452201624 79 115 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases6 : Passed 50367679 29452201624 115 152 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases7 : Passed 50367679 29452201624 152 190 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases8 : Passed 50367679 29452201624 190 229 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases9 : Passed 50367679 29452201624 229 305 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases10 : Passed 50367679 29452201624 305 457 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma lowerCases11 : Passed 50367679 29452201624 457 1444 := via_fin (by decide +kernel)
+
+theorem unique_obstruction : ¬ Rep 50367679 29502569303 :=
+  excluded (scanned (Passed.combine (Passed.combine (Passed.combine lowerCases0
+    (Passed.combine lowerCases1
+    lowerCases2))
+    (Passed.combine lowerCases3
+    (Passed.combine lowerCases4
+    lowerCases5)))
+    (Passed.combine (Passed.combine lowerCases6
+    (Passed.combine lowerCases7
+    lowerCases8))
+    (Passed.combine lowerCases9
+    (Passed.combine lowerCases10
+    lowerCases11))))) (by decide)
+
+end S31
+
+namespace S31
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases0 : Passed 51292187 210041505765 0 1 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases1 : Passed 51292187 210041505765 1 2 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases2 : Passed 51292187 210041505765 2 4 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases3 : Passed 51292187 210041505765 4 19 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases4 : Passed 51292187 210041505765 19 39 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases5 : Passed 51292187 210041505765 39 40 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases6 : Passed 51292187 210041505765 40 43 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases7 : Passed 51292187 210041505765 43 76 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases8 : Passed 51292187 210041505765 76 77 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases9 : Passed 51292187 210041505765 77 79 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases10 : Passed 51292187 210041505765 79 114 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases11 : Passed 51292187 210041505765 114 116 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases12 : Passed 51292187 210041505765 116 124 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases13 : Passed 51292187 210041505765 124 154 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases14 : Passed 51292187 210041505765 154 190 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases15 : Passed 51292187 210041505765 190 194 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases16 : Passed 51292187 210041505765 194 230 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases17 : Passed 51292187 210041505765 230 268 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases18 : Passed 51292187 210041505765 268 308 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases19 : Passed 51292187 210041505765 308 382 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases20 : Passed 51292187 210041505765 382 497 := via_fin (by decide +kernel)
+
+set_option maxRecDepth 5000 in
+set_option maxHeartbeats 7000000 in
+lemma boundaryCases21 : Passed 51292187 210041505765 497 1444 := via_fin (by decide +kernel)
+
+theorem cutoff_exclusion : ¬ Rep 51292187 210092797952 :=
+  excluded (scanned (Passed.combine (Passed.combine (Passed.combine (Passed.combine boundaryCases0
+    boundaryCases1)
+    (Passed.combine boundaryCases2
+    (Passed.combine boundaryCases3
+    boundaryCases4)))
+    (Passed.combine (Passed.combine boundaryCases5
+    (Passed.combine boundaryCases6
+    boundaryCases7))
+    (Passed.combine boundaryCases8
+    (Passed.combine boundaryCases9
+    boundaryCases10))))
+    (Passed.combine (Passed.combine (Passed.combine boundaryCases11
+    boundaryCases12)
+    (Passed.combine boundaryCases13
+    (Passed.combine boundaryCases14
+    boundaryCases15)))
+    (Passed.combine (Passed.combine boundaryCases16
+    (Passed.combine boundaryCases17
+    boundaryCases18))
+    (Passed.combine boundaryCases19
+    (Passed.combine boundaryCases20
+    boundaryCases21)))))) (by decide)
+
+end S31
+
+namespace S31
+
+def Rough (d : ℕ) : Prop := ∀ p < 32, Nat.Prime p → ¬ p ∣ d
+
+lemma critical_rough : Rough 50367679 := by
+  have h : ∀ p : Fin 32, Nat.Prime p.val → ¬ p.val ∣ 50367679 := by decide +kernel
+  exact fun p hp => h ⟨p,hp⟩
+
+theorem sharp :
+    IsLeast {B : ℕ | ∀ d, 0 < d → d < 51292187 → Rep d B} 29502569304 := by
+  refine ⟨covered_uniform,?_⟩
+  intro b hb
+  have h := hb 50367679 (by decide) (by decide)
+  by_contra hn
+  exact unique_obstruction (h.mono (by omega))
+
+theorem sharp_rough :
+    IsLeast {B : ℕ | ∀ d, 0 < d → d < 51292187 → Rough d → Rep d B} 29502569304 := by
+  refine ⟨fun d hd hu _ => covered_uniform d hd hu,?_⟩
+  intro b hb
+  have h := hb 50367679 (by decide) (by decide) critical_rough
+  by_contra hn
+  exact unique_obstruction (h.mono (by omega))
+
+theorem only_critical {d : ℕ} (hd : 0 < d) (hu : d < 51292187) :
+    ¬ Rep d 29502569303 ↔ d = 50367679 := by
+  constructor
+  · intro h
+    by_contra hn
+    exact h (covered_elsewhere hd hu hn)
+  · rintro rfl
+    exact unique_obstruction
+
+end S31
+
+theorem OMA.solution : OMA.R_oeis_a308247_R1_H2_R1_H2_R1_H2_R1_H2_R1.H1 := by
+  intro d hd hu _
+  exact (S31.covered_uniform d hd hu).mono (by decide : 29502569304 ≤ 4096 * 51292187)

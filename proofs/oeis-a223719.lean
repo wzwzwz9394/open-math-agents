@@ -267,56 +267,25 @@ theorem recA223719 (n : ℕ) (hn : 9 < n) :
     (a n : ℤ) = 9 * a (n - 1) - 36 * a (n - 2) + 84 * a (n - 3) -
       126 * a (n - 4) + 126 * a (n - 5) - 84 * a (n - 6) + 36 * a (n - 7) - 9 * a (n - 8) +
       a (n - 9) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 10 := ⟨n - 10, by omega⟩
-  simp only [Nat.reduceSubDiff]
-  have h : ((a (m + 10) : ℤ) : ℚ) = ((9 * a (m + 9) - 36 * a (m + 8) + 84 * a (m + 7) -
-      126 * a (m + 6) + 126 * a (m + 5) - 84 * a (m + 4) + 36 * a (m + 3) - 9 * a (m + 2) +
-      a (m + 1) : ℤ) : ℚ) := by
-    push_cast
-    simp only [closedA223719]
-    push_cast
-    ring
-  exact_mod_cast h
+  apply Int.cast_injective (α := ℚ)
+  push_cast
+  simp (disch := omega) [closedA223719,Nat.cast_sub]
+  ring
 
 open PowerSeries in
-/-- Barker's generating function, from the closed form (a polynomial of degree 8 has vanishing
-ninth difference). -/
+set_option maxHeartbeats 1800000 in
 theorem genFunA223719 :
     PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) * (1 - X) ^ 9 =
         X * (9 + 79 * X ^ 2 - 80 * X ^ 3 + 106 * X ^ 4 - 68 * X ^ 5 + 31 * X ^ 6 - 8 * X ^ 7 +
           X ^ 8) := by
-  set P : ℕ → ℚ := fun n => if n = 0 then (0 : ℚ) else (a n : ℚ) with hP
-  have key : PowerSeries.mk P * (1 - X) ^ 9 =
-      C 1 * (PowerSeries.mk P * X ^ 0) - C 9 * (PowerSeries.mk P * X ^ 1) +
-        C 36 * (PowerSeries.mk P * X ^ 2) - C 84 * (PowerSeries.mk P * X ^ 3) +
-        C 126 * (PowerSeries.mk P * X ^ 4) - C 126 * (PowerSeries.mk P * X ^ 5) +
-        C 84 * (PowerSeries.mk P * X ^ 6) - C 36 * (PowerSeries.mk P * X ^ 7) +
-        C 9 * (PowerSeries.mk P * X ^ 8) - C 1 * (PowerSeries.mk P * X ^ 9) := by
-    simp only [map_one, map_ofNat]
-    ring
-  have hrhs : (X : ℚ⟦X⟧) * (9 + 79 * X ^ 2 - 80 * X ^ 3 + 106 * X ^ 4 - 68 * X ^ 5 +
-      31 * X ^ 6 - 8 * X ^ 7 + X ^ 8) =
-      C 9 * X ^ 1 + C 79 * X ^ 3 - C 80 * X ^ 4 + C 106 * X ^ 5 - C 68 * X ^ 6 +
-        C 31 * X ^ 7 - C 8 * X ^ 8 + C 1 * X ^ 9 := by
-    simp only [map_one, map_ofNat]
-    ring
-  rw [key, hrhs]
-  ext k
-  simp only [map_sub, map_add, coeff_C_mul_X_pow]
-  simp only [coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-  by_cases hk : k < 10
-  · interval_cases k <;> norm_num [hP, closedA223719]
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 10 := ⟨k - 10, by omega⟩
-    simp only [show ¬ (j + 10 = 1) by omega,
-      show ¬ (j + 10 = 3) by omega, show ¬ (j + 10 = 4) by omega, show ¬ (j + 10 = 5) by omega,
-      show ¬ (j + 10 = 6) by omega, show ¬ (j + 10 = 7) by omega, show ¬ (j + 10 = 8) by omega,
-      show ¬ (j + 10 = 9) by omega, show ¬ (j + 10 = 0) by omega, show ¬ (j + 9 = 0) by omega,
-      show ¬ (j + 8 = 0) by omega, show ¬ (j + 7 = 0) by omega, show ¬ (j + 6 = 0) by omega,
-      show ¬ (j + 5 = 0) by omega, show ¬ (j + 4 = 0) by omega, show ¬ (j + 3 = 0) by omega,
-      show ¬ (j + 2 = 0) by omega, show ¬ (j + 1 = 0) by omega, if_true, if_false, hP,
-      closedA223719, Nat.reduceLeDiff, Nat.reduceSubDiff]
-    push_cast
-    ring
+  ext (_|_|_|_|_|_|_|_|_|_|m) <;>
+    simp [pow_succ,mul_add,mul_sub,sub_mul,← mul_assoc,coeff_succ_mul_X,
+      coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)]
+  all_goals try (simp (disch := decide) [closedA223719]; norm_num; done)
+  have h := congrArg (Int.cast : ℤ → ℚ) (recA223719 (m+10) (by omega))
+  simp only [Nat.reduceSubDiff] at h
+  push_cast at h
+  linear_combination h
 
 end OMA.Helpers
 

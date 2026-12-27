@@ -29,11 +29,10 @@ theorem main (hd₄ : ¬ d ≡ 1 [ZMOD 4]) : NumberField.discr (K d) = 4 * d := 
   have hv (j : Fin 2) : IsIntegral ℤ (v j) := by
     fin_cases j
     · exact isIntegral_one
-    · refine IsIntegral.of_pow (n := 2) (by norm_num) ?_
+    · refine .of_pow two_pos ?_
       change IsIntegral ℤ ((QuadraticAlgebra.omega : K d) ^ 2)
-      have hsq : (QuadraticAlgebra.omega : K d) ^ 2 = algebraMap ℤ (K d) d := by
-        ext <;> simp [sq]
-      rw [hsq]; exact isIntegral_algebraMap
+      rw [show (QuadraticAlgebra.omega : K d) ^ 2 = algebraMap ℤ (K d) d by ext <;> simp [sq]]
+      exact isIntegral_algebraMap
   let M := b.toMatrix v
   have hi (i j : Fin 2) : IsIntegral ℤ (M i j) := by
     let a : 𝓞 (K d) := ⟨v j, hv j⟩
@@ -91,26 +90,17 @@ theorem main (hd₄ : ¬ d ≡ 1 [ZMOD 4]) : NumberField.discr (K d) = 4 * d := 
   · obtain ⟨m, rfl⟩ := h2n
     have hd_eq : d = m ^ 2 * NumberField.discr (K d) := by linarith
     have hum : IsUnit m := hsf m ⟨_, by simpa [sq] using hd_eq⟩
-    have hm1 : m ^ 2 = 1 := by simpa [sq] using Int.isUnit_mul_self hum
-    have hdt : d = t ^ 2 - 4 * nx * ny := by rw [hd_eq, hm1, one_mul, hD]
+    have hdt : d = t ^ 2 - 4 * nx * ny := by
+      linear_combination hd_eq + NumberField.discr (K d) * Int.isUnit_mul_self hum + hD
     rcases Int.even_or_odd t with ⟨k, rfl⟩ | ⟨k, rfl⟩
-    · have hu2 : IsUnit (2 : ℤ) := hsf 2 ⟨k ^ 2 - nx * ny, by linarith⟩
-      rcases Int.isUnit_iff.mp hu2 with h | h <;> omega
+    · have := hsf 2 ⟨k ^ 2 - nx * ny, by linarith⟩
+      simp [Int.isUnit_iff] at this
     · exact absurd (Int.modEq_iff_dvd.mpr ⟨-(k ^ 2 + k - nx * ny), by linarith⟩) hd₄
-  · have hcop : IsCoprime (n ^ 2) 4 := by
-      have h1 : IsCoprime n 2 := by
-        rw [Int.isCoprime_iff_gcd_eq_one]
-        exact (Nat.prime_two.coprime_iff_not_dvd.mpr fun h =>
-          h2n (Int.natCast_dvd.mpr h)).symm
-      simpa [show (4 : ℤ) = 2 ^ 2 by norm_num] using h1.pow (m := 2) (n := 2)
-    have hdvd : n ^ 2 ∣ d := hcop.dvd_of_dvd_mul_left ⟨NumberField.discr (K d), hmul⟩
-    have hun : IsUnit n := hsf n (by simpa [sq] using hdvd)
-    have hn1 : n ^ 2 = 1 := by simpa [sq] using Int.isUnit_mul_self hun
-    rw [hn1, one_mul] at hmul
-    exact hmul.symm
+  · obtain ⟨k, rfl⟩ := Int.not_even_iff_odd.1 (h2n ∘ Even.two_dvd)
+    have hun : IsUnit (2 * k + 1) := hsf _ (by
+      simpa [sq] using (show IsCoprime ((2 * k + 1) ^ 2) 4 from ⟨1, -k ^ 2 - k, by ring⟩).dvd_of_dvd_mul_left ⟨_, hmul⟩)
+    linear_combination -hmul - NumberField.discr (K d) * Int.isUnit_mul_self hun
 
 end OMA.QNotOne
 
-theorem OMA.solution : type_of% @QuadraticAlgebra.discr_rat_of_not_modEq_one := by
-  intro d _ _ hd₄
-  exact OMA.QNotOne.main hd₄
+theorem OMA.solution : type_of% @QuadraticAlgebra.discr_rat_of_not_modEq_one := OMA.QNotOne.main

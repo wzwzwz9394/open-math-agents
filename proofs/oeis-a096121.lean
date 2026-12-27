@@ -1,4 +1,5 @@
 import OMAStatements.S_oeis_a096121
+open Finset Nat
 
 /-!
 Mikhail Kurkov's rook-walk conjecture: https://oeis.org/A096121
@@ -25,17 +26,17 @@ lemma Z3 (a b k : ℕ) (ha : k ≤ a) (hb : k ≤ b) :
         (a.choose (k + 1) * (k + 1)) * k.factorial * b.choose k +
         (b.choose (k + 1) * (k + 1)) * k.factorial * a.choose k +
         (k + 1) * (k.factorial * a.choose k * b.choose k) := by
-          rw [Nat.choose_succ_succ' a k, Nat.choose_succ_succ' b k, Nat.factorial_succ k]
+          rw [choose_succ_succ' a k, choose_succ_succ' b k, factorial_succ k]
           ring
     _ = _ := by
-      rw [Nat.choose_succ_right_eq a k, Nat.choose_succ_right_eq b k, w2]
+      rw [choose_succ_right_eq a k, choose_succ_right_eq b k, w2]
       ring
 
 def Z4 (m k : ℕ) : ℕ :=
   Z2 ((m + k + 1) / 2) ((m + k) / 2) k
 
 def Z5 (m : ℕ) : ℕ :=
-  ∑ k ∈ Finset.range (m + 1), Z4 m k
+  ∑ k ∈ range (m + 1), Z4 m k
 
 lemma Z6 (m : ℕ) :
     Fintype.card (RookWalk m) = (2 * (m + 1).factorial) * Z5 m := by
@@ -45,19 +46,19 @@ lemma Z6 (m : ℕ) :
     Z1]
   calc
     _ = ∑ k : Fin (m + 1), (2 * (m + 1).factorial) * Z4 m k.val := by
-      apply Finset.sum_congr rfl
+      apply sum_congr rfl
       intro k _
       unfold Z4 Z2
       ring
     _ = (2 * (m + 1).factorial) * Z5 m := by
-      rw [← Finset.mul_sum, Fin.sum_univ_eq_sum_range (Z4 m) (m + 1)] <;> rfl
+      rw [← mul_sum, Fin.sum_univ_eq_sum_range (Z4 m) (m + 1)] <;> rfl
 
 lemma Z7 (m : ℕ) : Z4 m 0 = 1 := by
   simp [Z4, Z2]
 
 lemma Z8 (m k : ℕ) (h : m < k) : Z4 m k = 0 := by
   have hlt : (m + k) / 2 < k := by omega
-  simp [Z4, Z2, Nat.choose_eq_zero_of_lt hlt]
+  simp [Z4, Z2, choose_eq_zero_of_lt hlt]
 
 lemma Z9 (m k : ℕ) (hk : k ≤ m + 1) :
     Z4 (m + 2) (k + 1) = Z4 m (k + 1) + (m + 2) * Z4 (m + 1) k := by
@@ -77,29 +78,29 @@ lemma Z9 (m k : ℕ) (hk : k ≤ m + 1) :
 lemma Z10 (m : ℕ) :
     Z5 (m + 2) = (m + 2) * Z5 (m + 1) + Z5 m := by
   have w3 :
-      (∑ k ∈ Finset.range (m + 2), Z4 (m + 2) (k + 1)) =
-        ∑ k ∈ Finset.range (m + 2), (Z4 m (k + 1) + (m + 2) * Z4 (m + 1) k) := by
-    apply Finset.sum_congr rfl
+      (∑ k ∈ range (m + 2), Z4 (m + 2) (k + 1)) =
+        ∑ k ∈ range (m + 2), (Z4 m (k + 1) + (m + 2) * Z4 (m + 1) k) := by
+    apply sum_congr rfl
     intro k hk
-    exact Z9 m k (by have := Finset.mem_range.mp hk; omega)
-  have w8 : (∑ k ∈ Finset.range (m + 2), Z4 m (k + 1)) + 1 = Z5 m := by
-    rw [Finset.sum_range_succ (fun k => Z4 m (k + 1)) (m + 1),
+    exact Z9 m k (by have := mem_range.mp hk; omega)
+  have w8 : (∑ k ∈ range (m + 2), Z4 m (k + 1)) + 1 = Z5 m := by
+    rw [sum_range_succ (fun k => Z4 m (k + 1)) (m + 1),
       Z8 m (m + 1 + 1) (by omega), add_zero,
-      Finset.sum_range_succ (fun k => Z4 m (k + 1)) m,
+      sum_range_succ (fun k => Z4 m (k + 1)) m,
       Z8 m (m + 1) (by omega), add_zero]
-    simpa only [Z5, Z7] using (Finset.sum_range_succ' (Z4 m) m).symm
+    simpa only [Z5, Z7] using (sum_range_succ' (Z4 m) m).symm
   calc
-    Z5 (m + 2) = (∑ k ∈ Finset.range (m + 2), Z4 (m + 2) (k + 1)) + 1 := by
-      simpa only [Z5, Z7] using (Finset.sum_range_succ' (Z4 (m + 2)) (m + 2))
+    Z5 (m + 2) = (∑ k ∈ range (m + 2), Z4 (m + 2) (k + 1)) + 1 := by
+      simpa only [Z5, Z7] using (sum_range_succ' (Z4 (m + 2)) (m + 2))
     _ = (m + 2) * Z5 (m + 1) +
-          ((∑ k ∈ Finset.range (m + 2), Z4 m (k + 1)) + 1) := by
-      rw [w3, Finset.sum_add_distrib, ← Finset.mul_sum]
+          ((∑ k ∈ range (m + 2), Z4 m (k + 1)) + 1) := by
+      rw [w3, sum_add_distrib, ← mul_sum]
       unfold Z5
       ac_rfl
     _ = _ := by rw [w8]
 
 lemma Z11 : ∀ m : ℕ, Z5 m = continuant (m + 1)
-  | 0 | 1 => by first | rfl | norm_num [Z5, Finset.sum_range_succ, Z4, Z2, continuant, Nat.choose]
+  | 0 | 1 => by first | rfl | norm_num [Z5, sum_range_succ, Z4, Z2, continuant, choose]
   | m + 2 => by
     rw [Z10, Z11 (m + 1), Z11 m] <;>
       simp only [continuant]

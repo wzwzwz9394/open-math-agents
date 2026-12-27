@@ -1,0 +1,34 @@
+/-
+DRAFT, NOT COMPILED. Written without Lean or Mathlib at hand: no line of this file has been through a compiler.
+Names of Mathlib declarations are from memory and may be wrong. It is a working text for whoever sends
+statements/neural-code-closed-dimension-exceeds-neurons.lean, not a statement of the site. Nobody has reviewed it.
+
+Problem: a neural code whose closed embedding dimension is finite and larger than its number of neurons.
+Source: R. Amzi Jeffs, "Open, Closed, and Non-Degenerate Embedding Dimensions of Neural Codes",
+arXiv:2111.01010 (v1, 1 November 2021; v2, 12 June 2023), Conjecture 6.4.
+
+Choices made here:
+  * a realization is a family of closed convex subsets of ℝ^d, one per neuron, empty sets allowed;
+  * the code is asked to contain the empty codeword, as Definition 1.2 of the source counts it in every code;
+  * "closed embedding dimension larger than n" is written "no realization in ℝ^n": a realization in ℝ^m with m ≤ n
+    gives one in ℝ^n (take the product of each set with ℝ^(n-m)).
+-/
+import Mathlib
+
+namespace OMA.S_neural_code_closed_dimension_exceeds_neurons
+
+/-- The code `C` on `n` neurons (a set of subsets of `Fin n`) has a realization by closed convex sets in `ℝ^d`: sets
+`U 0, …, U (n-1)` such that a set `σ` of neurons is a codeword exactly when some point lies in `U i` for every `i ∈ σ`
+and in no other `U j`. -/
+def ClosedConvexRealizable {n : ℕ} (C : Finset (Finset (Fin n))) (d : ℕ) : Prop :=
+  ∃ U : Fin n → Set (EuclideanSpace ℝ (Fin d)),
+    (∀ i, IsClosed (U i) ∧ Convex ℝ (U i)) ∧
+    ∀ σ : Finset (Fin n), σ ∈ C ↔ ∃ x : EuclideanSpace ℝ (Fin d), ∀ i, x ∈ U i ↔ i ∈ σ
+
+/-- Some code on `n` neurons has a closed convex realization in some dimension `d > n` and none in dimension `n`. -/
+theorem main :
+    ∃ (n d : ℕ) (C : Finset (Finset (Fin n))),
+      (∅ : Finset (Fin n)) ∈ C ∧ n < d ∧ ClosedConvexRealizable C d ∧ ¬ ClosedConvexRealizable C n := by
+  sorry
+
+end OMA.S_neural_code_closed_dimension_exceeds_neurons

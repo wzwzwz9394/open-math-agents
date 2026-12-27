@@ -59,6 +59,31 @@ flagged_hold() {
   return 1
 }
 
+# flagged_reason <id> <main checkout>...: the flag's date and reason for <id> ("<date>: <reason>", one line, at most
+# 600 characters), read like flagged_hold (HEAD of the first readable git checkout, else its files; never PR content).
+# For the pull request's one waiting comment (tools/verdict_one.sh). Prints nothing when none is found.
+flagged_reason() {
+  local id=$1 dir src revision filter out
+  shift
+  [[ $id =~ ^[A-Za-z0-9_.\'-]+$ ]] || return 0
+  filter='(.flagged // {}) | objects | .[$id] // empty | if type == "object" then
+    [(.date // "" | tostring), (.reason // "" | tostring)] | map(select(. != "")) | join(": ") else tostring end'
+  for dir in "$@"; do
+    [[ -n $dir && -d $dir ]] || continue
+    for src in content/open_review.json content/community_review.json; do
+      out=$(if revision=$(git -C "$dir" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null); then
+              git -C "$dir" cat-file blob "$revision:$src" 2>/dev/null
+            else
+              cat -- "$dir/$src" 2>/dev/null
+            fi | jq -r --arg id "$id" "$filter" 2>/dev/null | tr -s '\r\n\t' '   ' | cut -c1-600) || out=""
+      out=${out%% }
+      [[ -n $out ]] && { printf '%s\n' "$out"; return 0; }
+    done
+    return 0
+  done
+  return 0
+}
+
 # Skipping repeated identical holds (merger_loop.sh, merger_pick.sh). A held run is not marked done, so every scan and
 # batch pass queued it again and spent a slot on the same hold (1 Dec: 218 holds of 67 runs in 20 minutes, while 54 of
 # 54 slots were busy). After a hold, flaghold_note saves in flaghold/<pr>.<head>.ctx what that hold depended on: the
@@ -126,17 +151,18 @@ flaghold_skip_set() {
     return 0
   # the ids flagged on main now, when a review file differs from a saved hold's (flagged_hold's test, per id)
   local flagged="$dir/.flagged.$or.$cr"
-  if [[ ! -e $flagged ]] && awk -v or="$or" -v cr="$cr" '$5 != or || $6 != cr {found = 1} END {exit !found}' "$dir/.skip.ctx"; then
+  if [[ ! -e $flagged ]] && awk -v open_blob="$or" -v community_blob="$cr" \
+      '$5 != open_blob || $6 != community_blob {found = 1} END {exit !found}' "$dir/.skip.ctx"; then
     rm -f -- "$dir"/.flagged.*
     { git -C "$base" cat-file blob "$or" | jq -r "$FLAGHOLD_KEYS" &&
       { [[ $cr == - ]] || git -C "$base" cat-file blob "$cr" | jq -r "$FLAGHOLD_KEYS"; }; } > "$flagged.tmp" 2>/dev/null &&
       mv -f -- "$flagged.tmp" "$flagged" || rm -f -- "$flagged.tmp"
   fi
-  awk -v or="$or" -v cr="$cr" -v now="$now" -v max="$max" -v T="$dir/.skip.tree" -v F="$flagged" '
+  awk -v open_blob="$or" -v community_blob="$cr" -v now="$now" -v max="$max" -v T="$dir/.skip.tree" -v F="$flagged" '
     BEGIN { while ((getline line < T) > 0) { split(line, a, "\t"); split(a[1], m, " "); oid[a[2]] = m[3] }
             while ((getline line < F) > 0) held[line] = 1 }
     { pf = (("proofs/" $4 ".lean") in oid) ? oid["proofs/" $4 ".lean"] : "-"
-      same = ($5 == or && $6 == cr)
+      same = ($5 == open_blob && $6 == community_blob)
       if ((same || ($4 in held)) && $7 == pf && now - $8 >= 0 && now - $8 < max) print $2 "." $3 }' "$dir/.skip.ctx" |
     while IFS= read -r key; do [[ -e "$root/done/pr.$key" ]] || printf '%s\n' "$key"; done
 }

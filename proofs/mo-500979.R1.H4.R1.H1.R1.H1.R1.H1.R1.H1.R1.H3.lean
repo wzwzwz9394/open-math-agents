@@ -1,0 +1,3 @@
+import OMAReductions.R_mo_500979_R1_H4_R1_H1_R1_H1_R1_H1_R1_H1_R1
+
+theorem OMA.solution : OMA.R_mo_500979_R1_H4_R1_H1_R1_H1_R1_H1_R1_H1_R1.H3 := OMA.R_mo_500979_R1_H4_R1_H1_R1_H1_R1_H1_R1_H1_R1.denseMatch_to_finiteMatch

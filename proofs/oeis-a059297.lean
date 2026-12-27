@@ -1,13 +1,10 @@
 import OMAStatements.S_oeis_a059297
 
-/-!
-# Mathar's inverse for the triangle of idempotent numbers
-
-This proof of the identity first formalized by @prasledi computes the reverse matrix product.
-Multiplying a row of Abel polynomial coefficients by column k of A059297 extracts the
-degree-k coefficient after translating the polynomial by k. Two adjacent binomial terms
-cancel off the diagonal.
--/
+-- Credit: @prasledi (first proof, #28016), @MMexicann (#124581), @czm111111 (shorter proof).
+-- Source: https://oeis.org/A059297 and https://oeis.org/A137452.
+-- Use the reverse product and the Taylor translation of #124581.
+-- Differentiate the translated Abel polynomial to remove one
+-- row and one column at a time.
 
 namespace OMA.S_oeis_a059297.Proof
 open OMA.S_oeis_a059297 Polynomial Finset
@@ -34,34 +31,30 @@ private lemma translate (p : ℤ[X]) (N k : ℕ) (hp : p.natDegree < N) :
   simp only [map_sum, finsetSum_coeff, taylor_monomial, coeff_C_mul, coeff_X_add_C_pow]
   exact sum_congr rfl fun j _ => by ac_rfl
 
-private lemma cancel (n k : ℕ) :
-    ((X + C (k : ℤ)) * (X + C ((k : ℤ) - ((n + 1 : ℕ) : ℤ))) ^ n : ℤ[X]).coeff k =
-      if n + 1 = k then 1 else 0 := by
-  cases k with
-  | zero => simp
-  | succ k =>
-    simp only [add_mul, coeff_add, coeff_X_mul, coeff_C_mul, coeff_X_add_C_pow]
-    rcases lt_trichotomy k n with h | rfl | h
-    · have hc : (n.choose (k + 1) : ℤ) * ((k + 1 : ℕ) : ℤ) = (n.choose k : ℤ) * ((n - k : ℕ) : ℤ) := by
-        exact_mod_cast Nat.choose_succ_right_eq n k
-      have hz : ((k + 1 : ℕ) : ℤ) - ((n + 1 : ℕ) : ℤ) + ((n - k : ℕ) : ℤ) = 0 := by omega
-      split_ifs with he
-      · omega
-      rw [show n - k = n - (k + 1) + 1 by omega, pow_succ]
-      linear_combination (((k + 1 : ℕ) : ℤ) - ((n + 1 : ℕ) : ℤ)) ^ (n - (k + 1)) * (hc + (n.choose k : ℤ) * hz)
-    · simp
-    · simp [Nat.choose_eq_zero_of_lt h, Nat.choose_eq_zero_of_lt (show n<k + 1 by omega), h.ne]
-
+private lemma shift_deriv (n k : ℕ) :
+    derivative (taylor ((k:ℤ)+1) (abel (n+1))) =
+      C ((n:ℤ)+1) * taylor (k:ℤ) (abel n) := by
+  cases n with
+  | zero => simp [abel]
+  | succ n =>
+    simp only [abel, taylor_mul, taylor_pow, map_sub, taylor_X, taylor_C, Nat.cast_succ]
+    rw [derivative_mul, derivative_pow]
+    simp [pow_succ]
+    ring
 
 private lemma shifted (n k : ℕ) :
-    (taylor (k : ℤ) (abel n)).coeff k = if n = k then 1 else 0 := by
-  cases n with
-  | zero =>
-    simp only [abel, taylor_one, coeff_C]
-    exact if_congr eq_comm rfl rfl
-  | succ n =>
-    simpa only [abel, taylor_mul, taylor_pow, map_sub, taylor_X, taylor_C, add_sub_assoc]
-      using cancel n k
+    (taylor (k:ℤ) (abel n)).coeff k = if n = k then 1 else 0 := by
+  induction k generalizing n with
+  | zero => cases n <;> simp [abel]
+  | succ k ih =>
+    cases n with
+    | zero => simp [abel, coeff_one]
+    | succ n =>
+      have h := congrArg (fun p : ℤ[X] => p.coeff k) (shift_deriv n k)
+      simp only [coeff_derivative, coeff_C_mul, ih] at h
+      apply mul_right_cancel₀ (show (k:ℤ)+1 ≠ 0 by omega)
+      rw [Nat.cast_succ, h]
+      by_cases e : n = k <;> simp [e]
 
 private lemma reverse_mul (N : ℕ) : block A137452 N * block A059297 N = 1 := by
   ext i k

@@ -42,21 +42,8 @@ lemma floor_threshold (n k : ℕ) (hn : 1 ≤ n) :
   have hz : (0 : ℝ) ≤ s k := by positivity
   constructor
   · intro h
-    have hbase : 2 * (k : ℝ) ≤ n := by
-      by_contra hc
-      have hnlt : (n : ℝ) < 2 * k := by linarith
-      have hkpos : 1 ≤ k := by
-        by_contra hk
-        have : k = 0 := by omega
-        subst k
-        norm_num at hnlt
-        linarith
-      have hkpos' : (1 : ℝ) ≤ k := by exact_mod_cast hkpos
-      have hsmall : Real.sqrt (17 / 4 + 2 * (n : ℝ)) < 2 := by linarith
-      nlinarith
-    have hsq : 16 * (k : ℝ) + 1 ≤ ((n : ℝ) - 2 * k) ^ 2 := by
-      nlinarith [sq_nonneg ((n : ℝ) / 2 + 2 - k - Real.sqrt (17 / 4 + 2 * (n : ℝ))),
-        mul_nonneg (show 0 ≤ (n : ℝ) / 2 + 2 - k - Real.sqrt (17 / 4 + 2 * (n : ℝ)) by linarith) hp]
+    have hbase : 2 * (k : ℝ) ≤ n := by nlinarith
+    have hsq : 16 * (k : ℝ) + 1 ≤ ((n : ℝ) - 2 * k) ^ 2 := by nlinarith
     have : (s k : ℝ) < n - 2 * k := by nlinarith
     have : s k + 2 * k < n := by exact_mod_cast (show (s k : ℝ) + 2 * k < n by linarith)
     unfold L
@@ -66,11 +53,10 @@ lemma floor_threshold (n k : ℕ) (hn : 1 ≤ n) :
     have hsq : 16 * (k : ℝ) + 1 ≤ ((n : ℝ) - 2 * k) ^ 2 := by
       have ht' : 16 * k + 1 ≤ (s k + 1) ^ 2 := by have := s_sq_next k; omega
       have ht'' : 16 * (k : ℝ) + 1 ≤ (s k + 1) ^ 2 := by exact_mod_cast ht'
-      nlinarith [sq_nonneg ((n : ℝ) - 2 * k - (s k + 1))]
+      nlinarith
     by_contra hc
     have : (n : ℝ) / 2 + 2 - k < Real.sqrt (17 / 4 + 2 * (n : ℝ)) := by linarith
-    nlinarith [mul_pos (show 0 < Real.sqrt (17 / 4 + 2 * (n : ℝ)) - ((n : ℝ) / 2 + 2 - k) by linarith)
-      (show 0 < Real.sqrt (17 / 4 + 2 * (n : ℝ)) + ((n : ℝ) / 2 + 2 - k) by linarith)]
+    nlinarith
 
 lemma value_interval (n k : ℕ) :
     (1 ≤ n ∧ a n = (k : ℤ)) ↔ L k ≤ n ∧ n < L (k + 1) := by
@@ -98,7 +84,7 @@ lemma multiplicity_eq (k : ℕ) : OMA.S_oeis_a166872.multiplicity k = L (k + 1) 
     ext n
     simpa only [Set.mem_ofPred_eq, Finset.mem_coe, Finset.mem_Ico] using value_interval n k
   unfold OMA.S_oeis_a166872.multiplicity
-  rw [he, Set.ncard_coe_finset, Nat.card_Ico]
+  simp_all
 
 lemma multiplicity_three (k : ℕ) :
     OMA.S_oeis_a166872.multiplicity k = 3 ↔ s (k + 1) = s k + 1 := by
@@ -145,7 +131,7 @@ lemma three_characterization (k : ℕ) : OMA.S_oeis_a166872.multiplicity k = 3 �
   rw [multiplicity_three]
   by_cases hk : 4 ≤ k
   · rw [large_three k hk]
-    simp [show k ≠ 1 by omega, show k ≠ 2 by omega]
+    grind
   · have hnone : ¬ ∃ m : ℕ, 9 ≤ m ∧ (m ^ 2 - 1) / 16 = k := by
       rintro ⟨m, hm, he⟩
       have hb := ((bucket m k (by omega)).mp he).2
@@ -158,11 +144,9 @@ lemma b_range (k : ℕ) : (∃ j, b j = k) ↔
   constructor
   · rintro ⟨j, hj⟩
     by_cases h₀ : j = 0
-    · subst j
-      exact Or.inl (by simpa [b] using hj.symm)
+    · aesop
     by_cases h₁ : j = 1
-    · subst j
-      exact Or.inr (Or.inl (by simpa [b] using hj.symm))
+    · aesop
     exact Or.inr (Or.inr ⟨j + 7, by omega, by rwa [b_formula j (by omega)] at hj⟩)
   · rintro (rfl | rfl | ⟨m, hm, he⟩)
     · exact ⟨0, by norm_num [b]⟩
@@ -187,10 +171,7 @@ lemma b_strict : StrictMono b := by
 lemma b_shift (j : ℕ) (hj : 2 ≤ j) : b (j + 8) = b j + j + 11 := by
   rw [b_formula (j + 8) (by omega), b_formula j hj]
   have hpos : 1 ≤ (j + 7) ^ 2 := by nlinarith
-  have hpoly : (j + 8 + 7) ^ 2 - 1 = (j + 7) ^ 2 - 1 + (j + 11) * 16 := by
-    have : 1 ≤ (j + 8 + 7) ^ 2 := by nlinarith
-    have : (j + 8 + 7) ^ 2 = (j + 7) ^ 2 + (j + 11) * 16 := by ring
-    omega
+  have hpoly : (j + 8 + 7) ^ 2 - 1 = (j + 7) ^ 2 - 1 + (j + 11) * 16 := by grind
   omega
 
 lemma b_recurrence (j : ℕ) (hj : 2 ≤ j) :

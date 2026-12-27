@@ -13,8 +13,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a080578.main := by
   have S n : b n < b (n+1) := by
     induction n using Nat.strong_induction_on with | _ n i =>
     obtain ⟨j, rfl | rfl⟩ := n.even_or_odd' <;> have := e j <;> have := B j <;> have := i j <;> omega
-  have F j : b (2*j) = b j + 2*j ∧ b (2*j+1) = b (2*j) + 1 ∧ b (2*j) + 3 ≤ b (2*j+1+1) := by
-    have := e j; have := B j; have := S j; omega
+  have F j : b (2*j) = b j + 2*j ∧ b (2*j+1) = b (2*j) + 1 ∧ b (2*j) + 3 ≤ b (2*j+1+1) := by grind
   have M := strictMono_nat_of_lt_succ S
   have W m x (h : b m < x) (g : x < b (m+1)) : N x := fun n e => by
     have := M.lt_iff_lt (a := m) (b := n); have := M.lt_iff_lt (a := n) (b := m+1); omega
@@ -29,10 +28,10 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a080578.main := by
         | succ y i =>
           intro h g; rw [count_succ]
           obtain h | h := Nat.lt_succ_iff_lt_or_eq.1 h
-          · rw [if_pos (W m y h g)]; have := i h; omega
+          · grind
           · subst h; rw [if_neg (G m)]; omega
       exact q _ (S m) le_rfl
-  have Q j : N (b (2*j)+1+1) := by have := F j; exact W (2*j+1) _ (by omega) (by omega)
+  have Q j : N (b (2*j)+1+1) := by grind
   have I : (Set.ofPred N).Infinite :=
     Set.infinite_of_forall_exists_gt fun a => ⟨_, Q a, by have := F a; omega⟩
   have L j : nth N (b j) = b (2*j) + 2 := by
@@ -45,12 +44,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a080578.main := by
     have u := nth_mem_of_infinite I k
     have v := count_nth_of_infinite I k
     generalize nth N k = x at *
-    have c : count N (x+1) = k+1 := by rw [count_succ, if_pos u, v]
+    have c : count N (x+1) = k+1 := by grind
     by_cases A : ∃ m, b m = x+1
     · obtain ⟨m, w⟩ := A
       obtain ⟨j, rfl | rfl⟩ := m.even_or_odd' <;> have := F j
-      · have d := C (2*j); rw [w] at d
-        rw [if_neg fun h : N (k+1) => h j (by omega), ← show b j = k+1 by omega, L j]; omega
+      · grind
       · cases u (2*j) (by omega)
     · have n : N (x+1) := fun m h => A ⟨m, h⟩
       have t : N (k+1) := fun j _ => A ⟨2*j, by

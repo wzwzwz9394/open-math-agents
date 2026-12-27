@@ -1,8 +1,15 @@
 import OMAStatements.S_oeis_a325524
 
-open OMA.S_oeis_a325524 in
+open OMA.S_oeis_a325524
+
+-- Every skipped number must be a multiple of 3 or 4.
 theorem OMA.solution : type_of% @OMA.S_oeis_a325524.main := by
-  rintro x y ⟨h, -, -, hz⟩
-  refine ⟨by omega, not_lt.1 fun l => ?_⟩
-  obtain ⟨d, _, _, _, _⟩ := (by decide : ∀ r < 12, ∃ d < 4, 0 < d ∧ (r+d)%3 ≠ 0 ∧ (r+d)%4 ≠ 0) (x%12) (x.mod_lt (by omega))
-  exact hz (x+d) (by omega) (by omega) (by rw [Mem, selected, dif_pos (by omega)]; exact ⟨fun ⟨h, _⟩ => by omega, fun ⟨h, _⟩ => by omega⟩)
+  rintro x y ⟨h, -, -, e⟩
+  have f (d : ℕ) : d = 0 ∨ y ≤ x+d ∨ 3 ∣ x+d ∨ 4 ∣ x+d := by
+    have := e (x+d)
+    rw [Mem, selected] at this
+    split at this <;> grind
+  have := f 1
+  have := f 2
+  have := f 3
+  omega

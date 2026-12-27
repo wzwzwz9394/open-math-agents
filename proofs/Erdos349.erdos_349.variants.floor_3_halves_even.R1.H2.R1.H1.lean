@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos349_erdos_349_variants_floor_3_halves_even_R1_H2_R1
+
+theorem OMA.solution : OMA.R_Erdos349_erdos_349_variants_floor_3_halves_even_R1_H2_R1.H1 := by
+  exact OMA.R_Erdos349_erdos_349_variants_floor_3_halves_even_R1_H2_R1.rounding_rule

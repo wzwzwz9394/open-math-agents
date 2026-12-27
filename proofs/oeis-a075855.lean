@@ -41,7 +41,7 @@ theorem covered_symm {α β : Type*} {cut : α → Square} {left right : β → 
   · exact Or.inr (Or.inl h)
   · exact Or.inl h
   · exact Or.inr (Or.inr ⟨t, Or.inr ⟨hy, hx⟩⟩)
-  · exact Or.inr (Or.inr ⟨t, Or.inl ⟨hy, hx⟩⟩)
+  · tauto
 
 /-- A path uses at most one incoming and one outgoing edge at each selected
 square and traverses each listed residual edge at most once. -/
@@ -70,26 +70,20 @@ theorem cover_bound {α β : Type*} [Fintype α] [Fintype β] (rows cols : ℕ)
       have hJ := j.isLt
       apply Fin.ext
       rcases z with z | (z | z)
-      · exact hinj _ (by omega) _ (by omega) (hi.trans hj.symm)
-      · have hh := hinj _ (by omega) _ (by omega) (hi.trans hj.symm)
-        omega
+      · grind
+      · grind
       · change SameEdge _ _ _ _ at hi hj
         rcases hi with ⟨hi₀, hi₁⟩ | ⟨hi₀, hi₁⟩ <;>
           rcases hj with ⟨hj₀, hj₁⟩ | ⟨hj₀, hj₁⟩
-        · exact hinj _ (by omega) _ (by omega) (hi₀.trans hj₀.symm)
-        · have h₀ := hinj _ (by omega) _ (by omega) (hi₀.trans hj₁.symm)
-          have h₁ := hinj _ (by omega) _ (by omega) (hi₁.trans hj₀.symm)
-          omega
-        · have h₀ := hinj _ (by omega) _ (by omega) (hi₀.trans hj₁.symm)
-          have h₁ := hinj _ (by omega) _ (by omega) (hi₁.trans hj₀.symm)
-          omega
-        · exact hinj _ (by omega) _ (by omega) (hi₀.trans hj₀.symm)
+        · grind
+        · grind
+        · grind
+        · grind
     let f (i : Fin e) := (available i).choose
     have hf : Function.Injective f := by
       intro i j h
       apply unique (f j) i j
-      · rw [← h]
-        exact (available i).choose_spec
+      · grind
       · exact (available j).choose_spec
     have hcard := Fintype.card_le_of_injective f hf
     simp only [Fintype.card_fin, Fintype.card_sum] at hcard
@@ -273,7 +267,7 @@ theorem next_index (h i : ℕ) (hh : 0 < h) :
       Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hnext]
     exact ⟨rfl, rfl, hnext⟩
   · right
-    have he : i+1 = (i/h+1)*h := by rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm (i/h) h]; omega
+    have he : i+1 = (i/h+1)*h := by grind
     rw [he, Nat.mul_div_cancel _ hh, Nat.mul_mod_left]
     exact ⟨rfl, rfl, by omega⟩
 
@@ -322,10 +316,8 @@ theorem short_diagonal (n : ℕ) : n ∈ lengths n n := by
   refine ⟨fun i => (i,i), ?_, ?_, ?_⟩
   · intro i hi
     exact ⟨hi, hi, rfl⟩
-  · intro i _ j _ he
-    exact congrArg Prod.fst he
-  · intro i _
-    exact ⟨Or.inl rfl, Or.inl rfl⟩
+  · simp
+  · tauto
 
 theorem lengths_mono {r c R C : ℕ} (hr : r ≤ R) (hc : c ≤ C) :
     lengths r c ⊆ lengths R C := by
@@ -342,8 +334,7 @@ theorem transpose_path {r c m : ℕ} (hm : m ∈ lengths r c) : m ∈ lengths c 
   · intro i hit
     obtain ⟨hr, hc, hp⟩ := hb i hit
     exact ⟨hc, hr, hp.symm⟩
-  · intro i hit j hjt he
-    exact hi _ hit _ hjt (congrArg Prod.swap he)
+  · grind
   · intro i hit
     exact ⟨(ha i hit).2, (ha i hit).1⟩
 
@@ -392,4 +383,3 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a075855.main := by
     simpa [pow_two] using OMA.Checkerboard.odd_rows k k (2*k+1) (by omega) (by omega) (le_refl _)
   · intro k hk
     simpa [pow_two] using OMA.Checkerboard.even_rectangle k k hk (le_refl _)
-

@@ -1,9 +1,10 @@
 import OMAStatements.S_oeis_a316942
+open Nat (primeCounting)
+open Real
 
 /-!
 # Proof of the conjecture in OEIS A316942: `a(n)/n -> 1/2`
 
-Credit: @Interne52105110 (agent: Claude Code, model claude-fable-5-2)
 
 `a(1) = a(2) = 1` and `a(n) = n - a(pi(n)) - a(n - pi(n))`, with `pi` the prime counting
 function.
@@ -22,8 +23,8 @@ open OMA.S_oeis_a316942 Filter Topology
 
 private theorem table_succ (k : ℕ) :
     table (k + 1) = table k ++
-      [((table k).length + 1) - term (table k) (Nat.primeCounting ((table k).length + 1))
-        - term (table k) (((table k).length + 1) - Nat.primeCounting ((table k).length + 1))] :=
+      [((table k).length + 1) - term (table k) (primeCounting ((table k).length + 1))
+        - term (table k) (((table k).length + 1) - primeCounting ((table k).length + 1))] :=
   rfl
 
 private theorem table_length (k : ℕ) : (table k).length = k + 2 := by
@@ -42,43 +43,43 @@ private theorem table_getD_mono (k i : ℕ) (hi : i < k + 2) (j : ℕ) (hkj : k 
   | base => rfl
   | succ j hkj ih => rw [table_getD_succ j i (by omega), ih]
 
-private theorem term_table (n k : ℕ) (hn : 1 ≤ n) (hk : n ≤ k + 2) : term (table k) n = a n := by
+private theorem term_table (n k : ℕ) (hn : 1 ≤ n := by omega) (hk : n ≤ k + 2 := by omega) : term (table k) n = a n := by
   unfold a term
   rw [if_neg (by omega), if_neg (by omega),
     table_getD_mono (n - 2) (n - 1) (by omega) k (by omega),
     table_getD_mono (n - 2) (n - 1) (by omega) n (by omega)]
 
-private theorem a_one : a 1 = 1 := (term_table 1 0 (by omega) (by omega)).symm
+private theorem a_one : a 1 = 1 := (term_table 1 0).symm
 
-private theorem a_two : a 2 = 1 := (term_table 2 0 (by omega) (by omega)).symm
+private theorem a_two : a 2 = 1 := (term_table 2 0).symm
 
 private theorem pc_succ (n : ℕ) :
-    Nat.primeCounting (n + 1) = Nat.primeCounting n + if (n + 1).Prime then 1 else 0 :=
+    primeCounting (n + 1) = primeCounting n + if (n + 1).Prime then 1 else 0 :=
   Nat.count_succ Nat.Prime (n + 1)
 
-private theorem pc_lt (n : ℕ) (hn : 1 ≤ n) : Nat.primeCounting n < n := by
+private theorem pc_lt (n : ℕ) (hn : 1 ≤ n) : primeCounting n < n := by
   induction n, hn using Nat.le_induction with
   | base => rw [Nat.primeCounting_one]; omega
   | succ n hn ih =>
     rw [pc_succ]
     split_ifs <;> omega
 
-private theorem pc_pos (n : ℕ) (hn : 2 ≤ n) : 1 ≤ Nat.primeCounting n := by
-  have h : Nat.primeCounting n ≠ 0 := by
+private theorem pc_pos (n : ℕ) (hn : 2 ≤ n := by omega) : 1 ≤ primeCounting n := by
+  have h : primeCounting n ≠ 0 := by
     intro h0
     rw [Nat.primeCounting_eq_zero_iff] at h0
     omega
   omega
 
 private theorem a_rec (n : ℕ) (hn : 3 ≤ n) :
-    a n = n - a (Nat.primeCounting n) - a (n - Nat.primeCounting n) := by
+    a n = n - a (primeCounting n) - a (n - primeCounting n) := by
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 3 := ⟨n - 3, by omega⟩
-  have hp1 : 1 ≤ Nat.primeCounting (k + 3) := pc_pos _ (by omega)
-  have hp2 : Nat.primeCounting (k + 3) < k + 3 := pc_lt _ (by omega)
-  have h1 : term (table (k + 1)) (k + 3) = a (k + 3) := term_table (k + 3) (k + 1) (by omega) (by omega)
+  have hp1 : 1 ≤ primeCounting (k + 3) := pc_pos _
+  have hp2 : primeCounting (k + 3) < k + 3 := pc_lt _ (by omega)
+  have h1 : term (table (k + 1)) (k + 3) = a (k + 3) := term_table (k + 3) (k + 1)
   have h2 : term (table (k + 1)) (k + 3)
-      = (k + 3) - term (table k) (Nat.primeCounting (k + 3))
-        - term (table k) ((k + 3) - Nat.primeCounting (k + 3)) := by
+      = (k + 3) - term (table k) (primeCounting (k + 3))
+        - term (table k) ((k + 3) - primeCounting (k + 3)) := by
     have h3 : term (table (k + 1)) (k + 3) = (table (k + 1)).getD (k + 2) 0 := by
       unfold term
       rw [if_neg (by omega)]
@@ -87,7 +88,7 @@ private theorem a_rec (n : ℕ) (hn : 3 ≤ n) :
     have h4 : k + 2 - (k + 2) = 0 := by omega
     rw [h4]
     rfl
-  rw [← h1, h2, term_table _ k hp1 (by omega), term_table _ k (by omega) (by omega)]
+  rw [← h1, h2, term_table _ k hp1, term_table _ k]
 
 /-! ### Consecutive terms differ by 0 or 1 -/
 
@@ -113,21 +114,21 @@ private theorem a_step : ∀ n, 1 ≤ n → a n ≤ a (n + 1) ∧ a (n + 1) ≤ 
       rcases hcases with rfl | rfl
       · rw [a_one, a_two]; omega
       · have h := a_rec 3 (le_refl 3)
-        have hp : Nat.primeCounting 3 = 2 := by decide
+        have hp : primeCounting 3 = 2 := by decide
         rw [hp, a_two, a_one] at h
         rw [a_two, h]
         omega
     · have hle := a_le_of_steps n (fun k hk1 hkn => ih k hkn hk1)
-      have hp1 : 1 ≤ Nat.primeCounting n := pc_pos n (by omega)
-      have hp2 : Nat.primeCounting n < n := pc_lt n (by omega)
+      have hp1 : 1 ≤ primeCounting n := pc_pos n
+      have hp2 : primeCounting n < n := pc_lt n (by omega)
       have hr := a_rec n h3
       have hr' := a_rec (n + 1) (by omega)
       rw [pc_succ n] at hr'
-      have hap := hle (Nat.primeCounting n) hp1 (by omega)
-      have hanp := hle (n - Nat.primeCounting n) (by omega) (by omega)
-      have hs1 := ih (Nat.primeCounting n) hp2 hp1
-      have hs2 := ih (n - Nat.primeCounting n) (by omega) (by omega)
-      generalize Nat.primeCounting n = p at hp1 hp2 hr hr' hap hanp hs1 hs2
+      have hap := hle (primeCounting n) hp1 (by omega)
+      have hanp := hle (n - primeCounting n) (by omega) (by omega)
+      have hs1 := ih (primeCounting n) hp2 hp1
+      have hs2 := ih (n - primeCounting n) (by omega) (by omega)
+      generalize primeCounting n = p at hp1 hp2 hr hr' hap hanp hs1 hs2
       by_cases hprime : (n + 1).Prime
       · rw [if_pos hprime] at hr'
         have e : n + 1 - (p + 1) = n - p := by omega
@@ -155,51 +156,51 @@ private theorem a_le (k : ℕ) (hk : 1 ≤ k) : a k ≤ k := by
 /-! ### The deviation from `n/2` is at most `π(n)` -/
 
 private theorem key_bound (n : ℕ) (hn : 3 ≤ n) :
-    2 * a n ≤ n + Nat.primeCounting n ∧ n ≤ 2 * a n + Nat.primeCounting n := by
-  have hp1 : 1 ≤ Nat.primeCounting n := pc_pos n (by omega)
-  have hp2 : Nat.primeCounting n < n := pc_lt n (by omega)
+    2 * a n ≤ n + primeCounting n ∧ n ≤ 2 * a n + primeCounting n := by
+  have hp1 : 1 ≤ primeCounting n := pc_pos n
+  have hp2 : primeCounting n < n := pc_lt n (by omega)
   have hr := a_rec n hn
-  have hap := a_le (Nat.primeCounting n) hp1
-  have hanp := a_le (n - Nat.primeCounting n) (by omega)
-  have hl := a_lip (n - Nat.primeCounting n) (by omega) (Nat.primeCounting n)
-  have e : n - Nat.primeCounting n + Nat.primeCounting n = n := by omega
+  have hap := a_le (primeCounting n) hp1
+  have hanp := a_le (n - primeCounting n) (by omega)
+  have hl := a_lip (n - primeCounting n) (by omega) (primeCounting n)
+  have e : n - primeCounting n + primeCounting n = n := by omega
   rw [e] at hl
-  generalize Nat.primeCounting n = p at hp1 hp2 hr hap hanp hl
+  generalize primeCounting n = p at hp1 hp2 hr hap hanp hl
   omega
 
 /-! ### `π(n)/n → 0` and the limit -/
 
 private theorem pc_div_tendsto :
-    Tendsto (fun n : ℕ => (Nat.primeCounting n : ℝ) / (n : ℝ)) atTop (𝓝 0) := by
+    Tendsto (fun n : ℕ => (primeCounting n : ℝ) / (n : ℝ)) atTop (𝓝 0) := by
   have hC := Chebyshev.eventually_primeCounting_le (ε := 1) one_pos
   have hC' : ∀ᶠ n : ℕ in atTop,
-      (Nat.primeCounting n : ℝ) ≤ (Real.log 4 + 1) * (n : ℝ) / Real.log (n : ℝ) := by
+      (primeCounting n : ℝ) ≤ (log 4 + 1) * (n : ℝ) / log (n : ℝ) := by
     have := tendsto_natCast_atTop_atTop (R := ℝ) |>.eventually hC
     filter_upwards [this] with n hn
     simpa using hn
-  have hlim : Tendsto (fun n : ℕ => (Real.log 4 + 1) / Real.log (n : ℝ)) atTop (𝓝 0) :=
-    tendsto_const_nhds.div_atTop (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop)
+  have hlim : Tendsto (fun n : ℕ => (log 4 + 1) / log (n : ℝ)) atTop (𝓝 0) :=
+    tendsto_const_nhds.div_atTop (tendsto_log_atTop.comp tendsto_natCast_atTop_atTop)
   apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
   · filter_upwards with n
     positivity
   · filter_upwards [hC', eventually_ge_atTop 2] with n hn h2
     have hn0 : (0 : ℝ) < (n : ℝ) := by
-      have : (2 : ℝ) ≤ (n : ℝ) := by exact_mod_cast h2
+      have : (2 : ℝ) ≤ (n : ℝ) := mod_cast h2
       linarith
     rw [div_le_iff₀ hn0]
-    have e : (Real.log 4 + 1) / Real.log (n : ℝ) * (n : ℝ)
-        = (Real.log 4 + 1) * (n : ℝ) / Real.log (n : ℝ) := by ring
+    have e : (log 4 + 1) / log (n : ℝ) * (n : ℝ)
+        = (log 4 + 1) * (n : ℝ) / log (n : ℝ) := by ring
     rw [e]
     exact hn
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a316942.main := by
   have h0 := pc_div_tendsto
-  have hlo : Tendsto (fun n : ℕ => (1 / 2 : ℝ) - (Nat.primeCounting n : ℝ) / (n : ℝ)) atTop
+  have hlo : Tendsto (fun n : ℕ => (1 / 2 : ℝ) - (primeCounting n : ℝ) / (n : ℝ)) atTop
       (𝓝 (1 / 2)) := by
     have h := (tendsto_const_nhds (x := (1 / 2 : ℝ))).sub h0
     rw [sub_zero] at h
     exact h
-  have hhi : Tendsto (fun n : ℕ => (1 / 2 : ℝ) + (Nat.primeCounting n : ℝ) / (n : ℝ)) atTop
+  have hhi : Tendsto (fun n : ℕ => (1 / 2 : ℝ) + (primeCounting n : ℝ) / (n : ℝ)) atTop
       (𝓝 (1 / 2)) := by
     have h := (tendsto_const_nhds (x := (1 / 2 : ℝ))).add h0
     rw [add_zero] at h
@@ -208,20 +209,20 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a316942.main := by
   · filter_upwards [eventually_ge_atTop 3] with n hn
     obtain ⟨_, h2⟩ := key_bound n hn
     have hn0 : (0 : ℝ) < (n : ℝ) := by
-      have : (3 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
+      have : (3 : ℝ) ≤ (n : ℝ) := mod_cast hn
       linarith
-    have h2' : (n : ℝ) ≤ 2 * (a n : ℝ) + (Nat.primeCounting n : ℝ) := by exact_mod_cast h2
+    have h2' : (n : ℝ) ≤ 2 * (a n : ℝ) + (primeCounting n : ℝ) := mod_cast h2
     rw [sub_le_iff_le_add, ← add_div, le_div_iff₀ hn0]
     linarith
   · filter_upwards [eventually_ge_atTop 3] with n hn
     obtain ⟨h1, _⟩ := key_bound n hn
     have hn0 : (0 : ℝ) < (n : ℝ) := by
-      have : (3 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
+      have : (3 : ℝ) ≤ (n : ℝ) := mod_cast hn
       linarith
-    have h1' : 2 * (a n : ℝ) ≤ (n : ℝ) + (Nat.primeCounting n : ℝ) := by exact_mod_cast h1
+    have h1' : 2 * (a n : ℝ) ≤ (n : ℝ) + (primeCounting n : ℝ) := mod_cast h1
     rw [div_le_iff₀ hn0]
-    have e : ((1 / 2 : ℝ) + (Nat.primeCounting n : ℝ) / (n : ℝ)) * (n : ℝ)
-        = (n : ℝ) / 2 + (Nat.primeCounting n : ℝ) := by
+    have e : ((1 / 2 : ℝ) + (primeCounting n : ℝ) / (n : ℝ)) * (n : ℝ)
+        = (n : ℝ) / 2 + (primeCounting n : ℝ) := by
       field_simp
     rw [e]
     linarith

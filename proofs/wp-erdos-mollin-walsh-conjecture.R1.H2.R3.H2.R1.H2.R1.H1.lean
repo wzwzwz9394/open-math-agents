@@ -1,0 +1,3 @@
+import OMAReductions.R_wp_erdos_mollin_walsh_conjecture_R1_H2_R3_H2_R1_H2_R1
+
+theorem OMA.solution : OMA.R_wp_erdos_mollin_walsh_conjecture_R1_H2_R3_H2_R1_H2_R1.H1 := OMA.R_wp_erdos_mollin_walsh_conjecture_R1_H2_R3_H2_R1_H2_R1.H1_holds

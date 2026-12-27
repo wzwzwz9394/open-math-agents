@@ -128,15 +128,6 @@ noncomputable def targetPoly (n : ℕ) : ℚ[X] :=
 
 def normalizer (n : ℕ) : ℚ := (n + 1) * (n + 2) / 2
 
-lemma weightedSum_zero : weightedSum 0 = legendre 0 := by
-  simp [weightedSum]
-
-lemma weightedSum_one : weightedSum 1 = C 3 * legendre 1 := by
-  norm_num [weightedSum]
-  left
-  have he : (2 : ℚ) + 1 = 3 := by norm_num
-  simpa only [C_1, he] using (map_add (C : ℚ →+* ℚ[X]) (2 : ℚ) 1).symm
-
 lemma weightedSum_add_two (n : ℕ) :
     weightedSum (n + 2) = weightedSum n + C ((2 * n + 5 : ℕ) : ℚ) * legendre (n + 2) := by
   unfold weightedSum
@@ -147,17 +138,6 @@ lemma weightedSum_add_two (n : ℕ) :
     intro i hi
     have he : n + 2 - 2 * (i + 1) = n - 2 * i := by omega
     simp only [he]
-
-lemma parity_telescope (F : ℕ → ℚ[X])
-    (h0 : F 0 = legendre 0)
-    (h1 : F 1 = C 3 * legendre 1)
-    (hs : ∀ n, F (n + 2) = F n + C ((2 * n + 5 : ℕ) : ℚ) * legendre (n + 2)) :
-    ∀ n, weightedSum n = F n := by
-  apply Nat.twoStepInduction
-  · exact weightedSum_zero.trans h0.symm
-  · exact weightedSum_one.trans h1.symm
-  · intro n hn _
-    rw [weightedSum_add_two, hn, hs]
 
 lemma solution_of_normalized_sum
     (h : ∀ n, weightedSum n = C (normalizer n) * targetPoly n) :
@@ -176,73 +156,6 @@ lemma solution_of_normalized_sum
 noncomputable def F (n : ℕ) : ℚ[X] :=
   ∑ i ∈ range (n / 2 + 1),
     C (((2 * (n - i) + 1 : ℕ) : ℚ) * L n i) * X ^ (n - 2 * i)
-
-lemma F_zero : F 0 = legendre 0 := by
-  rw [legendre_expansion]
-  simp [F, L]
-
-lemma F_one : F 1 = C 3 * legendre 1 := by
-  rw [legendre_expansion]
-  norm_num [F, L]
-  have he : (2 : ℚ) + 1 = 3 := by norm_num
-  simpa only [C_1, he] using (map_add (C : ℚ →+* ℚ[X]) (2 : ℚ) 1).symm
-
-lemma F_shift_term
-    (hshift : ∀ n j : ℕ, 2 * j ≤ n →
-      ((2 * (n - j) + 1 : ℕ) : ℚ) * L n j = -2 * ((j : ℚ) + 1) * L (n + 2) (j + 1))
-    (n j : ℕ) (hj : 2 * j ≤ n) :
-    C (((2 * (n + 2 - (j + 1)) + 1 : ℕ) : ℚ) * L (n + 2) (j + 1)) *
-        X ^ (n + 2 - 2 * (j + 1)) =
-      C (((2 * (n - j) + 1 : ℕ) : ℚ) * L n j) * X ^ (n - 2 * j) +
-        C ((2 * n + 5 : ℕ) : ℚ) *
-          (C (L (n + 2) (j + 1)) * X ^ (n + 2 - 2 * (j + 1))) := by
-  have he : n + 2 - 2 * (j + 1) = n - 2 * j := by omega
-  have hw : ((2 * (n + 2 - (j + 1)) + 1 : ℕ) : ℚ) + 2 * ((j : ℚ) + 1) =
-      ((2 * n + 5 : ℕ) : ℚ) := by
-    exact_mod_cast (show 2 * (n + 2 - (j + 1)) + 1 + 2 * (j + 1) = 2 * n + 5 by omega)
-  have hs := hshift n j hj
-  have hc : ((2 * (n + 2 - (j + 1)) + 1 : ℕ) : ℚ) * L (n + 2) (j + 1) =
-      ((2 * (n - j) + 1 : ℕ) : ℚ) * L n j +
-        ((2 * n + 5 : ℕ) : ℚ) * L (n + 2) (j + 1) := by
-    linear_combination L (n + 2) (j + 1) * hw - hs
-  rw [he, hc]
-  simp only [C_add, C_mul]
-  ring
-
-lemma F_add_two_of_shift
-    (hshift : ∀ n j : ℕ, 2 * j ≤ n →
-      ((2 * (n - j) + 1 : ℕ) : ℚ) * L n j = -2 * ((j : ℚ) + 1) * L (n + 2) (j + 1))
-    (n : ℕ) :
-    F (n + 2) = F n + C ((2 * n + 5 : ℕ) : ℚ) * legendre (n + 2) := by
-  rw [legendre_expansion]
-  unfold F
-  have hn : (n + 2) / 2 + 1 = (n / 2 + 1) + 1 := by omega
-  rw [hn, sum_range_succ']
-  conv_rhs =>
-    arg 2
-    rw [sum_range_succ', mul_add, mul_sum]
-  have hs :
-      (∑ j ∈ range (n / 2 + 1),
-        C (((2 * (n + 2 - (j + 1)) + 1 : ℕ) : ℚ) * L (n + 2) (j + 1)) *
-          X ^ (n + 2 - 2 * (j + 1))) =
-      (∑ j ∈ range (n / 2 + 1),
-        C (((2 * (n - j) + 1 : ℕ) : ℚ) * L n j) * X ^ (n - 2 * j)) +
-      ∑ j ∈ range (n / 2 + 1),
-        C ((2 * n + 5 : ℕ) : ℚ) *
-          (C (L (n + 2) (j + 1)) * X ^ (n + 2 - 2 * (j + 1))) := by
-    rw [← sum_add_distrib]
-    apply sum_congr rfl
-    intro j hj
-    exact F_shift_term hshift n j (by simp only [mem_range] at hj; omega)
-  rw [hs]
-  have hzero :
-      C (((2 * (n + 2 - 0) + 1 : ℕ) : ℚ) * L (n + 2) 0) * X ^ (n + 2 - 2 * 0) =
-        C ((2 * n + 5 : ℕ) : ℚ) * (C (L (n + 2) 0) * X ^ (n + 2 - 2 * 0)) := by
-    have he : 2 * (n + 2 - 0) + 1 = 2 * n + 5 := by omega
-    rw [he, C_mul, mul_assoc]
-  rw [hzero]
-  ac_rfl
-
 
 lemma choose_shift_product (n j : ℕ) (hj : j≤n) :
     ((j:ℚ)+1)*((n+2).choose (j+1):ℚ)*((2*(n-j)+2).choose (n+2):ℚ) =
@@ -275,6 +188,28 @@ lemma L_shift (n j : ℕ) (hj : 2*j≤n) :
   field_simp
   linear_combination -2*hcoef
 
+lemma F_add_two (n : ℕ) :
+    F (n + 2) = F n + C ((2 * n + 5 : ℕ) : ℚ) * legendre (n + 2) := by
+  rw [legendre_expansion]
+  unfold F
+  rw [show (n+2)/2+1=n/2+1+1 by omega, sum_range_succ']
+  conv_rhs =>
+    arg 2
+    rw [sum_range_succ', mul_add, mul_sum]
+  rw [← add_assoc, ← sum_add_distrib]
+  congr 1
+  · apply sum_congr rfl
+    intro j hj
+    rw [mem_range] at hj
+    have hs := L_shift n j (by omega)
+    have hw : ((2 * (n + 2 - (j + 1)) + 1 : ℕ) : ℚ) + 2 * ((j : ℚ) + 1) =
+        ((2 * n + 5 : ℕ) : ℚ) := by
+      exact_mod_cast (show 2 * (n + 2 - (j + 1)) + 1 + 2 * (j + 1) = 2 * n + 5 by omega)
+    rw [show n+2-2*(j+1)=n-2*j by omega, hs, ← hw]
+    simp only [C_mul,C_add,map_neg]
+    ring
+  · rw [show 2 * (n + 2 - 0) + 1 = 2 * n + 5 by omega, C_mul, mul_assoc]
+
 lemma F_normalized (n : ℕ) : F n = C (normalizer n) * targetPoly n := by
   unfold F targetPoly
   rw [mul_sum]
@@ -288,19 +223,18 @@ lemma F_normalized (n : ℕ) : F n = C (normalizer n) * targetPoly n := by
       normalizer n * ((-1 : ℚ) ^ i * borel (n - i) i / (2 : ℚ) ^ n) := by
     rw [L_eq_choose]
     unfold normalizer
-    calc
-      _ = ((-1 : ℚ) ^ i / (2 : ℚ) ^ n) *
-          (((2 * (n - i) + 1 : ℕ) : ℚ) * (n.choose i : ℚ) *
-            ((2 * (n - i)).choose n : ℚ)) := by ring
-      _ = ((-1 : ℚ) ^ i / (2 : ℚ) ^ n) *
-          ((((n : ℚ) + 1) * ((n : ℚ) + 2) / 2) * borel (n - i) i) := by rw [hb]
-      _ = _ := by ring
+    linear_combination -((-1:ℚ)^i / 2^n)*hb
   rw [← mul_assoc, ← C_mul]
   exact congrArg (fun q : ℚ => C q * X ^ (n - 2 * i)) hc
 
+lemma eqF (n : ℕ) : weightedSum n = F n := by
+  induction n using Nat.twoStepInduction with
+  | zero => simp [weightedSum,F,legendre_expansion,L]
+  | one => norm_num [weightedSum,F,legendre_expansion,L,C_add]
+  | more n ih _ => rw [weightedSum_add_two,F_add_two,ih]
+
 end MO220631Proof
 
+open MO220631Proof in
 theorem OMA.solution : type_of% @OMA.S_mo_220631.main :=
-  MO220631Proof.solution_of_normalized_sum fun n => (MO220631Proof.parity_telescope _ MO220631Proof.F_zero
-    MO220631Proof.F_one (MO220631Proof.F_add_two_of_shift MO220631Proof.L_shift) n).trans
-      (MO220631Proof.F_normalized n)
+  solution_of_normalized_sum fun n => (eqF n).trans (F_normalized n)

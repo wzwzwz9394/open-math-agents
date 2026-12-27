@@ -1,10 +1,8 @@
 import OMAStatements.S_oeis_a327722
 
-namespace OMA_A327722_Proof
-
 open OMA.S_oeis_a327722 Finset
 
-theorem struct3 (S : Finset ℕ) (h : 3 ≤ S.card) :
+lemma struct3 (S : Finset ℕ) (h : 3 ≤ S.card) :
     ∃ d0 d1 d2 r, (S.sort (· ≤ ·)).reverse = d0 :: d1 :: d2 :: r ∧ d1 < d0 ∧ d2 < d1 := by
   have hl : ((S.sort (· ≤ ·)).reverse).length = S.card := by simp
   have hp : ((S.sort (· ≤ ·)).reverse).Pairwise (fun a b => b < a) := by
@@ -20,14 +18,14 @@ theorem struct3 (S : Finset ℕ) (h : 3 ≤ S.card) :
   | [_], hl, _ => simp at hl; omega
   | [_, _], hl, _ => simp at hl; omega
 
-theorem blk (n x : ℕ) (hn : 4 ≤ n) (hx : x < n) :
+lemma blk (n x : ℕ) (hn : 4 ≤ n) (hx : x < n) :
     ∃ d0 d1 d2 r, block n {x} = d1 :: d0 :: d2 :: r ∧ d1 < d0 ∧ d2 < d1 := by
   have hc : 3 ≤ (range n \ {x}).card := by
     rw [card_sdiff_of_subset (by simpa using hx)]; simp; omega
   obtain ⟨d0, d1, d2, r, he, h1, h2⟩ := struct3 _ hc
   exact ⟨d0, d1, d2, r, by simp only [block, descending, he, twist], h1, h2⟩
 
-theorem cross (n x y : ℕ) (hn : 4 ≤ n) (hx : x < n) (hy : y < n) :
+lemma cross (n x y : ℕ) (hn : 4 ≤ n) (hx : x < n) (hy : y < n) :
     block n {x} ++ [x] ≠ y :: block n {y} := by
   obtain ⟨d0, d1, d2, r, hb, h1, h2⟩ := blk n x hn hx
   obtain ⟨e0, e1, e2, s, hb', k1, k2⟩ := blk n y hn hy
@@ -36,7 +34,7 @@ theorem cross (n x y : ℕ) (hn : 4 ≤ n) (hx : x < n) (hy : y < n) :
   simp only [List.cons_append, List.cons.injEq] at h
   omega
 
-theorem gaps_one (x : ℕ) (b : List ℕ) : gaps [x] b = {b ++ [x], x :: b} := by
+lemma gaps_one (x : ℕ) (b : List ℕ) : gaps [x] b = {b ++ [x], x :: b} := by
   ext l
   simp only [gaps, mem_image, mem_range, mem_insert, mem_singleton, List.length_singleton]
   constructor
@@ -46,13 +44,10 @@ theorem gaps_one (x : ℕ) (b : List ℕ) : gaps [x] b = {b ++ [x], x :: b} := b
     · exact ⟨0, by omega, by simp⟩
     · exact ⟨1, by omega, by simp⟩
 
-theorem place_one (n x : ℕ) : placements n {x} = {block n {x} ++ [x], x :: block n {x}} := by
-  rw [placements, show (({x} : Finset ℕ).sort (· ≤ ·)) = [x] from Finset.sort_singleton _ _,
-    show [x].permutations.toFinset = {[x]} by
-      ext l; simp [List.mem_permutations, List.perm_singleton]]
-  simp [gaps_one]
+lemma place_one (n x : ℕ) : placements n {x} = {block n {x} ++ [x], x :: block n {x}} := by
+  simp [placements, gaps_one, List.permutations]
 
-theorem sol : type_of% @main := by
+theorem OMA.solution : type_of% @OMA.S_oeis_a327722.main := by
   intro m
   set n := m + 4 with hn
   have hforb : forbidden m n = (range n).biUnion (fun x => {block n {x} ++ [x], x :: block n {x}}) := by
@@ -80,7 +75,3 @@ theorem sol : type_of% @main := by
   rw [hcard]
   push_cast; ring
 
-
-end OMA_A327722_Proof
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a327722.main := OMA_A327722_Proof.sol

@@ -1,348 +1,207 @@
 import OMAStatements.S_oeis_a207302
-import Mathlib
 
-namespace OMA.Arrays207302
 
-open OMA.S_oeis_a207302
-open PowerSeries
+/-!
+A207302: 0/1 arrays with n rows and 5 columns avoiding two patterns along the rows and two down the columns.
+The allowed rows are listed as numbers (L), and the arrays are built row by row: the number of ways to go on only
+depends on the last two rows (G, count). That count is linear in the previous one, so the recurrence only needs
+one finite check, over all pairs of last rows (rec); the claimed one and the generating function follow from it.
 
-private abbrev Row := Fin 5 → Fin 2
+It replaces a longer proof of the same statement in this repository. Apache License 2.0.
+-/
 
-private def legal (r : Row) : Prop := ∀ j : Fin 3,
-  let t := ((r ⟨j, by omega⟩).val, (r ⟨j+1, by omega⟩).val, (r ⟨j+2, by omega⟩).val)
-  t ≠ (0,0,0) ∧ t ≠ (1,0,1)
+open OMA.S_oeis_a207302 PowerSeries
 
-private instance (r : Row) : Decidable (legal r) := by unfold legal; infer_instance
+/-- A row m, read in binary, followed by the positions of its zeros. -/
+private def code (m : ℕ) : ℕ := m + 2 ^ 5 * (2 ^ 5 - 1 - m)
 
-private theorem horizontal {n : ℕ} (x : Fin n → Row) :
-    (∀ i < n, ∀ j < 5-2,
-      (get x i j, get x i (j+1), get x i (j+2)) ≠ (0,0,0) ∧
-      (get x i j, get x i (j+1), get x i (j+2)) ≠ (1,0,1)) ↔ ∀ i, legal (x i) := by
-  constructor
-  · intro h i j
-    simpa [OMA.S_oeis_a207302.get, i.isLt, show j.val < 5 by omega, show j.val+1 < 5 by omega,
-      show j.val+2 < 5 by omega] using h i i.isLt j j.isLt
-  · intro h i hi j hj
-    simpa [OMA.S_oeis_a207302.get, hi, show j < 5 by omega, show j+1 < 5 by omega, show j+2 < 5 by omega]
-      using h ⟨i,hi⟩ ⟨j,hj⟩
+/-- The codes of the rows without horizontal pattern. -/
+private def L : List ℕ := [868, 806, 775, 713, 620, 558, 527, 434, 403, 217, 124, 62, 31]
 
-private def next (p q r : Row) : Prop := ∀ j, p j = q j → q j = r j
+/-- No vertical pattern in three rows, given by their codes; the code 0 stands for a row outside the array. -/
+private def ok (p q r : ℕ) : Prop := (p >>> 5) &&& (q >>> 5) &&& r &&& 31 = 0 ∧ p &&& q &&& (r >>> 5) &&& 31 = 0
 
-private instance (p q r : Row) : Decidable (next p q r) := by unfold next; infer_instance
+private instance (p q r : ℕ) : Decidable (ok p q r) := by
+  unfold ok
+  infer_instance
 
-private theorem bits (a b c : Fin 2) :
-    (((a.val,b.val,c.val) ≠ (0,0,1) ∧ (a.val,b.val,c.val) ≠ (1,1,0)) ↔ (a = b → b = c)) := by
-  fin_cases a <;> fin_cases b <;> fin_cases c <;> decide
+/-- The number of ways to add n rows below the rows p and q. -/
+private noncomputable def G (n : ℕ) : ℕ → ℕ → ℕ :=
+  n.rec (fun _ _ => 1) fun _ f p q => (L.map fun r => (if ok p q r then 1 else 0) * f q r).sum
 
-private def good {n : ℕ} (p q : Row) (x : Fin n → Row) : Prop :=
-  (∀ i, legal (x i)) ∧ (∀ i : Fin n,
-    let y : Fin (n+2) → Row := Fin.cons p (Fin.cons q x)
-    next (y i.castSucc.castSucc) (y i.castSucc.succ) (x i))
+/-- The number whose binary digits are the row x. -/
+private def m (x : Fin 5 → Fin 2) : ℕ := Nat.ofBits fun j => x j = 1
 
-private theorem vertical {n : ℕ} (x : Fin (n+2) → Row) :
-    (∀ i < n+2-2, ∀ j < 5,
-      (get x i j, get x (i+1) j, get x (i+2) j) ≠ (0,0,1) ∧
-      (get x i j, get x (i+1) j, get x (i+2) j) ≠ (1,1,0)) ↔
-    ∀ i : Fin n, next (x i.castSucc.castSucc) (x i.castSucc.succ) (x i.succ.succ) := by
-  constructor
-  · intro h i j
-    change x ⟨i.val,by omega⟩ j = x ⟨i.val+1,by omega⟩ j →
-      x ⟨i.val+1,by omega⟩ j = x ⟨i.val+2,by omega⟩ j
-    apply (bits _ _ _).mp
-    simpa [OMA.S_oeis_a207302.get,j.isLt,show i.val < n+2 by omega,
-      show i.val+1 < n+2 by omega,show i.val+2 < n+2 by omega] using h i (by omega) j j.isLt
-  · intro h i hi j hj
-    have hh := (bits _ _ _).mpr (h ⟨i,by omega⟩ ⟨j,hj⟩)
-    simpa [OMA.S_oeis_a207302.get,hj,show i < n+2 by omega,
-      show i+1 < n+2 by omega,show i+2 < n+2 by omega] using hh
+private def H (m : ℕ) : Prop := ∀ j < 3, (m.testBit j, m.testBit (j + 1), m.testBit (j + 2)) ≠ (false, false, false) ∧ (m.testBit j, m.testBit (j + 1), m.testBit (j + 2)) ≠ (true, false, true)
 
-private theorem array_iff {n : ℕ} (x : Fin (n+2) → Row) :
-    avoids x = true ↔ legal (x 0) ∧ legal (x 1) ∧ good (x 0) (x 1) (fun i => x i.succ.succ) := by
-  have reconstruct : Fin.cons (x 0) (Fin.cons (x 1) (fun i : Fin n => x i.succ.succ)) = x := by
-    funext j
-    refine Fin.cases rfl (fun i => ?_) j
-    exact Fin.cases rfl (fun _ => rfl) i
-  simp only [avoids,decide_eq_true_eq,horizontal,vertical,good,reconstruct]
-  constructor
-  · intro ⟨a,b⟩
-    exact ⟨a 0,a 1,fun i => a _,b⟩
-  · intro ⟨a,b,c,h⟩
-    exact ⟨Fin.forall_fin_succ.mpr ⟨a,Fin.forall_fin_succ.mpr ⟨b,c⟩⟩,h⟩
+private instance (m : ℕ) : Decidable (H m) := by
+  unfold H
+  infer_instance
 
-private theorem split_good {n : ℕ} (p q : Row) (x : Fin (n+1) → Row) :
-    good p q x ↔ (legal (x 0) ∧ next p q (x 0)) ∧ good q (x 0) (fun i => x i.succ) := by
-  simp only [good,Fin.forall_fin_succ]
-  have reconstruct : Fin.cons (x 0) (fun i => x i.succ) = x := Fin.cons_self_tail _
-  rw [reconstruct]
-  constructor
-  · intro ⟨⟨a,b⟩,c,h⟩
-    exact ⟨⟨a,c⟩,b,h⟩
-  · intro ⟨⟨a,c⟩,b,h⟩
-    exact ⟨⟨a,b⟩,c,h⟩
+private theorem m_lt (x : Fin 5 → Fin 2) : m x < 2 ^ 5 := Nat.ofBits_lt_two_pow _
 
-private abbrev Chain (n : ℕ) (p q : Row) := {x : Fin n → Row // good p q x}
+private theorem bits : ∀ m < 2 ^ 5, ∀ j < 5, (code m).testBit j = m.testBit j ∧ (code m).testBit (5 + j) = !m.testBit j := by decide +kernel
 
-private noncomputable instance (n : ℕ) (p q : Row) : Fintype (Chain n p q) := Fintype.ofFinite _
+private theorem sum_row (g : ℕ → ℕ) : ∑ x : Fin 5 → Fin 2, (if H (m x) then g (code (m x)) else 0) = (L.map g).sum := by
+  have h1 : ∀ m < 2 ^ 5, H m → code m ∈ L := by decide +kernel
+  have h2 : ∀ u ∈ L, code (u % 2 ^ 5) = u ∧ H (u % 2 ^ 5) := by decide +kernel
+  have e (u : ℕ) : m (fun j => if u.testBit j then 1 else 0) = u % 2 ^ 5 := Nat.eq_of_testBit_eq fun j => by
+    rw [m, Nat.testBit_ofBits, Nat.testBit_mod_two_pow]
+    by_cases h : j < 5 <;> simp [h]
+  rw [← Finset.sum_filter, ← List.sum_toFinset g (by decide)]
+  refine Finset.sum_bij' (fun x _ => code (m x)) (fun u _ j => if u.testBit j then 1 else 0) ?_ ?_ ?_ ?_ fun _ _ => rfl
+  · exact fun x hx => List.mem_toFinset.2 (h1 _ (m_lt x) (Finset.mem_filter.1 hx).2)
+  · exact fun u hu => Finset.mem_filter.2 ⟨Finset.mem_univ _, by rw [e]; exact (h2 u (List.mem_toFinset.1 hu)).2⟩
+  · refine fun x _ => funext fun j => ?_
+    rw [(bits _ (m_lt x) j j.2).1, m, Nat.testBit_ofBits_lt _ _ j.2]
+    rcases Fin.exists_fin_two.1 ⟨x j, rfl⟩ with h | h <;> simp [h]
+  · intro u hu
+    rw [e, (h2 u (List.mem_toFinset.1 hu)).1]
 
-private def splitChain (n : ℕ) (p q : Row) :
-    Chain (n+1) p q ≃ (Σ r : {r : Row // legal r ∧ next p q r}, Chain n q r.val) where
-  toFun x :=
-    let h := (split_good p q x.val).mp x.property
-    ⟨⟨x.val 0,h.1⟩,⟨fun i => x.val i.succ,h.2⟩⟩
-  invFun y := ⟨Fin.cons y.1.val y.2.val,(split_good _ _ _).mpr (by
-    simpa only [Fin.cons_zero,Fin.cons_succ] using And.intro y.1.property y.2.property)⟩
-  left_inv x := Subtype.ext (Fin.cons_self_tail _)
-  right_inv y := by rcases y with ⟨⟨r,hr⟩,⟨x,hx⟩⟩; rfl
+/-- The codes of p, q and the rows of x. -/
+private def s {n : ℕ} (p q : ℕ) (x : Fin n → Fin 5 → Fin 2) : ℕ → ℕ
+  | 0 => p
+  | 1 => q
+  | i + 2 => if h : i < n then code (m (x ⟨i, h⟩)) else 0
 
-private abbrev Legal := {r : Row // legal r}
-
-private def splitArray (n : ℕ) :
-    {x : Fin (n+2) → Row // avoids x = true} ≃
-      (Σ p : Legal, Σ q : Legal, Chain n p.val q.val) where
-  toFun x :=
-    let h := (array_iff x.val).mp x.property
-    ⟨⟨x.val 0,h.1⟩,⟨x.val 1,h.2.1⟩,⟨fun i => x.val i.succ.succ,h.2.2⟩⟩
-  invFun y := ⟨Fin.cons y.1.val (Fin.cons y.2.1.val y.2.2.val),(array_iff _).mpr (by
-    exact ⟨y.1.property,y.2.1.property,y.2.2.property⟩)⟩
-  left_inv x := by
-    apply Subtype.ext
-    funext i
-    refine Fin.cases rfl (fun j => ?_) i
-    exact Fin.cases rfl (fun _ => rfl) j
-  right_inv y := by rcases y with ⟨⟨p,hp⟩,⟨q,hq⟩,⟨x,hx⟩⟩; rfl
-
-private noncomputable def v (n : ℕ) (p q : Row) : ℤ := Fintype.card (Chain n p q)
-
-private def step (f : Row → Row → ℤ) (p q : Row) : ℤ :=
-  ∑ r : {r : Row // legal r ∧ next p q r}, f q r.val
-
-private theorem succ_v (n : ℕ) : v (n+1) = step (v n) := by
-  funext p q
-  simp [step,v,Fintype.card_congr (splitChain n p q),Fintype.card_sigma]
-
-private theorem zero_v : v 0 = fun _ _ => 1 := by
-  funext p q
-  have : Unique (Chain 0 p q) :=
-    { default := ⟨Fin.elim0,fun i => i.elim0,fun i => i.elim0⟩
-      uniq := fun _ => Subtype.ext (funext fun i => i.elim0) }
-  simp [v]
-
-private def total (f : Row → Row → ℤ) : ℤ := ∑ p : Legal, ∑ q : Legal, f p.val q.val
-
-private theorem value (n : ℕ) : a (n+2) = total (v n) := by
-  have h := Fintype.card_congr (splitArray n)
-  simp only [Fintype.card_sigma] at h
-  unfold a total v
-  rw [← Fintype.card_subtype,h]
-  push_cast
-  rfl
-
-private def rowIndex (r : Row) : Fin 32 :=
-  ⟨16*(r 0).val + 8*(r 1).val + 4*(r 2).val + 2*(r 3).val + 1*(r 4).val, by omega⟩
-
-private def code (r : Row) : Fin 13 :=
-  ![0, 0, 0, 0, 0, 0, 1, 2, 0, 3, 0, 0, 4, 0, 5, 6, 0, 0, 7, 8, 0, 0, 0, 0, 0, 9, 0, 0, 10, 0, 11, 12] (rowIndex r)
-
-private def table : Fin 6 → Fin 13 → Fin 13 → ℤ :=
-  ![![![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-      ![1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]],
-    ![![1, 2, 3, 3, 2, 4, 6, 3, 5, 5, 3, 6, 9],
-      ![2, 1, 2, 7, 4, 2, 4, 2, 4, 13, 6, 3, 6],
-      ![3, 2, 1, 3, 6, 4, 2, 4, 2, 6, 9, 6, 3],
-      ![3, 7, 3, 1, 2, 4, 2, 4, 3, 2, 4, 8, 4],
-      ![2, 4, 6, 2, 1, 2, 3, 7, 13, 4, 2, 4, 6],
-      ![4, 2, 4, 4, 2, 1, 2, 4, 8, 8, 4, 2, 4],
-      ![6, 4, 2, 2, 3, 2, 1, 8, 4, 4, 6, 4, 2],
-      ![3, 2, 4, 4, 7, 4, 8, 1, 2, 3, 3, 2, 4],
-      ![5, 4, 2, 3, 13, 8, 4, 2, 1, 2, 6, 4, 2],
-      ![5, 13, 6, 2, 4, 8, 4, 3, 2, 1, 2, 4, 2],
-      ![3, 6, 9, 4, 2, 4, 6, 3, 6, 2, 1, 2, 3],
-      ![6, 3, 6, 8, 4, 2, 4, 2, 4, 4, 2, 1, 2],
-      ![9, 6, 3, 4, 6, 4, 2, 4, 2, 2, 3, 2, 1]],
-    ![![1, 3, 6, 6, 3, 9, 18, 6, 14, 14, 6, 18, 36],
-      ![3, 1, 3, 22, 9, 3, 9, 3, 9, 56, 18, 6, 18],
-      ![6, 3, 1, 6, 18, 9, 3, 9, 3, 17, 36, 18, 6],
-      ![6, 22, 6, 1, 3, 9, 3, 10, 6, 3, 9, 27, 9],
-      ![3, 9, 18, 3, 1, 3, 6, 22, 56, 9, 3, 9, 18],
-      ![9, 3, 9, 9, 3, 1, 3, 9, 27, 27, 9, 3, 9],
-      ![18, 9, 3, 3, 6, 3, 1, 27, 9, 9, 18, 9, 3],
-      ![6, 3, 9, 10, 22, 9, 27, 1, 3, 6, 6, 3, 9],
-      ![14, 9, 3, 6, 56, 27, 9, 3, 1, 3, 17, 9, 3],
-      ![14, 56, 17, 3, 9, 27, 9, 6, 3, 1, 3, 9, 3],
-      ![6, 18, 36, 9, 3, 9, 18, 6, 17, 3, 1, 3, 6],
-      ![18, 6, 18, 27, 9, 3, 9, 3, 9, 9, 3, 1, 3],
-      ![36, 18, 6, 9, 18, 9, 3, 9, 3, 3, 6, 3, 1]],
-    ![![1, 4, 10, 10, 4, 16, 40, 10, 30, 30, 10, 40, 100],
-      ![4, 1, 4, 50, 16, 4, 16, 4, 16, 160, 40, 10, 40],
-      ![10, 4, 1, 10, 40, 16, 4, 16, 4, 36, 100, 40, 10],
-      ![10, 50, 10, 1, 4, 16, 4, 20, 10, 4, 16, 64, 16],
-      ![4, 16, 40, 4, 1, 4, 10, 50, 160, 16, 4, 16, 40],
-      ![16, 4, 16, 16, 4, 1, 4, 16, 64, 64, 16, 4, 16],
-      ![40, 16, 4, 4, 10, 4, 1, 64, 16, 16, 40, 16, 4],
-      ![10, 4, 16, 20, 50, 16, 64, 1, 4, 10, 10, 4, 16],
-      ![30, 16, 4, 10, 160, 64, 16, 4, 1, 4, 36, 16, 4],
-      ![30, 160, 36, 4, 16, 64, 16, 10, 4, 1, 4, 16, 4],
-      ![10, 40, 100, 16, 4, 16, 40, 10, 36, 4, 1, 4, 10],
-      ![40, 10, 40, 64, 16, 4, 16, 4, 16, 16, 4, 1, 4],
-      ![100, 40, 10, 16, 40, 16, 4, 16, 4, 4, 10, 4, 1]],
-    ![![1, 5, 15, 15, 5, 25, 75, 15, 55, 55, 15, 75, 225],
-      ![5, 1, 5, 95, 25, 5, 25, 5, 25, 365, 75, 15, 75],
-      ![15, 5, 1, 15, 75, 25, 5, 25, 5, 65, 225, 75, 15],
-      ![15, 95, 15, 1, 5, 25, 5, 35, 15, 5, 25, 125, 25],
-      ![5, 25, 75, 5, 1, 5, 15, 95, 365, 25, 5, 25, 75],
-      ![25, 5, 25, 25, 5, 1, 5, 25, 125, 125, 25, 5, 25],
-      ![75, 25, 5, 5, 15, 5, 1, 125, 25, 25, 75, 25, 5],
-      ![15, 5, 25, 35, 95, 25, 125, 1, 5, 15, 15, 5, 25],
-      ![55, 25, 5, 15, 365, 125, 25, 5, 1, 5, 65, 25, 5],
-      ![55, 365, 65, 5, 25, 125, 25, 15, 5, 1, 5, 25, 5],
-      ![15, 75, 225, 25, 5, 25, 75, 15, 65, 5, 1, 5, 15],
-      ![75, 15, 75, 125, 25, 5, 25, 5, 25, 25, 5, 1, 5],
-      ![225, 75, 15, 25, 75, 25, 5, 25, 5, 5, 15, 5, 1]],
-    ![![1, 6, 21, 21, 6, 36, 126, 21, 91, 91, 21, 126, 441],
-      ![6, 1, 6, 161, 36, 6, 36, 6, 36, 721, 126, 21, 126],
-      ![21, 6, 1, 21, 126, 36, 6, 36, 6, 106, 441, 126, 21],
-      ![21, 161, 21, 1, 6, 36, 6, 56, 21, 6, 36, 216, 36],
-      ![6, 36, 126, 6, 1, 6, 21, 161, 721, 36, 6, 36, 126],
-      ![36, 6, 36, 36, 6, 1, 6, 36, 216, 216, 36, 6, 36],
-      ![126, 36, 6, 6, 21, 6, 1, 216, 36, 36, 126, 36, 6],
-      ![21, 6, 36, 56, 161, 36, 216, 1, 6, 21, 21, 6, 36],
-      ![91, 36, 6, 21, 721, 216, 36, 6, 1, 6, 106, 36, 6],
-      ![91, 721, 106, 6, 36, 216, 36, 21, 6, 1, 6, 36, 6],
-      ![21, 126, 441, 36, 6, 36, 126, 21, 106, 6, 1, 6, 21],
-      ![126, 21, 126, 216, 36, 6, 36, 6, 36, 36, 6, 1, 6],
-      ![441, 126, 21, 36, 126, 36, 6, 36, 6, 6, 21, 6, 1]]]
-
-private def initial (k : Fin 6) (p q : Row) : ℤ := table k (code p) (code q)
-
-private theorem table_step : ∀ k : Fin 5, ∀ p q : Legal,
-    initial k.succ p.val q.val = step (initial k.castSucc) p.val q.val := by decide +kernel
-
-private theorem initial_eq (k : Fin 6) : ∀ p q : Legal,
-    v k.val p.val q.val = initial k p.val q.val := by
-  induction k using Fin.induction with
-  | zero =>
-    rw [Fin.val_zero,zero_v]
-    decide +kernel
-  | succ k ih =>
-    intro p q
-    rw [Fin.val_succ,succ_v,table_step]
-    apply Finset.sum_congr rfl
-    intro r _
-    exact ih q ⟨r.val,r.property.1⟩
-
-private theorem differences (n : ℕ) : ∀ p q : Legal,
-    v (n+5) p.val q.val = 5*v (n+4) p.val q.val - 10*v (n+3) p.val q.val + 10*v (n+2) p.val q.val - 5*v (n+1) p.val q.val + v n p.val q.val := by
-  induction n with
-  | zero =>
-    intro p q
-    have e0 : v 0 p.val q.val = initial 0 p.val q.val := initial_eq 0 p q
-    have e1 : v 1 p.val q.val = initial 1 p.val q.val := initial_eq 1 p q
-    have e2 : v 2 p.val q.val = initial 2 p.val q.val := initial_eq 2 p q
-    have e3 : v 3 p.val q.val = initial 3 p.val q.val := initial_eq 3 p q
-    have e4 : v 4 p.val q.val = initial 4 p.val q.val := initial_eq 4 p q
-    have e5 : v 5 p.val q.val = initial 5 p.val q.val := initial_eq 5 p q
-    simp only [Nat.zero_add,e0,e1,e2,e3,e4,e5]
-    clear e0 e1 e2 e3 e4 e5
-    revert p q
-    decide +kernel
+private theorem count (n p q : ℕ) : ((Finset.univ : Finset (Fin n → Fin 5 → Fin 2)).filter fun x => (∀ i, H (m (x i))) ∧
+    ∀ i < n, ok (s p q x i) (s p q x (i + 1)) (s p q x (i + 2))).card = G n p q := by
+  induction n generalizing p q with
+  | zero => simp [G]
   | succ n ih =>
-    intro p q
-    change v ((n+5)+1) p.val q.val = _
-    rw [succ_v (n+5)]
-    unfold step
-    rw [Finset.sum_congr rfl (fun r _ => ih q ⟨r.val,r.property.1⟩)]
-    simp only [Finset.sum_add_distrib,Finset.sum_sub_distrib,← Finset.mul_sum]
-    have sum_v (t : ℕ) :
-        (∑ r : {r : Row // legal r ∧ next p.val q.val r}, v t q.val r.val) =
-          v (t+1) p.val q.val := (congrFun (congrFun (succ_v t) p.val) q.val).symm
-    simp only [sum_v]
+    change _ = (L.map fun r => (if ok p q r then 1 else 0) * G n q r).sum
+    rw [← sum_row, Finset.card_filter, ← (Fin.consEquiv fun _ => Fin 5 → Fin 2).sum_comp, Fintype.sum_prod_type]
+    refine Finset.sum_congr rfl fun r _ => ?_
+    have t (y : Fin n → Fin 5 → Fin 2) (i : ℕ) : s p q (Fin.cons r y : Fin (n + 1) → Fin 5 → Fin 2) (i + 1) = s q (code (m r)) y i := by
+      rcases i with _ | _ | i
+      · rfl
+      · rfl
+      · by_cases h : i < n
+        · simp only [s, h, Nat.add_lt_add_right h 1, dif_pos]; rfl
+        · simp only [s, h, show ¬ i + 1 < n + 1 by omega, dif_neg, not_false_eq_true]
+    rw [← ih, Finset.card_filter]
+    have u (y : Fin n → Fin 5 → Fin 2) : ((∀ i, H (m ((Fin.cons r y : Fin (n + 1) → Fin 5 → Fin 2) i))) ∧
+        ∀ i < n + 1, ok (s p q (Fin.cons r y : Fin (n + 1) → Fin 5 → Fin 2) i) (s p q (Fin.cons r y : Fin (n + 1) → Fin 5 → Fin 2) (i + 1))
+          (s p q (Fin.cons r y : Fin (n + 1) → Fin 5 → Fin 2) (i + 2))) ↔ (H (m r) ∧ ok p q (code (m r))) ∧ (∀ i, H (m (y i))) ∧
+        ∀ i < n, ok (s q (code (m r)) y i) (s q (code (m r)) y (i + 1)) (s q (code (m r)) y (i + 2)) := by
+      rw [Fin.forall_fin_succ, Nat.forall_lt_succ_left]
+      simp only [t, show ∀ i, i + 1 + 2 = i + 2 + 1 from fun _ => rfl]
+      exact and_and_and_comm
+    refine (Finset.sum_congr rfl fun y _ => if_congr (u y) rfl rfl).trans ?_
+    by_cases h : H (m r) <;> by_cases o : ok p q (code (m r)) <;> simp [h, o]
 
-private theorem initial_total (k : Fin 6) :
-    total (v k.val) = total (initial k) := by
-  unfold total
-  apply Finset.sum_congr rfl
-  intro p _
-  apply Finset.sum_congr rfl
-  exact fun q _ => initial_eq k p q
+private theorem and0 (a b d : ℕ) : a &&& b &&& d &&& 31 = 0 ↔ ∀ j < 5, ¬(a.testBit j ∧ b.testBit j ∧ d.testBit j) := by
+  have e (j : ℕ) : (a &&& b &&& d &&& 31).testBit j = (((a.testBit j && b.testBit j) && d.testBit j) && decide (j < 5)) := by
+    rw [show 31 = 2 ^ 5 - 1 by rfl, Nat.testBit_and, Nat.testBit_and, Nat.testBit_and, Nat.testBit_two_pow_sub_one]
+  constructor
+  · intro h j hj k
+    have := e j
+    simp [h, hj, k] at this
+  · refine fun h => Nat.eq_of_testBit_eq fun j => ?_
+    rw [e, Nat.zero_testBit]
+    by_cases hj : j < 5
+    · have := h j hj
+      simp_all
+    · simp [hj]
 
-private theorem counts : ∀ k : Fin 6, total (initial k) =
-    ![169, 665, 1759, 3773, 7093, 12169] k := by decide +kernel
+private theorem get_eq {n : ℕ} (x : Fin n → Fin 5 → Fin 2) {i j : ℕ} (hi : i < n) (hj : j < 5) :
+    get x i j = ((m (x ⟨i, hi⟩)).testBit j).toNat := by
+  rw [OMA.S_oeis_a207302.get, dif_pos ⟨hi, hj⟩, m, Nat.testBit_ofBits_lt _ _ hj]
+  rcases Fin.exists_fin_two.1 ⟨x ⟨i, hi⟩ ⟨j, hj⟩, rfl⟩ with h | h <;> simp [h]
 
-private theorem first : a 1 = 13 := by decide +kernel
+private theorem a_eq (n : ℕ) : a n = G n 0 0 := by
+  rw [← count, a]
+  refine congrArg (fun k : ℕ => (k : ℤ)) (congrArg _ (Finset.filter_congr fun x _ => ?_))
+  rw [avoids, decide_eq_true_iff]
+  refine and_congr ⟨fun h i j hj => ?_, fun h i hi j hj => ?_⟩ ⟨fun h i hi => ?_, fun h i hi j hj => ?_⟩
+  · have := h i i.2 j hj
+    rw [get_eq x i.2 (by omega), get_eq x i.2 (by omega), get_eq x i.2 (by omega)] at this
+    revert this
+    generalize Nat.testBit _ _ = a, Nat.testBit _ (j + 1) = b, Nat.testBit _ (j + 2) = c
+    revert a b c
+    decide
+  · have := h ⟨i, hi⟩ j hj
+    rw [get_eq x hi (by omega), get_eq x hi (by omega), get_eq x hi (by omega)]
+    revert this
+    generalize Nat.testBit _ j = a, Nat.testBit _ (j + 1) = b, Nat.testBit _ (j + 2) = c
+    revert a b c
+    decide
+  · rcases i with _ | _ | i
+    · simp [ok, s]
+    · simp [ok, s]
+    · simp only [s, show i < n by omega, show i + 1 < n by omega, hi, dif_pos, ok, and0, ← forall₂_and]
+      intro j hj
+      have := h i (by omega) j hj
+      rw [get_eq x (by omega) hj, get_eq x (by omega) hj, get_eq x hi hj] at this
+      simp only [Nat.testBit_shiftRight, bits _ (m_lt _) j hj]
+      revert this
+      generalize Nat.testBit _ _ = a, Nat.testBit (m (x ⟨i + 1, _⟩)) _ = b, Nat.testBit (m (x ⟨i + 2, _⟩)) _ = c
+      revert a b c
+      decide
+  · have := h (i + 2) (by omega)
+    simp only [s, show i < n by omega, show i + 1 < n by omega, show i + 2 < n by omega, dif_pos, ok, and0, ← forall₂_and] at this
+    have := this j hj
+    rw [get_eq x (by omega) hj, get_eq x (by omega) hj, get_eq x (by omega) hj]
+    simp only [Nat.testBit_shiftRight, bits _ (m_lt _) j hj] at this
+    revert this
+    generalize Nat.testBit _ _ = a, Nat.testBit (m (x ⟨i + 1, _⟩)) _ = b, Nat.testBit (m (x ⟨i + 2, _⟩)) _ = c
+    revert a b c
+    decide
 
-private theorem term2 : a 2 = 169 :=
-  (value 0).trans ((initial_total 0).trans (counts 0))
+private theorem G_succ (n p q : ℕ) : (G (n + 1) p q : ℤ) = ∑ r ∈ L.toFinset, (if ok p q r then 1 else 0) * (G n q r : ℤ) := by
+  rw [List.sum_toFinset _ (by decide)]
+  change (((L.map fun r => (if ok p q r then 1 else 0) * G n q r).sum : ℕ) : ℤ) = _
+  rw [Nat.cast_list_sum, List.map_map]
+  congr 2
+  funext r
+  simp
 
-private theorem term3 : a 3 = 665 :=
-  (value 1).trans ((initial_total 1).trans (counts 1))
+set_option maxHeartbeats 2000000 in
+private theorem rec (n : ℕ) : ∀ p ∈ 0 :: L, ∀ q ∈ 0 :: L, (G (n + 6) p q - 5 * G (n + 5) p q + 10 * G (n + 4) p q - 10 * G (n + 3) p q + 5 * G (n + 2) p q - G (n + 1) p q : ℤ) = 0 := by
+  induction n with
+  | zero => decide +kernel
+  | succ n ih =>
+    intro p _ q hq
+    simp only [add_right_comm n 1, G_succ _ p q, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+    refine Finset.sum_eq_zero fun r hr => ?_
+    linear_combination (if ok p q r then 1 else 0) * ih q hq r (List.mem_cons_of_mem _ (List.mem_toFinset.1 hr))
 
-private theorem term4 : a 4 = 1759 :=
-  (value 2).trans ((initial_total 2).trans (counts 2))
+private def v : List ℤ := [0, 13, 169, 665, 1759, 3773]
 
-private theorem term5 : a 5 = 3773 :=
-  (value 3).trans ((initial_total 3).trans (counts 3))
+private theorem v_eq : ∀ n < 6, 0 < n → (G n 0 0 : ℤ) = v[n]! := by decide +kernel
 
-private theorem term6 : a 6 = 7093 :=
-  (value 4).trans ((initial_total 4).trans (counts 4))
+private theorem a_rec (m : ℕ) : a (m + 6) = 5 * a (m + 5) - 10 * a (m + 4) + 10 * a (m + 3) - 5 * a (m + 2) + a (m + 1) := by
+  have := rec m 0 (by simp) 0 (by simp)
+  simp only [a_eq, Nat.add_assoc, Nat.reduceAdd] at *
+  linear_combination this
 
-private theorem recurrence (n : ℕ) (hn : 6 ≤ n) :
-    (a n : ℚ) = 5 * a (n - 1) - 10 * a (n - 2) + 10 * a (n - 3) - 5 * a (n - 4) + a (n - 5) := by
-  by_cases he : n = 6
-  · subst n
-    norm_num [first,term2,term3,term4,term5,term6]
-  obtain ⟨m,rfl⟩ : ∃ m, n = m+7 := ⟨n-7,by omega⟩
-  have h : total (v (m+5)) = 5*total (v (m+4)) - 10*total (v (m+3)) + 10*total (v (m+2)) - 5*total (v (m+1)) + total (v m) := by
-    unfold total
-    conv_lhs =>
-      enter [2,p,2,q]
-      rw [differences m p q]
-    simp only [Finset.sum_add_distrib,Finset.sum_sub_distrib,Finset.mul_sum]
-  exact_mod_cast (show a (m+7) = _ from by simpa [value] using h)
-
-private theorem generating :
-    PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 5 : PowerSeries ℚ) = X * (13 + 104 * X - 50 * X ^ 2 - 6 * X ^ 3 + 3 * X ^ 4) := by
-  let S := mk (fun n => if n < 1 then 0 else (a n : ℚ))
-  change S * _ = _
-  have lhs : S*(1-X)^5 = S - (5:ℕ) • (S*X^1) + (10:ℕ) • (S*X^2) - (10:ℕ) • (S*X^3) + (5:ℕ) • (S*X^4) - (S*X^5) := by simp only [nsmul_eq_mul]; ring
-  have rhs : (X * (13 + 104 * X - 50 * X ^ 2 - 6 * X ^ 3 + 3 * X ^ 4) : PowerSeries ℚ) = (13:ℕ) • X^1 + (104:ℕ) • X^2 - (50:ℕ) • X^3 - (6:ℕ) • X^4 + (3:ℕ) • X^5 := by simp only [nsmul_eq_mul]; ring
-  rw [lhs,rhs]
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 2000000 in
+private theorem gf : mk (fun n => if n < 1 then 0 else (a n : ℚ)) * (-X ^ 5 + 5 * X ^ 4 - 10 * X ^ 3 + 10 * X ^ 2 - 5 * X + 1) = 3 * X ^ 5 - 6 * X ^ 4 - 50 * X ^ 3 + 104 * X ^ 2 + 13 * X := by
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
+      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
+    rw [← map_ofNat C, coeff_C_mul]
+  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
+    simpa using coeff_X_pow_mul' φ 1 n
   ext n
-  simp only [map_add,map_sub,map_nsmul,coeff_mul_X_pow',coeff_X_pow,S,coeff_mk]
-  by_cases h : 6 ≤ n
-  · have recn := recurrence n h
-    simp only [nsmul_eq_mul, if_pos (show 1 ≤ n by omega),
-      if_pos (show 2 ≤ n by omega),
-      if_pos (show 3 ≤ n by omega),
-      if_pos (show 4 ≤ n by omega),
-      if_pos (show 5 ≤ n by omega),
-      if_neg (show ¬ n < 1 by omega),
-      if_neg (show ¬ n-1 < 1 by omega),
-      if_neg (show ¬ n-2 < 1 by omega),
-      if_neg (show ¬ n-3 < 1 by omega),
-      if_neg (show ¬ n-4 < 1 by omega),
-      if_neg (show ¬ n-5 < 1 by omega),
-      if_neg (show n ≠ 1 by omega),
-      if_neg (show n ≠ 2 by omega),
-      if_neg (show n ≠ 3 by omega),
-      if_neg (show n ≠ 4 by omega),
-      if_neg (show n ≠ 5 by omega)]
-    norm_num
-    linarith
-  · interval_cases n <;> norm_num [first,term2,term3,term4,term5]
+  simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, map_neg, neg_mul, e, x, coeff_X_pow_mul', coeff_mk,
+    coeff_X_pow, coeff_X, coeff_one]
+  by_cases h : n < 6
+  · have w (k) (hk : k < 6) : (if k < 1 then 0 else (a k : ℚ)) = ((v[k]! : ℤ) : ℚ) := by
+      split_ifs with g
+      · rw [show k = 0 by omega]; rfl
+      · exact congrArg _ ((a_eq k).trans (v_eq k hk (by omega)))
+    simp only [w _ h, w _ ((Nat.sub_le n _).trans_lt h)]
+    clear w
+    norm_cast
+    revert n
+    decide +kernel
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    simp [a_rec m] <;> ring
 
-theorem result : type_of% @OMA.S_oeis_a207302.main := ⟨generating,recurrence⟩
-
-end OMA.Arrays207302
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a207302.main := OMA.Arrays207302.result
+theorem OMA.solution : type_of% @OMA.S_oeis_a207302.main := by
+  refine ⟨?_, ?_⟩
+  · linear_combination gf
+  · intro n h
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    exact_mod_cast a_rec m

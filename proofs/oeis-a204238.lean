@@ -17,9 +17,9 @@ lemma entry {n : ℕ} (i j : Fin n) :
   unfold principalMatrix
   split_ifs with h
   · have : (i.val : ℚ) ≤ j.val := by exact_mod_cast h
-    rw [max_eq_right (by linarith)]; ring
+    grind
   · have : (j.val : ℚ) ≤ i.val := by exact_mod_cast (by omega : j.val ≤ i.val)
-    rw [max_eq_left (by linarith)]; ring
+    grind
 
 def G (m : ℕ) (u v : Fin (m + 2) → ℚ) : Matrix (Fin (m + 2)) (Fin (m + 2)) ℚ := fun i j =>
   if i.val = 0 then u j else if i.val = 1 then v j else if j.val + 1 = i.val then 4 else 0
@@ -44,9 +44,7 @@ lemma det_G (m : ℕ) : ∀ u v : Fin (m + 2) → ℚ,
           unfold Fin.succAbove
           split_ifs with h
           · simp
-          · simp only [Fin.lt_def, Fin.val_castSucc, hp] at h
-            simp only [Fin.val_succ]
-            omega
+          · grind
         simp only [Matrix.submatrix_apply, G, Fin.succAbove_last, Fin.val_castSucc, hk]
       rw [hsub, ih]
       have h0 : p.succAbove 0 = 0 := Fin.succAbove_ne_zero_zero (by simp [hp, Fin.ext_iff])
@@ -61,7 +59,7 @@ lemma det_G (m : ℕ) : ∀ u v : Fin (m + 2) → ℚ,
     · intro j _ hj
       have hj' : j.val ≠ m + 1 := fun h => hj (Fin.ext (by simp [hp, h]))
       simp [G, hj']
-    · intro h; exact absurd (Finset.mem_univ p) h
+    · simp
 
 def B1 (m : ℕ) : Matrix (Fin (m + 1)) (Fin (m + 1)) ℚ := fun i j =>
   if i.val = 0 then 3 * (j.val : ℚ) + 2 else if i.val ≤ j.val then -1 else 3
@@ -84,7 +82,7 @@ lemma det_B1 (m : ℕ) :
     simp [G, B1]
   · intro i j
     simp only [G, B1, Fin.val_succ, Fin.val_castSucc]
-    split_ifs <;> first | (exfalso; omega) | norm_num
+    grind
 
 lemma closed (n : ℕ) (hn : 1 ≤ n) : 16 * a n = (-4) ^ n * (1 - 9 * n) := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
@@ -105,7 +103,7 @@ lemma rec (n : ℕ) (hn : 3 ≤ n) : a n = -8 * a (n - 1) - 16 * a (n - 2) := by
   have h1 := closed (k + 1) (by omega)
   simp only [show k + 3 - 1 = k + 2 by omega, show k + 3 - 2 = k + 1 by omega]
   push_cast at h1 h2 h3
-  linear_combination (1 / 16 : ℚ) * h3 + (1 / 2 : ℚ) * h2 + h1
+  grind
 
 lemma gf : generatingFunction = -(X * (X - C 2)) * ((C 4 * X + 1) ^ 2)⁻¹ := by
   have hc : constantCoeff ((C 4 * X + 1 : PowerSeries ℚ) ^ 2) ≠ 0 := by simp

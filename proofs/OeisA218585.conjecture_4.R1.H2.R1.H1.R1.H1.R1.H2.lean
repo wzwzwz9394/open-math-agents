@@ -13,8 +13,6 @@ function converges absolutely and uniformly on `1 ≤ re s`: its terms are bound
 Continuity follows from the Weierstrass M-test.
 -/
 
-namespace OeisA218585StepCont
-
 open ArithmeticFunction
 
 lemma summable_nonprime : Summable fun n : ℕ => (if n.Prime then 0 else Λ n) / (n : ℝ) := by
@@ -25,8 +23,8 @@ lemma summable_nonprime : Summable fun n : ℕ => (if n.Prime then 0 else Λ n) 
     Set.indicator_of_mem (show n ∈ {n : ℕ | (n : ZMod 1) = 0} from Subsingleton.elim _ _) _
   rw [hres]
 
-theorem continuousOn_LSeries (b : ℕ → ℂ) (hb : ∀ p : ℕ, p.Prime → b p = 0)
-    (hΛ : ∀ n, ‖b n‖ ≤ Λ n) : ContinuousOn (LSeries b) {s : ℂ | 1 ≤ s.re} := by
+theorem OMA.solution : OMA.R_OeisA218585_conjecture_4_R1_H2_R1_H1_R1_H1_R1.H2 := by
+  intro b hb hΛ
   have hb0 : b 0 = 0 := by
     have h := hΛ 0
     simpa using h
@@ -60,7 +58,3 @@ theorem continuousOn_LSeries (b : ℕ → ℂ) (hb : ∀ p : ℕ, p.Prime → b 
           rwa [Real.rpow_one] at this
         exact div_le_div₀ vonMangoldt_nonneg (hΛ n) (by linarith) hpow
 
-end OeisA218585StepCont
-
-theorem OMA.solution : OMA.R_OeisA218585_conjecture_4_R1_H2_R1_H1_R1_H1_R1.H2 :=
-  fun b hb hL => OeisA218585StepCont.continuousOn_LSeries b hb hL

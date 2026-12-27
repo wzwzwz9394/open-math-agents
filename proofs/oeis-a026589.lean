@@ -15,7 +15,7 @@ F_0^2 (1 - X)(1 - X - 4X^2) = (1 - X)^2 for F_0 = sum_n v(n, 0) X^n (`hF0`, `KL`
 along the diagonals then gives 2 X^s F_s = P_s + Q_s F_0 for explicit polynomials (`hF`). So F_0
 satisfies a first-order differential equation in θ = X d/dX (`ode0`), and Mathar's recurrence is the
 differential equation L f = B for the target series f, an identity linear in F_0 (`ode`); its
-coefficient of X^n is the recurrence (`recur`).
+coefficient of X^n is the recurrence (`OMA.solution`).
 -/
 
 namespace OMA.S_oeis_a026589
@@ -189,18 +189,11 @@ lemma T_sym (i j : ℕ) (h : j ≤ 2 * i) : T i (2 * i - j) = T i j := by
       rw [Nat.sub_zero, T_top, T_zero]
     · subst hj
       rw [T_top1, T_one]
-    · have a1 : T i (2 * (i + 1) - j - 2) = T i j := by
-        rw [show 2 * (i + 1) - j - 2 = 2 * i - j by omega]
-        exact ih j (by omega)
-      have a2 : T i (2 * (i + 1) - j) = T i (j - 2) := by
-        rw [show 2 * (i + 1) - j = 2 * i - (j - 2) by omega]
-        exact ih (j - 2) (by omega)
-      have a3 : T i (2 * (i + 1) - j - 1) = T i (j - 1) := by
-        rw [show 2 * (i + 1) - j - 1 = 2 * i - (j - 1) by omega]
-        exact ih (j - 1) (by omega)
-      have hp : (i + 1 + (2 * (i + 1) - j)) % 2 = (i + 1 + j) % 2 := by omega
-      rw [T_rec i _ (by omega) (by omega), T_rec i j hj.1 hj.2, a1, a2, a3, hp]
-      ring
+    · have h0 := ih j hj.2
+      have h1 := ih (j-1) (by omega)
+      have h2 := ih (j-2) (by omega)
+      rw [T_rec i _ (by omega) (by omega),T_rec i j hj.1 hj.2]
+      grind
     · subst hj
       rw [show 2 * (i + 1) - (2 * i + 1) = 1 by omega, T_one,
         show 2 * i + 1 = 2 * (i + 1) - 1 by omega, T_top1]
@@ -455,95 +448,42 @@ lemma hF4 : (2 * X ^ 4) * F 4 = (-1 + 2 * X + X ^ 2 - 2 * X ^ 3) + (1 - 2 * X - 
 /-- The middle column's differential equation, from F_0^2 R = c^2. -/
 lemma ode0 : (2 - 4 * X - 6 * X ^ 2 + 8 * X ^ 3) * θ (F 0) = (8 * X ^ 2 - 4 * X ^ 3) * F 0 := by
   have h := congrArg θ KL
-  simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg, Nat.cast_ofNat] at h
+  simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, Nat.cast_ofNat] at h
   have hg : ((1 - 2 * X + X ^ 2) : ℚ⟦X⟧) ≠ 0 := ne_zero_of_constantCoeff (by simp)
   apply mul_left_cancel₀ hg
   linear_combination (F 0 * (1 - 2 * X - 3 * X ^ 2 + 4 * X ^ 3)) * h - (2 * (1 - 2 * X - 3 * X ^ 2 + 4 * X ^ 3) * θ (F 0) + F 0 * (-2 * X - 6 * X ^ 2 + 12 * X ^ 3)) * KL
 
-set_option maxHeartbeats 1600000 in
-/-- Mathar's recurrence as a differential equation: L f = B. -/
+set_option maxHeartbeats 2400000 in
 lemma ode : pl [-65, -65, 809, -123, -1452, 896] * θ (θ (F 4)) + pl [9, 10, 805, 1758, -4142, 1488] * θ (F 4) + pl [1076, 2008, -6140, 6176, -2126, 520] * F 4 = pl [0, 0, 0, 0, 72] := by
-  have e1 : (2 * X ^ 4) * F 4 = (-1 + 2 * X + X ^ 2 - 2 * X ^ 3) + (1 - 2 * X - 3 * X ^ 2 + 4 * X ^ 3 + 2 * X ^ 4) * F 0 := hF4
-  have e2 : (8 * X ^ 4) * F 4 + (2 * X ^ 4) * θ (F 4) =
-      (2 * X + 2 * X ^ 2 - 6 * X ^ 3) + (-2 * X - 6 * X ^ 2 + 12 * X ^ 3 + 8 * X ^ 4) * F 0 + (1 - 2 * X - 3 * X ^ 2 + 4 * X ^ 3 + 2 * X ^ 4) * θ (F 0) := by
-    have h := congrArg θ e1
-    simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg, Nat.cast_ofNat] at h
-    linear_combination h
+  have e1 := hF4
+  have e2 := congrArg θ e1
   have o1 := ode0
-  have e3 : (32 * X ^ 4) * F 4 + 2 * ((8 * X ^ 4) * θ (F 4)) + (2 * X ^ 4) * θ (θ (F 4)) =
-      (2 * X + 4 * X ^ 2 - 18 * X ^ 3) + (-2 * X - 12 * X ^ 2 + 36 * X ^ 3 + 32 * X ^ 4) * F 0 + 2 * ((-2 * X - 6 * X ^ 2 + 12 * X ^ 3 + 8 * X ^ 4) * θ (F 0)) + (1 - 2 * X - 3 * X ^ 2 + 4 * X ^ 3 + 2 * X ^ 4) * θ (θ (F 0)) := by
-    have h := congrArg θ e2
-    simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg, Nat.cast_ofNat] at h
-    linear_combination h
-  have o2 : (-4 * X - 12 * X ^ 2 + 24 * X ^ 3) * θ (F 0) + (2 - 4 * X - 6 * X ^ 2 + 8 * X ^ 3) * θ (θ (F 0)) = (16 * X ^ 2 - 12 * X ^ 3) * F 0 + (8 * X ^ 2 - 4 * X ^ 3) * θ (F 0) := by
-    have h := congrArg θ o1
-    simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg, Nat.cast_ofNat] at h
-    linear_combination h
+  have e3 := congrArg θ e2
+  have o2 := congrArg θ o1
+  simp only [θ_add,θ_sub,θ_mul,θ_X_pow,θ_X,θ_ofNat,θ_one,θ_neg,show θ 0 = 0 by simpa using θ_C 0,Nat.cast_ofNat,zero_mul,zero_add,neg_zero] at e2 e3 o2
   have hK : ((X ^ 4 * (4)) : ℚ⟦X⟧) ≠ 0 := mul_ne_zero (pow_ne_zero _ X_ne_zero) (ne_zero_of_constantCoeff (by simp [cc_ofNat]))
-  have h : (X ^ 4 * (4)) * ((-65 - 65 * X + 809 * X ^ 2 - 123 * X ^ 3 - 1452 * X ^ 4 + 896 * X ^ 5) * θ (θ (F 4)) + (9 + 10 * X + 805 * X ^ 2 + 1758 * X ^ 3 - 4142 * X ^ 4 + 1488 * X ^ 5) * θ (F 4) + (1076 + 2008 * X - 6140 * X ^ 2 + 6176 * X ^ 3 - 2126 * X ^ 4 + 520 * X ^ 5) * F 4) = (X ^ 4 * (4)) * (72 * X ^ 4) := by
-    linear_combination (1856 * X + 7168 * X ^ 2 - 5648 * X ^ 3 - 17580 * X ^ 4 + 17808 * X ^ 5) * e1 + (1058 + 1060 * X - 11334 * X ^ 2 + 5484 * X ^ 3 + 14948 * X ^ 4 - 11360 * X ^ 5) * e2 + (-130 - 130 * X + 1618 * X ^ 2 - 246 * X ^ 3 - 2904 * X ^ 4 + 1792 * X ^ 5) * e3 + (529 + 660 * X - 5147 * X ^ 2 + 2034 * X ^ 3 + 5094 * X ^ 4 - 3644 * X ^ 5 - 824 * X ^ 6) * o1 + (-65 - 65 * X + 809 * X ^ 2 - 123 * X ^ 3 - 1582 * X ^ 4 + 506 * X ^ 5 + 448 * X ^ 6) * o2
-  have ha2 : pl [-65, -65, 809, -123, -1452, 896] = (-65 - 65 * X + 809 * X ^ 2 - 123 * X ^ 3 - 1452 * X ^ 4 + 896 * X ^ 5) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  have ha1 : pl [9, 10, 805, 1758, -4142, 1488] = (9 + 10 * X + 805 * X ^ 2 + 1758 * X ^ 3 - 4142 * X ^ 4 + 1488 * X ^ 5) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  have ha0 : pl [1076, 2008, -6140, 6176, -2126, 520] = (1076 + 2008 * X - 6140 * X ^ 2 + 6176 * X ^ 3 - 2126 * X ^ 4 + 520 * X ^ 5) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  have hB : pl [0, 0, 0, 0, 72] = (72 * X ^ 4) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  rw [ha2, ha1, ha0, hB]
-  exact mul_left_cancel₀ hK h
+  apply mul_left_cancel₀ hK
+  simp only [pl,sum_range_succ,range_zero,sum_empty,List.length_cons,List.length_nil,
+    List.getD_cons_zero,List.getD_cons_succ,map_neg,map_ofNat C,map_zero]
+  linear_combination (1856 * X + 7168 * X ^ 2 - 5648 * X ^ 3 - 17580 * X ^ 4 + 17808 * X ^ 5) * e1
+    + (1058 + 1060 * X - 11334 * X ^ 2 + 5484 * X ^ 3 + 14948 * X ^ 4 - 11360 * X ^ 5) * e2
+    + (-130 - 130 * X + 1618 * X ^ 2 - 246 * X ^ 3 - 2904 * X ^ 4 + 1792 * X ^ 5) * e3
+    + (529 + 660 * X - 5147 * X ^ 2 + 2034 * X ^ 3 + 5094 * X ^ 4 - 3644 * X ^ 5 - 824 * X ^ 6) * o1
+    + (-65 - 65 * X + 809 * X ^ 2 - 123 * X ^ 3 - 1582 * X ^ 4 + 506 * X ^ 5 + 448 * X ^ 6) * o2
 
 lemma u_a (m : ℕ) (hm : 4 ≤ m) : v m 4 = a m := by
   rw [v, if_pos hm, a]
 
-/-- Mathar's recurrence. -/
-theorem recur : ∀ n : ℕ, 9 ≤ n →
-    -((n : ℤ) + 4) * (65 * (n : ℤ) - 269) * (a n : ℤ) + (-65 * (n : ℤ) ^ 2 + 140 * (n : ℤ) + 1933) * (a (n - 1) : ℤ) + (809 * (n : ℤ) ^ 2 - 2431 * (n : ℤ) - 4514) * (a (n - 2) : ℤ) + (-123 * (n : ℤ) ^ 2 + 2496 * (n : ℤ) - 205) * (a (n - 3) : ℤ) + 2 * (-726 * (n : ℤ) ^ 2 + 3737 * (n : ℤ) - 4395) * (a (n - 4) : ℤ) + 8 * (56 * (n : ℤ) - 215) * (2 * (n : ℤ) - 9) * (a (n - 5) : ℤ) = 0 := by
+end OMA.S_oeis_a026589
+
+open PowerSeries Finset OMA.S_oeis_a026589 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a026589.main := by
   intro n hn
   have h := congrArg (coeff n) ode
   rw [map_add, map_add, coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_big _ _ (by norm_num; omega)] at h
   simp only [coeff_θ, F, coeff_mk, sum_range_succ, sum_range_zero, zero_add, List.getD_cons_zero,
     List.getD_cons_succ, List.length_cons, List.length_nil, Nat.sub_zero] at h
-  have c1 : ((n - 1 : ℕ) : ℚ) = (n : ℚ) - 1 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c2 : ((n - 2 : ℕ) : ℚ) = (n : ℚ) - 2 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c3 : ((n - 3 : ℕ) : ℚ) = (n : ℚ) - 3 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c4 : ((n - 4 : ℕ) : ℚ) = (n : ℚ) - 4 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c5 : ((n - 5 : ℕ) : ℚ) = (n : ℚ) - 5 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have u0 : (v n 4 : ℚ) = (a n : ℚ) := by rw [u_a _ (by omega)]
-  have u1 : (v (n - 1) 4 : ℚ) = (a (n - 1) : ℚ) := by rw [u_a _ (by omega)]
-  have u2 : (v (n - 2) 4 : ℚ) = (a (n - 2) : ℚ) := by rw [u_a _ (by omega)]
-  have u3 : (v (n - 3) 4 : ℚ) = (a (n - 3) : ℚ) := by rw [u_a _ (by omega)]
-  have u4 : (v (n - 4) 4 : ℚ) = (a (n - 4) : ℚ) := by rw [u_a _ (by omega)]
-  have u5 : (v (n - 5) 4 : ℚ) = (a (n - 5) : ℚ) := by rw [u_a _ (by omega)]
-  rw [u0, u1, u2, u3, u4, u5, c1, c2, c3, c4, c5] at h
-  have goal : -((n : ℚ) + 4) * (65 * (n : ℚ) - 269) * (a n : ℚ) + (-65 * (n : ℚ) ^ 2 + 140 * (n : ℚ) + 1933) * (a (n - 1) : ℚ) + (809 * (n : ℚ) ^ 2 - 2431 * (n : ℚ) - 4514) * (a (n - 2) : ℚ) + (-123 * (n : ℚ) ^ 2 + 2496 * (n : ℚ) - 205) * (a (n - 3) : ℚ) + 2 * (-726 * (n : ℚ) ^ 2 + 3737 * (n : ℚ) - 4395) * (a (n - 4) : ℚ) + 8 * (56 * (n : ℚ) - 215) * (2 * (n : ℚ) - 9) * (a (n - 5) : ℚ) = 0 := by
-    linear_combination h
-  exact_mod_cast goal
-
-/-- Mathar's conjecture. -/
-theorem conjecture : ∀ n : ℕ, 9 ≤ n →
-      -((n : ℤ) + 4) * (65 * (n : ℤ) - 269) * (a n : ℤ) + (-65 * (n : ℤ) ^ 2 + 140 * (n : ℤ) + 1933) * (a (n - 1) : ℤ) + (809 * (n : ℤ) ^ 2 - 2431 * (n : ℤ) - 4514) * (a (n - 2) : ℤ) + (-123 * (n : ℤ) ^ 2 + 2496 * (n : ℤ) - 205) * (a (n - 3) : ℤ) + 2 * (-726 * (n : ℤ) ^ 2 + 3737 * (n : ℤ) - 4395) * (a (n - 4) : ℤ) + 8 * (56 * (n : ℤ) - 215) * (2 * (n : ℤ) - 9) * (a (n - 5) : ℤ) = 0 :=
-  recur
-
-end OMA.S_oeis_a026589
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a026589.main :=
-  OMA.S_oeis_a026589.conjecture
+  simp (disch := omega) only [u_a] at h
+  simp (disch := omega) [Nat.cast_sub] at h
+  qify
+  linear_combination h

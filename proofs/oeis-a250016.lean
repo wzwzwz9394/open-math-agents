@@ -1,898 +1,303 @@
 import OMAStatements.S_oeis_a250016
-import Mathlib
 
 
+/-!
+A250016: arrays x of length 7 with entries 0..n, where no window of 6 consecutive terms has 3 terms whose
+maximum is the minimum of the other 3. Only the level sets, the positions where x is below v, matter: such a
+split exists exactly when some level set has fewer than 3 positions in the window and the next one more than
+3 (ord). So the arrays are counted by chains of sets of positions (F, card_Y), one step for each value. The count
+is linear in the previous one, so the recurrence only needs a finite check at the start of the chain (rec), and
+the generating function follows from it.
 
-namespace Mine.S_oeis_a250016
+It replaces a longer proof of the same statement in this repository. Apache License 2.0.
+-/
 
-/-- `ilt x v` is `1` when `x < v`, else `0`. -/
-def ilt (x v : ℕ) : ℕ := if x < v then 1 else 0
+open OMA.S_oeis_a250016 PowerSeries
 
-/-- `ile x v` is `1` when `x ≤ v`, else `0`. -/
-def ile (x v : ℕ) : ℕ := if x ≤ v then 1 else 0
+/-- Sum of g (2 ^ k * u + s) over all k-bit numbers s whose bits are contained in those of t. -/
+private noncomputable def z (g : ℕ → ℕ) (t k : ℕ) : ℕ → ℕ :=
+  k.rec g fun k f u => Nat.add (f (Nat.mul 2 u)) (bif t.testBit k then f (Nat.succ (Nat.mul 2 u)) else 0)
 
-/-- `PP6 w.. v`: at most 2 of the window's values are below `v` and at least 4 are at most `v`. -/
-def PP6 (w0 w1 w2 w3 w4 w5 v : ℕ) : Prop :=
-  ilt w0 v + ilt w1 v + ilt w2 v + ilt w3 v + ilt w4 v + ilt w5 v ≤ 2 ∧
-    4 ≤ ile w0 v + ile w1 v + ile w2 v + ile w3 v + ile w4 v + ile w5 v
-
-instance (w0 w1 w2 w3 w4 w5 v : ℕ) : Decidable (PP6 w0 w1 w2 w3 w4 w5 v) :=
-  inferInstanceAs (Decidable (ilt w0 v + ilt w1 v + ilt w2 v + ilt w3 v + ilt w4 v + ilt w5 v ≤ 2 ∧
-    4 ≤ ile w0 v + ile w1 v + ile w2 v + ile w3 v + ile w4 v + ile w5 v))
-
-/-- the window is not a hit: no entry `v` of it satisfies `PP6` -/
-def GP (w0 w1 w2 w3 w4 w5 : ℕ) : Prop :=
-  ¬PP6 w0 w1 w2 w3 w4 w5 w0 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w1 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w2 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w3 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w4 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w5
-
-instance (w0 w1 w2 w3 w4 w5 : ℕ) : Decidable (GP w0 w1 w2 w3 w4 w5) :=
-  inferInstanceAs (Decidable (¬PP6 w0 w1 w2 w3 w4 w5 w0 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w1 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w2 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w3 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w4 ∧
-    ¬PP6 w0 w1 w2 w3 w4 w5 w5))
-
-/-- the array condition, window by window -/
-def Q (x : Fin 7 → ℕ) : Prop :=
-  GP (x 0) (x 1) (x 2) (x 3) (x 4) (x 5) ∧
-    GP (x 1) (x 2) (x 3) (x 4) (x 5) (x 6)
-
-instance : DecidablePred Q := fun x => by unfold Q; infer_instance
-
-/-- `a n` = number of arrays `x : Fin 7 → Fin (n + 1)` in which no window of 6 consecutive
-entries is a hit. -/
-def a (n : ℕ) : ℕ :=
-  ((Finset.univ : Finset (Fin 7 → Fin (n + 1))).filter fun x =>
-    Q (fun i => (x i).val)).card
-
-/-- The closed form and Colin Barker's conjectures for A250016: the closed form, the linear
-recurrence for `n > 8`, and the g.f.
-`x*(20 + 360*x + 1600*x^2 + 2200*x^3 + 780*x^4 + 80*x^5 + 0*x^6 + 0*x^7) / (1 - x)^8`. -/
-def MainProp : Prop :=
-    (∀ n : ℕ, 5040 * (a n : ℤ) =
-      5040 * (n : ℤ) ^ 7 + 10080 * (n : ℤ) ^ 6 + 20160 * (n : ℤ) ^ 5 + 25200 * (n : ℤ) ^ 4 + 28560 * (n : ℤ) ^ 3 + 15120 * (n : ℤ) ^ 2 + -3360 * (n : ℤ) + 0) ∧
-    (∀ n : ℕ, 8 < n →
-      (a n : ℤ) = 8 * a (n - 1) - 28 * a (n - 2) + 56 * a (n - 3) - 70 * a (n - 4) + 56 * a (n - 5) - 28 * a (n - 6) + 8 * a (n - 7) - a (n - 8)) ∧
-    (1 - PowerSeries.X) ^ 8 * PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (a n : ℤ)) =
-      PowerSeries.X * (20 + 360 * PowerSeries.X + 1600 * PowerSeries.X ^ 2 + 2200 * PowerSeries.X ^ 3 + 780 * PowerSeries.X ^ 4 + 80 * PowerSeries.X ^ 5 + 0 * PowerSeries.X ^ 6 + 0 * PowerSeries.X ^ 7)
-
-
-end Mine.S_oeis_a250016
-
-
-namespace A250016
-open Finset
-/-- number of surjective arrays onto `Fin k` with the property `Q` -/
-def cnt (m : ℕ) (Q : (Fin m → ℕ) → Prop) [DecidablePred Q] (k : ℕ) : ℕ :=
-  (univ.filter fun y : Fin m → Fin k => Function.Surjective y ∧ Q (fun i => (y i).val)).card
-
-theorem fib (m N : ℕ) (Q : (Fin m → ℕ) → Prop) [DecidablePred Q]
-    (hQ : ∀ x y : Fin m → ℕ, (∀ i j, x i < x j ↔ y i < y j) → (Q x ↔ Q y))
-    (S : Finset (Fin N)) :
-    cnt m Q S.card =
-    ((univ.filter fun x : Fin m → Fin N => Q (fun i => (x i).val)).filter
-      fun x => univ.image x = S).card := by
-  have hlt : ∀ a b : Fin S.card,
-      ((S.orderEmbOfFin rfl a : Fin N).val < (S.orderEmbOfFin rfl b : Fin N).val) ↔
-        a.val < b.val := by
-    intro a b
-    show (S.orderEmbOfFin rfl a) < (S.orderEmbOfFin rfl b) ↔ a < b
-    exact OrderEmbedding.lt_iff_lt _
-  unfold cnt
-  refine Finset.card_bij (fun y _ i => S.orderEmbOfFin rfl (y i)) ?_ ?_ ?_
-  · intro y hy
-    obtain ⟨-, hsurj, hq⟩ := Finset.mem_filter.1 hy
-    refine Finset.mem_filter.2 ⟨Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩, ?_⟩
-    · exact (hQ (fun i => ((S.orderEmbOfFin rfl (y i) : Fin N)).val) (fun i => (y i).val)
-        (fun i j => hlt (y i) (y j))).2 hq
-    · ext s
-      simp only [Finset.mem_image, Finset.mem_univ, true_and]
-      constructor
-      · rintro ⟨i, rfl⟩
-        exact Finset.orderEmbOfFin_mem S rfl (y i)
-      · intro hs
-        have h2 : s ∈ Set.range (S.orderEmbOfFin rfl) := by
-          rw [Finset.range_orderEmbOfFin]; exact hs
-        obtain ⟨j, rfl⟩ := h2
-        obtain ⟨i, rfl⟩ := hsurj j
-        exact ⟨i, rfl⟩
-  · intro y1 _ y2 _ h
-    funext i
-    exact (S.orderEmbOfFin rfl).injective (congrFun h i)
-  · intro x hx
-    obtain ⟨hx1, himg⟩ := Finset.mem_filter.1 hx
-    obtain ⟨-, hq⟩ := Finset.mem_filter.1 hx1
-    have hmem : ∀ i, ∃ j, S.orderEmbOfFin rfl j = x i := by
-      intro i
-      have h1 : x i ∈ S := by
-        rw [← himg]; exact Finset.mem_image_of_mem x (Finset.mem_univ i)
-      have h2 : x i ∈ Set.range (S.orderEmbOfFin rfl) := by
-        rw [Finset.range_orderEmbOfFin]; exact h1
-      exact h2
-    choose y hy using hmem
-    refine ⟨y, Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_, ?_⟩, funext hy⟩
-    · intro j
-      have h1 : S.orderEmbOfFin rfl j ∈ univ.image x := by
-        rw [himg]; exact Finset.orderEmbOfFin_mem S rfl j
-      obtain ⟨i, -, hi⟩ := Finset.mem_image.1 h1
-      exact ⟨i, (S.orderEmbOfFin rfl).injective ((hy i).trans hi)⟩
-    · refine (hQ (fun i => (x i).val) (fun i => (y i).val) (fun i j => ?_)).1 hq
-      have h3 := hlt (y i) (y j)
-      rw [hy i, hy j] at h3
-      exact h3
-
-/-- an order-pattern property is counted by a sum of binomials -/
-theorem pattern_count (m N : ℕ) (Q : (Fin m → ℕ) → Prop) [DecidablePred Q]
-    (hQ : ∀ x y : Fin m → ℕ, (∀ i j, x i < x j ↔ y i < y j) → (Q x ↔ Q y)) :
-    (univ.filter fun x : Fin m → Fin N => Q (fun i => (x i).val)).card =
-      ∑ k ∈ range (N + 1), N.choose k * cnt m Q k := by
-  have h1 := Finset.card_eq_sum_card_fiberwise (f := fun x : Fin m → Fin N => univ.image x)
-    (s := univ.filter fun x : Fin m → Fin N => Q (fun i => (x i).val))
-    (t := (univ : Finset (Fin N)).powerset)
-    (fun x _ => Finset.mem_coe.2 (Finset.mem_powerset.2 (Finset.subset_univ _)))
-  rw [h1]
-  have h2 : ∀ S ∈ (univ : Finset (Fin N)).powerset,
-      ((univ.filter fun x : Fin m → Fin N => Q (fun i => (x i).val)).filter
-        fun x => univ.image x = S).card = cnt m Q S.card :=
-    fun S _ => (fib m N Q hQ S).symm
-  rw [Finset.sum_congr rfl h2, Finset.sum_powerset_apply_card]
-  simp only [Finset.card_univ, Fintype.card_fin, smul_eq_mul]
-
-theorem cnt_zero (m : ℕ) (Q : (Fin m → ℕ) → Prop) [DecidablePred Q] (k : ℕ) (hk : m < k) :
-    cnt m Q k = 0 := by
-  unfold cnt
-  rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-  rintro y - ⟨hs, -⟩
-  have h := Fintype.card_le_of_surjective y hs
-  simp only [Fintype.card_fin] at h
-  omega
-
-
-/-- the pattern condition -/
-def Q (x : Fin 7 → ℕ) : Prop := Mine.S_oeis_a250016.Q x
-
-instance : DecidablePred Q := fun x => by unfold Q; infer_instance
-
-open Mine.S_oeis_a250016 (ile ilt PP6 GP)
-
-theorem hQ (x y : Fin 7 → ℕ) (h : ∀ i j, x i < x j ↔ y i < y j) : Q x ↔ Q y := by
-  unfold Q Mine.S_oeis_a250016.Q GP PP6 ile ilt
-  simp only [← not_lt, h]
-
-theorem char (n : ℕ) (x : Fin 7 → Fin (n + 1)) :
-    (Mine.S_oeis_a250016.Q (fun i => (x i).val)) ↔
-      Q (fun i => (x i).val) := Iff.rfl
-
-theorem ieq (x v : ℕ) (h : ¬v = x) : ile x v = ilt x v := by
-  unfold ile ilt
-  split_ifs <;> omega
-
-theorem cand6 (w0 w1 w2 w3 w4 w5 v : ℕ) (h : PP6 w0 w1 w2 w3 w4 w5 v) :
-    v = w0 ∨ v = w1 ∨ v = w2 ∨ v = w3 ∨ v = w4 ∨ v = w5 := by
-  by_contra hn
-  simp only [not_or] at hn
-  obtain ⟨h0, h1, h2, h3, h4, h5⟩ := hn
-  have e0 := ieq w0 v h0
-  have e1 := ieq w1 v h1
-  have e2 := ieq w2 v h2
-  have e3 := ieq w3 v h3
-  have e4 := ieq w4 v h4
-  have e5 := ieq w5 v h5
-  unfold PP6 at h
-  omega
-
-theorem GP_iff (w0 w1 w2 w3 w4 w5 : ℕ) : GP w0 w1 w2 w3 w4 w5 ↔ ∀ v, ¬PP6 w0 w1 w2 w3 w4 w5 v := by
-  constructor
-  · intro hG v hv
-    unfold GP at hG
-    obtain ⟨h0, h1, h2, h3, h4, h5⟩ := hG
-    rcases cand6 w0 w1 w2 w3 w4 w5 v hv with e | e | e | e | e | e
-    · rw [e] at hv; exact h0 hv
-    · rw [e] at hv; exact h1 hv
-    · rw [e] at hv; exact h2 hv
-    · rw [e] at hv; exact h3 hv
-    · rw [e] at hv; exact h4 hv
-    · rw [e] at hv; exact h5 hv
-  · intro h
-    unfold GP
-    exact ⟨h _, h _, h _, h _, h _, h _⟩
-
-/-- the same counts with boolean tests, for the kernel -/
-def bl (x v : ℕ) : ℕ := cond (Nat.blt x v) 1 0
-def be (x v : ℕ) : ℕ := cond (Nat.ble x v) 1 0
-
-theorem bl_eq (x v : ℕ) : bl x v = ilt x v := by
-  unfold bl ilt
-  by_cases h : x < v
-  · have e : Nat.blt x v = true := by rw [Nat.blt_eq]; exact h
-    rw [if_pos h, e]
-    rfl
-  · have e : Nat.blt x v = false := by rw [← Bool.not_eq_true, Nat.blt_eq]; exact h
-    rw [if_neg h, e]
-    rfl
-
-theorem be_eq (x v : ℕ) : be x v = ile x v := by
-  unfold be ile
-  by_cases h : x ≤ v
-  · have e : Nat.ble x v = true := by rw [Nat.ble_eq]; exact h
-    rw [if_pos h, e]
-    rfl
-  · have e : Nat.ble x v = false := by rw [← Bool.not_eq_true, Nat.ble_eq]; exact h
-    rw [if_neg h, e]
-    rfl
-
-def pb (a b c d e f v : ℕ) : Bool :=
-  Nat.ble (bl a v + bl b v + bl c v + bl d v + bl e v + bl f v) 2 &&
-    Nat.ble 4 (be a v + be b v + be c v + be d v + be e v + be f v)
-
-theorem pb_iff (a b c d e f v : ℕ) : pb a b c d e f v = true ↔ PP6 a b c d e f v := by
-  unfold pb PP6
-  rw [Bool.and_eq_true, Nat.ble_eq, Nat.ble_eq]
-  simp only [bl_eq, be_eq]
-
-/-- the window is a hit (boolean) -/
-def hitb (a b c d e f : ℕ) : Bool :=
-  pb a b c d e f a || pb a b c d e f b || pb a b c d e f c || pb a b c d e f d || pb a b c d e f e || pb a b c d e f f
-
-theorem hitb_iff (a b c d e f : ℕ) : hitb a b c d e f = true ↔ ¬GP a b c d e f := by
-  unfold hitb GP
-  simp only [Bool.or_eq_true, pb_iff]
-  tauto
-
-/-- the window is forbidden (boolean) -/
-def bad (a b c d e f : ℕ) : Bool := hitb a b c d e f
-
-theorem bad_iff (a b c d e f : ℕ) : bad a b c d e f = false ↔ GP a b c d e f := by
-  unfold bad
-  rw [← Bool.not_eq_true, hitb_iff, not_not]
-
-/-- a plain sum `f 0 + ... + f (k - 1)`, cheap for the kernel to evaluate -/
-def sumTo (f : ℕ → ℕ) : ℕ → ℕ
-  | 0 => 0
-  | k + 1 => sumTo f k + f k
-
-theorem sumTo_eq (f : ℕ → ℕ) (k : ℕ) : sumTo f k = ∑ a ∈ range k, f a := by
-  induction k with
-  | zero => rfl
-  | succ k ih => rw [Finset.sum_range_succ, ← ih]; rfl
-
-/-- number of lists of `m` values below `k` passing the test `B`, by direct recursion -/
-def cntL : (m : ℕ) → (k : ℕ) → (B : List ℕ → Bool) → ℕ
-  | 0, _, B => cond (B []) 1 0
-  | m + 1, k, B => sumTo (fun a => cntL m k (fun l => B (a :: l))) k
-
-theorem linkL : ∀ (m k : ℕ) (B : List ℕ → Bool),
-    (univ.filter fun x : Fin m → Fin k => B (List.ofFn fun i => (x i).val) = true).card =
-      cntL m k B
-  | 0, k, B => by
-    cases h : B [] <;> simp [cntL, h]
-  | m + 1, k, B => by
-    rw [Finset.card_eq_sum_card_fiberwise (f := fun x : Fin (m + 1) → Fin k => x 0)
-      (t := univ) (fun x _ => Finset.mem_coe.2 (Finset.mem_univ _))]
-    have hf : ∀ b : Fin k,
-        (filter (fun x => x 0 = b)
-          (univ.filter fun x : Fin (m + 1) → Fin k =>
-            B (List.ofFn fun i => (x i).val) = true)).card =
-        cntL m k (fun l => B (b.val :: l)) := by
-      intro b
-      rw [← linkL m k (fun l => B (b.val :: l))]
-      refine Finset.card_bij (fun x _ => fun i => x i.succ) ?_ ?_ ?_
-      · intro x hx
-        obtain ⟨hx1, hx0⟩ := Finset.mem_filter.1 hx
-        obtain ⟨-, hp⟩ := Finset.mem_filter.1 hx1
-        refine Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩
-        rw [List.ofFn_succ, hx0] at hp
-        exact hp
-      · intro x1 h1 x2 h2 h
-        have a1 := (Finset.mem_filter.1 h1).2
-        have a2 := (Finset.mem_filter.1 h2).2
-        funext i
-        refine Fin.cases ?_ (fun j => ?_) i
-        · exact a1.trans a2.symm
-        · exact congrFun h j
-      · intro t ht
-        obtain ⟨-, hp⟩ := Finset.mem_filter.1 ht
-        refine ⟨Fin.cons b t, Finset.mem_filter.2 ⟨Finset.mem_filter.2 ⟨Finset.mem_univ _, ?_⟩, ?_⟩, ?_⟩
-        · rw [List.ofFn_succ]
-          simpa using hp
-        · simp
-        · funext i
-          simp
-    rw [Finset.sum_congr rfl (fun b _ => hf b)]
-    show _ = sumTo _ k
-    rw [sumTo_eq,
-      ← Fin.sum_univ_eq_sum_range (fun a => cntL m k (fun l => B (a :: l))) k]
-
-/-- which lists of values are still allowed after the 5 elements before them -/
-def R : ℕ → ℕ → ℕ → ℕ → ℕ → List ℕ → Bool
-  | _, _, _, _, _, [] => true
-  | s0, s1, s2, s3, s4, d :: t => !(bad s0 s1 s2 s3 s4 d) && R s1 s2 s3 s4 d t
-
-/-- the test on a whole list -/
-def B0 : List ℕ → Bool
-  | s0 :: s1 :: s2 :: s3 :: s4 :: t => R s0 s1 s2 s3 s4 t
-  | _ => true
-
-theorem sumTo_congr (f g : ℕ → ℕ) (k : ℕ) (h : ∀ a, a < k → f a = g a) : sumTo f k = sumTo g k := by
-  induction k with
-  | zero => rfl
+private theorem z_eq (g : ℕ → ℕ) (t k u : ℕ) :
+    z g t k u = ∑ s ∈ Finset.range (2 ^ k), if ∀ i < k, s.testBit i → t.testBit i then g (2 ^ k * u + s) else 0 := by
+  induction k generalizing u with
+  | zero => simp [z]
   | succ k ih =>
-    show sumTo f k + f k = sumTo g k + g k
-    rw [ih (fun a ha => h a (Nat.lt_succ_of_lt ha)), h k (Nat.lt_succ_self k)]
+    rw [show z g t (k + 1) u = z g t k (2 * u) + bif t.testBit k then z g t k (2 * u + 1) else 0 from rfl, ih, ih, pow_succ, mul_two, Finset.sum_range_add]
+    congr 1
+    · refine Finset.sum_congr rfl fun s hs => ?_
+      have hs := Finset.mem_range.1 hs
+      simp only [Nat.forall_lt_succ_right]
+      simp [Nat.testBit_lt_two_pow hs, show (2 ^ k + 2 ^ k) * u = 2 ^ k * (2 * u) by ring]
+    · cases h : t.testBit k
+      · refine (Finset.sum_eq_zero fun s hs => if_neg fun q => ?_).symm
+        have := q k (by omega)
+        rw [Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow (Finset.mem_range.1 hs), h] at this
+        simp at this
+      · refine Finset.sum_congr rfl fun s hs => ?_
+        rw [show (2 ^ k + 2 ^ k) * u + (2 ^ k + s) = 2 ^ k * (2 * u + 1) + s by ring]
+        refine if_congr ?_ rfl rfl
+        rw [Nat.forall_lt_succ_right, h]
+        simp only [implies_true, and_true]
+        exact forall₂_congr fun i hi => by rw [Nat.testBit_two_pow_add_gt hi]
 
-theorem sumTo_zero (k : ℕ) : sumTo (fun _ => 0) k = 0 := by
-  induction k with
-  | zero => rfl
-  | succ k ihk => show sumTo (fun _ => 0) k + 0 = 0; rw [ihk]
+/-- How many of the 6 positions of window i lie in the set s (a set of positions is a number, read in binary). -/
+private def c (i s : ℕ) : ℕ := (Finset.univ.filter fun t : Fin 6 => s.testBit (i + t)).card
 
-theorem cntL_false (m k : ℕ) : cntL m k (fun _ => false) = 0 := by
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-    show sumTo (fun _ => cntL m k (fun _ => false)) k = 0
-    rw [ih]
-    exact sumTo_zero k
+/-- The condition on two consecutive level sets. -/
+private def ok (s t : ℕ) : Prop := ∀ i < 2, ¬(c i s < 3 ∧ 3 < c i t)
 
-/-- a table of depth 5 built from a function -/
-def mkT (k : ℕ) (f : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) : List (List (List (List (List ℕ)))) :=
-  (List.range k).map fun s0 => (List.range k).map fun s1 => (List.range k).map fun s2 => (List.range k).map fun s3 => (List.range k).map fun s4 => f s0 s1 s2 s3 s4
+private instance (s t : ℕ) : Decidable (ok s t) := by
+  unfold ok
+  infer_instance
 
-def look (T : List (List (List (List (List ℕ))))) (s0 s1 s2 s3 s4 : ℕ) : ℕ := (((((T.getD s0 []).getD s1 []).getD s2 []).getD s3 []).getD s4 0)
+/-- Zero exactly when the condition holds. -/
+private def w (s t : ℕ) : ℕ := (Nat.ofBits fun i : Fin 2 => decide (c i s < 3)) &&& Nat.ofBits fun i : Fin 2 => decide (3 < c i t)
 
-theorem look_mkT (k : ℕ) (f : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) (s0 s1 s2 s3 s4 : ℕ) (hs0 : s0 < k) (hs1 : s1 < k) (hs2 : s2 < k) (hs3 : s3 < k) (hs4 : s4 < k) :
-    look (mkT k f) s0 s1 s2 s3 s4 = f s0 s1 s2 s3 s4 := by
-  simp [look, mkT, List.getD_eq_getElem?_getD, hs0, hs1, hs2, hs3, hs4]
+private theorem w_eq (s t : ℕ) : w s t = 0 ↔ ok s t := by
+  rw [w, ok]
+  constructor
+  · intro h i hi q
+    have := congrArg (Nat.testBit · i) h
+    simp [Nat.testBit_ofBits, hi, q.2] at this
+    omega
+  · refine fun h => Nat.eq_of_testBit_eq fun i => ?_
+    rw [Nat.testBit_and, Nat.zero_testBit, Nat.testBit_ofBits, Nat.testBit_ofBits]
+    split_ifs with hi
+    · rw [← Bool.decide_and, decide_eq_false_iff_not]
+      exact h i hi
+    · rfl
 
-/-- the table of counts -/
-def tab (k : ℕ) : ℕ → List (List (List (List (List ℕ))))
-  | 0 => mkT k fun _ _ _ _ _ => 1
-  | m + 1 => mkT k fun s0 s1 s2 s3 s4 => sumTo (fun d => cond (bad s0 s1 s2 s3 s4 d) 0 (look (tab k m) s1 s2 s3 s4 d)) k
+/-- The number of chains of n + 1 level sets that end in t. -/
+private noncomputable def F (n : ℕ) : ℕ → ℕ :=
+  n.rec (fun t => if t = 0 then 1 else 0) fun _ f t => z (fun s => Nat.mul (f s) (Nat.sub 1 (w s t))) t 7 0
 
-theorem dp (k : ℕ) : ∀ (m s0 s1 s2 s3 s4 : ℕ), s0 < k → s1 < k → s2 < k → s3 < k → s4 < k →
-    cntL m k (R s0 s1 s2 s3 s4) = look (tab k m) s0 s1 s2 s3 s4
-  | 0, s0, s1, s2, s3, s4, hs0, hs1, hs2, hs3, hs4 => by
-    rw [show tab k 0 = mkT k fun _ _ _ _ _ => 1 from rfl, look_mkT k _ s0 s1 s2 s3 s4 hs0 hs1 hs2 hs3 hs4]
-    rfl
-  | m + 1, s0, s1, s2, s3, s4, hs0, hs1, hs2, hs3, hs4 => by
-    rw [show tab k (m + 1) = mkT k fun s0 s1 s2 s3 s4 =>
-      sumTo (fun d => cond (bad s0 s1 s2 s3 s4 d) 0 (look (tab k m) s1 s2 s3 s4 d)) k from rfl,
-      look_mkT k _ s0 s1 s2 s3 s4 hs0 hs1 hs2 hs3 hs4]
-    show sumTo (fun d => cntL m k (fun t => R s0 s1 s2 s3 s4 (d :: t))) k = _
-    refine sumTo_congr _ _ k (fun d hd => ?_)
-    show cntL m k (fun t => !(bad s0 s1 s2 s3 s4 d) && R s1 s2 s3 s4 d t) = _
-    cases bad s0 s1 s2 s3 s4 d
-    · show cntL m k (fun t => R s1 s2 s3 s4 d t) = look (tab k m) s1 s2 s3 s4 d
-      exact dp k m s1 s2 s3 s4 d hs1 hs2 hs3 hs4 hd
-    · exact cntL_false m k
+private theorem F_succ (k : ℕ) (hk : k = 7) (n t : ℕ) : F (n + 1) t =
+    ∑ s ∈ Finset.range (2 ^ k), if ∀ i < k, s.testBit i → t.testBit i then if ok s t then F n s else 0 else 0 := by
+  subst hk
+  have e (s) : F n s * (1 - w s t) = if ok s t then F n s else 0 := by
+    split_ifs with h
+    · simp [(w_eq s t).2 h]
+    · rw [Nat.sub_eq_zero_of_le (Nat.one_le_iff_ne_zero.2 fun g => h ((w_eq s t).1 g)), mul_zero]
+  rw [show F (n + 1) t = z (fun s => F n s * (1 - w s t)) t 7 0 from rfl, z_eq]
+  simp only [e, mul_zero, zero_add]
 
-/-- the total read off the table -/
-def tot (k m : ℕ) : ℕ :=
-  sumTo (fun s0 => sumTo (fun s1 => sumTo (fun s2 => sumTo (fun s3 => sumTo (fun s4 => look (tab k m) s0 s1 s2 s3 s4) k) k) k) k) k
+/-- The positions where x is below v. -/
+private def lev (x : Fin 7 → ℕ) (v : ℕ) : ℕ := Nat.ofBits fun k => decide (x k < v)
 
-theorem cnt_total (m k : ℕ) : cntL (m + 5) k B0 = tot k m := by
-  show sumTo (fun s0 => sumTo (fun s1 => sumTo (fun s2 => sumTo (fun s3 => sumTo (fun s4 => cntL m k (fun t => R s0 s1 s2 s3 s4 t)) k) k) k) k) k = _
-  exact sumTo_congr _ _ k (fun s0 hs0 => sumTo_congr _ _ k (fun s1 hs1 => sumTo_congr _ _ k (fun s2 hs2 => sumTo_congr _ _ k (fun s3 hs3 => sumTo_congr _ _ k (fun s4 hs4 => dp k m s0 s1 s2 s3 s4 hs0 hs1 hs2 hs3 hs4)))))
+private theorem lev_bit (x : Fin 7 → ℕ) (v : ℕ) (k : Fin 7) : (lev x v).testBit k = decide (x k < v) :=
+  Nat.testBit_ofBits_lt _ _ k.2
 
-theorem hQB (x : Fin 7 → ℕ) : Q x ↔ B0 (List.ofFn x) = true := by
-  have e : List.ofFn x = [x 0, x 1, x 2, x 3, x 4, x 5, x 6] := by
-    rfl
-  rw [e]
-  simp only [B0, R, Bool.and_eq_true, Bool.not_eq_true', bad_iff, and_true]
-  exact Iff.rfl
+private theorem ext {s t : ℕ} (hs : s < 2 ^ 7) (ht : t < 2 ^ 7) (h : ∀ k : Fin 7, s.testBit k = t.testBit k) : s = t :=
+  Nat.eq_of_testBit_eq fun i => if hi : i < 7 then h ⟨i, hi⟩ else by
+    have := Nat.pow_le_pow_right two_pos (not_lt.1 hi)
+    rw [Nat.testBit_lt_two_pow (hs.trans_le this), Nat.testBit_lt_two_pow (ht.trans_le this)]
 
-theorem linkQ (k : ℕ) :
-    (univ.filter fun x : Fin 7 → Fin k => Q (fun i => (x i).val)).card = cntL 7 k B0 := by
-  rw [← linkL]
-  exact congrArg Finset.card (Finset.filter_congr fun x _ => hQB _)
+/-- The arrays with values below n on t and equal to n elsewhere whose level sets satisfy the condition. -/
+private def Y (n t : ℕ) : Finset (Fin 7 → ℕ) :=
+  (Fintype.piFinset fun k : Fin 7 => if t.testBit k then Finset.range n else {n}).filter fun x => ∀ v < n, ok (lev x v) (lev x (v + 1))
 
-theorem cnt_totalQ (k : ℕ) :
-    cntL 7 k B0 = tot k 2 :=
-  cnt_total 2 k
+private theorem mem (n t : ℕ) (x : Fin 7 → ℕ) : x ∈ Y n t ↔ (∀ k : Fin 7, if t.testBit k then x k < n else x k = n) ∧
+    ∀ v < n, ok (lev x v) (lev x (v + 1)) := by
+  rw [Y, Finset.mem_filter, Fintype.mem_piFinset]
+  exact and_congr_left fun _ => forall_congr' fun k => by split_ifs <;> simp
 
-theorem A0 : tot 0 2 = 0 := by decide +kernel
-theorem A1 : tot 1 2 = 0 := by decide +kernel
-theorem A2 : tot 2 2 = 20 := by decide +kernel
-theorem A3 : tot 3 2 = 520 := by decide +kernel
-theorem A4 : tot 4 2 = 5200 := by decide +kernel
-theorem A5 : tot 5 2 = 30360 := by decide +kernel
-theorem A6 : tot 6 2 = 125780 := by decide +kernel
-theorem A7 : tot 7 2 = 412160 := by decide +kernel
+private theorem lt (x : Fin 7 → ℕ) (v : ℕ) : lev x v < 2 ^ 7 := Nat.ofBits_lt_two_pow _
 
-theorem cg0 (f : ℕ → ℕ) (hf : ∀ N, cntL 7 N B0 = ∑ j ∈ range (N + 1), N.choose j * f j) : f 0 = 0 := by
-  have h := hf 0
-  rw [cnt_totalQ 0, A0] at h
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, show Nat.choose 0 0 = 1 from by decide] at h
+private theorem up {a b : Bool} {y n : ℕ} (h : b = true → a = true) (hy : if b then y < n else y = n) :
+    min (if a then y else n + 1) n = min y n ∧ decide ((if a then y else n + 1) < n) = b ∧
+      (if a then (if a then y else n + 1) < n + 1 else (if a then y else n + 1) = n + 1) ∧ decide ((if a then y else n + 1) < n + 1) = a := by
+  cases a <;> cases b <;> simp at * <;> omega
+
+private theorem down {a : Bool} {x n : ℕ} (h : if a then x < n + 1 else x = n + 1) :
+    (if decide (x < n) then min x n < n else min x n = n) ∧ (if a then min x n else n + 1) = x := by
+  cases a <;> simp at * <;> omega
+
+private theorem key {x y : Fin 7 → ℕ} {n v : ℕ} (e : ∀ k, min (x k) n = min (y k) n) (hv : v ≤ n) : lev x v = lev y v := by
+  refine ext (lt _ _) (lt _ _) fun k => ?_
+  rw [lev_bit, lev_bit, decide_eq_decide]
+  have := e k
   omega
 
-theorem c0 : cnt 7 Q 0 = 0 :=
-  cg0 (cnt 7 Q) (fun N => (linkQ N).symm.trans (pattern_count 7 N Q hQ))
+private theorem top {n t : ℕ} (ht : t < 2 ^ 7) {x : Fin 7 → ℕ} (hx : x ∈ Y (n + 1) t) : lev x (n + 1) = t := ext (lt _ _) ht fun k => by
+  have := ((mem _ _ _).1 hx).1 k
+  rw [lev_bit]
+  cases h : t.testBit k <;> rw [h] at this <;> simp at * <;> omega
 
-theorem cg1 (f : ℕ → ℕ) (hf : ∀ N, cntL 7 N B0 = ∑ j ∈ range (N + 1), N.choose j * f j) : f 1 = 0 := by
-  have h := hf 1
-  rw [cnt_totalQ 1, A1] at h
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, cg0 f hf, show Nat.choose 1 0 = 1 from by decide, show Nat.choose 1 1 = 1 from by decide] at h
-  omega
+private theorem fib {n s t : ℕ} (hs : s < 2 ^ 7) (ht : t < 2 ^ 7) (h : ∀ k < 7, s.testBit k → t.testBit k) (o : ok s t) :
+    ((Y (n + 1) t).filter fun x => lev x n = s).card = (Y n s).card := by
+  refine Finset.card_nbij' (fun x k => min (x k) n) (fun y k => if t.testBit k then y k else n + 1) ?_ ?_ ?_ ?_
+  · intro x hx
+    obtain ⟨g, rfl⟩ := Finset.mem_filter.1 (Finset.mem_coe.1 hx)
+    have hx := (mem _ _ _).1 g
+    refine (mem _ _ _).2 ⟨fun k => ?_, fun v hv => ?_⟩
+    · rw [lev_bit]
+      exact (down (hx.1 k)).1
+    · rw [key (y := x) (n := n) (by simp) hv.le, key (y := x) (n := n) (by simp) hv]
+      exact hx.2 v (by omega)
+  · intro y hy
+    have hy := (mem _ _ _).1 (Finset.mem_coe.1 hy)
+    have e (k : Fin 7) := up (h k k.2) (hy.1 k)
+    have l : lev (fun k => if t.testBit k then y k else n + 1) n = s := ext (lt _ _) hs fun k => (lev_bit _ _ _).trans (e k).2.1
+    have u : lev (fun k => if t.testBit k then y k else n + 1) (n + 1) = t := ext (lt _ _) ht fun k => (lev_bit _ _ _).trans (e k).2.2.2
+    refine Finset.mem_filter.2 ⟨(mem _ _ _).2 ⟨fun k => (e k).2.2.1, fun v hv => ?_⟩, l⟩
+    rcases Nat.lt_succ_iff_lt_or_eq.1 hv with hv | rfl
+    · rw [key (y := y) (fun k => (e k).1) hv.le, key (y := y) (fun k => (e k).1) hv]
+      exact hy.2 v hv
+    · rwa [l, u]
+  · intro x hx
+    have hx := (mem _ _ _).1 (Finset.mem_filter.1 (Finset.mem_coe.1 hx)).1
+    exact funext fun k => (down (hx.1 k)).2
+  · intro y hy
+    have hy := (mem _ _ _).1 (Finset.mem_coe.1 hy)
+    refine funext fun k => (up (h k k.2) (hy.1 k)).1.trans (min_eq_left ?_)
+    have := hy.1 k
+    split_ifs at this <;> omega
 
-theorem c1 : cnt 7 Q 1 = 0 :=
-  cg1 (cnt 7 Q) (fun N => (linkQ N).symm.trans (pattern_count 7 N Q hQ))
-
-theorem cg2 (f : ℕ → ℕ) (hf : ∀ N, cntL 7 N B0 = ∑ j ∈ range (N + 1), N.choose j * f j) : f 2 = 20 := by
-  have h := hf 2
-  rw [cnt_totalQ 2, A2] at h
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, cg0 f hf, cg1 f hf, show Nat.choose 2 0 = 1 from by decide, show Nat.choose 2 1 = 2 from by decide, show Nat.choose 2 2 = 1 from by decide] at h
-  omega
-
-theorem c2 : cnt 7 Q 2 = 20 :=
-  cg2 (cnt 7 Q) (fun N => (linkQ N).symm.trans (pattern_count 7 N Q hQ))
-
-theorem cg3 (f : ℕ → ℕ) (hf : ∀ N, cntL 7 N B0 = ∑ j ∈ range (N + 1), N.choose j * f j) : f 3 = 460 := by
-  have h := hf 3
-  rw [cnt_totalQ 3, A3] at h
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, cg0 f hf, cg1 f hf, cg2 f hf, show Nat.choose 3 0 = 1 from by decide, show Nat.choose 3 1 = 3 from by decide, show Nat.choose 3 2 = 3 from by decide, show Nat.choose 3 3 = 1 from by decide] at h
-  omega
-
-theorem c3 : cnt 7 Q 3 = 460 :=
-  cg3 (cnt 7 Q) (fun N => (linkQ N).symm.trans (pattern_count 7 N Q hQ))
-
-theorem cg4 (f : ℕ → ℕ) (hf : ∀ N, cntL 7 N B0 = ∑ j ∈ range (N + 1), N.choose j * f j) : f 4 = 3240 := by
-  have h := hf 4
-  rw [cnt_totalQ 4, A4] at h
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, cg0 f hf, cg1 f hf, cg2 f hf, cg3 f hf, show Nat.choose 4 0 = 1 from by decide, show Nat.choose 4 1 = 4 from by decide, show Nat.choose 4 2 = 6 from by decide, show Nat.choose 4 3 = 4 from by decide, show Nat.choose 4 4 = 1 from by decide] at h
-  omega
-
-theorem c4 : cnt 7 Q 4 = 3240 :=
-  cg4 (cnt 7 Q) (fun N => (linkQ N).symm.trans (pattern_count 7 N Q hQ))
-
-theorem cg5 (f : ℕ → ℕ) (hf : ∀ N, cntL 7 N B0 = ∑ j ∈ range (N + 1), N.choose j * f j) : f 5 = 9360 := by
-  have h := hf 5
-  rw [cnt_totalQ 5, A5] at h
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, cg0 f hf, cg1 f hf, cg2 f hf, cg3 f hf, cg4 f hf, show Nat.choose 5 0 = 1 from by decide, show Nat.choose 5 1 = 5 from by decide, show Nat.choose 5 2 = 10 from by decide, show Nat.choose 5 3 = 10 from by decide, show Nat.choose 5 4 = 5 from by decide, show Nat.choose 5 5 = 1 from by decide] at h
-  omega
-
-theorem c5 : cnt 7 Q 5 = 9360 :=
-  cg5 (cnt 7 Q) (fun N => (linkQ N).symm.trans (pattern_count 7 N Q hQ))
-
-theorem cg6 (f : ℕ → ℕ) (hf : ∀ N, cntL 7 N B0 = ∑ j ∈ range (N + 1), N.choose j * f j) : f 6 = 11520 := by
-  have h := hf 6
-  rw [cnt_totalQ 6, A6] at h
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, cg0 f hf, cg1 f hf, cg2 f hf, cg3 f hf, cg4 f hf, cg5 f hf, show Nat.choose 6 0 = 1 from by decide, show Nat.choose 6 1 = 6 from by decide, show Nat.choose 6 2 = 15 from by decide, show Nat.choose 6 3 = 20 from by decide, show Nat.choose 6 4 = 15 from by decide, show Nat.choose 6 5 = 6 from by decide, show Nat.choose 6 6 = 1 from by decide] at h
-  omega
-
-theorem c6 : cnt 7 Q 6 = 11520 :=
-  cg6 (cnt 7 Q) (fun N => (linkQ N).symm.trans (pattern_count 7 N Q hQ))
-
-theorem cg7 (f : ℕ → ℕ) (hf : ∀ N, cntL 7 N B0 = ∑ j ∈ range (N + 1), N.choose j * f j) : f 7 = 5040 := by
-  have h := hf 7
-  rw [cnt_totalQ 7, A7] at h
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, cg0 f hf, cg1 f hf, cg2 f hf, cg3 f hf, cg4 f hf, cg5 f hf, cg6 f hf, show Nat.choose 7 0 = 1 from by decide, show Nat.choose 7 1 = 7 from by decide, show Nat.choose 7 2 = 21 from by decide, show Nat.choose 7 3 = 35 from by decide, show Nat.choose 7 4 = 35 from by decide, show Nat.choose 7 5 = 21 from by decide, show Nat.choose 7 6 = 7 from by decide, show Nat.choose 7 7 = 1 from by decide] at h
-  omega
-
-theorem c7 : cnt 7 Q 7 = 5040 :=
-  cg7 (cnt 7 Q) (fun N => (linkQ N).symm.trans (pattern_count 7 N Q hQ))
-
-theorem a_sum (n : ℕ) : Mine.S_oeis_a250016.a n =
-    (n + 1).choose 1 * 0 + (n + 1).choose 2 * 20 + (n + 1).choose 3 * 460 + (n + 1).choose 4 * 3240 + (n + 1).choose 5 * 9360 + (n + 1).choose 6 * 11520 + (n + 1).choose 7 * 5040 := by
-  have h : Mine.S_oeis_a250016.a n =
-      (univ.filter fun x : Fin 7 → Fin (n + 1) => Q (fun i => (x i).val)).card := by
-    unfold Mine.S_oeis_a250016.a
-    exact congrArg Finset.card (Finset.filter_congr (fun x _ => char n x))
-  rw [h, pattern_count 7 (n + 1) Q hQ]
-  have e1 : ∑ k ∈ range (n + 1 + 1), (n + 1).choose k * cnt 7 Q k =
-      ∑ k ∈ range (n + 10), (n + 1).choose k * cnt 7 Q k := by
-    refine Finset.sum_subset (Finset.range_mono (by omega)) (fun k _ hk => ?_)
-    have hk' : n + 1 < k := by
-      have := mt Finset.mem_range.2 hk
+private theorem card_Y (n t : ℕ) (ht : t < 2 ^ 7) : (Y n t).card = F n t := by
+  induction n generalizing t with
+  | zero =>
+    change _ = if t = 0 then 1 else 0
+    split_ifs with h
+    · refine Finset.card_eq_one.2 ⟨0, Finset.ext fun x => ?_⟩
+      simp [mem, h, funext_iff]
+    · refine Finset.card_eq_zero.2 (Finset.eq_empty_of_forall_notMem fun x hx => h (ext ht (by norm_num) fun k => ?_))
+      have := ((mem _ _ _).1 hx).1 k
+      by_contra e
+      simp_all
+  | succ n ih =>
+    rw [F_succ _ rfl, Finset.card_eq_sum_card_fiberwise (f := fun x => lev x n) (t := Finset.range (2 ^ 7)) fun x _ => by simpa using lt x n]
+    refine Finset.sum_congr rfl fun s hs => ?_
+    have hs := Finset.mem_range.1 hs
+    split_ifs with h o
+    · rw [fib hs ht h o, ih s hs]
+    · refine Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 fun x hx e => o ?_)
+      rw [← e, ← top ht hx]
+      exact ((mem _ _ _).1 hx).2 n (by omega)
+    · refine Finset.card_eq_zero.2 (Finset.filter_eq_empty_iff.2 fun x hx e => h fun i hi q => ?_)
+      rw [← e, lev_bit x n ⟨i, hi⟩] at q
+      rw [← top ht hx, lev_bit x _ ⟨i, hi⟩]
+      simp at *
       omega
-    rw [Nat.choose_eq_zero_of_lt hk', Nat.zero_mul]
-  have e2 : ∑ k ∈ range 8, (n + 1).choose k * cnt 7 Q k =
-      ∑ k ∈ range (n + 10), (n + 1).choose k * cnt 7 Q k := by
-    refine Finset.sum_subset (Finset.range_mono (by omega)) (fun k _ hk => ?_)
-    have hk' : 7 < k := by
-      have := mt Finset.mem_range.2 hk
+
+/-- The order statistic behind the window condition. -/
+private theorem ord (f : Fin 6 → ℕ) (v : ℕ) : (∃ S ∈ (Finset.univ : Finset (Fin 6)).powersetCard 3, (∀ t ∈ S, f t ≤ v) ∧ (∃ t ∈ S, f t = v) ∧
+    (∀ t ∉ S, v ≤ f t) ∧ ∃ t ∉ S, f t = v) ↔ (Finset.univ.filter (f · < v)).card < 3 ∧ 3 < (Finset.univ.filter (f · < v + 1)).card := by
+  constructor
+  · rintro ⟨S, hS, h1, ⟨a, ha, ea⟩, h2, b, hb, eb⟩
+    rw [← (Finset.mem_powersetCard.1 hS).2]
+    refine ⟨Finset.card_lt_card ⟨fun t ht => ?_, fun h => ?_⟩, Finset.card_lt_card ⟨fun t ht => ?_, fun h => hb (h ?_)⟩⟩
+    · by_contra g
+      have := h2 t g
+      simp at ht
       omega
-    rw [cnt_zero 7 Q k hk', Nat.mul_zero]
-  rw [e1, ← e2]
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, c0, c1, c2, c3, c4, c5, c6, c7]
-  ring
+    · have := h ha
+      simp at this
+      omega
+    · simpa [Nat.lt_succ_iff] using h1 t ht
+    · simp [eb]
+  · rintro ⟨h1, h2⟩
+    obtain ⟨S, a, b, e⟩ := Finset.exists_subsuperset_card_eq
+      (Finset.monotone_filter_right _ fun t _ (h : f t < v) => show f t < v + 1 by omega) h1.le h2.le
+    have b' (t) (ht : t ∈ S) : f t ≤ v := by simpa [Nat.lt_succ_iff] using b ht
+    have a' (t) (ht : t ∉ S) : v ≤ f t := by
+      by_contra g
+      exact ht (a (by simpa using g))
+    refine ⟨S, Finset.mem_powersetCard.2 ⟨Finset.subset_univ _, e⟩, b', ?_, a', ?_⟩
+    · by_contra! g
+      exact absurd (Finset.card_le_card (s := S) (t := Finset.univ.filter (f · < v)) fun t ht => by simpa using lt_of_le_of_ne (b' t ht) (g t ht)) (by omega)
+    · by_contra! g
+      refine absurd (Finset.card_le_card (s := Finset.univ.filter (f · < v + 1)) (t := S) fun t ht => ?_) (e ▸ h2).not_ge
+      by_contra q
+      have := a' t q
+      have := g t q
+      simp at ht
+      omega
 
-theorem ch1 (N : ℕ) : (1 : ℤ) * (N.choose 1 : ℤ) = N := by
-  rw [Nat.choose_one_right, one_mul]
+private theorem good_iff (n : ℕ) (x : Fin 7 → Fin (n + 1)) :
+    good x = true ↔ ∀ v < n + 1, ok (lev (fun k => x k) v) (lev (fun k => x k) (v + 1)) := by
+  have cc (i v) (hi : i < 2) : c i (lev (fun k => x k) v) = (Finset.univ.filter fun t : Fin 6 => get x (i + t) < v).card := by
+    refine congrArg _ (Finset.filter_congr fun t _ => ?_)
+    have h : i + t < 7 := by omega
+    rw [OMA.S_oeis_a250016.get, dif_pos h, lev_bit _ v ⟨i + t, h⟩, decide_eq_true_iff]
+  have w (i) (hi : i < 2) : (∃ S ∈ (Finset.univ : Finset (Fin 6)).powersetCard 3, ∃ v < n + 1, (∀ t ∈ S, get x (i + t) ≤ v) ∧
+      (∃ t ∈ S, get x (i + t) = v) ∧ (∀ t ∉ S, v ≤ get x (i + t)) ∧ (∃ t ∉ S, get x (i + t) = v)) ↔
+      ∃ v < n + 1, c i (lev (fun k => x k) v) < 3 ∧ 3 < c i (lev (fun k => x k) (v + 1)) := by
+    simp only [cc i _ hi, ← ord]
+    exact ⟨fun ⟨S, h, v, hv, r⟩ => ⟨v, hv, S, h, r⟩, fun ⟨v, hv, S, h, r⟩ => ⟨S, h, v, hv, r⟩⟩
+  simp only [good, decide_eq_true_iff, ok]
+  exact ⟨fun h v hv i hi q => h i hi ((w i hi).2 ⟨v, hv, q⟩), fun h i hi q => by
+    obtain ⟨v, hv, q⟩ := (w i hi).1 q
+    exact h v hv i hi q⟩
 
-theorem ch2 (N : ℕ) : 2 * (N.choose 2 : ℤ) = (N : ℤ) * ((N : ℤ) - 1) := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    have e : (N + 1).choose 2 = N.choose 1 + N.choose 2 := Nat.choose_succ_succ' N 1
-    have h1 := ch1 N
-    rw [e]
-    push_cast
-    linarith
+private theorem full : ∀ k : Fin 7, (127 : ℕ).testBit k = true := by decide
 
-theorem ch3 (N : ℕ) : 6 * (N.choose 3 : ℤ) = (N : ℤ) * ((N : ℤ) - 1) * ((N : ℤ) - 2) := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    have e : (N + 1).choose 3 = N.choose 2 + N.choose 3 := Nat.choose_succ_succ' N 2
-    have h1 := ch2 N
-    rw [e]
-    push_cast
-    linarith
+private theorem a_eq (n : ℕ) : a n = F (n + 1) 127 := by
+  rw [← card_Y _ _ (by norm_num), a]
+  norm_cast
+  refine Finset.card_nbij (fun x k => (x k : ℕ)) ?_ ?_ ?_
+  · intro x hx
+    rw [Finset.mem_coe, mem]
+    refine ⟨fun k => ?_, (good_iff n x).1 (by simpa using hx)⟩
+    rw [if_pos (full k)]
+    exact (x k).2
+  · intro x _ y _ h
+    funext k
+    exact Fin.ext (congrFun h k)
+  · intro y hy
+    have hy := (mem _ _ _).1 hy
+    have l (k : Fin 7) : y k < n + 1 := by
+      have := hy.1 k
+      rwa [if_pos (full k)] at this
+    exact ⟨fun k => ⟨y k, l k⟩, by simpa [good_iff] using hy.2, rfl⟩
 
-theorem ch4 (N : ℕ) : 24 * (N.choose 4 : ℤ) = (N : ℤ) * ((N : ℤ) - 1) * ((N : ℤ) - 2) * ((N : ℤ) - 3) := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    have e : (N + 1).choose 4 = N.choose 3 + N.choose 4 := Nat.choose_succ_succ' N 3
-    have h1 := ch3 N
-    rw [e]
-    push_cast
-    linarith
+set_option maxHeartbeats 2000000 in
+private theorem rec (n t : ℕ) (ht : t < 2 ^ 7) : (F (n + 8) t - 8 * F (n + 7) t + 28 * F (n + 6) t - 56 * F (n + 5) t + 70 * F (n + 4) t - 56 * F (n + 3) t + 28 * F (n + 2) t - 8 * F (n + 1) t + F n t : ℤ) = 0 := by
+  induction n generalizing t with
+  | zero => revert t; decide +kernel
+  | succ n ih =>
+    simp only [add_right_comm n 1, F_succ _ rfl _ t, Nat.cast_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+    refine Finset.sum_eq_zero fun s hs => ?_
+    split_ifs
+    · exact ih s (Finset.mem_range.1 hs)
+    all_goals simp
 
-theorem ch5 (N : ℕ) : 120 * (N.choose 5 : ℤ) = (N : ℤ) * ((N : ℤ) - 1) * ((N : ℤ) - 2) * ((N : ℤ) - 3) * ((N : ℤ) - 4) := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    have e : (N + 1).choose 5 = N.choose 4 + N.choose 5 := Nat.choose_succ_succ' N 4
-    have h1 := ch4 N
-    rw [e]
-    push_cast
-    linarith
+private def v : List ℤ := [0, 20, 520, 5200, 30360, 125780, 412160, 1140160, 2776080]
 
-theorem ch6 (N : ℕ) : 720 * (N.choose 6 : ℤ) = (N : ℤ) * ((N : ℤ) - 1) * ((N : ℤ) - 2) * ((N : ℤ) - 3) * ((N : ℤ) - 4) * ((N : ℤ) - 5) := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    have e : (N + 1).choose 6 = N.choose 5 + N.choose 6 := Nat.choose_succ_succ' N 5
-    have h1 := ch5 N
-    rw [e]
-    push_cast
-    linarith
+private theorem v_eq : ∀ n < 9, 0 < n → (F (n + 1) 127 : ℤ) = v[n]! := by decide +kernel
 
-theorem ch7 (N : ℕ) : 5040 * (N.choose 7 : ℤ) = (N : ℤ) * ((N : ℤ) - 1) * ((N : ℤ) - 2) * ((N : ℤ) - 3) * ((N : ℤ) - 4) * ((N : ℤ) - 5) * ((N : ℤ) - 6) := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    have e : (N + 1).choose 7 = N.choose 6 + N.choose 7 := Nat.choose_succ_succ' N 6
-    have h1 := ch6 N
-    rw [e]
-    push_cast
-    linarith
+private theorem a_rec (m : ℕ) : a (m + 9) = 8 * a (m + 8) - 28 * a (m + 7) + 56 * a (m + 6) - 70 * a (m + 5) + 56 * a (m + 4) - 28 * a (m + 3) + 8 * a (m + 2) - a (m + 1) := by
+  have := rec (m + 2) 127 (by norm_num)
+  simp only [a_eq, Nat.add_assoc, Nat.reduceAdd] at *
+  linear_combination this
 
-theorem hF (n : ℕ) : 5040 * (Mine.S_oeis_a250016.a n : ℤ) =
-    0 * (((n : ℤ) + 1)) + 50400 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1)) + 386400 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2)) + 680400 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3)) + 393120 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4)) + 80640 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4) * (((n : ℤ) + 1) - 5)) + 5040 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4) * (((n : ℤ) + 1) - 5) * (((n : ℤ) + 1) - 6)) := by
-  have ha : (Mine.S_oeis_a250016.a n : ℤ) =
-      ((n + 1).choose 1 : ℤ) * 0 + ((n + 1).choose 2 : ℤ) * 20 + ((n + 1).choose 3 : ℤ) * 460 + ((n + 1).choose 4 : ℤ) * 3240 + ((n + 1).choose 5 : ℤ) * 9360 + ((n + 1).choose 6 : ℤ) * 11520 + ((n + 1).choose 7 : ℤ) * 5040 := by
-    rw [a_sum]
-    push_cast
-    ring
-  have h1 : 1 * ((n + 1).choose 1 : ℤ) = ((n : ℤ) + 1) := by
-    have := ch1 (n + 1)
-    push_cast at this
-    linear_combination this
-  have h2 : 2 * ((n + 1).choose 2 : ℤ) = ((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) := by
-    have := ch2 (n + 1)
-    push_cast at this
-    linear_combination this
-  have h3 : 6 * ((n + 1).choose 3 : ℤ) = ((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) := by
-    have := ch3 (n + 1)
-    push_cast at this
-    linear_combination this
-  have h4 : 24 * ((n + 1).choose 4 : ℤ) = ((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) := by
-    have := ch4 (n + 1)
-    push_cast at this
-    linear_combination this
-  have h5 : 120 * ((n + 1).choose 5 : ℤ) = ((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4) := by
-    have := ch5 (n + 1)
-    push_cast at this
-    linear_combination this
-  have h6 : 720 * ((n + 1).choose 6 : ℤ) = ((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4) * (((n : ℤ) + 1) - 5) := by
-    have := ch6 (n + 1)
-    push_cast at this
-    linear_combination this
-  have h7 : 5040 * ((n + 1).choose 7 : ℤ) = ((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4) * (((n : ℤ) + 1) - 5) * (((n : ℤ) + 1) - 6) := by
-    have := ch7 (n + 1)
-    push_cast at this
-    linear_combination this
-  linear_combination 5040 * ha + 0 * h1 + 50400 * h2 + 386400 * h3 + 680400 * h4 + 393120 * h5 + 80640 * h6 + 5040 * h7
-
-theorem a_val (n : ℕ) (v : ℤ)
-    (h : 0 * (((n : ℤ) + 1)) + 50400 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1)) + 386400 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2)) + 680400 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3)) + 393120 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4)) + 80640 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4) * (((n : ℤ) + 1) - 5)) + 5040 * (((n : ℤ) + 1) * (((n : ℤ) + 1) - 1) * (((n : ℤ) + 1) - 2) * (((n : ℤ) + 1) - 3) * (((n : ℤ) + 1) - 4) * (((n : ℤ) + 1) - 5) * (((n : ℤ) + 1) - 6)) = 5040 * v) :
-    (Mine.S_oeis_a250016.a n : ℤ) = v := by
-  have := hF n
-  linarith
-
-/-- the coefficients of the entry's generating function (offset 1) -/
-def b (n : ℕ) : ℤ := if n = 0 then (0 : ℤ) else (Mine.S_oeis_a250016.a n : ℤ)
-
-end A250016
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 4000000 in
-theorem Mine.sol : Mine.S_oeis_a250016.MainProp := by
-  unfold Mine.S_oeis_a250016.MainProp
-  have hrec : ∀ n : ℕ, 8 < n →
-      (Mine.S_oeis_a250016.a n : ℤ) = 8 * Mine.S_oeis_a250016.a (n - 1) - 28 * Mine.S_oeis_a250016.a (n - 2) + 56 * Mine.S_oeis_a250016.a (n - 3) - 70 * Mine.S_oeis_a250016.a (n - 4) + 56 * Mine.S_oeis_a250016.a (n - 5) - 28 * Mine.S_oeis_a250016.a (n - 6) + 8 * Mine.S_oeis_a250016.a (n - 7) - Mine.S_oeis_a250016.a (n - 8) := by
-    intro n hn
-    obtain ⟨j, rfl⟩ : ∃ j, n = j + 9 := ⟨n - 9, by omega⟩
-    have e1 : j + 9 - 1 = j + 8 := by omega
-    have e2 : j + 9 - 2 = j + 7 := by omega
-    have e3 : j + 9 - 3 = j + 6 := by omega
-    have e4 : j + 9 - 4 = j + 5 := by omega
-    have e5 : j + 9 - 5 = j + 4 := by omega
-    have e6 : j + 9 - 6 = j + 3 := by omega
-    have e7 : j + 9 - 7 = j + 2 := by omega
-    have e8 : j + 9 - 8 = j + 1 := by omega
-    rw [e1, e2, e3, e4, e5, e6, e7, e8]
-    have g0 := A250016.hF (j + 9)
-    have g1 := A250016.hF (j + 8)
-    have g2 := A250016.hF (j + 7)
-    have g3 := A250016.hF (j + 6)
-    have g4 := A250016.hF (j + 5)
-    have g5 := A250016.hF (j + 4)
-    have g6 := A250016.hF (j + 3)
-    have g7 := A250016.hF (j + 2)
-    have g8 := A250016.hF (j + 1)
-    push_cast at g0 g1 g2 g3 g4 g5 g6 g7 g8
-    have keyF : 5040 * (Mine.S_oeis_a250016.a (j + 9) : ℤ) =
-        5040 * (8 * (Mine.S_oeis_a250016.a (j + 8) : ℤ) - 28 * (Mine.S_oeis_a250016.a (j + 7) : ℤ) + 56 * (Mine.S_oeis_a250016.a (j + 6) : ℤ) - 70 * (Mine.S_oeis_a250016.a (j + 5) : ℤ) + 56 * (Mine.S_oeis_a250016.a (j + 4) : ℤ) - 28 * (Mine.S_oeis_a250016.a (j + 3) : ℤ) + 8 * (Mine.S_oeis_a250016.a (j + 2) : ℤ) - (Mine.S_oeis_a250016.a (j + 1) : ℤ)) := by
-      linear_combination g0 - 8 * g1 + 28 * g2 - 56 * g3 + 70 * g4 - 56 * g5 + 28 * g6 - 8 * g7 + g8
-    linarith
-  have hcf : ∀ n : ℕ, 5040 * (Mine.S_oeis_a250016.a n : ℤ) =
-      5040 * (n : ℤ) ^ 7 + 10080 * (n : ℤ) ^ 6 + 20160 * (n : ℤ) ^ 5 + 25200 * (n : ℤ) ^ 4 + 28560 * (n : ℤ) ^ 3 + 15120 * (n : ℤ) ^ 2 + -3360 * (n : ℤ) + 0 := by
-    intro n
-    linear_combination A250016.hF n
-  refine ⟨hcf, hrec, ?_⟩
-  have v1 : (Mine.S_oeis_a250016.a 1 : ℤ) = 20 := A250016.a_val 1 20 (by norm_num)
-  have v2 : (Mine.S_oeis_a250016.a 2 : ℤ) = 520 := A250016.a_val 2 520 (by norm_num)
-  have v3 : (Mine.S_oeis_a250016.a 3 : ℤ) = 5200 := A250016.a_val 3 5200 (by norm_num)
-  have v4 : (Mine.S_oeis_a250016.a 4 : ℤ) = 30360 := A250016.a_val 4 30360 (by norm_num)
-  have v5 : (Mine.S_oeis_a250016.a 5 : ℤ) = 125780 := A250016.a_val 5 125780 (by norm_num)
-  have v6 : (Mine.S_oeis_a250016.a 6 : ℤ) = 412160 := A250016.a_val 6 412160 (by norm_num)
-  have v7 : (Mine.S_oeis_a250016.a 7 : ℤ) = 1140160 := A250016.a_val 7 1140160 (by norm_num)
-  have v8 : (Mine.S_oeis_a250016.a 8 : ℤ) = 2776080 := A250016.a_val 8 2776080 (by norm_num)
-  have hb : ∀ m : ℕ, 0 < m → A250016.b m = (Mine.S_oeis_a250016.a m : ℤ) :=
-    fun m hm => if_neg (by omega)
-  have keyG : ∀ f : ℕ → ℤ, f 0 = 0 → f 1 = 20 → f 2 = 520 → f 3 = 5200 → f 4 = 30360 → f 5 = 125780 → f 6 = 412160 → f 7 = 1140160 → f 8 = 2776080 →
-      (∀ n : ℕ, 8 < n → f n = 8 * f (n - 1) - 28 * f (n - 2) + 56 * f (n - 3) - 70 * f (n - 4) + 56 * f (n - 5) - 28 * f (n - 6) + 8 * f (n - 7) - f (n - 8)) →
-      ∀ n : ℕ, f n
-      - 8 * (if 1 ≤ n then f (n - 1) else 0)
-      + 28 * (if 2 ≤ n then f (n - 2) else 0)
-      - 56 * (if 3 ≤ n then f (n - 3) else 0)
-      + 70 * (if 4 ≤ n then f (n - 4) else 0)
-      - 56 * (if 5 ≤ n then f (n - 5) else 0)
-      + 28 * (if 6 ≤ n then f (n - 6) else 0)
-      - 8 * (if 7 ≤ n then f (n - 7) else 0)
-      + (if 8 ≤ n then f (n - 8) else 0)
-      = 20 * (if n = 1 then 1 else 0) + 360 * (if n = 2 then 1 else 0) + 1600 * (if n = 3 then 1 else 0) + 2200 * (if n = 4 then 1 else 0) + 780 * (if n = 5 then 1 else 0) + 80 * (if n = 6 then 1 else 0) := by
-    intro f w0 w1 w2 w3 w4 w5 w6 w7 w8 hr n
-    by_cases hn : n < 9
-    · obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl : n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 ∨ n = 7 ∨ n = 8 := by omega
-      · rewrite [if_neg (show ¬ (1 : ℕ) ≤ 0 by decide), if_neg (show ¬ (2 : ℕ) ≤ 0 by decide), if_neg (show ¬ (3 : ℕ) ≤ 0 by decide), if_neg (show ¬ (4 : ℕ) ≤ 0 by decide), if_neg (show ¬ (5 : ℕ) ≤ 0 by decide), if_neg (show ¬ (6 : ℕ) ≤ 0 by decide), if_neg (show ¬ (7 : ℕ) ≤ 0 by decide), if_neg (show ¬ (8 : ℕ) ≤ 0 by decide), if_neg (show ¬ (0 : ℕ) = 1 by decide), if_neg (show ¬ (0 : ℕ) = 2 by decide), if_neg (show ¬ (0 : ℕ) = 3 by decide), if_neg (show ¬ (0 : ℕ) = 4 by decide), if_neg (show ¬ (0 : ℕ) = 5 by decide), if_neg (show ¬ (0 : ℕ) = 6 by decide), w0]
-        norm_num
-      · rewrite [if_pos (show (1 : ℕ) ≤ 1 by decide), if_neg (show ¬ (2 : ℕ) ≤ 1 by decide), if_neg (show ¬ (3 : ℕ) ≤ 1 by decide), if_neg (show ¬ (4 : ℕ) ≤ 1 by decide), if_neg (show ¬ (5 : ℕ) ≤ 1 by decide), if_neg (show ¬ (6 : ℕ) ≤ 1 by decide), if_neg (show ¬ (7 : ℕ) ≤ 1 by decide), if_neg (show ¬ (8 : ℕ) ≤ 1 by decide), if_pos (show (1 : ℕ) = 1 from rfl), if_neg (show ¬ (1 : ℕ) = 2 by decide), if_neg (show ¬ (1 : ℕ) = 3 by decide), if_neg (show ¬ (1 : ℕ) = 4 by decide), if_neg (show ¬ (1 : ℕ) = 5 by decide), if_neg (show ¬ (1 : ℕ) = 6 by decide), show (1 : ℕ) - 1 = 0 from rfl, w1, w0]
-        norm_num
-      · rewrite [if_pos (show (1 : ℕ) ≤ 2 by decide), if_pos (show (2 : ℕ) ≤ 2 by decide), if_neg (show ¬ (3 : ℕ) ≤ 2 by decide), if_neg (show ¬ (4 : ℕ) ≤ 2 by decide), if_neg (show ¬ (5 : ℕ) ≤ 2 by decide), if_neg (show ¬ (6 : ℕ) ≤ 2 by decide), if_neg (show ¬ (7 : ℕ) ≤ 2 by decide), if_neg (show ¬ (8 : ℕ) ≤ 2 by decide), if_neg (show ¬ (2 : ℕ) = 1 by decide), if_pos (show (2 : ℕ) = 2 from rfl), if_neg (show ¬ (2 : ℕ) = 3 by decide), if_neg (show ¬ (2 : ℕ) = 4 by decide), if_neg (show ¬ (2 : ℕ) = 5 by decide), if_neg (show ¬ (2 : ℕ) = 6 by decide), show (2 : ℕ) - 1 = 1 from rfl, show (2 : ℕ) - 2 = 0 from rfl, w2, w1, w0]
-        norm_num
-      · rewrite [if_pos (show (1 : ℕ) ≤ 3 by decide), if_pos (show (2 : ℕ) ≤ 3 by decide), if_pos (show (3 : ℕ) ≤ 3 by decide), if_neg (show ¬ (4 : ℕ) ≤ 3 by decide), if_neg (show ¬ (5 : ℕ) ≤ 3 by decide), if_neg (show ¬ (6 : ℕ) ≤ 3 by decide), if_neg (show ¬ (7 : ℕ) ≤ 3 by decide), if_neg (show ¬ (8 : ℕ) ≤ 3 by decide), if_neg (show ¬ (3 : ℕ) = 1 by decide), if_neg (show ¬ (3 : ℕ) = 2 by decide), if_pos (show (3 : ℕ) = 3 from rfl), if_neg (show ¬ (3 : ℕ) = 4 by decide), if_neg (show ¬ (3 : ℕ) = 5 by decide), if_neg (show ¬ (3 : ℕ) = 6 by decide), show (3 : ℕ) - 1 = 2 from rfl, show (3 : ℕ) - 2 = 1 from rfl, show (3 : ℕ) - 3 = 0 from rfl, w3, w2, w1, w0]
-        norm_num
-      · rewrite [if_pos (show (1 : ℕ) ≤ 4 by decide), if_pos (show (2 : ℕ) ≤ 4 by decide), if_pos (show (3 : ℕ) ≤ 4 by decide), if_pos (show (4 : ℕ) ≤ 4 by decide), if_neg (show ¬ (5 : ℕ) ≤ 4 by decide), if_neg (show ¬ (6 : ℕ) ≤ 4 by decide), if_neg (show ¬ (7 : ℕ) ≤ 4 by decide), if_neg (show ¬ (8 : ℕ) ≤ 4 by decide), if_neg (show ¬ (4 : ℕ) = 1 by decide), if_neg (show ¬ (4 : ℕ) = 2 by decide), if_neg (show ¬ (4 : ℕ) = 3 by decide), if_pos (show (4 : ℕ) = 4 from rfl), if_neg (show ¬ (4 : ℕ) = 5 by decide), if_neg (show ¬ (4 : ℕ) = 6 by decide), show (4 : ℕ) - 1 = 3 from rfl, show (4 : ℕ) - 2 = 2 from rfl, show (4 : ℕ) - 3 = 1 from rfl, show (4 : ℕ) - 4 = 0 from rfl, w4, w3, w2, w1, w0]
-        norm_num
-      · rewrite [if_pos (show (1 : ℕ) ≤ 5 by decide), if_pos (show (2 : ℕ) ≤ 5 by decide), if_pos (show (3 : ℕ) ≤ 5 by decide), if_pos (show (4 : ℕ) ≤ 5 by decide), if_pos (show (5 : ℕ) ≤ 5 by decide), if_neg (show ¬ (6 : ℕ) ≤ 5 by decide), if_neg (show ¬ (7 : ℕ) ≤ 5 by decide), if_neg (show ¬ (8 : ℕ) ≤ 5 by decide), if_neg (show ¬ (5 : ℕ) = 1 by decide), if_neg (show ¬ (5 : ℕ) = 2 by decide), if_neg (show ¬ (5 : ℕ) = 3 by decide), if_neg (show ¬ (5 : ℕ) = 4 by decide), if_pos (show (5 : ℕ) = 5 from rfl), if_neg (show ¬ (5 : ℕ) = 6 by decide), show (5 : ℕ) - 1 = 4 from rfl, show (5 : ℕ) - 2 = 3 from rfl, show (5 : ℕ) - 3 = 2 from rfl, show (5 : ℕ) - 4 = 1 from rfl, show (5 : ℕ) - 5 = 0 from rfl, w5, w4, w3, w2, w1, w0]
-        norm_num
-      · rewrite [if_pos (show (1 : ℕ) ≤ 6 by decide), if_pos (show (2 : ℕ) ≤ 6 by decide), if_pos (show (3 : ℕ) ≤ 6 by decide), if_pos (show (4 : ℕ) ≤ 6 by decide), if_pos (show (5 : ℕ) ≤ 6 by decide), if_pos (show (6 : ℕ) ≤ 6 by decide), if_neg (show ¬ (7 : ℕ) ≤ 6 by decide), if_neg (show ¬ (8 : ℕ) ≤ 6 by decide), if_neg (show ¬ (6 : ℕ) = 1 by decide), if_neg (show ¬ (6 : ℕ) = 2 by decide), if_neg (show ¬ (6 : ℕ) = 3 by decide), if_neg (show ¬ (6 : ℕ) = 4 by decide), if_neg (show ¬ (6 : ℕ) = 5 by decide), if_pos (show (6 : ℕ) = 6 from rfl), show (6 : ℕ) - 1 = 5 from rfl, show (6 : ℕ) - 2 = 4 from rfl, show (6 : ℕ) - 3 = 3 from rfl, show (6 : ℕ) - 4 = 2 from rfl, show (6 : ℕ) - 5 = 1 from rfl, show (6 : ℕ) - 6 = 0 from rfl, w6, w5, w4, w3, w2, w1, w0]
-        norm_num
-      · rewrite [if_pos (show (1 : ℕ) ≤ 7 by decide), if_pos (show (2 : ℕ) ≤ 7 by decide), if_pos (show (3 : ℕ) ≤ 7 by decide), if_pos (show (4 : ℕ) ≤ 7 by decide), if_pos (show (5 : ℕ) ≤ 7 by decide), if_pos (show (6 : ℕ) ≤ 7 by decide), if_pos (show (7 : ℕ) ≤ 7 by decide), if_neg (show ¬ (8 : ℕ) ≤ 7 by decide), if_neg (show ¬ (7 : ℕ) = 1 by decide), if_neg (show ¬ (7 : ℕ) = 2 by decide), if_neg (show ¬ (7 : ℕ) = 3 by decide), if_neg (show ¬ (7 : ℕ) = 4 by decide), if_neg (show ¬ (7 : ℕ) = 5 by decide), if_neg (show ¬ (7 : ℕ) = 6 by decide), show (7 : ℕ) - 1 = 6 from rfl, show (7 : ℕ) - 2 = 5 from rfl, show (7 : ℕ) - 3 = 4 from rfl, show (7 : ℕ) - 4 = 3 from rfl, show (7 : ℕ) - 5 = 2 from rfl, show (7 : ℕ) - 6 = 1 from rfl, show (7 : ℕ) - 7 = 0 from rfl, w7, w6, w5, w4, w3, w2, w1, w0]
-        norm_num
-      · rewrite [if_pos (show (1 : ℕ) ≤ 8 by decide), if_pos (show (2 : ℕ) ≤ 8 by decide), if_pos (show (3 : ℕ) ≤ 8 by decide), if_pos (show (4 : ℕ) ≤ 8 by decide), if_pos (show (5 : ℕ) ≤ 8 by decide), if_pos (show (6 : ℕ) ≤ 8 by decide), if_pos (show (7 : ℕ) ≤ 8 by decide), if_pos (show (8 : ℕ) ≤ 8 by decide), if_neg (show ¬ (8 : ℕ) = 1 by decide), if_neg (show ¬ (8 : ℕ) = 2 by decide), if_neg (show ¬ (8 : ℕ) = 3 by decide), if_neg (show ¬ (8 : ℕ) = 4 by decide), if_neg (show ¬ (8 : ℕ) = 5 by decide), if_neg (show ¬ (8 : ℕ) = 6 by decide), show (8 : ℕ) - 1 = 7 from rfl, show (8 : ℕ) - 2 = 6 from rfl, show (8 : ℕ) - 3 = 5 from rfl, show (8 : ℕ) - 4 = 4 from rfl, show (8 : ℕ) - 5 = 3 from rfl, show (8 : ℕ) - 6 = 2 from rfl, show (8 : ℕ) - 7 = 1 from rfl, show (8 : ℕ) - 8 = 0 from rfl, w8, w7, w6, w5, w4, w3, w2, w1, w0]
-        norm_num
-    · have h := hr n (by omega)
-      rewrite [if_pos (show 1 ≤ n by omega), if_pos (show 2 ≤ n by omega), if_pos (show 3 ≤ n by omega), if_pos (show 4 ≤ n by omega), if_pos (show 5 ≤ n by omega), if_pos (show 6 ≤ n by omega), if_pos (show 7 ≤ n by omega), if_pos (show 8 ≤ n by omega), if_neg (show ¬ n = 1 by omega), if_neg (show ¬ n = 2 by omega), if_neg (show ¬ n = 3 by omega), if_neg (show ¬ n = 4 by omega), if_neg (show ¬ n = 5 by omega), if_neg (show ¬ n = 6 by omega)]
-      linear_combination h
-  have hrb : ∀ n : ℕ, 8 < n → A250016.b n = 8 * A250016.b (n - 1) - 28 * A250016.b (n - 2) + 56 * A250016.b (n - 3) - 70 * A250016.b (n - 4) + 56 * A250016.b (n - 5) - 28 * A250016.b (n - 6) + 8 * A250016.b (n - 7) - A250016.b (n - 8) := by
-    intro n hn
-    have h := hrec n hn
-    have e0 := hb n (by omega)
-    have e1 := hb (n - 1) (by omega)
-    have e2 := hb (n - 2) (by omega)
-    have e3 := hb (n - 3) (by omega)
-    have e4 := hb (n - 4) (by omega)
-    have e5 := hb (n - 5) (by omega)
-    have e6 := hb (n - 6) (by omega)
-    have e7 := hb (n - 7) (by omega)
-    have e8 := hb (n - 8) (by omega)
-    linear_combination h + e0 - 8 * e1 + 28 * e2 - 56 * e3 + 70 * e4 - 56 * e5 + 28 * e6 - 8 * e7 + e8
-  have key : ∀ n : ℕ, A250016.b n
-      - 8 * (if 1 ≤ n then A250016.b (n - 1) else 0)
-      + 28 * (if 2 ≤ n then A250016.b (n - 2) else 0)
-      - 56 * (if 3 ≤ n then A250016.b (n - 3) else 0)
-      + 70 * (if 4 ≤ n then A250016.b (n - 4) else 0)
-      - 56 * (if 5 ≤ n then A250016.b (n - 5) else 0)
-      + 28 * (if 6 ≤ n then A250016.b (n - 6) else 0)
-      - 8 * (if 7 ≤ n then A250016.b (n - 7) else 0)
-      + (if 8 ≤ n then A250016.b (n - 8) else 0)
-      = 20 * (if n = 1 then 1 else 0) + 360 * (if n = 2 then 1 else 0) + 1600 * (if n = 3 then 1 else 0) + 2200 * (if n = 4 then 1 else 0) + 780 * (if n = 5 then 1 else 0) + 80 * (if n = 6 then 1 else 0) :=
-    keyG A250016.b (if_pos rfl) ((hb 1 (by decide)).trans v1) ((hb 2 (by decide)).trans v2) ((hb 3 (by decide)).trans v3) ((hb 4 (by decide)).trans v4) ((hb 5 (by decide)).trans v5) ((hb 6 (by decide)).trans v6) ((hb 7 (by decide)).trans v7) ((hb 8 (by decide)).trans v8) hrb
-  have k8 : (PowerSeries.C (8 : ℤ)) = 8 := map_ofNat _ 8
-  have k20 : (PowerSeries.C (20 : ℤ)) = 20 := map_ofNat _ 20
-  have k28 : (PowerSeries.C (28 : ℤ)) = 28 := map_ofNat _ 28
-  have k56 : (PowerSeries.C (56 : ℤ)) = 56 := map_ofNat _ 56
-  have k70 : (PowerSeries.C (70 : ℤ)) = 70 := map_ofNat _ 70
-  have k80 : (PowerSeries.C (80 : ℤ)) = 80 := map_ofNat _ 80
-  have k360 : (PowerSeries.C (360 : ℤ)) = 360 := map_ofNat _ 360
-  have k780 : (PowerSeries.C (780 : ℤ)) = 780 := map_ofNat _ 780
-  have k1600 : (PowerSeries.C (1600 : ℤ)) = 1600 := map_ofNat _ 1600
-  have k2200 : (PowerSeries.C (2200 : ℤ)) = 2200 := map_ofNat _ 2200
-  show (1 - PowerSeries.X) ^ 8 * PowerSeries.mk A250016.b =
-      PowerSeries.X * (20 + 360 * PowerSeries.X + 1600 * PowerSeries.X ^ 2 + 2200 * PowerSeries.X ^ 3 + 780 * PowerSeries.X ^ 4 + 80 * PowerSeries.X ^ 5 + 0 * PowerSeries.X ^ 6 + 0 * PowerSeries.X ^ 7)
-  have el : (1 - PowerSeries.X) ^ 8 * PowerSeries.mk A250016.b
-      = PowerSeries.mk A250016.b
-        - PowerSeries.C (8 : ℤ) * (PowerSeries.mk A250016.b * PowerSeries.X ^ 1)
-        + PowerSeries.C (28 : ℤ) * (PowerSeries.mk A250016.b * PowerSeries.X ^ 2)
-        - PowerSeries.C (56 : ℤ) * (PowerSeries.mk A250016.b * PowerSeries.X ^ 3)
-        + PowerSeries.C (70 : ℤ) * (PowerSeries.mk A250016.b * PowerSeries.X ^ 4)
-        - PowerSeries.C (56 : ℤ) * (PowerSeries.mk A250016.b * PowerSeries.X ^ 5)
-        + PowerSeries.C (28 : ℤ) * (PowerSeries.mk A250016.b * PowerSeries.X ^ 6)
-        - PowerSeries.C (8 : ℤ) * (PowerSeries.mk A250016.b * PowerSeries.X ^ 7)
-        + PowerSeries.mk A250016.b * PowerSeries.X ^ 8 := by
-    rw [k8, k28, k56, k70]
-    ring
-  have er : (PowerSeries.X : PowerSeries ℤ) * (20 + 360 * PowerSeries.X + 1600 * PowerSeries.X ^ 2 + 2200 * PowerSeries.X ^ 3 + 780 * PowerSeries.X ^ 4 + 80 * PowerSeries.X ^ 5 + 0 * PowerSeries.X ^ 6 + 0 * PowerSeries.X ^ 7)
-      = PowerSeries.C (20 : ℤ) * PowerSeries.X ^ 1 + PowerSeries.C (360 : ℤ) * PowerSeries.X ^ 2 + PowerSeries.C (1600 : ℤ) * PowerSeries.X ^ 3 + PowerSeries.C (2200 : ℤ) * PowerSeries.X ^ 4 + PowerSeries.C (780 : ℤ) * PowerSeries.X ^ 5 + PowerSeries.C (80 : ℤ) * PowerSeries.X ^ 6 := by
-    rw [k20, k80, k360, k780, k1600, k2200]
-    ring
-  rw [el, er]
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 2000000 in
+private theorem gf : mk (fun n => if n < 1 then 0 else (a n : ℚ)) * (X ^ 8 - 8 * X ^ 7 + 28 * X ^ 6 - 56 * X ^ 5 + 70 * X ^ 4 - 56 * X ^ 3 + 28 * X ^ 2 - 8 * X + 1) = 80 * X ^ 6 + 780 * X ^ 5 + 2200 * X ^ 4 + 1600 * X ^ 3 + 360 * X ^ 2 + 20 * X := by
+  have e (k n : ℕ) [k.AtLeastTwo] (φ : PowerSeries ℚ) :
+      coeff n ((OfNat.ofNat k : PowerSeries ℚ) * φ) = OfNat.ofNat k * coeff n φ := by
+    rw [← map_ofNat C, coeff_C_mul]
+  have x (n : ℕ) (φ : PowerSeries ℚ) : coeff n (X * φ) = if 1 ≤ n then coeff (n - 1) φ else 0 := by
+    simpa using coeff_X_pow_mul' φ 1 n
   ext n
-  have hC : ∀ (k : ℕ) (c : ℤ) (m : ℕ),
-      (if k ≤ m then (if m - k = 0 then c else 0) else 0) = c * (if m = k then 1 else 0) := by
-    intro k c m
-    split_ifs <;> omega
-  simp only [map_add, map_sub, map_neg, PowerSeries.coeff_C_mul, PowerSeries.coeff_mul_X_pow',
-    PowerSeries.coeff_mk, PowerSeries.coeff_X_pow, PowerSeries.coeff_C, hC]
-  exact key n
-
-
-theorem Mine.cardlt (g : Fin 6 → ℕ) (v : ℕ) :
-    (Finset.univ.filter fun t : Fin 6 => g t < v).card =
-      Mine.S_oeis_a250016.ilt (g 0) v + Mine.S_oeis_a250016.ilt (g 1) v + Mine.S_oeis_a250016.ilt (g 2) v + Mine.S_oeis_a250016.ilt (g 3) v + Mine.S_oeis_a250016.ilt (g 4) v + Mine.S_oeis_a250016.ilt (g 5) v := by
-  rw [Finset.card_filter, Fin.sum_univ_six]
-  rfl
-
-theorem Mine.cardle (g : Fin 6 → ℕ) (v : ℕ) :
-    (Finset.univ.filter fun t : Fin 6 => g t ≤ v).card =
-      Mine.S_oeis_a250016.ile (g 0) v + Mine.S_oeis_a250016.ile (g 1) v + Mine.S_oeis_a250016.ile (g 2) v + Mine.S_oeis_a250016.ile (g 3) v + Mine.S_oeis_a250016.ile (g 4) v + Mine.S_oeis_a250016.ile (g 5) v := by
-  rw [Finset.card_filter, Fin.sum_univ_six]
-  rfl
-
-theorem Mine.win6 (N : ℕ) (g : Fin 6 → ℕ) (hg : ∀ t, g t < N) :
-    (∃ S ∈ (Finset.univ : Finset (Fin 6)).powersetCard 3, ∃ v < N, (∀ t ∈ S, g t ≤ v) ∧ (∃ t ∈ S, g t = v) ∧ (∀ t ∉ S, v ≤ g t) ∧ (∃ t ∉ S, g t = v)) ↔
-      ¬Mine.S_oeis_a250016.GP (g 0) (g 1) (g 2) (g 3) (g 4) (g 5) := by
-  rw [A250016.GP_iff]
-  constructor
-  · rintro ⟨S, hS, v, -, h1, ⟨t1, ht1, e1⟩, h3, ⟨t2, ht2, e2⟩⟩ hall
-    have hc2 := (Finset.mem_powersetCard.1 hS).2
-    refine hall v ?_
-    unfold Mine.S_oeis_a250016.PP6
-    rw [← Mine.cardlt g v, ← Mine.cardle g v]
-    constructor
-    · have hsub : (Finset.univ.filter fun t : Fin 6 => g t < v) ⊆ S.erase t1 := by
-        intro t ht
-        have h' := (Finset.mem_filter.1 ht).2
-        refine Finset.mem_erase.2 ⟨?_, ?_⟩
-        · intro htt
-          rw [htt] at h'
-          omega
-        · by_contra hns
-          have := h3 t hns
-          omega
-      have hc := Finset.card_le_card hsub
-      rw [Finset.card_erase_of_mem ht1, hc2] at hc
-      omega
-    · have hsub : insert t2 S ⊆ (Finset.univ.filter fun t : Fin 6 => g t ≤ v) := by
-        intro t ht
-        rcases Finset.mem_insert.1 ht with htt | hts
-        · rw [htt]
-          exact Finset.mem_filter.2 ⟨Finset.mem_univ _, by omega⟩
-        · exact Finset.mem_filter.2 ⟨Finset.mem_univ _, h1 t hts⟩
-      have hc := Finset.card_le_card hsub
-      rw [Finset.card_insert_of_notMem ht2, hc2] at hc
-      omega
-  · intro hng
-    obtain ⟨v, hv⟩ := not_forall_not.1 hng
-    unfold Mine.S_oeis_a250016.PP6 at hv
-    rw [← Mine.cardlt g v, ← Mine.cardle g v] at hv
-    obtain ⟨hlt, hle⟩ := hv
-    have hLF : (Finset.univ.filter fun t : Fin 6 => g t < v) ⊆
-        (Finset.univ.filter fun t : Fin 6 => g t ≤ v) := by
-      intro t ht
-      have h' := (Finset.mem_filter.1 ht).2
-      exact Finset.mem_filter.2 ⟨Finset.mem_univ _, by omega⟩
-    obtain ⟨S, hLS, hSF, hSc⟩ := Finset.exists_subsuperset_card_eq (n := 3) hLF (by omega) (by omega)
-    have ex1 : ∃ t ∈ S, t ∉ (Finset.univ.filter fun t : Fin 6 => g t < v) := by
-      by_contra hcon
-      have hsub : S ⊆ (Finset.univ.filter fun t : Fin 6 => g t < v) := by
-        intro t ht
-        by_contra hnt
-        exact hcon ⟨t, ht, hnt⟩
-      have := Finset.card_le_card hsub
-      omega
-    have ex2 : ∃ t ∈ (Finset.univ.filter fun t : Fin 6 => g t ≤ v), t ∉ S := by
-      by_contra hcon
-      have hsub : (Finset.univ.filter fun t : Fin 6 => g t ≤ v) ⊆ S := by
-        intro t ht
-        by_contra hnt
-        exact hcon ⟨t, ht, hnt⟩
-      have := Finset.card_le_card hsub
-      omega
-    obtain ⟨t1, ht1S, ht1L⟩ := ex1
-    obtain ⟨t2, ht2F, ht2S⟩ := ex2
-    have e1 : g t1 = v := by
-      have a := (Finset.mem_filter.1 (hSF ht1S)).2
-      have b : ¬g t1 < v := fun h => ht1L (Finset.mem_filter.2 ⟨Finset.mem_univ _, h⟩)
-      omega
-    have e2 : g t2 = v := by
-      have a := (Finset.mem_filter.1 ht2F).2
-      have b : ¬g t2 < v := fun h => ht2S (hLS (Finset.mem_filter.2 ⟨Finset.mem_univ _, h⟩))
-      omega
-    have hvN : v < N := by
-      have := hg t1
-      omega
-    refine ⟨S, Finset.mem_powersetCard.2 ⟨Finset.subset_univ _, hSc⟩, v, hvN,
-      fun t ht => (Finset.mem_filter.1 (hSF ht)).2, ⟨t1, ht1S, e1⟩, fun t ht => ?_, ⟨t2, ht2S, e2⟩⟩
-    by_contra hlt2
-    exact ht (hLS (Finset.mem_filter.2 ⟨Finset.mem_univ _, by omega⟩))
-
-theorem Mine.get_lt {n : ℕ} (x : Fin 7 → Fin (n + 1)) (k : ℕ) : OMA.S_oeis_a250016.get x k < n + 1 := by
-  unfold OMA.S_oeis_a250016.get
-  split
-  · exact (x _).isLt
-  · omega
-
-theorem Mine.goodQ {n : ℕ} (x : Fin 7 → Fin (n + 1)) :
-    OMA.S_oeis_a250016.good x = true ↔ Mine.S_oeis_a250016.Q (fun i => (x i).val) := by
-  unfold OMA.S_oeis_a250016.good
-  rw [decide_eq_true_eq]
-  have W : ∀ i : ℕ, (∃ S ∈ (Finset.univ : Finset (Fin 6)).powersetCard 3, ∃ v < n + 1,
-      (∀ t ∈ S, OMA.S_oeis_a250016.get x (i + t) ≤ v) ∧ (∃ t ∈ S, OMA.S_oeis_a250016.get x (i + t) = v) ∧
-      (∀ t ∉ S, v ≤ OMA.S_oeis_a250016.get x (i + t)) ∧ (∃ t ∉ S, OMA.S_oeis_a250016.get x (i + t) = v)) ↔
-      ¬Mine.S_oeis_a250016.GP (OMA.S_oeis_a250016.get x i) (OMA.S_oeis_a250016.get x (i + 1)) (OMA.S_oeis_a250016.get x (i + 2)) (OMA.S_oeis_a250016.get x (i + 3)) (OMA.S_oeis_a250016.get x (i + 4)) (OMA.S_oeis_a250016.get x (i + 5)) :=
-    fun i => Mine.win6 (n + 1) (fun t => OMA.S_oeis_a250016.get x (i + t)) (fun t => Mine.get_lt x _)
-  simp only [W, not_not]
-  constructor
-  · intro h
-    exact ⟨h 0 (by norm_num), h 1 (by norm_num)⟩
-  · rintro ⟨q0, q1⟩ i hi
-    interval_cases i
-    · exact q0
-    · exact q1
-
-theorem Mine.aeq (n : ℕ) : OMA.S_oeis_a250016.a n = (Mine.S_oeis_a250016.a n : ℤ) := by
-  unfold OMA.S_oeis_a250016.a Mine.S_oeis_a250016.a
-  exact congrArg (fun s : Finset (Fin 7 → Fin (n + 1)) => (s.card : ℤ))
-    (Finset.filter_congr (fun x _ => Mine.goodQ x))
+  simp only [mul_comm (mk _), sub_mul, add_mul, one_mul, mul_assoc, map_sub, map_add, map_neg, neg_mul, e, x, coeff_X_pow_mul', coeff_mk,
+    coeff_X_pow, coeff_X, coeff_one]
+  by_cases h : n < 9
+  · have w (k) (hk : k < 9) : (if k < 1 then 0 else (a k : ℚ)) = ((v[k]! : ℤ) : ℚ) := by
+      split_ifs with g
+      · rw [show k = 0 by omega]; rfl
+      · exact congrArg _ ((a_eq k).trans (v_eq k hk (by omega)))
+    simp only [w _ h, w _ ((Nat.sub_le n _).trans_lt h)]
+    clear w
+    norm_cast
+    revert n
+    decide +kernel
+  · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' (not_lt.1 h)
+    simp [a_rec m] <;> ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a250016.main := by
-  have hm : Mine.S_oeis_a250016.MainProp := Mine.sol
-  unfold Mine.S_oeis_a250016.MainProp at hm
-  obtain ⟨-, hrec, hgf⟩ := hm
-  have hmk : PowerSeries.map (Int.castRingHom ℚ)
-      (PowerSeries.mk fun n => if n = 0 then (0 : ℤ) else (Mine.S_oeis_a250016.a n : ℤ)) =
-      PowerSeries.mk fun n => if n < 1 then 0 else (OMA.S_oeis_a250016.a n : ℚ) := by
-    ext n
-    simp only [PowerSeries.coeff_map, PowerSeries.coeff_mk]
-    by_cases hn : n = 0
-    · subst hn
-      simp
-    · rw [if_neg hn, if_neg (by omega), Mine.aeq n]
-      simp
-  have h := congrArg (PowerSeries.map (Int.castRingHom ℚ)) hgf
-  simp only [map_mul, map_pow, map_sub, map_add, map_one, map_zero, map_ofNat, PowerSeries.map_X, hmk] at h
-  refine ⟨by linear_combination h, ?_⟩
-  intro n hn
-  rw [Mine.aeq n, Mine.aeq (n - 1), Mine.aeq (n - 2), Mine.aeq (n - 3), Mine.aeq (n - 4), Mine.aeq (n - 5), Mine.aeq (n - 6), Mine.aeq (n - 7), Mine.aeq (n - 8)]
-  have h2 := hrec n (by omega)
-  exact_mod_cast h2
+  refine ⟨?_, ?_⟩
+  · linear_combination gf
+  · intro n h
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
+    exact_mod_cast a_rec m

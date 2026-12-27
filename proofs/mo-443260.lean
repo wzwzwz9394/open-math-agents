@@ -1,6 +1,13 @@
 import OMAStatements.S_mo_443260
 import Mathlib
 
+/-!
+Counterexample for n = 5 from the merged proof: the order on subsets of Fin 5 given by the rank table
+rk is compatible with disjoint unions (checked by the kernel), yet four comparisons it makes would need
+weights f with sum constraints that add up to a contradiction. Shorter version: the sums are expanded by
+one simp call.
+-/
+
 open scoped BigOperators
 
 private def rk (s : Finset (Fin 5)) : ℕ :=
@@ -24,12 +31,5 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_443260.main) := by
   have h2 := (hf {1, 2} {0, 3}).mp (by decide +kernel)
   have h3 := (hf {0, 2, 3} {1, 4}).mp (by decide +kernel)
   have h4 := (hf {4} {0, 1, 2}).mp (by decide +kernel)
-  simp only [Finset.sum_insert (by decide : (0 : Fin 5) ∉ ({1} : Finset (Fin 5))),
-    Finset.sum_insert (by decide : (1 : Fin 5) ∉ ({2} : Finset (Fin 5))),
-    Finset.sum_insert (by decide : (0 : Fin 5) ∉ ({3} : Finset (Fin 5))),
-    Finset.sum_insert (by decide : (0 : Fin 5) ∉ ({2, 3} : Finset (Fin 5))),
-    Finset.sum_insert (by decide : (2 : Fin 5) ∉ ({3} : Finset (Fin 5))),
-    Finset.sum_insert (by decide : (1 : Fin 5) ∉ ({4} : Finset (Fin 5))),
-    Finset.sum_insert (by decide : (0 : Fin 5) ∉ ({1, 2} : Finset (Fin 5))),
-    Finset.sum_singleton] at h1 h2 h3 h4
+  simp [Finset.sum_insert] at h1 h2 h3 h4
   linarith

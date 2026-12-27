@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a246894
-import Mathlib
 
 namespace OMA.Edges246894
 open OMA.S_oeis_a246894 Finset PowerSeries
@@ -181,215 +180,130 @@ private theorem arrayCount (n : ℕ) : a n = (V (graph 0) univ n : ℤ) - (V (gr
   have eqn := sum_congr (s₁:= (univ : Finset (Word n))) rfl (fun x _ => point x)
   simpa only [sum_add_distrib,sum_sub_distrib,sum_boole,a,V] using eqn
 
-private def code (s : Mask) : ℕ := ∑ i ∈ s, 2^i.val
 
-private def kind (r : Select) (s : Mask) : ℕ :=
-  (([
-    [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6],
-    [0, 1, 1, 7, 1, 7, 7, 8, 1, 7, 7, 8, 7, 8, 8, 9, 1, 7, 7, 8, 7, 8, 8, 9, 7, 8, 8, 9, 8, 9, 9, 10, 1, 2, 2, 11, 2, 11, 11, 12, 2, 11, 11, 12, 11, 12, 12, 13, 2, 11, 11, 12, 11, 12, 12, 13, 11, 12, 12, 13, 12, 13, 13, 14],
-    [0, 1, 1, 2, 1, 2, 7, 11, 1, 2, 7, 11, 7, 11, 8, 12, 1, 2, 7, 11, 7, 11, 8, 12, 7, 11, 8, 12, 8, 12, 9, 13, 1, 2, 7, 11, 7, 11, 8, 12, 7, 11, 8, 12, 8, 12, 9, 13, 7, 11, 8, 12, 8, 12, 9, 13, 8, 12, 9, 13, 9, 13, 10, 14],
-    [0, 1, 1, 7, 1, 7, 7, 8, 1, 7, 7, 8, 7, 8, 8, 9, 1, 7, 7, 8, 7, 8, 8, 9, 7, 8, 8, 9, 8, 9, 9, 10, 1, 2, 7, 15, 7, 15, 8, 16, 7, 15, 8, 16, 8, 16, 9, 17, 7, 15, 8, 16, 8, 16, 9, 17, 8, 16, 9, 17, 9, 17, 10, 18]] : List (List ℕ)).getD r.val []).getD (code s) 0
+private def dif (f : ℕ → ℤ) : ℕ → ℕ → ℤ
+  | 0, n => f n
+  | k+1, n => dif f k (n+2) - dif f k n
 
-private def E0 (r : Select) (s : Mask) : ℤ :=
-  [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].getD (kind r s) 0
+private def R (r : Select) (s : Mask) (n : ℕ) : ℤ := V (graph r) s n
 
-private def E1 (r : Select) (s : Mask) : ℤ :=
-  [0, 2, 4, 6, 8, 10, 12, 2, 0, -2, 20, 2, 0, -2, 20, 0, 0, 10, -116].getD (kind r s) 0
+private theorem move (r : Select) (s : Mask) (k n : ℕ) :
+    dif (R r s) k (n+2) = ∑ u ∈ s.powerset, R r (s \ u) 1 * dif (R r u) k n := by
+  induction k generalizing n with
+  | zero => simp [dif,R,step]
+  | succ k ih =>
+    rw [dif,ih (n+2),ih n,← sum_sub_distrib]
+    simp only [dif,mul_sub]
 
-private def E2 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 4, 12, 24, 40, 60, 4, 0, 12, -80, 8, 0, 8, -40, 4, 4, -44, 444].getD (kind r s) 0
+private theorem vanish (r : Select) (s : Mask) (k n : ℕ) (h : s.card < k) :
+    dif (R r s) k n = 0 := by
+  induction k generalizing s n with
+  | zero => omega
+  | succ k ih =>
+    have e : R r ⊥ 1 = 1 := by fin_cases r <;> decide +kernel
+    rw [dif,move,sub_eq_zero]
+    rw [sum_eq_single_of_mem s (mem_powerset.mpr (Subset.refl s)),sdiff_self,e,one_mul]
+    intro u hu ne
+    have := card_lt_card (Finset.ssubset_iff_subset_ne.mpr ⟨mem_powerset.mp hu,ne⟩)
+    rw [ih u n (by omega),mul_zero]
 
-private def E3 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 0, 8, 32, 80, 160, 0, 8, -16, 120, 8, 8, 8, -40, 8, -8, 80, -696].getD (kind r s) 0
+private theorem linear (k n : ℕ) :
+    dif a k n = dif (R 0 univ) k n - dif (R 1 univ) k n - dif (R 2 univ) k n + dif (R 3 univ) k n := by
+  induction k generalizing n with
+  | zero => exact arrayCount n
+  | succ k ih => simp only [dif,ih]; ring
 
-private def E4 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 0, 0, 16, 80, 240, 0, 0, 16, -80, 0, 16, -16, 160, 0, 16, -64, 576].getD (kind r s) 0
+private theorem seven (n : ℕ) :
+    a (n+14) = 7*a (n+12) - 21*a (n+10) + 35*a (n+8) - 35*a (n+6) + 21*a (n+4) - 7*a (n+2) + a n := by
+  have h := linear 7 n
+  have c : (univ : Mask).card < 7 := by decide
+  simp only [vanish _ _ _ _ c,sub_zero,add_zero] at h
+  simp only [dif, Nat.add_assoc,Nat.reduceAdd] at h
+  linear_combination h
 
-private def E5 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 0, 0, 0, 32, 192, 0, 0, 0, 32, 0, 0, 32, -128, 0, 0, 32, -256].getD (kind r s) 0
 
-private def E6 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 64].getD (kind r s) 0
+/-- Quasipolynomials for the induced graph types. Only the first fourteen values
+    are needed. The base cases and recurrence below certify each value. -/
+private def tab (r : Select) (s : Mask) (n : ℕ) : ℤ :=
+  let x : ℤ := n
+  let p : ℤ := n%2
+  let k := s.card
+  let clique : ℕ → ℤ
+    | 2 => x*(x+1)
+    | 3 => x^3+p
+    | 4 => x*(x*(x*(x-2)+3)-1)+p*(4*x-3)
+    | 5 => x*(x*(x*(x*(x-5)+15)-20)+10)+p*(x*(10*x-25)+16)
+    | j => (x+1)^j
+  if r=0 then (x+1)^k
+  else if (r=1 ∧ 5 ∈ s) ∨ (r=2 ∧ 0 ∈ s) then (x+1)*clique (k-1)
+  else if r=3 ∧ 0 ∈ s ∧ 5 ∈ s then
+    match k with
+    | 3 => x*x*(x+1)
+    | 4 => x*x*(x*(x-1)+1)+p*(2*x-1)
+    | 5 => x*(x*(x*(x*(x-4)+10)-11)+5)+p*(x*(7*x-15)+9)
+    | 6 => x*(x*(x*(x*(x*(x-8)+36)-87)+111)-58)+p*(x*(x*(16*x-77)+138)-70)
+    | _ => (x+1)^k
+  else clique k
 
-private def O0 (r : Select) (s : Mask) : ℤ :=
-  [1, 2, 4, 8, 16, 32, 64, 2, 2, 2, 2, 4, 4, 4, 4, 2, 2, 2, 2].getD (kind r s) 0
-
-private def O1 (r : Select) (s : Mask) : ℤ :=
-  [0, 2, 8, 24, 64, 160, 384, 6, 6, 14, -10, 16, 16, 32, -16, 10, 10, 2, 90].getD (kind r s) 0
-
-private def O2 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 4, 24, 96, 320, 960, 4, 12, 12, 60, 20, 36, 52, 100, 16, 16, 48, -112].getD (kind r s) 0
-
-private def O3 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 0, 8, 64, 320, 1280, 0, 8, 16, 40, 8, 40, 56, 200, 8, 24, 32, 104].getD (kind r s) 0
-
-private def O4 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 0, 0, 16, 160, 960, 0, 0, 16, 0, 0, 16, 64, 80, 0, 16, 16, 176].getD (kind r s) 0
-
-private def O5 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 0, 0, 0, 32, 384, 0, 0, 0, 32, 0, 0, 32, 64, 0, 0, 32, -64].getD (kind r s) 0
-
-private def O6 (r : Select) (s : Mask) : ℤ :=
-  [0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 64].getD (kind r s) 0
-
-private theorem baseE (r : Select) : ∀ s : Mask, (V (graph r) s 0 : ℤ) = E0 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem baseO (r : Select) : ∀ s : Mask, (V (graph r) s 1 : ℤ) = O0 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceE0 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*E0 r u = E0 r s + E1 r s + E2 r s + E3 r s + E4 r s + E5 r s + E6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceE1 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*E1 r u = E1 r s + 2*E2 r s + 3*E3 r s + 4*E4 r s + 5*E5 r s + 6*E6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceE2 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*E2 r u = E2 r s + 3*E3 r s + 6*E4 r s + 10*E5 r s + 15*E6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceE3 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*E3 r u = E3 r s + 4*E4 r s + 10*E5 r s + 20*E6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceE4 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*E4 r u = E4 r s + 5*E5 r s + 15*E6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceE5 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*E5 r u = E5 r s + 6*E6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceE6 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*E6 r u = E6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem valueE (r : Select) (t : ℕ) (s : Mask) : (V (graph r) s (2*t) : ℤ) =
-    (t:ℤ)^0*E0 r s + (t:ℤ)^1*E1 r s + (t:ℤ)^2*E2 r s + (t:ℤ)^3*E3 r s + (t:ℤ)^4*E4 r s + (t:ℤ)^5*E5 r s + (t:ℤ)^6*E6 r s := by
-  induction t generalizing s with
-  | zero => simp [baseE]
-  | succ t ih =>
-    rw [show 2*(t+1)=(2*t)+2 by omega,step]
-    simp only [Nat.cast_sum,Nat.cast_mul]
-    simp_rw [ih,baseO]
-    have expand (a b0 b1 b2 b3 b4 b5 b6 : ℤ) : a*((t:ℤ)^0*b0 + (t:ℤ)^1*b1 + (t:ℤ)^2*b2 + (t:ℤ)^3*b3 + (t:ℤ)^4*b4 + (t:ℤ)^5*b5 + (t:ℤ)^6*b6) = (t:ℤ)^0*(a*b0) + (t:ℤ)^1*(a*b1) + (t:ℤ)^2*(a*b2) + (t:ℤ)^3*(a*b3) + (t:ℤ)^4*(a*b4) + (t:ℤ)^5*(a*b5) + (t:ℤ)^6*(a*b6) := by ring
-    simp_rw [expand]
-    simp only [sum_add_distrib,← mul_sum,advanceE0,advanceE1,advanceE2,advanceE3,advanceE4,advanceE5,advanceE6]
-    push_cast
-    ring
-
-private theorem advanceO0 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*O0 r u = O0 r s + O1 r s + O2 r s + O3 r s + O4 r s + O5 r s + O6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceO1 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*O1 r u = O1 r s + 2*O2 r s + 3*O3 r s + 4*O4 r s + 5*O5 r s + 6*O6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceO2 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*O2 r u = O2 r s + 3*O3 r s + 6*O4 r s + 10*O5 r s + 15*O6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceO3 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*O3 r u = O3 r s + 4*O4 r s + 10*O5 r s + 20*O6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceO4 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*O4 r u = O4 r s + 5*O5 r s + 15*O6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceO5 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*O5 r u = O5 r s + 6*O6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem advanceO6 (r : Select) : ∀ s : Mask,
-    ∑ u ∈ s.powerset, O0 r (s\u)*O6 r u = O6 r s := by
-  fin_cases r <;> decide +kernel
-
-private theorem valueO (r : Select) (t : ℕ) (s : Mask) : (V (graph r) s (2*t+1) : ℤ) =
-    (t:ℤ)^0*O0 r s + (t:ℤ)^1*O1 r s + (t:ℤ)^2*O2 r s + (t:ℤ)^3*O3 r s + (t:ℤ)^4*O4 r s + (t:ℤ)^5*O5 r s + (t:ℤ)^6*O6 r s := by
-  induction t generalizing s with
-  | zero => simp [baseO]
-  | succ t ih =>
-    rw [show 2*(t+1)+1=(2*t+1)+2 by omega,step]
-    simp only [Nat.cast_sum,Nat.cast_mul]
-    simp_rw [ih,baseO]
-    have expand (a b0 b1 b2 b3 b4 b5 b6 : ℤ) : a*((t:ℤ)^0*b0 + (t:ℤ)^1*b1 + (t:ℤ)^2*b2 + (t:ℤ)^3*b3 + (t:ℤ)^4*b4 + (t:ℤ)^5*b5 + (t:ℤ)^6*b6) = (t:ℤ)^0*(a*b0) + (t:ℤ)^1*(a*b1) + (t:ℤ)^2*(a*b2) + (t:ℤ)^3*(a*b3) + (t:ℤ)^4*(a*b4) + (t:ℤ)^5*(a*b5) + (t:ℤ)^6*(a*b6) := by ring
-    simp_rw [expand]
-    simp only [sum_add_distrib,← mul_sum,advanceO0,advanceO1,advanceO2,advanceO3,advanceO4,advanceO5,advanceO6]
-    push_cast
-    ring
+set_option maxHeartbeats 1500000 in
+private theorem start (r : Select) (s : Mask) (n : ℕ) (h : n < 14) :
+    R r s n = tab r s n := by
+  have b (r : Select) : ∀ s : Mask, R r s 1 = tab r s 1 := by
+    fin_cases r <;> decide +kernel
+  induction n using Nat.twoStepInduction generalizing s with
+  | zero =>
+    suffices ∀ u : Mask, R r u 0 = tab r u 0 from this s
+    fin_cases r <;> decide +kernel
+  | one => exact b r s
+  | more n ih _ =>
+    have z : ∀ u : Mask, ∑ v ∈ u.powerset, tab r (u \ v) 1 * tab r v n = tab r u (n+2) := by
+      have hn : n < 12 := by omega
+      interval_cases n <;> fin_cases r <;> decide +kernel
+    have a : R r s (n+2) = ∑ u ∈ s.powerset, R r (s \ u) 1 * R r u n := move r s 0 n
+    simp_rw [a,b,fun u => ih u (by omega)]
+    exact z s
 
 private def P0 (x : ℚ) : ℚ := x*(x*(x*(x*(6*x + 31) - 57) + 146) - 72) + 1
 
-private theorem formulaE (t : ℕ) : (a (2*t) : ℚ) = P0 (2*t) := by
-  have h0 := valueE 0 t univ
-  change _ = (t:ℤ)^0*(1) + (t:ℤ)^1*(12) + (t:ℤ)^2*(60) + (t:ℤ)^3*(160) + (t:ℤ)^4*(240) + (t:ℤ)^5*(192) + (t:ℤ)^6*(64) at h0
-  have h1 := valueE 1 t univ
-  change _ = (t:ℤ)^0*(0) + (t:ℤ)^1*(20) + (t:ℤ)^2*(-40) + (t:ℤ)^3*(-40) + (t:ℤ)^4*(160) + (t:ℤ)^5*(-128) + (t:ℤ)^6*(64) at h1
-  have h2 := valueE 2 t univ
-  change _ = (t:ℤ)^0*(0) + (t:ℤ)^1*(20) + (t:ℤ)^2*(-40) + (t:ℤ)^3*(-40) + (t:ℤ)^4*(160) + (t:ℤ)^5*(-128) + (t:ℤ)^6*(64) at h2
-  have h3 := valueE 3 t univ
-  change _ = (t:ℤ)^0*(0) + (t:ℤ)^1*(-116) + (t:ℤ)^2*(444) + (t:ℤ)^3*(-696) + (t:ℤ)^4*(576) + (t:ℤ)^5*(-256) + (t:ℤ)^6*(64) at h3
-  rw [arrayCount,h0,h1,h2,h3]
-  unfold P0
-  push_cast
-  ring
-
 private def P1 (x : ℚ) : ℚ := x*(x*(x*(x*(6*x + 31) - 61) + 99) + 84) - 101
 
-private theorem formulaO (t : ℕ) : (a (2*t+1) : ℚ) = P1 (2*t+1) := by
-  have h0 := valueO 0 t univ
-  change _ = (t:ℤ)^0*(64) + (t:ℤ)^1*(384) + (t:ℤ)^2*(960) + (t:ℤ)^3*(1280) + (t:ℤ)^4*(960) + (t:ℤ)^5*(384) + (t:ℤ)^6*(64) at h0
-  have h1 := valueO 1 t univ
-  change _ = (t:ℤ)^0*(4) + (t:ℤ)^1*(-16) + (t:ℤ)^2*(100) + (t:ℤ)^3*(200) + (t:ℤ)^4*(80) + (t:ℤ)^5*(64) + (t:ℤ)^6*(64) at h1
-  have h2 := valueO 2 t univ
-  change _ = (t:ℤ)^0*(4) + (t:ℤ)^1*(-16) + (t:ℤ)^2*(100) + (t:ℤ)^3*(200) + (t:ℤ)^4*(80) + (t:ℤ)^5*(64) + (t:ℤ)^6*(64) at h2
-  have h3 := valueO 3 t univ
-  change _ = (t:ℤ)^0*(2) + (t:ℤ)^1*(90) + (t:ℤ)^2*(-112) + (t:ℤ)^3*(104) + (t:ℤ)^4*(176) + (t:ℤ)^5*(-64) + (t:ℤ)^6*(64) at h3
-  rw [arrayCount,h0,h1,h2,h3]
-  unfold P1
+
+
+private def F (n : ℕ) : ℚ := if n%2=0 then P0 n else P1 n
+
+set_option maxHeartbeats 800000 in
+private theorem value (n : ℕ) : (a n : ℚ) = F n := by
+  induction n using Nat.strong_induction_on with | _ n ih
+  by_cases h : n < 14
+  · rw [arrayCount]
+    change ((R 0 univ n - R 1 univ n - R 2 univ n + R 3 univ n : ℤ) : ℚ) = _
+    simp only [start _ _ n h]
+    interval_cases n <;> decide +kernel
+  obtain ⟨m,rfl⟩ : ∃ m, n=m+14 := ⟨n-14,by omega⟩
+  rw [seven]
   push_cast
-  ring
+  simp (disch := omega) only [ih]
+  by_cases he : m%2=0 <;> simp (disch := omega) only [F,P0,P1,if_pos,if_neg] <;> push_cast <;> ring
 
-private theorem value (n : ℕ) : (a n : ℚ) = if n%2=0 then P0 n else P1 n := by
-  by_cases he : n%2=0
-  · obtain ⟨t,rfl⟩ : ∃ t, n=2*t := ⟨n/2,by omega⟩
-    simpa [he] using formulaE t
-  · obtain ⟨t,rfl⟩ : ∃ t, n=2*t+1 := ⟨n/2,by omega⟩
-    simpa [he] using formulaO t
-
+set_option maxHeartbeats 2000000 in
 private theorem generating :
     PowerSeries.mk (fun n => if n < 1 then 0 else (a n : ℚ)) * ((1 - X) ^ 6 * (1 + X) ^ 4 : PowerSeries ℚ) = X * (58 + 557 * X + 1844 * X ^ 2 + 4198 * X ^ 3 + 3740 * X ^ 4 + 2876 * X ^ 5 - 268 * X ^ 6 - 1486 * X ^ 7 + 2 * X ^ 8 - X ^ 9) := by
-  let S := mk (fun n => if n < 1 then 0 else (a n : ℚ))
-  change S * _ = _
-  have lhs : S*((1-X)^6*(1+X)^4) = S - (2:ℕ) • (S*X^1) - (3:ℕ) • (S*X^2) + (8:ℕ) • (S*X^3) + (2:ℕ) • (S*X^4) - (12:ℕ) • (S*X^5) + (2:ℕ) • (S*X^6) + (8:ℕ) • (S*X^7) - (3:ℕ) • (S*X^8) - (2:ℕ) • (S*X^9) + (S*X^10) := by simp only [nsmul_eq_mul]; ring
-  have rhs : (X * (58 + 557 * X + 1844 * X ^ 2 + 4198 * X ^ 3 + 3740 * X ^ 4 + 2876 * X ^ 5 - 268 * X ^ 6 - 1486 * X ^ 7 + 2 * X ^ 8 - X ^ 9) : PowerSeries ℚ) = (58:ℕ) • X^1 + (557:ℕ) • X^2 + (1844:ℕ) • X^3 + (4198:ℕ) • X^4 + (3740:ℕ) • X^5 + (2876:ℕ) • X^6 - (268:ℕ) • X^7 - (1486:ℕ) • X^8 + (2:ℕ) • X^9 - X^10 := by simp only [nsmul_eq_mul]; ring
-  rw [lhs,rhs]
-  ext n
-  simp only [map_add,map_sub,map_nsmul,coeff_mul_X_pow',coeff_X_pow,S,coeff_mk]
-  by_cases hn : 11 ≤ n
-  · simp (disch := omega) only [if_pos, if_neg, nsmul_eq_mul, value]
-    by_cases parity : n%2=0
-    · simp (disch := omega) only [if_pos, if_neg, P0, P1]
-      push_cast [Nat.cast_sub (by omega : 1 ≤ n), Nat.cast_sub (by omega : 2 ≤ n), Nat.cast_sub (by omega : 3 ≤ n), Nat.cast_sub (by omega : 4 ≤ n), Nat.cast_sub (by omega : 5 ≤ n), Nat.cast_sub (by omega : 6 ≤ n), Nat.cast_sub (by omega : 7 ≤ n), Nat.cast_sub (by omega : 8 ≤ n), Nat.cast_sub (by omega : 9 ≤ n), Nat.cast_sub (by omega : 10 ≤ n)]
-      ring
-    · simp (disch := omega) only [if_pos, if_neg, P0, P1]
-      push_cast [Nat.cast_sub (by omega : 1 ≤ n), Nat.cast_sub (by omega : 2 ≤ n), Nat.cast_sub (by omega : 3 ≤ n), Nat.cast_sub (by omega : 4 ≤ n), Nat.cast_sub (by omega : 5 ≤ n), Nat.cast_sub (by omega : 6 ≤ n), Nat.cast_sub (by omega : 7 ≤ n), Nat.cast_sub (by omega : 8 ≤ n), Nat.cast_sub (by omega : 9 ≤ n), Nat.cast_sub (by omega : 10 ≤ n)]
-      ring
-  · interval_cases n <;> norm_num [value,P0,P1]
+  ext (_|_|_|_|_|_|_|_|_|_|_|m) <;>
+    simp [pow_succ,mul_add,mul_sub,add_mul,sub_mul,← mul_assoc,coeff_succ_mul_X,
+      coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _),value,F]
+  all_goals try (norm_num [P0,P1]; done)
+  by_cases hp : m%2=0 <;>
+    simp (disch := omega) only [if_pos,if_neg,P0,P1] <;> ring
 
 theorem result : type_of% @OMA.S_oeis_a246894.main := by
   refine ⟨generating,?_,?_⟩
   · intro n _ hp
     obtain ⟨k,hk⟩ := hp
-    rw [value,if_pos (show n%2=0 by omega),P0]
+    rw [value,F,if_pos (show n%2=0 by omega),P0]
     ring
   · intro n _ hp
     obtain ⟨k,hk⟩ := hp
-    rw [value,if_neg (show ¬ n%2=0 by omega),P1]
+    rw [value,F,if_neg (show ¬ n%2=0 by omega),P1]
     ring
 
 end OMA.Edges246894

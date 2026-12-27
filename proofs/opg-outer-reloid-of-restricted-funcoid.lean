@@ -1,73 +1,33 @@
 import OMAStatements.S_opg_outer_reloid_of_restricted_funcoid
-import Mathlib
 
 /-!
-Disproof. Take A = B = Nat, f X Y := X.Nonempty and Y.Nonempty, both filters cofinite.
-Then rldOut f = top, so the right side is cofinite x cofinite, which is not bot.
-On the left, the restricted funcoid only relates infinite sets, so both
-{p | p.1 < p.2} and {p | p.2 ≤ p.1} are generators, and their intersection is empty.
+Victor Porton's question about the outer reloid of a restricted funcoid.
+The cofinite example is due to @3e3dev (PR #38746). One relation suffices to
+distinguish the two filters. Every rectangle on the restricted side meets
+strict order, while the diagonal tends to the filter on the right.
 -/
 
-open Filter Set
+open Filter Set OMA.S_opg_outer_reloid_of_restricted_funcoid
 
-namespace OMA.S_opg_outer_reloid_of_restricted_funcoid
-
-theorem inf_of_meet {f : Set ℕ → Set ℕ → Prop} {X Y : Set ℕ}
-    (h : fcdMeet f (fcdProd cofinite cofinite) X Y) : X.Infinite ∧ Y.Infinite := by
-  obtain ⟨g, -, -, hg, hXY⟩ := h
-  obtain ⟨h1, h2⟩ := hg X Y hXY
-  constructor
-  · intro hfin
-    exact h1 (Filter.inf_principal_eq_bot.2 hfin.compl_mem_cofinite)
-  · intro hfin
-    exact h2 (Filter.inf_principal_eq_bot.2 hfin.compl_mem_cofinite)
-
-end OMA.S_opg_outer_reloid_of_restricted_funcoid
-
-open OMA.S_opg_outer_reloid_of_restricted_funcoid in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_opg_outer_reloid_of_restricted_funcoid.main) := by
   intro H
-  have hf : IsFuncoid (fun (X : Set ℕ) (Y : Set ℕ) => X.Nonempty ∧ Y.Nonempty) := by
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro Y h; exact Set.not_nonempty_empty h.1
-    · intro X h; exact Set.not_nonempty_empty h.2
-    · intro X X' Y; simp only [Set.union_nonempty]; tauto
-    · intro X Y Y'; simp only [Set.union_nonempty]; tauto
-  have h := H ℕ ℕ _ cofinite cofinite hf
-  have htop : rldOut (fun (X : Set ℕ) (Y : Set ℕ) => X.Nonempty ∧ Y.Nonempty) = ⊤ := by
-    rw [rldOut, ← top_le_iff, Filter.le_generate_iff]
+  let f := fun (X Y : Set ℕ) => X.Nonempty ∧ Y.Nonempty
+  have hf : IsFuncoid f := by
+    simp [IsFuncoid, f, Set.union_nonempty, and_or_left, or_and_right]
+  have hd : map (fun n : ℕ => (n, n)) cofinite ≤
+      rldOut (fcdMeet f (fcdProd cofinite cofinite)) := by
+    rw [H _ _ _ _ _ hf]
+    refine le_inf (le_generate_iff.2 ?_) (tendsto_id.prodMk tendsto_id)
     intro K hK
-    have : K = Set.univ := by
-      ext ⟨a, b⟩
-      simp only [Set.mem_univ, iff_true]
-      obtain ⟨⟨x, y⟩, ⟨hx, hy⟩, hk⟩ := hK {a} {b} ⟨Set.singleton_nonempty a, Set.singleton_nonempty b⟩
-      simp only [Set.mem_singleton_iff] at hx hy
-      subst hx; subst hy; exact hk
-    rw [this]; exact Filter.univ_mem
-  rw [htop, top_inf_eq] at h
-  have h1 : {p : ℕ × ℕ | p.1 < p.2} ∈
-      rldOut (fcdMeet (fun (X : Set ℕ) (Y : Set ℕ) => X.Nonempty ∧ Y.Nonempty)
-        (fcdProd cofinite cofinite)) := by
-    apply Filter.mem_generate_of_mem
-    intro X Y hXY
-    obtain ⟨hX, hY⟩ := inf_of_meet hXY
-    obtain ⟨a, ha⟩ := hX.nonempty
-    obtain ⟨b, hb, hab⟩ := hY.exists_gt a
-    exact ⟨(a, b), ⟨ha, hb⟩, hab⟩
-  have h2 : {p : ℕ × ℕ | p.2 ≤ p.1} ∈
-      rldOut (fcdMeet (fun (X : Set ℕ) (Y : Set ℕ) => X.Nonempty ∧ Y.Nonempty)
-        (fcdProd cofinite cofinite)) := by
-    apply Filter.mem_generate_of_mem
-    intro X Y hXY
-    obtain ⟨hX, hY⟩ := inf_of_meet hXY
-    obtain ⟨b, hb⟩ := hY.nonempty
-    obtain ⟨a, ha, hab⟩ := hX.exists_gt b
-    exact ⟨(a, b), ⟨ha, hb⟩, le_of_lt hab⟩
-  have h3 := Filter.inter_mem h1 h2
-  have hempty : ({p : ℕ × ℕ | p.1 < p.2} ∩ {p : ℕ × ℕ | p.2 ≤ p.1}) = ∅ := by
-    ext ⟨a, b⟩
-    simp only [Set.mem_inter_iff, Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false]
-    omega
-  rw [hempty, h] at h3
-  have hne : (cofinite ×ˢ cofinite : Filter (ℕ × ℕ)).NeBot := inferInstance
-  exact hne.ne (Filter.empty_mem_iff_bot.1 h3)
+    change {n | (n, n) ∈ K} ∈ (cofinite : Filter ℕ)
+    refine mem_of_superset univ_mem fun n _ => ?_
+    change (n, n) ∈ K
+    simpa [Set.singleton_prod_singleton] using hK {n} {n} (by simp [f])
+  have h : {p : ℕ × ℕ | p.1 < p.2} ∈ rldOut (fcdMeet f (fcdProd cofinite cofinite)) := by
+    apply mem_generate_of_mem
+    rintro X Y ⟨g, _, hf', hg, h⟩
+    obtain ⟨x, hx⟩ := (hf' X Y h).1
+    have hy : Y.Infinite := fun e => (hg X Y h).2 (inf_principal_eq_bot.2 e.compl_mem_cofinite)
+    obtain ⟨y, hy, hxy⟩ := hy.exists_gt x
+    exact ⟨(x, y), ⟨hx, hy⟩, hxy⟩
+  simpa [mem_map] using hd h

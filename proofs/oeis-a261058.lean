@@ -47,27 +47,17 @@ theorem a261058 : type_of% @OMA.S_oeis_a261058.main := by
     have c3 : ((m - 3 : ℕ) : ℚ) = m - 3 := by rw [Nat.cast_sub (by omega)]; simp
     rw [c1, c3] at this
     linear_combination this / 2
-  -- coefficients of F through H
-  have q : ∀ k, 2 ≤ k → coeff k F = 2 * (coeff k H - coeff (k - 2) H) := by
-    intro k hk
-    have := congrArg (coeff k) hQ
+  have q : ∀ k, coeff (k + 2) F = 2 * (coeff (k + 2) H - coeff k H) := by
+    intro k
+    have := congrArg (coeff (k + 2)) hQ
     rw [show 2 * (1 - X ^ 2) * H = C 2 * H - C 2 * (X ^ 2 * H) by simp only [map_ofNat]; ring] at this
     simp only [map_sub, coeff_C_mul, coeff_X_pow_mul', coeff_one] at this
-    rw [if_pos hk, if_neg (by omega)] at this
+    simp at this
     linear_combination -this
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 7 := ⟨n - 7, by omega⟩
   have T1 := T (k + 6) (by omega)
   have T2 := T (k + 5) (by omega)
-  rw [q (k + 6 + 1) (by omega), q (k + 6) (by omega), q (k + 6 - 2) (by omega)] at T1
-  rw [q (k + 5 + 1) (by omega), q (k + 5) (by omega), q (k + 5 - 2) (by omega)] at T2
-  simp only [show k + 6 + 1 - 2 = k + 5 by omega, show k + 6 - 2 = k + 4 by omega,
-    show k + 4 - 2 = k + 2 by omega, show k + 5 + 1 - 2 = k + 4 by omega,
-    show k + 5 - 2 = k + 3 by omega, show k + 3 - 2 = k + 1 by omega,
-    show k + 6 - 2 - 2 = k + 2 by omega, show k + 5 - 2 - 2 = k + 1 by omega,
-    show k + 6 + 1 = k + 7 by omega, show k + 5 + 1 = k + 6 by omega] at T1 T2
-  rw [show k + 7 - 1 = k + 6 by omega, show k + 7 - 2 = k + 5 by omega, show k + 7 - 3 = k + 4 by omega,
-    show k + 7 - 4 = k + 3 by omega, show k + 7 - 5 = k + 2 by omega, show k + 7 - 6 = k + 1 by omega]
-  push_cast at T1 T2 ⊢
+  simp only [q, Nat.reduceSubDiff, Nat.cast_add, Nat.cast_ofNat, add_assoc, Nat.reduceAdd] at T1 T2 ⊢
   linear_combination (1 / 2 : ℚ) * T1 + (5 / 2 : ℚ) * T2
 
 end OMA.A261058proof

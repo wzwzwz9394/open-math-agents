@@ -1,8 +1,7 @@
 import OMAStatements.S_oeis_a203829
-import Mathlib
 
 /-!
-# A two-state recurrence for Hardin's ternary arrays
+# Earlier two-state recurrence for Hardin's ternary arrays
 
 Classify a row by whether its first and third entries agree. The numbers of compatible
 successors of the two types are (5, 6) and (3, 4). Thus all 27 row counts are obtained from
@@ -23,14 +22,6 @@ namespace OMA.P_oeis_a203829
 open OMA.S_oeis_a203829 Real
 
 abbrev R := Fin 3 → Fin 3
-
-lemma sumk {M : Type*} [AddCommMonoid M] (g : R → M) : ∑ s : R, g s = ∑ y0 : Fin 3, ∑ y1 : Fin 3, ∑ y2 : Fin 3, g ![y0, y1, y2] := by
-  let e : Fin 3 × Fin 3 × Fin 3 ≃ R :=
-    ⟨fun p => ![p.1, p.2.1, p.2.2], fun f => (f 0, f 1, f 2), fun p => by simp,
-      fun f => by ext i; fin_cases i <;> rfl⟩
-  rw [← e.sum_comp]
-  simp only [Fintype.sum_prod_type]
-  rfl
 
 def adj (r s : R) : Prop := ∀ j : Fin 2, r j.castSucc = s j.succ ∨ r j.succ = s j.castSucc
 
@@ -73,115 +64,69 @@ lemma f_succ (n : ℕ) (r : R) :
   refine Finset.sum_congr rfl fun s _ => ?_
   by_cases h : adj r s <;> simp [List.isChain_cons_cons, h, f]
 
-/-- Continuation counts when the current row has equal or distinct endpoints. -/
-def state : ℕ → ℕ × ℕ
-  | 0 => (1,1)
-  | n+1 => (5*(state n).1+6*(state n).2, 3*(state n).1+4*(state n).2)
+-- Check the initial recurrence by summing over the 27 rows.
+open Finset
 
-/-- Number of compatible next rows in each endpoint class. -/
-lemma count_classes (r : R) :
-    ((Finset.univ.filter fun s : R => adj r s ∧ s 0 = s 2).card,
-     (Finset.univ.filter fun s : R => adj r s ∧ s 0 ≠ s 2).card) =
-      if r 0 = r 2 then (5,6) else (3,4) := by
-  revert r
-  decide +kernel
+def W : ℕ → R → ℕ
+  | 0,_ => 1
+  | n+1,r => ∑ s : R, if adj r s then W n s else 0
 
-lemma transition (r : R) (u v : ℕ) :
-    (∑ s : R, if adj r s then (if s 0 = s 2 then u else v) else 0) =
-      if r 0 = r 2 then 5*u+6*v else 3*u+4*v := by
-  have split (P Q : Prop) [Decidable P] [Decidable Q] :
-      (if P then (if Q then u else v) else 0) =
-        (if P ∧ Q then u else 0)+(if P ∧ ¬ Q then v else 0) := by
-    split_ifs <;> simp_all
-  simp only [split, Finset.sum_add_distrib]
-  simp only [← Finset.sum_filter, Finset.sum_const, smul_eq_mul]
-  have h := count_classes r
-  by_cases hr : r 0 = r 2 <;> simp [hr, Prod.ext_iff] at h ⊢ <;> rw [h.1,h.2]
-
-lemma f_state (n : ℕ) (r : R) : f n r = if r 0 = r 2 then (state n).1 else (state n).2 := by
-  induction n generalizing r with
-  | zero => simp [f_zero, state]
-  | succ n ih => simp only [f_succ, ih, transition, state]
-
-lemma a_state (n : ℕ) : a n = 9*(state n).1+18*(state n).2 := by
+lemma eqW (n : ℕ) : a n = ∑ r : R, W n r := by
   rw [a_eq]
-  simp only [f_state, sumk, Fin.sum_univ_three]
-  simp
-  ring
+  have e (k : ℕ) (r : R) : f k r = W k r := by
+    induction k generalizing r with
+    | zero => exact f_zero r
+    | succ k ih => simp only [W,f_succ,ih]
+  simp_rw [e]
 
-theorem a_rec (n : ℕ) : (a (n+2) : ℤ) = 9*(a (n+1):ℤ)+(-2)*(a (n+0):ℤ) := by
-  simp only [a_state, state, Nat.add_zero]
-  push_cast
-  ring
+lemma step (n : ℕ) (r : R) : W (n+2) r + 2*W n r = 9*W (n+1) r := by
+  induction n generalizing r with
+  | zero =>
+    exact (by decide +kernel : ∀ p, W 2 p + 2*W 0 p = 9*W 1 p) r
+  | succ n ih =>
+    rw [W,W.eq_2 r n,W.eq_2 r (n+1),mul_sum,mul_sum,← sum_add_distrib]
+    refine sum_congr rfl fun s _ => ?_
+    split <;> simp [ih]
 
-lemma a0 : (a 0 : ℤ) = 27 := by norm_num [a_state, state]
-lemma a1 : (a 1 : ℤ) = 225 := by norm_num [a_state, state]
-lemma a2 : (a 2 : ℤ) = 1971 := by norm_num [a_state, state]
+theorem a_rec (n : ℕ) : (a (n+2) : ℤ) = 9*a (n+1)+(-2)*a n := by
+  have h : a (n+2) + 2*a n = 9*a (n+1) := by
+    simp only [eqW,mul_sum,← sum_add_distrib,step]
+  omega
 
-lemma zA (n : ℕ) : (2 : ℝ) ^ (-1 - (n : ℤ)) = (1 / 2) * (1 / 2) ^ n := by
-  rw [show (-1 - (n : ℤ)) = -((n + 1 : ℕ) : ℤ) by push_cast; ring, zpow_neg, zpow_natCast]
-  rw [pow_succ, mul_inv, one_div, inv_pow, mul_comm]
+lemma a0 : (a 0 : ℤ) = 27 := by rw [eqW]; decide +kernel
+lemma a1 : (a 1 : ℤ) = 225 := by rw [eqW]; decide +kernel
+lemma a2 : (a 2 : ℤ) = 1971 := by rw [a_rec 0,a1,a0]; norm_num
 
-lemma dv (x : ℝ) : x / √73 = x * √73 / 73 := by
-  have h : (√73) ^ 2 = 73 := Real.sq_sqrt (by norm_num)
-  have h0 : √73 ≠ 0 := by positivity
-  field_simp
-  linear_combination (-x) * h
-
-noncomputable def S (n : ℕ) : ℝ := 9 * (2 : ℝ) ^ (-1 - (n : ℤ)) * ((9 - √73) ^ n * (-23 + 3 * √73) + (9 + √73) ^ n * (23 + 3 * √73)) / √73
-
-lemma hs : (√73) ^ 2 = 73 := Real.sq_sqrt (by norm_num)
-
-lemma S_rec (n : ℕ) : S (n + 2) = (9 : ℝ) * S (n + 1) + (-2 : ℝ) * S (n + 0) := by
-  unfold S
-  simp only [zA, dv]
-  linear_combination (27*((1 / 2 : ℝ) ^ n)*((9 - √73) ^ n)*(√73)^2/584 - 207*((1 / 2 : ℝ) ^ n)*((9 - √73) ^ n)*(√73)/584 + 27*((1 / 2 : ℝ) ^ n)*((9 + √73) ^ n)*(√73)^2/584 + 207*((1 / 2 : ℝ) ^ n)*((9 + √73) ^ n)*(√73)/584) * hs
-
-lemma S1 : S 1 = 225 := by
-  unfold S
-  simp only [zA, dv]
-  linear_combination (225/73) * hs
-
-lemma S2 : S 2 = 1971 := by
-  unfold S
-  simp only [zA, dv]
-  linear_combination (27*(√73)^2/292 + 27) * hs
-
-
-theorem binet (n : ℕ) (hn : 1 ≤ n) : (a n : ℝ) = S n := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    rcases Nat.lt_or_ge n 3 with h | h
-    · interval_cases n <;> first | (rw [S1]; exact_mod_cast a1) | (rw [S2]; exact_mod_cast a2)
-    · obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
-      have hr' : ((a (m + 1 + 2) : ℤ) : ℝ) = ((9 * a (m + 1 + 1) + -2 * a (m + 1 + 0) : ℤ) : ℝ) :=
-        congrArg _ (a_rec (m + 1))
-      push_cast at hr'
-      rw [hr', show m + 3 = (m + 1) + 2 by omega, S_rec]
-      rw [ih (m + 2) (by omega) (by omega), ih (m + 1) (by omega) (by omega)]
+lemma exactValue (n : ℕ) : 2 * √73 * (a n : ℝ) * 2^n =
+    9*((9-√73)^n*(-23+3*√73)+(9+√73)^n*(23+3*√73)) := by
+  have hs : (√73)^2 = 73 := Real.sq_sqrt (by norm_num)
+  induction n using Nat.twoStepInduction with
+  | zero => rw [show (a 0 : ℝ) = 27 by exact_mod_cast a0]; ring
+  | one => rw [show (a 1 : ℝ) = 225 by exact_mod_cast a1]; ring
+  | more n u v =>
+    have h := congrArg (Int.cast : ℤ → ℝ) (a_rec n)
+    push_cast at h
+    rw [h]
+    linear_combination 18*v-8*u-9*((9-√73)^n*(-23+3*√73)+(9+√73)^n*(23+3*√73))*hs
 
 open PowerSeries in
 theorem full : type_of% @OMA.S_oeis_a203829.main := by
-  refine ⟨fun n hn => ?_, ?_, fun n hn => binet n hn⟩
+  refine ⟨fun n hn => ?_, ?_, fun n _ => ?_⟩
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
     have := a_rec (m + 1)
     simp at this ⊢
     linarith
-  · have hX : (PowerSeries.mk fun n => (a (n + 1) : ℚ)) * (1 - 9 * X + 2 * X ^ 2) =
-        PowerSeries.mk (fun n => (a (n + 1) : ℚ)) + C (-9 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 1) + C (2 : ℚ) * (PowerSeries.mk (fun n => (a (n + 1) : ℚ)) * X ^ 2) := by
-      simp only [map_neg, map_ofNat, neg_mul]; ring
-    rw [hX, show (9 * (25 - 6 * X) : PowerSeries ℚ) = C (225 : ℚ) * X ^ 0 + C (-54 : ℚ) * X ^ 1 by
-      simp only [map_neg, map_ofNat, neg_mul, pow_zero, mul_one]; ring]
-    ext c
-    simp only [map_add, coeff_C_mul, coeff_mul_X_pow', coeff_mk]
-    rcases Nat.lt_or_ge c 2 with h | h
-    · interval_cases c <;> simp [show (a 1 : ℚ) = 225 by exact_mod_cast a1, show (a 2 : ℚ) = 1971 by exact_mod_cast a2]; norm_num
-    · obtain ⟨m, rfl⟩ : ∃ m, c = m + 2 := ⟨c - 2, by omega⟩
-      have hq : ((a (m + 1 + 2) : ℤ) : ℚ) = ((9 * a (m + 1 + 1) + -2 * a (m + 1 + 0) : ℤ) : ℚ) :=
-        congrArg _ (a_rec (m + 1))
-      push_cast at hq
-      simp
-      linarith
+  · ext (_|_|m) <;>
+      simp [show (a 1 : ℚ) = 225 by exact_mod_cast a1,
+        show (a 2 : ℚ) = 1971 by exact_mod_cast a2,pow_succ,mul_add,mul_sub,
+        ← mul_assoc,coeff_succ_mul_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;> try norm_num
+    have h := congrArg (Int.cast : ℤ → ℚ) (a_rec (m+1))
+    push_cast at h
+    linear_combination h
+  · have h0 : √73 ≠ 0 := by positivity
+    rw [show (-1 - (n : ℤ)) = -((n + 1 : ℕ) : ℤ) by omega,zpow_neg,zpow_natCast,pow_succ]
+    field_simp
+    linear_combination exactValue n
 
 end OMA.P_oeis_a203829
 

@@ -81,185 +81,42 @@ lemma choose_three (n : ℕ) :
   have h2' := congrArg (fun k : ℕ => k * (n + 3)) h2
   nlinarith
 
-lemma even_count (r : ℕ) : 3 * countC (2 * r) =
-    (r + 1)^2 * (2*r^2 + 4*r + 3) := by
-  induction r with
+theorem formula (n : ℕ) :
+    (countC n : ℚ) = ((if n%2=0 then 48 else 42) + 80*n + 52*n^2 + 16*n^3 + 2*n^4)/48 := by
+  induction n using Nat.twoStepInduction with
   | zero => norm_num [countC]
-  | succ r ih =>
-      rw [show 2 * (r + 1) = 2*r + 2 by omega, count_step]
-      have h0 := choose_three (2*r)
-      have h2 := choose_three (2*r + 2)
-      nlinarith
-
-lemma odd_count (r : ℕ) : 3 * countC (2 * r + 1) =
-    2*(r + 1)*(r + 2)*(r^2 + 3*r + 3) := by
-  induction r with
-  | zero => norm_num [countC]
-  | succ r ih =>
-      rw [show 2 * (r + 1) + 1 = (2*r + 1) + 2 by omega, count_step]
-      have h0 := choose_three (2*r + 1)
-      have h2 := choose_three ((2*r + 1) + 2)
-      nlinarith
-
-lemma closed_even (n : ℕ) (hn : Even n) :
-    (countC n : ℚ) = (48 + 80*n + 52*n^2 + 16*n^3 + 2*n^4) / 48 := by
-  obtain ⟨r, hr⟩ := hn
-  have hn' : n = 2*r := by omega
-  rw [hn']
-  have hc := even_count r
-  have hq : 3 * (countC (2*r) : ℚ) = (r+1)^2 * (2*r^2+4*r+3) := by
-    exact_mod_cast hc
-  push_cast
-  nlinarith
-
-lemma closed_odd (n : ℕ) (hn : Odd n) :
-    (countC n : ℚ) = (42 + 80*n + 52*n^2 + 16*n^3 + 2*n^4) / 48 := by
-  obtain ⟨r, hr⟩ := hn
-  have hn' : n = 2*r + 1 := by omega
-  rw [hn']
-  have hc := odd_count r
-  have hq : 3 * (countC (2*r+1) : ℚ) =
-      2*(r+1)*(r+2)*(r^2+3*r+3) := by exact_mod_cast hc
-  push_cast
-  nlinarith
-
-end A203286Count
-
-end
-
-/- A203286GF -/
-section
+  | one => norm_num [countC]
+  | more n ih _ =>
+    rw [count_step]
+    have h := congrArg (Nat.cast : ℕ → ℚ) (choose_three n)
+    have g := congrArg (Nat.cast : ℕ → ℚ) (choose_three (n+2))
+    push_cast at h g ⊢
+    rw [ih]
+    simp only [Nat.add_mod_right]
+    linear_combination h / 6 + g / 6
 
 open PowerSeries
 
-namespace A203286GF
-
-theorem scaled (f : ℕ → ℕ)
-    (he : ∀ n, 1 ≤  n → Even n →
-      (f n : ℚ) = (48 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4) / 48)
-    (ho : ∀ n, 1 ≤  n → Odd n →
-      (f n : ℚ) = (42 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4) / 48)
-    (n : ℕ) (hn : 1 ≤  n) :
-    48 * (f n : ℚ) = 48 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4 -
-      if n % 2 = 0 then 0 else 6 := by
-  by_cases hm : n % 2 = 0
-  · rw [if_pos hm, he n hn (Nat.even_iff.mpr hm)]
-    ring
-  · have hmod : n % 2 = 1 := by omega
-    rw [if_neg hm, ho n hn (Nat.odd_iff.mpr hmod)]
+theorem recurrence (n : ℕ) (hn : 7 ≤ n) :
+    (countC n : ℤ) = 4 * countC (n-1) - 5 * countC (n-2) +
+      5 * countC (n-4) - 4 * countC (n-5) + countC (n-6) := by
+  qify
+  by_cases hp : n%2=0 <;>
+    simp (disch := omega) only [formula,Nat.cast_sub,Nat.cast_ofNat,Nat.cast_one,if_pos,if_neg] <;>
     ring
 
-theorem recurrence (f : ℕ → ℕ)
-    (hs : ∀ n, 1 ≤  n →
-      48 * (f n : ℚ) = 48 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4 -
-        if n % 2 = 0 then 0 else 6)
-    (n : ℕ) (hn : 7 ≤  n) :
-    (f n : ℤ) = 4 * f (n - 1) - 5 * f (n - 2) + 5 * f (n - 4) -
-      4 * f (n - 5) + f (n - 6) := by
-  have h0 := hs n (by omega)
-  have h1 := hs (n - 1) (by omega)
-  have h2 := hs (n - 2) (by omega)
-  have h4 := hs (n - 4) (by omega)
-  have h5 := hs (n - 5) (by omega)
-  have h6 := hs (n - 6) (by omega)
-  have hm2 : (n - 2) % 2 = n % 2 := by omega
-  have hm4 : (n - 4) % 2 = n % 2 := by omega
-  have hm6 : (n - 6) % 2 = n % 2 := by omega
-  have hm5 : (n - 5) % 2 = (n - 1) % 2 := by omega
-  rw [hm2] at h2
-  rw [hm4] at h4
-  rw [hm6] at h6
-  rw [hm5] at h5
-  simp only [Nat.cast_sub (by omega : 1 ≤  n),
-    Nat.cast_sub (by omega : 2 ≤  n), Nat.cast_sub (by omega : 4 ≤  n),
-    Nat.cast_sub (by omega : 5 ≤  n), Nat.cast_sub (by omega : 6 ≤  n),
-    Nat.cast_ofNat, Nat.cast_one] at h1 h2 h4 h5 h6
-  have hrec : (f n : ℚ) = 4 * f (n - 1) - 5 * f (n - 2) + 5 * f (n - 4) -
-      4 * f (n - 5) + f (n - 6) := by
-    nlinarith
-  exact_mod_cast hrec
-
-theorem coeff_X_mul' (F : PowerSeries ℤ) (n : ℕ) :
-    coeff n (X * F) = if 1 ≤  n then coeff (n - 1) F else 0 := by
-  simpa using coeff_X_pow_mul' F 1 n
-
-theorem generating_function (f : ℕ → ℕ)
-    (hs : ∀ n, 1 ≤  n →
-      48 * (f n : ℚ) = 48 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4 -
-        if n % 2 = 0 then 0 else 6) :
-    (PowerSeries.mk fun n => if n = 0 then (0 : ℤ) else (f n : ℤ)) *
+theorem gf :
+    (PowerSeries.mk fun n => if n = 0 then (0 : ℤ) else (countC n : ℤ)) *
       ((1 - X) ^ 5 * (1 + X)) =
         X * (4 - 4 * X + 5 * X ^ 3 - 4 * X ^ 4 + X ^ 5) := by
-  have hd (F : PowerSeries ℤ) :
-      F * ((1 - X) ^ 5 * (1 + X)) =
-      F - C 4 * (X * F) + C 5 * (X ^ 2 * F) -
-        C 5 * (X ^ 4 * F) + C 4 * (X ^ 5 * F) - X ^ 6 * F := by
-    simp only [map_ofNat]
-    ring
-  have hp :
-      (X * (4 - 4 * X + 5 * X ^ 3 - 4 * X ^ 4 + X ^ 5) : PowerSeries ℤ) =
-      C 4 * X - C 4 * X ^ 2 + C 5 * X ^ 4 - C 4 * X ^ 5 + X ^ 6 := by
-    simp only [map_ofNat]
-    ring
-  have initial : ∀ n, 1 ≤  n → n ≤  6 →
-      f n = (![0, 4, 12, 28, 57, 104, 176] : Fin 7 → ℕ)
-        ⟨n % 7, Nat.mod_lt _ (by decide)⟩ := by
-    intro n hn hle
-    have hh := hs n hn
-    interval_cases n <;> norm_num at hh ⊢ <;> norm_cast at hh <;> omega
-  have h1 := initial 1 (by decide) (by decide)
-  have h2 := initial 2 (by decide) (by decide)
-  have h3 := initial 3 (by decide) (by decide)
-  have h4 := initial 4 (by decide) (by decide)
-  have h5 := initial 5 (by decide) (by decide)
-  have h6 := initial 6 (by decide) (by decide)
-  norm_num at h1 h2 h3 h4 h5 h6
-  rw [hd, hp]
-  ext n
-  simp only [map_add, map_sub, coeff_C_mul, coeff_X_mul', coeff_X_pow_mul',
-    coeff_mk, coeff_X, coeff_X_pow]
-  by_cases hn : n < 7
-  · interval_cases n <;> norm_num [h1, h2, h3, h4, h5, h6]
-  · simp (disch := omega) only [if_pos, if_neg]
-    have hrec := recurrence f hs n (by omega)
-    linarith
+  ext (_|_|_|_|_|_|_|m) <;>
+    simp [pow_succ,mul_add,mul_sub,sub_mul,← mul_assoc,coeff_succ_mul_X,
+      coeff_X,coeff_mul_C,-eq_intCast,← map_ofNat (C : ℤ →+* _)] <;> try decide +kernel
+  have h := recurrence (m+7) (by omega)
+  simp only [Nat.reduceSubDiff] at h
+  linear_combination h
 
-end A203286GF
-
-end
-
-/- A203286Final -/
-section
-
-open PowerSeries
-open OMA.S_oeis_a203286
-
-namespace A203286Complete
-
-theorem result (hcount : ∀ n, a n = A203286.countC n) :
-    (∀ n : ℕ, 7 ≤  n →
-      (a n : ℤ) = 4 * a (n - 1) - 5 * a (n - 2) + 5 * a (n - 4) - 4 * a (n - 5) + a (n - 6)) ∧
-    (PowerSeries.mk fun n => if n = 0 then (0 : ℤ) else (a n : ℤ)) * ((1 - X) ^ 5 * (1 + X)) =
-      X * (4 - 4 * X + 5 * X ^ 3 - 4 * X ^ 4 + X ^ 5) ∧
-    (∀ n : ℕ, 1 ≤  n → Even n →
-      (a n : ℚ) = (48 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4) / 48) ∧
-    (∀ n : ℕ, 1 ≤  n → Odd n →
-      (a n : ℚ) = (42 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4) / 48) := by
-  have he : ∀ n : ℕ, 1 ≤  n → Even n →
-      (a n : ℚ) = (48 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4) / 48 := by
-    intro n _ hn
-    rw [hcount n]
-    exact A203286Count.closed_even n hn
-  have ho : ∀ n : ℕ, 1 ≤  n → Odd n →
-      (a n : ℚ) = (42 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4) / 48 := by
-    intro n _ hn
-    rw [hcount n]
-    exact A203286Count.closed_odd n hn
-  refine ⟨?_, ?_, he, ho⟩
-  · exact A203286GF.recurrence a (A203286GF.scaled a he ho)
-  · exact A203286GF.generating_function a (A203286GF.scaled a he ho)
-
-end A203286Complete
+end A203286Count
 
 end
 
@@ -488,23 +345,8 @@ theorem paramCounts_valid {n r : ℕ} (hr : r ≤  n / 2)
     (sign : ℕ) (c : Comp (n - 2 * r)) : HistPred n (paramCounts r sign c) := by
   rcases c with ⟨c, hc⟩
   simp only [Fin.sum_univ_four] at hc
-  have hb : 2 * r ≤  n := by omega
   unfold HistPred paramCounts
-  split
-  · constructor
-    · simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, add_zero]
-      change (c 2+r) + (c 1 + ((c 0+r) + (2*c 3 + (c 0 + ((c 1+2*r) + c 2))))) = 2*n
-      omega
-    · change c 0 + (c 1+2*r) + c 2 = (c 2+r) + c 1 + (c 0+r) ∧
-        3*(c 2+r) + 2*c 1 + (c 0+r) = c 0 + 2*(c 1+2*r) + 3*c 2
-      omega
-  · constructor
-    · simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, add_zero]
-      change c 2 + ((c 1+2*r) + (c 0 + (2*c 3 + ((c 0+r) + (c 1 + (c 2+r)))))) = 2*n
-      omega
-    · change (c 0+r) + c 1 + (c 2+r) = c 2 + (c 1+2*r) + c 0 ∧
-        3*c 2 + 2*(c 1+2*r) + c 0 = (c 0+r) + 2*c 1 + 3*(c 2+r)
-      omega
+  split <;> simp [Fin.sum_univ_succ] <;> omega
 
 def toHist {n : ℕ} (p : Params n) : Histogram n :=
   ⟨paramCounts p.1 p.2.1 p.2.2, paramCounts_valid (by omega) _ _⟩
@@ -512,26 +354,15 @@ def toHist {n : ℕ} (p : Params n) : Histogram n :=
 theorem toHist_injective (n : ℕ) : Function.Injective (@toHist n) := by
   rintro ⟨⟨r, hr⟩, ⟨⟨s, hs⟩, ⟨c, hc⟩⟩⟩ ⟨⟨r', hr'⟩, ⟨⟨s', hs'⟩, ⟨c', hc'⟩⟩⟩ he
   have h : paramCounts r s c = paramCounts r' s' c' := congrArg Subtype.val he
-  have h0 := congrFun h 0
-  have h1 := congrFun h 1
-  have h2 := congrFun h 2
-  have h3 := congrFun h 3
-  have h4 := congrFun h 4
-  have h5 := congrFun h 5
-  have h6 := congrFun h 6
   have hsle : s ≤  1 := by split_ifs at hs <;> omega
   have hsle' : s' ≤  1 := by split_ifs at hs' <;> omega
   have hsr : r = 0 → s = 0 := by intro hz; simp [hz] at hs; omega
   have hsr' : r' = 0 → s' = 0 := by intro hz; simp [hz] at hs'; omega
   have heqs : r = r' ∧ s = s' ∧ c = c' := by
     by_cases hz : s = 0 <;> by_cases hz' : s' = 0 <;>
-      simp [paramCounts, hz, hz'] at h0 h1 h2 h3 h4 h5 h6
+      simp [paramCounts,hz,hz',funext_iff,Fin.forall_fin_succ] at h
     all_goals
-      have hrr : r = r' := by omega
-      have hss : s = s' := by omega
-      refine ⟨hrr, hss, ?_⟩
-      funext i
-      fin_cases i <;> dsimp <;> omega
+      simp [funext_iff,Fin.forall_fin_succ]; omega
   rcases heqs with ⟨rfl, rfl, rfl⟩
   rfl
 
@@ -539,26 +370,14 @@ theorem toHist_surjective (n : ℕ) : Function.Surjective (@toHist n) := by
   rintro ⟨c, hsum, hbal, hweight⟩
   simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, add_zero] at hsum
   change c 0 + (c 1 + (c 2 + (c 3 + (c 4 + (c 5 + c 6))))) = 2*n at hsum
-  by_cases hge : c 6 ≤  c 0
-  · let r := c 0 - c 6
-    have hr : r ≤  n / 2 := by dsimp [r]; omega
-    have hc : c 4 + c 1 + c 6 + c 3 / 2 = n - 2 * r := by dsimp [r]; omega
-    let q : Comp (n - 2 * r) := ⟨![c 4, c 1, c 6, c 3 / 2], by
-      simpa [Fin.sum_univ_four] using hc⟩
-    refine ⟨⟨⟨r, by omega⟩, ⟨⟨0, by split_ifs <;> decide⟩, q⟩⟩, ?_⟩
-    apply Subtype.ext
-    funext i
-    fin_cases i <;> simp [toHist, paramCounts, q, r] <;> omega
-  · let r := c 6 - c 0
-    have hrpos : 0 < r := by dsimp [r]; omega
-    have hr : r ≤  n / 2 := by dsimp [r]; omega
-    have hc : c 2 + c 5 + c 0 + c 3 / 2 = n - 2 * r := by dsimp [r]; omega
-    let q : Comp (n - 2 * r) := ⟨![c 2, c 5, c 0, c 3 / 2], by
-      simpa [Fin.sum_univ_four] using hc⟩
-    refine ⟨⟨⟨r, by omega⟩, ⟨⟨1, by simp [Nat.ne_of_gt hrpos]⟩, q⟩⟩, ?_⟩
-    apply Subtype.ext
-    funext i
-    fin_cases i <;> simp [toHist, paramCounts, q, r] <;> omega
+  let r := max (c 0 - c 6) (c 6 - c 0)
+  let q : Comp (n - 2*r) :=
+    ⟨![min (c 2) (c 4),min (c 1) (c 5),min (c 6) (c 0),c 3 / 2],by
+      simp [Fin.sum_univ_four,r]; omega⟩
+  refine ⟨⟨⟨r,by unfold r; omega⟩,⟨⟨if c 6 ≤ c 0 then 0 else 1,by change (if c 6 ≤ c 0 then 0 else 1) < (if r = 0 then 1 else 2); unfold r; split_ifs <;> omega⟩,q⟩⟩,?_⟩
+  apply Subtype.ext
+  funext i
+  fin_cases i <;> simp [toHist,paramCounts,q,r] <;> split_ifs <;> simp <;> omega
 
 noncomputable def paramEquiv (n : ℕ) : Params n ≃ Histogram n :=
   Equiv.ofBijective toHist ⟨toHist_injective n, toHist_surjective n⟩
@@ -573,28 +392,13 @@ end A203286
 
 end
 
-/- A203286Verified -/
-section
-
-open PowerSeries OMA.S_oeis_a203286
-
-namespace A203286Verified
-
-theorem result :
-    (∀ n : ℕ, 7 ≤  n →
-      (a n : ℤ) = 4 * a (n - 1) - 5 * a (n - 2) + 5 * a (n - 4) - 4 * a (n - 5) + a (n - 6)) ∧
-    (PowerSeries.mk fun n => if n = 0 then (0 : ℤ) else (a n : ℤ)) * ((1 - X) ^ 5 * (1 + X)) =
-      X * (4 - 4 * X + 5 * X ^ 3 - 4 * X ^ 4 + X ^ 5) ∧
-    (∀ n : ℕ, 1 ≤  n → Even n →
-      (a n : ℚ) = (48 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4) / 48) ∧
-    (∀ n : ℕ, 1 ≤  n → Odd n →
-      (a n : ℚ) = (42 + 80 * n + 52 * n ^ 2 + 16 * n ^ 3 + 2 * n ^ 4) / 48) :=
-  A203286Complete.result fun n =>
-    (A203286Array.array_card n).trans (A203286.histogram_card n)
-
-end A203286Verified
-
-end
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a203286.main :=
-  A203286Verified.result
+open OMA.S_oeis_a203286 A203286 A203286Count in
+theorem OMA.solution : type_of% @OMA.S_oeis_a203286.main := by
+  have h : a = countC := funext fun n =>
+    (A203286Array.array_card n).trans (histogram_card n)
+  rw [h]
+  refine ⟨recurrence,gf,?_,?_⟩
+  · intro n _ e
+    rw [formula,if_pos (Nat.even_iff.mp e)]
+  · intro n _ e
+    rw [formula,if_neg (by have := Nat.odd_iff.mp e; omega)]

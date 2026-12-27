@@ -1,0 +1,3 @@
+import OMAReductions.R_PerfectNumbers_odd_perfect_number_conjecture_R1_H1_R2_H1_R1_H2_R1_H2_R1
+
+theorem OMA.solution : OMA.R_PerfectNumbers_odd_perfect_number_conjecture_R1_H1_R2_H1_R1_H2_R1_H2_R1.H1 := OMA.R_PerfectNumbers_odd_perfect_number_conjecture_R1_H1_R2_H1_R1_H2_R1_H2_R1.H1_holds

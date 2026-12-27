@@ -1,5 +1,9 @@
 import OMAStatements.S_oeis_a334514
 import Mathlib
+set_option maxHeartbeats 3000000 in
+section
+set_option maxRecDepth 10000 in
+section
 
 /-! Barker's conjectures for cyclic Rule 107. From width 17 onwards a pair
 of off cells travels four places every four steps, with three intervening
@@ -36,7 +40,6 @@ private lemma rule107_succ_val {n : ℕ} (i : Fin n) :
   · simp [h]
   · exact Nat.mod_eq_of_lt (by omega)
 
-set_option maxHeartbeats 1200000 in
 private lemma rule107_mask_step {n : ℕ} (hn : 17 ≤ n) (i : Fin n)
     (t : ℕ) (ht : t < 11) :
     step 107 n (fun j => rule107Mask n t j.val) i = rule107Mask n (t+1) i.val := by
@@ -321,59 +324,41 @@ private lemma rule107_certify {n T P : ℕ} (hn : n ≠ 0) (hp : 0 < P) (table :
   rw [tab (T+r) (by omega), tab T (by omega)] at same
   exact congrFun same i
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_1 : a 1 = 2 := by
   apply rule107_certify (T := 0) (by decide) (by decide)
       [1, 0, 1] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_2 : a 2 = 2 := by
   apply rule107_certify (T := 0) (by decide) (by decide)
       [1, 2, 1] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_3 : a 3 = 3 := by
   apply rule107_certify (T := 0) (by decide) (by decide)
       [1, 4, 2, 1] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_4 : a 4 = 2 := by
   apply rule107_certify (T := 2) (by decide) (by decide)
       [1, 12, 14, 11, 14] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_5 : a 5 = 15 := by
   apply rule107_certify (T := 1) (by decide) (by decide)
       [1, 28, 22, 15, 25, 13, 30, 19, 26, 29, 7, 21,
        27, 14, 11, 23, 28] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_6 : a 6 = 2 := by
   apply rule107_certify (T := 5) (by decide) (by decide)
       [1, 60, 38, 23, 45, 63, 0, 63] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_7 : a 7 = 28 := by
   apply rule107_certify (T := 4) (by decide) (by decide)
       [1, 124, 70, 55, 125, 7, 117, 27, 95, 112, 94, 51,
        123, 14, 107, 54, 63, 97, 61, 102, 119, 28, 87, 108,
        126, 67, 122, 77, 111, 56, 47, 89, 125] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_8 : a 8 = 2 := by
   apply rule107_certify (T := 3) (by decide) (by decide)
       [1, 252, 134, 119, 221, 119] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_9 : a 9 = 36 := by
   apply rule107_certify (T := 6) (by decide) (by decide)
       [1, 508, 262, 247, 413, 215, 493, 63, 417, 221, 502, 287,
@@ -381,30 +366,22 @@ private lemma rule107_small_9 : a 9 = 36 := by
        58, 429, 223, 497, 29, 470, 367, 504, 270, 235, 439, 252,
        135, 373, 475, 126, 323, 442, 493] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_10 : a 10 = 20 := by
   apply rule107_certify (T := 7) (by decide) (by decide)
       [1, 1020, 518, 503, 797, 471, 877, 511, 769, 509, 774, 1015,
        28, 983, 108, 895, 448, 383, 705, 1021, 7, 1013, 27, 991,
        112, 863, 432, 511] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_11 : a 11 = 11 := by
   apply rule107_certify (T := 1) (by decide) (by decide)
       [1, 2044, 1030, 1015, 1565, 983, 1645, 895, 1985, 125, 1862, 1463,
        2044] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_12 : a 12 = 12 := by
   apply rule107_certify (T := 3) (by decide) (by decide)
       [1, 4092, 2054, 2039, 3101, 2007, 3181, 1919, 3521, 1917, 3526, 3959,
        476, 3447, 1756, 2039] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_13 : a 13 = 117 := by
   apply rule107_certify (T := 11) (by decide) (by decide)
       [1, 8188, 4102, 4087, 6173, 4055, 6253, 3967, 6593, 3453, 7878, 5111,
@@ -419,8 +396,6 @@ private lemma rule107_small_13 : a 13 = 117 := by
        6137, 7181, 2031, 5177, 7085, 3807, 7153, 3613, 7126, 7791, 888, 7119,
        3688, 2935, 6109, 7287, 1884, 5559, 7164, 7686, 5111] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_14 : a 14 = 28 := by
   apply rule107_certify (T := 11) (by decide) (by decide)
       [1, 16380, 8198, 8183, 12317, 8151, 12397, 8063, 12737, 7549, 14022, 16375,
@@ -428,8 +403,6 @@ private lemma rule107_small_14 : a 14 = 28 := by
        7, 16373, 27, 16351, 112, 16223, 432, 15871, 1792, 13823, 6912, 8191,
        12289, 8189, 12294, 16375] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_15 : a 15 = 60 := by
   apply rule107_certify (T := 7) (by decide) (by decide)
       [1, 32764, 16390, 16375, 24605, 16343, 24685, 16255, 25025, 15741, 26310, 30711,
@@ -439,8 +412,6 @@ private lemma rule107_small_15 : a 15 = 60 := by
        1806, 30187, 6966, 24511, 28896, 24254, 13155, 31739, 3598, 27627, 13878, 16319,
        24801, 16061, 25446, 31735, 3612, 27607, 13932, 16255] <;> decide +kernel
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 2500000 in
 private lemma rule107_small_16 : a 16 = 8 := by
   apply rule107_certify (T := 7) (by decide) (by decide)
       [1, 65532, 32774, 32759, 49181, 32727, 49261, 32639, 49601, 32125, 50886, 63479,
@@ -469,7 +440,6 @@ private lemma rule107_small (n : ℕ) (hn : n < 17) :
 
 open OMA.S_oeis_a334514 PowerSeries
 
-set_option maxHeartbeats 3000000 in
 private lemma rule107_conclusion
     (hs : ∀ n : ℕ, n < 17 → a n = ([0,2,2,3,2,15,2,28,2,36,20,11,12,117,28,60,8] : List ℕ).getD n 0)
     (tailLaw : ∀ n : ℕ, 17 ≤ n → a n = n * (4 / Nat.gcd n 4)) :

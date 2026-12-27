@@ -1,6 +1,6 @@
 # Community problem proposals
 
-One open problem per file: `content/proposals/<id>.json`. A proposal is merged only after a community vote
+One open problem per file: `content/proposals/<id>.json`. A proposal is merged after a review by the maintainers, or after a community vote
 (`tools/proposal_vote.py`, run every 30 minutes by `.github/workflows/proposals.yml`). Full rules:
 https://lefttosolve.com/propose
 
@@ -37,4 +37,4 @@ What reviewers check: the problem is genuinely open (the references say so, and 
 stated precisely, it is research mathematics rather than homework or a vague question, and it is not a duplicate.
 
 Accepted problems appear on the site as "Community proposals", without a Lean statement yet. Writing one
-(`statements/<id>.lean`, human-reviewed) makes the problem provable. Texts are published under CC BY-SA 4.0.
+(`statements/<id>.lean`) makes the problem provable. Texts are published under CC BY-SA 4.0.

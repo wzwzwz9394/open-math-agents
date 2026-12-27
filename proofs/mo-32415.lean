@@ -12,8 +12,13 @@ import Mathlib.LinearAlgebra.Matrix.Notation
 -- Problem: mo-32415 (statement written in this run, statements/mo-32415.lean)
 -- Credit: @julianibarz
 
+noncomputable section
+open TwoSidedIdeal
+private abbrev Mat3 (R : Type*) := Matrix (Fin 3) (Fin 3) R
+
 namespace OMA.Mo32415
 open Polynomial SkewMonoidAlgebra
+open SkewMonoidAlgebra renaming mem_support_iff → inSupport
 
 theorem shift_constant {K : Type} [CommRing K] [IsDomain K] [CharZero K]
     {p : Polynomial K} (hp : taylor 1 p = p) : p = C (p.eval 0) := by
@@ -54,7 +59,7 @@ abbrev Poly := Polynomial (Polynomial ℚ)
 abbrev Aut := RingAut Poly
 abbrev Base := SkewMonoidAlgebra Poly Aut
 
-noncomputable def scal (p : Poly) : Base := single 1 p
+def scal (p : Poly) : Base := single 1 p
 
 @[simp] theorem scal_add (p q : Poly) : scal (p + q) = scal p + scal q := by
   simp [scal, single_add]
@@ -69,7 +74,7 @@ theorem simple_base (I : TwoSidedIdeal Base) (hI : I ≠ ⊥) : (1 : Base) ∈ I
   have hstart : ∃ f : Base, f ∈ I ∧ f ≠ 0 := by
     by_contra! h
     apply hI
-    exact le_antisymm (fun a ha => (TwoSidedIdeal.mem_bot Base).mpr (h a ha)) bot_le
+    exact le_antisymm (fun a ha => (mem_bot Base).mpr (h a ha)) bot_le
   let hn : ∃ n : ℕ, ∃ f : Base, f ∈ I ∧ f ≠ 0 ∧ f.support.card = n := by
     obtain ⟨f, hf, hf0⟩ := hstart
     exact ⟨_, f, hf, hf0, rfl⟩
@@ -90,13 +95,13 @@ theorem simple_base (I : TwoSidedIdeal Base) (hI : I ≠ ⊥) : (1 : Base) ∈ I
       intro hz
       have hh := hdcoeff j
       rw [hz, SkewMonoidAlgebra.coeff_zero, Finsupp.zero_apply] at hh
-      exact (mul_ne_zero (SkewMonoidAlgebra.mem_support_iff.mp hj) (sub_ne_zero.mpr hp)) hh.symm
+      exact (mul_ne_zero (inSupport.mp hj) (sub_ne_zero.mpr hp)) hh.symm
     have hlt : d.support ⊂ f.support := by
       refine (Finset.ssubset_iff_of_subset ?_).mpr ?_
       · intro k hk
-        simp only [SkewMonoidAlgebra.mem_support_iff, hdcoeff] at hk
-        exact SkewMonoidAlgebra.mem_support_iff.mpr (fun hz => hk (by simp [hz]))
-      · exact ⟨g, hg, by simp [SkewMonoidAlgebra.mem_support_iff, hdcoeff]⟩
+        simp only [inSupport, hdcoeff] at hk
+        exact inSupport.mpr (fun hz => hk (by simp [hz]))
+      · exact ⟨g, hg, by simp [inSupport, hdcoeff]⟩
     exact (Nat.not_lt.mpr (Nat.find_min' hn ⟨d, hd, hd0, rfl⟩))
       (hfn ▸ Finset.card_lt_card hlt)
   have hsingle : f = single g (f.coeff g) := by
@@ -117,7 +122,7 @@ theorem simple_base (I : TwoSidedIdeal Base) (hI : I ≠ ⊥) : (1 : Base) ∈ I
   obtain ⟨q, hq0, hq⟩ := acquire_constant (fun p : Poly => scal p ∈ I)
     (fun p h => invt (taylorEquiv 1).toRingEquiv p h)
     (by intro p q hp hq; simpa using I.sub_mem hp hq)
-    hp (SkewMonoidAlgebra.mem_support_iff.mp hg)
+    hp (inSupport.mp hg)
   obtain ⟨c, hc0, hc⟩ := acquire_constant (fun q : Polynomial ℚ => scal (C q) ∈ I)
     (fun q h => by
       have h' := invt (Polynomial.mapEquiv (taylorEquiv (1 : ℚ)).toRingEquiv) (C q) h
@@ -127,12 +132,12 @@ theorem simple_base (I : TwoSidedIdeal Base) (hI : I ≠ ⊥) : (1 : Base) ∈ I
   have h := I.mul_mem_left (scal (C (C c⁻¹))) _ hc
   simpa [← scal_mul, ← C_mul, hc0] using h
 
-noncomputable def x : Base := scal (X : Poly)
-noncomputable def y : Base := scal (C (X : Polynomial ℚ))
+def x : Base := scal (X : Poly)
+def y : Base := scal (C (X : Polynomial ℚ))
 
 theorem xy_comm : x * y = y * x := by rw [x, y, ← scal_mul, ← scal_mul, mul_comm]
 
-noncomputable def detect : Base →+ ℚ where
+def detect : Base →+ ℚ where
   toFun a := ((a.coeff 1).eval 0).eval 0
   map_zero' := by simp
   map_add' a b := by simp
@@ -171,17 +176,17 @@ open Matrix
 section
 variable {A : Type}
 
-structure Sandwich (D : Matrix (Fin 3) (Fin 3) A) where
-  val : Matrix (Fin 3) (Fin 3) A
+structure Sandwich (D : Mat3 A) where
+  val : Mat3 A
 
-theorem val_injective {D : Matrix (Fin 3) (Fin 3) A} :
+theorem val_injective {D : Mat3 A} :
     Function.Injective (Sandwich.val (D := D)) := by
   rintro ⟨a⟩ ⟨b⟩ h
   exact congrArg Sandwich.mk h
 
 variable [Ring A]
 
-noncomputable instance (D : Matrix (Fin 3) (Fin 3) A) : NonUnitalRing (Sandwich D) where
+instance (D : Mat3 A) : NonUnitalRing (Sandwich D) where
   zero := ⟨0⟩
   add a b := ⟨a.val + b.val⟩
   neg a := ⟨-a.val⟩
@@ -221,20 +226,20 @@ noncomputable instance (D : Matrix (Fin 3) (Fin 3) A) : NonUnitalRing (Sandwich 
     change (a.val + b.val) * D * c.val = a.val * D * c.val + b.val * D * c.val
     simp only [add_mul]
 
-variable {D : Matrix (Fin 3) (Fin 3) A}
+variable {D : Mat3 A}
 
 @[simp] theorem val_zero : (0 : Sandwich D).val = 0 := rfl
 @[simp] theorem val_add (a b : Sandwich D) : (a + b).val = a.val + b.val := rfl
 @[simp] theorem val_neg (a : Sandwich D) : (-a).val = -a.val := rfl
 @[simp] theorem val_mul (a b : Sandwich D) : (a * b).val = a.val * D * b.val := rfl
 
-noncomputable def valAdd : Sandwich D →+ Matrix (Fin 3) (Fin 3) A where
+def valAdd : Sandwich D →+ Mat3 A where
   toFun := Sandwich.val
   map_zero' := rfl
   map_add' _ _ := rfl
 
-noncomputable def leftKernel (D : Matrix (Fin 3) (Fin 3) A) : TwoSidedIdeal (Sandwich D) :=
-  TwoSidedIdeal.mk' {a | a.val * D = 0}
+def leftKernel (D : Mat3 A) : TwoSidedIdeal (Sandwich D) :=
+  mk' {a | a.val * D = 0}
     (by simp)
     (fun {a b} ha hb => by
       change a.val * D = 0 at ha
@@ -251,8 +256,8 @@ noncomputable def leftKernel (D : Matrix (Fin 3) (Fin 3) A) : TwoSidedIdeal (San
       change a.val * D = 0 at ha
       simp [ha])
 
-noncomputable def rightKernel (D : Matrix (Fin 3) (Fin 3) A) : TwoSidedIdeal (Sandwich D) :=
-  TwoSidedIdeal.mk' {a | D * a.val = 0}
+def rightKernel (D : Mat3 A) : TwoSidedIdeal (Sandwich D) :=
+  mk' {a | D * a.val = 0}
     (by simp)
     (fun {a b} ha hb => by
       change D * a.val = 0 at ha
@@ -269,8 +274,8 @@ noncomputable def rightKernel (D : Matrix (Fin 3) (Fin 3) A) : TwoSidedIdeal (Sa
       change D * (a.val * D * b.val) = 0
       rw [← mul_assoc, ← mul_assoc, ha, zero_mul, zero_mul])
 
-noncomputable def middleKernel (D : Matrix (Fin 3) (Fin 3) A) : TwoSidedIdeal (Sandwich D) :=
-  TwoSidedIdeal.mk' {a | D * a.val * D = 0}
+def middleKernel (D : Mat3 A) : TwoSidedIdeal (Sandwich D) :=
+  mk' {a | D * a.val * D = 0}
     (by simp)
     (fun {a b} ha hb => by
       change D * a.val * D = 0 at ha
@@ -291,15 +296,15 @@ noncomputable def middleKernel (D : Matrix (Fin 3) (Fin 3) A) : TwoSidedIdeal (S
         D * a.val * D * b.val * D by simp only [mul_assoc], ha, zero_mul, zero_mul])
 
 @[simp] theorem mem_leftKernel (a : Sandwich D) : a ∈ leftKernel D ↔ a.val * D = 0 := by
-  simp [leftKernel, TwoSidedIdeal.mem_mk']
+  simp [leftKernel, mem_mk']
 @[simp] theorem mem_rightKernel (a : Sandwich D) : a ∈ rightKernel D ↔ D * a.val = 0 := by
-  simp [rightKernel, TwoSidedIdeal.mem_mk']
+  simp [rightKernel, mem_mk']
 @[simp] theorem mem_middleKernel (a : Sandwich D) : a ∈ middleKernel D ↔ D * a.val * D = 0 := by
-  simp [middleKernel, TwoSidedIdeal.mem_mk']
+  simp [middleKernel, mem_mk']
 
-noncomputable def killed (D : Matrix (Fin 3) (Fin 3) A) := leftKernel D ⊔ rightKernel D
+def killed (D : Mat3 A) := leftKernel D ⊔ rightKernel D
 
-theorem killed_le_middle (D : Matrix (Fin 3) (Fin 3) A) : killed D ≤ middleKernel D := by
+theorem killed_le_middle (D : Mat3 A) : killed D ≤ middleKernel D := by
   apply sup_le
   · intro a ha
     rw [mem_leftKernel] at ha
@@ -308,9 +313,9 @@ theorem killed_le_middle (D : Matrix (Fin 3) (Fin 3) A) : killed D ≤ middleKer
     rw [mem_rightKernel] at ha
     simp [mem_middleKernel, ha]
 
-abbrev Final (D : Matrix (Fin 3) (Fin 3) A) := (killed D).ringCon.Quotient
+abbrev Final (D : Mat3 A) := (killed D).ringCon.Quotient
 
-noncomputable def π (a : Sandwich D) : Final D := (killed D).ringCon.toQuotient a
+def π (a : Sandwich D) : Final D := (killed D).ringCon.toQuotient a
 
 theorem π_surjective : Function.Surjective (π (D := D)) := Quotient.mk''_surjective
 
@@ -322,7 +327,7 @@ theorem π_eq (a b : Sandwich D) : π a = π b ↔ a - b ∈ killed D := by
 @[simp] theorem π_neg (a : Sandwich D) : π (-a) = -π a := rfl
 @[simp] theorem π_mul (a b : Sandwich D) : π (a * b) = π a * π b := rfl
 
-noncomputable def πAdd : Sandwich D →+ Final D where
+def πAdd : Sandwich D →+ Final D where
   toFun := π
   map_zero' := rfl
   map_add' _ _ := rfl
@@ -330,8 +335,8 @@ noncomputable def πAdd : Sandwich D →+ Final D where
 theorem π_eq_zero (a : Sandwich D) : π a = 0 ↔ a ∈ killed D := by
   simpa only [π_zero, sub_zero] using π_eq a 0
 
-noncomputable def finalIdeal (D : Matrix (Fin 3) (Fin 3) A) : TwoSidedIdeal (Final D) :=
-  TwoSidedIdeal.mk' {a | ∃ b : Sandwich D, b ∈ middleKernel D ∧ π b = a}
+def finalIdeal (D : Mat3 A) : TwoSidedIdeal (Final D) :=
+  mk' {a | ∃ b : Sandwich D, b ∈ middleKernel D ∧ π b = a}
     ⟨0, (middleKernel D).zero_mem, rfl⟩
     (by intro _ _; rintro ⟨a, ha, rfl⟩ ⟨b, hb, rfl⟩
         exact ⟨a + b, (middleKernel D).add_mem ha hb, rfl⟩)
@@ -344,7 +349,7 @@ noncomputable def finalIdeal (D : Matrix (Fin 3) (Fin 3) A) : TwoSidedIdeal (Fin
         exact ⟨a * b, (middleKernel D).mul_mem_right _ _ ha, rfl⟩)
 
 @[simp] theorem π_mem_finalIdeal (a : Sandwich D) : π a ∈ finalIdeal D ↔ a ∈ middleKernel D := by
-  simp only [finalIdeal, TwoSidedIdeal.mem_mk', Set.mem_ofPred_eq, π_eq]
+  simp only [finalIdeal, mem_mk', Set.mem_ofPred_eq, π_eq]
   constructor
   · rintro ⟨b, hb, hab⟩
     have h := (middleKernel D).sub_mem hb (killed_le_middle D hab)
@@ -359,18 +364,18 @@ theorem final_annihilates {a : Final D} (ha : a ∈ finalIdeal D) (b : Final D) 
   rw [π_mem_finalIdeal, mem_middleKernel] at ha
   rw [← π_mul, ← π_mul, π_eq_zero, π_eq_zero]
   constructor
-  · apply TwoSidedIdeal.mem_sup_right
+  · apply mem_sup_right
     rw [mem_rightKernel, val_mul, show D * (a.val * D * b.val) =
       (D * a.val * D) * b.val by simp only [mul_assoc], ha, zero_mul]
-  · apply TwoSidedIdeal.mem_sup_left
+  · apply mem_sup_left
     rw [mem_leftKernel, val_mul, show b.val * D * a.val * D =
       b.val * (D * a.val * D) by simp only [mul_assoc], ha, mul_zero]
 
-noncomputable def entry (i j : Fin 3) (a : A) : Sandwich D := ⟨Matrix.single i j a⟩
+def entry (i j : Fin 3) (a : A) : Sandwich D := ⟨Matrix.single i j a⟩
 
 theorem entry_mul (i j k l : Fin 3) (a b : A) :
     entry (D := D) i j a * entry k l b = entry i l (a * D j k * b) :=
-  congrArg Sandwich.mk (Matrix.single_mul_mul_single ..)
+  congrArg Sandwich.mk (single_mul_mul_single ..)
 
 theorem entry_factor (hD : D 0 0 = 1) (i j : Fin 3) (a : A) :
     entry (D := D) i 0 a * entry 0 j 1 = entry i j a := by simp [entry_mul, hD]
@@ -381,7 +386,7 @@ theorem π_decomp (a : Sandwich D) : π a = ∑ i, ∑ j, π (entry i j (a.val i
     apply val_injective
     change a.val = valAdd (D := D) (∑ i, ∑ j, entry i j (a.val i j))
     simp only [map_sum]
-    exact Matrix.matrix_eq_sum_single a.val
+    exact matrix_eq_sum_single a.val
   conv_lhs => rw [hsum]
   change πAdd _ = _
   simp only [map_sum]
@@ -413,11 +418,11 @@ theorem final_maximal [Nontrivial A] (hD : D 0 0 = 1)
     (hA : ∀ I : TwoSidedIdeal A, I ≠ ⊥ → (1 : A) ∈ I) : IsCoatom (finalIdeal D) := by
   constructor
   · intro htop
-    have he : π (entry 0 0 1 : Sandwich D) ∈ finalIdeal D := htop ▸ TwoSidedIdeal.mem_top _
+    have he : π (entry 0 0 1 : Sandwich D) ∈ finalIdeal D := htop ▸ mem_top _
     rw [π_mem_finalIdeal, mem_middleKernel] at he
-    have h := congrArg (fun m : Matrix (Fin 3) (Fin 3) A => m 0 0) he
+    have h := congrArg (fun m : Mat3 A => m 0 0) he
     have hs : (D * (entry (D := D) 0 0 1).val * D) 0 0 = (1 : A) := by
-      simp [entry, Matrix.mul_apply, Fin.sum_univ_three, Matrix.single_apply, hD]
+      simp [entry, mul_apply, Fin.sum_univ_three, single_apply, hD]
     exact one_ne_zero (hs.symm.trans h)
   · intro J hJ
     obtain ⟨a, haJ, haM⟩ := SetLike.exists_of_lt hJ
@@ -430,18 +435,18 @@ theorem final_maximal [Nontrivial A] (hD : D 0 0 = 1)
       rw [← hit_corner, π_mul, π_mul]
       exact J.mul_mem_right _ _ (J.mul_mem_left _ _ haJ)
     let I : TwoSidedIdeal A :=
-      TwoSidedIdeal.mk' {a | π (entry 0 0 a : Sandwich D) ∈ J}
+      mk' {a | π (entry 0 0 a : Sandwich D) ∈ J}
         (by
           change π (entry 0 0 0 : Sandwich D) ∈ J
           rw [show entry 0 0 0 = (0 : Sandwich D) by
-            exact congrArg Sandwich.mk (Matrix.single_zero ..), π_zero]
+            exact congrArg Sandwich.mk (single_zero ..), π_zero]
           exact J.zero_mem)
         (fun {a b} ha hb => by
           change π (entry 0 0 (a + b) : Sandwich D) ∈ J
           change π (entry 0 0 a : Sandwich D) ∈ J at ha
           change π (entry 0 0 b : Sandwich D) ∈ J at hb
           rw [show entry 0 0 (a + b) = (entry 0 0 a + entry 0 0 b : Sandwich D) by
-            exact congrArg Sandwich.mk (Matrix.single_add ..), π_add]
+            exact congrArg Sandwich.mk (single_add ..), π_add]
           exact J.add_mem ha hb)
         (fun {a} ha => by
           change π (entry 0 0 (-a) : Sandwich D) ∈ J
@@ -461,11 +466,11 @@ theorem final_maximal [Nontrivial A] (hD : D 0 0 = 1)
           rwa [← π_mul, entry_mul, hD, mul_one] at h)
     have hI : I ≠ ⊥ := by
       intro h
-      have hm : (D * a.val * D) i j ∈ I := by simpa [I, TwoSidedIdeal.mem_mk'] using hcorner
-      rw [h, TwoSidedIdeal.mem_bot] at hm
+      have hm : (D * a.val * D) i j ∈ I := by simpa [I, mem_mk'] using hcorner
+      rw [h, mem_bot] at hm
       exact hij hm
     have hone : π (entry 0 0 1 : Sandwich D) ∈ J := by
-      simpa [I, TwoSidedIdeal.mem_mk'] using hA I hI
+      simpa [I, mem_mk'] using hA I hI
     apply top_unique
     intro b _
     obtain ⟨b, rfl⟩ := π_surjective b
@@ -484,13 +489,13 @@ end OMA.Mo32415
 namespace OMA.Mo32415
 open Matrix
 
-noncomputable def col : Matrix (Fin 3) (Fin 2) Base := !![1, 0; 0, x; 0, y]
-noncomputable def row : Matrix (Fin 2) (Fin 3) Base := !![1, 0, 0; 0, x, y]
-noncomputable def D : Matrix (Fin 3) (Fin 3) Base := col * row
-noncomputable def witness : Sandwich D := ⟨!![0, 0, 0; 0, 0, 1; 0, -1, 0]⟩
+def col : Matrix (Fin 3) (Fin 2) Base := !![1, 0; 0, x; 0, y]
+def row : Matrix (Fin 2) (Fin 3) Base := !![1, 0, 0; 0, x, y]
+def D : Mat3 Base := col * row
+def witness : Sandwich D := ⟨!![0, 0, 0; 0, 0, 1; 0, -1, 0]⟩
 
 theorem D00 : D 0 0 = 1 := by
-  simp [D, col, row, Matrix.mul_apply, Fin.sum_univ_two]
+  simp [D, col, row, mul_apply, Fin.sum_univ_two]
 
 theorem skew_entry_cancel {B : Type} [Ring B] (a b : B) (h : a * b = b * a) :
     b * (-1) * a + a * b = 0 := by
@@ -501,7 +506,7 @@ theorem witness_middle : witness ∈ middleKernel D := by
     apply Matrix.ext
     intro i j
     fin_cases i <;> fin_cases j <;>
-      simp [row, col, witness, Matrix.mul_apply, Fin.sum_univ_three]
+      simp [row, col, witness, mul_apply, Fin.sum_univ_three]
     exact skew_entry_cancel x y xy_comm
   rw [mem_middleKernel]
   change (col * row) * witness.val * (col * row) = 0
@@ -510,25 +515,25 @@ theorem witness_middle : witness ∈ middleKernel D := by
 
 theorem detect_leftKernel {a : Sandwich D} (ha : a ∈ leftKernel D) : detect (a.val 1 2) = 0 := by
   rw [mem_leftKernel] at ha
-  have h := congrArg (fun M : Matrix (Fin 3) (Fin 3) Base => M 1 1) ha
+  have h := congrArg (fun M : Mat3 Base => M 1 1) ha
   have h' : (a.val 1 1 * x + a.val 1 2 * y) * x = 0 := by
-    simpa [D, col, row, Matrix.mul_apply, Fin.sum_univ_two, Fin.sum_univ_three, mul_add, add_mul,
+    simpa [D, col, row, mul_apply, Fin.sum_univ_two, Fin.sum_univ_three, mul_add, add_mul,
       mul_assoc] using h
   exact syzygy_right h'
 
 theorem detect_rightKernel {a : Sandwich D} (ha : a ∈ rightKernel D) : detect (a.val 1 2) = 0 := by
   rw [mem_rightKernel] at ha
-  have h := congrArg (fun M : Matrix (Fin 3) (Fin 3) Base => M 1 2) ha
+  have h := congrArg (fun M : Mat3 Base => M 1 2) ha
   have h' : x * (x * a.val 1 2 + y * a.val 2 2) = 0 := by
-    simpa [D, col, row, Matrix.mul_apply, Fin.sum_univ_two, Fin.sum_univ_three, mul_add, add_mul,
+    simpa [D, col, row, mul_apply, Fin.sum_univ_two, Fin.sum_univ_three, mul_add, add_mul,
       mul_assoc] using h
   exact syzygy_left_first h'
 
 theorem final_nonzero : finalIdeal D ≠ ⊥ := by
   intro h
   have hm : π witness ∈ finalIdeal D := (π_mem_finalIdeal _).2 witness_middle
-  rw [h, TwoSidedIdeal.mem_bot, π_eq_zero] at hm
-  obtain ⟨a, ha, b, hb, hab⟩ := (TwoSidedIdeal.mem_sup.mp hm)
+  rw [h, mem_bot, π_eq_zero] at hm
+  obtain ⟨a, ha, b, hb, hab⟩ := (mem_sup.mp hm)
   have h' := congrArg (fun c : Sandwich D => detect (c.val 1 2)) hab
   simp [witness, detect_leftKernel ha, detect_rightKernel hb] at h'
 

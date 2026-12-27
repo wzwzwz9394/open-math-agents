@@ -1,27 +1,25 @@
 import FormalConjectures.GreensOpenProblems.«35»
 
-/-! Shorter proof of `Green35.variants.c_inf_lower_young`. -/
+/-! The convolution has unit L¹ mass, so the integrated pointwise bound simplifies directly. -/
 
-open MeasureTheory
-open scoped Convolution ENNReal
+open MeasureTheory Convolution
 
 theorem OMA.solution : type_of% @Green35.variants.c_inf_lower_young := by
-  refine le_sInf ?_
-  rintro _ ⟨f, hf, rfl⟩
-  obtain ⟨hi, h0, -, h1⟩ := id hf
-  have hgi := hi.integrable_convolution (.lsmul ℝ ℝ) hi
-  have hg0 x : 0 ≤ (f ⋆ f) x := integral_nonneg fun _ => mul_nonneg (h0 _) (h0 _)
-  calc Green35.c 2 ^ 2
-      ≤ eLpNorm (f ⋆ f) 2 ^ 2 := by gcongr; exact sInf_le ⟨f, hf, rfl⟩
-    _ = ∫⁻ x, ‖(f ⋆ f) x‖ₑ ^ (2 : ℝ) := by
-        rw [← ENNReal.rpow_two]
-        exact eLpNorm_nnreal_pow_eq_lintegral (p := 2) (by norm_num)
-    _ ≤ ∫⁻ x, eLpNormEssSup (f ⋆ f) volume * ‖(f ⋆ f) x‖ₑ := lintegral_mono_ae <|
-        (ae_le_eLpNormEssSup (μ := volume) (f := f ⋆ f)).mono fun _ _ => by
-          rw [ENNReal.rpow_two, sq]; gcongr
-    _ = eLpNorm (f ⋆ f) ⊤ volume := by
-        rw [lintegral_const_mul'' _ hgi.aemeasurable.enorm, eLpNorm_exponent_top]
-        simp_rw [Real.enorm_eq_ofReal (hg0 _)]
-        rw [← ofReal_integral_eq_lintegral_ofReal hgi (.of_forall hg0),
-          integral_convolution (.lsmul ℝ ℝ) hi hi, h1]
-        simp
+  apply le_sInf
+  rintro _ ⟨f, v, rfl⟩
+  have ⟨i, p, _, u⟩ := v
+  let g := f ⋆ f
+  have t := i.integrable_convolution (.lsmul ℝ ℝ) i
+  have z x : 0 ≤ g x := integral_nonneg fun _ ↦ mul_nonneg (p _) (p _)
+  have m : (∫⁻ x, ‖g x‖ₑ) = 1 := by
+    simp_rw [Real.enorm_eq_ofReal (z _)]
+    rw [← ofReal_integral_eq_lintegral_ofReal t (.of_forall z)]
+    simp [integral_convolution (.lsmul ℝ ℝ) i i, u]
+  refine le_trans (b := eLpNorm g 2 ^ 2) ?_ ?_
+  · gcongr; exact sInf_le ⟨f,v,rfl⟩
+  erw [← ENNReal.rpow_two, eLpNorm_nnreal_pow_eq_lintegral (p := 2) (by simp)]
+  conv_rhs =>
+    rw [← mul_one (eLpNorm g ⊤ volume), ← m, ← lintegral_const_mul'' _ t.aemeasurable.enorm]
+  exact lintegral_mono_ae ((ae_le_eLpNormEssSup (f := g)).mono fun _ h ↦ by
+    erw [ENNReal.rpow_two, sq, eLpNorm_exponent_top]
+    gcongr)

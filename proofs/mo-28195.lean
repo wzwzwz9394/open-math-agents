@@ -27,10 +27,7 @@ private theorem searchSpec {M L : ℕ} (p : ℕ) (xs : List (Word M L)) (u : Fin
     obtain ⟨hau, hga, hma⟩ := ih u
     obtain ⟨hbv, hgb, hmb⟩ := ih v
     have hv (z) (hz : z ∈ search p xs v) := Finset.mem_filter.mp (hbv hz)
-    have skip (t : Finset (Word M L)) (ht : ∀ z ∈ t, z ∈ x :: xs ∧ z ∈ u) (hg : good p t) (hx : x ∉ t) : t.card ≤ a.card := by
-      apply hma t _ hg
-      intro z hz
-      exact ⟨(List.mem_cons.mp (ht z hz).1).resolve_left (fun e => hx (e ▸ hz)), (ht z hz).2⟩
+    have skip (t : Finset (Word M L)) (ht : ∀ z ∈ t, z ∈ x :: xs ∧ z ∈ u) (hg : good p t) (hx : x ∉ t) : t.card ≤ a.card := by grind
     by_cases ok : x ∈ u ∧ near p x x
     · have hbu : b ⊆ u := by
         intro z hz
@@ -58,11 +55,11 @@ private theorem searchSpec {M L : ℕ} (p : ℕ) (xs : List (Word M L)) (u : Fin
           rw [Finset.card_insert_of_notMem hn]
           have hh := Finset.card_erase_add_one hx
           omega
-        · exact le_max_of_le_left (skip t ht hg hx)
+        · grind
       simp only [search, if_pos ok]
       by_cases hab : a.card ≤ b.card
-      · rw [if_pos hab]; exact ⟨hbu,hgood,fun t ht hg => by simpa [max_eq_right hab] using bound t ht hg⟩
-      · rw [if_neg hab]; exact ⟨hau,hga,fun t ht hg => by simpa [max_eq_left (le_of_not_ge hab)] using bound t ht hg⟩
+      · grind
+      · grind
     · simp only [search, if_neg ok]
       exact ⟨hau,hga,fun t ht hg => skip t ht hg (fun hx => ok ⟨(ht x hx).2,hg x hx x hx⟩)⟩
 

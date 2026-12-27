@@ -53,9 +53,7 @@ theorem extrema (p r j : ℕ) (hp : 0 < p) (hj : j < 2^r) :
     have hb := bits (show 0 < start p r+j/2 by omega)
     have e : start p (r+1) = 2*start p r := by simp [start,pow_succ]; ring
     rw [e,pow_succ]; push_cast
-    rcases Nat.mod_two_eq_zero_or_one j with he | he
-    · grind
-    · grind
+    rcases Nat.mod_two_eq_zero_or_one j with he | he <;> grind
 
 theorem strict_pos {i : ℕ} (h : 0 < balance i) : positive i = true := by
   cases i with
@@ -77,7 +75,7 @@ theorem keep_pos (s j : ℕ) (first : positive s = true)
   | succ j ih =>
     have hb := h (j+1) le_rfl
     rcases eq_or_lt_of_le hb with hz | hz
-    · rw [show s+(j+1)=s+j+1 by omega,neutral (by simpa [Nat.add_assoc] using hz.symm)]
+    · rw [← Nat.add_assoc,neutral (i:=s+j) hz.symm]
       exact ih (fun i hi => h i (by omega))
     · exact strict_pos hz
 
@@ -88,7 +86,7 @@ theorem keep_neg (s j : ℕ) (first : positive s = false)
   | succ j ih =>
     have hb := h (j+1) le_rfl
     rcases eq_or_lt_of_le hb with hz | hz
-    · rw [show s+(j+1)=s+j+1 by omega,neutral (by simpa [Nat.add_assoc] using hz)]
+    · rw [← Nat.add_assoc,neutral (i:=s+j) hz]
       exact ih (fun i hi => h i (by omega))
     · exact strict_neg hz
 
@@ -161,7 +159,7 @@ theorem tail_run (p r : ℕ) (hp : 0<p) (hpos : 0<balance (start p r))
   rw [same] at ed
   let a := start q h
   have top : balance a = balance (last p r)+2*(h:ℤ) := by dsimp [a]; omega
-  have nonpos (i : ℕ) (hi : 0<i) (hi' : i<2^h) : balance (a+i) ≤ 0 := by
+  have nonpos (i : ℕ) (hi : 0 < i) (hi' : i<2^h) : balance (a+i) ≤ 0 := by
     have g := (extrema q h i hq hi').1
     grind
   have finish (c : ℕ) (hc : 0<c) (hc' : c<2^h) (ha : allowed (2^h-c))
@@ -292,8 +290,8 @@ theorem classify (k : ℕ) (hk : IsRunLength k) : allowed k := by
       · omega
       · cases z : positive (s-1) <;> simp_all
     by_cases sm : s+k≤4
-    · have init : ∀ i : Fin 4, 0<i.val → positive (i.val-1)=true → positive i.val=false → i.val=1 := by decide
-      have ends' : ∀ i : Fin 5, 1<i.val → positive i.val=true → i.val=4 := by decide
+    · have init : ∀ i : Fin 4, 0 < i.val → positive (i.val-1)=true → positive i.val=false → i.val=1 := by decide
+      have ends' : ∀ i : Fin 5, 1 < i.val → positive i.val=true → i.val=4 := by decide
       have h1 : s=1 := init ⟨s,by omega⟩ hs0 prev c
       have h4 : s+k=4 := ends' ⟨s+k,by omega⟩ (by change 1<s+k; omega) st
       exact Or.inl ⟨2,by decide,by omega⟩
@@ -312,52 +310,6 @@ theorem classify (k : ℕ) (hk : IsRunLength k) : allowed k := by
     have : k=len := by omega
     simpa [this] using ok
 
-/-- Both families occur at boundaries between consecutive binary word lengths. -/
-theorem realize (k : ℕ) (ok : allowed k) : IsRunLength k := by
-  have b1 : balance 1 = -1 := by decide
-  rcases ok with ⟨j,hj,rfl⟩ | ⟨j,hj,rfl⟩
-  · let r := 2*j
-    have bounds := ends 1 r (by decide)
-    have hm : r-1+1=r := by dsimp [r]; omega
-    have prevLen := ends 1 (r-1) (by decide)
-    have pp : start 1 r-1 = last 1 (r-1) := by
-      unfold start last; simp only [one_mul,start]
-      grind
-    have prev : positive (start 1 r-1)=false := by rw [pp]; apply strict_neg; omega
-    have pos : 0<balance (start 1 r) := by omega
-    obtain ⟨len,eq,_,run,stop⟩ := head_run 1 r (by decide) pos (by omega)
-    have hlen : len=2^j-1 := by
-      rw [eq,headLength,show (balance (start 1 r)/2+1).toNat=j by omega]
-    rw [hlen] at run stop
-    have h := Nat.one_lt_two_pow (by omega : j≠0)
-    refine ⟨by omega,start 1 r,Or.inr ?_,?_,?_⟩
-    · rw [prev,strict_pos pos]; decide
-    · intro i hi; rw [run i hi,strict_pos pos]
-    · rw [stop,strict_pos pos]; decide
-  · let r := 2*j-3
-    have bounds := ends 1 r (by decide)
-    obtain ⟨s,len,eq,_,e,_,prev,run⟩ := tail_run 1 r (by decide) (by omega) (by omega)
-    have hlen : len=2^j-3 := by
-      have hz : balance (last 1 r)%2=0 := by omega
-      rw [eq,tailLength,show ((-balance (last 1 r))/2+1).toNat=j by omega,if_pos hz]
-    rw [hlen] at e run
-    have pw : 8≤2^j := Nat.pow_le_pow_right (by decide : 0<2) hj
-    have sgn := run 0 (by omega)
-    rw [Nat.add_zero] at sgn
-    have next : start 1 r+2^r=start 1 (r+1) := by simp [start,pow_succ]; omega
-    have upper := ends 1 (r+1) (by decide)
-    have en : positive (s+(2^j-3))=true := by
-      rw [e,next]; apply strict_pos; push_cast at upper; omega
-    refine ⟨by omega,s,Or.inr ?_,?_,?_⟩
-    · rw [prev,sgn]; decide
-    · intro i hi; rw [run i hi,sgn]
-    · rw [en,sgn]; decide
-
-/-- Exact classification of all run lengths, including attainment of both families. -/
-theorem run_length_iff (k : ℕ) : IsRunLength k ↔
-    (∃ j : ℕ, 1 ≤ j ∧ k=2^j-1) ∨ (∃ j : ℕ, 3 ≤ j ∧ k=2^j-3) :=
-  ⟨classify k,realize k⟩
-
 end OMA.BinaryRuns
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a145015.main := fun k => (OMA.BinaryRuns.run_length_iff k).mp
+theorem OMA.solution : type_of% @OMA.S_oeis_a145015.main := OMA.BinaryRuns.classify

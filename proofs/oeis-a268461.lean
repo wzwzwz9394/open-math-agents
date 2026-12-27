@@ -1,7 +1,5 @@
 import OMAStatements.S_oeis_a268461
 import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
 import Mathlib.Data.Fintype.Pi
 import Mathlib.Algebra.BigOperators.Ring.Finset
@@ -539,61 +537,17 @@ private theorem a_at_all (n : ℕ) : a n = if n = 0 then 0 else if n = 1 then 29
     simp [evalPoly, poly]
     ring
 
-private theorem a_poly (n : ℕ) (h : 2 ≤ n) : a n = poly n := by
-  rw [a_at_all, if_neg (by omega), if_neg (by omega)]
-
-private theorem recurrence (n : ℕ) (hn : 9 < n) :
-    a n = 8 * a (n - 1) - 28 * a (n - 2) + 56 * a (n - 3) -
-      70 * a (n - 4) + 56 * a (n - 5) - 28 * a (n - 6) + 8 * a (n - 7) - a (n - 8) := by
-  rw [a_poly n (by omega), a_poly (n - 1) (by omega), a_poly (n - 2) (by omega),
-    a_poly (n - 3) (by omega), a_poly (n - 4) (by omega), a_poly (n - 5) (by omega),
-    a_poly (n - 6) (by omega), a_poly (n - 7) (by omega), a_poly (n - 8) (by omega)]
-  simp only [Int.natCast_sub (show 1 ≤ n by omega),
-    Int.natCast_sub (show 2 ≤ n by omega), Int.natCast_sub (show 3 ≤ n by omega),
-    Int.natCast_sub (show 4 ≤ n by omega), Int.natCast_sub (show 5 ≤ n by omega),
-    Int.natCast_sub (show 6 ≤ n by omega), Int.natCast_sub (show 7 ≤ n by omega),
-    Int.natCast_sub (show 8 ≤ n by omega), Nat.cast_ofNat]
-  unfold poly
-  ring
-
-open PowerSeries
-
-private theorem generating_function :
-    (1 - X) ^ 8 * mk a = X *
-      (29 + 937 * X + 2996 * X ^ 2 + 1355 * X ^ 3 - 536 * X ^ 4 + 335 * X ^ 5 -
-        88 * X ^ 6 + 13 * X ^ 7 - X ^ 8) := by
-  have hd : ((1 - X) : PowerSeries ℤ) ^ 8 =
-      1 - C 8 * X ^ 1 + C 28 * X ^ 2 - C 56 * X ^ 3 + C 70 * X ^ 4 -
-        C 56 * X ^ 5 + C 28 * X ^ 6 - C 8 * X ^ 7 + X ^ 8 := by
-    norm_num
-    ring
-  have hq : X *
-      (29 + 937 * X + 2996 * X ^ 2 + 1355 * X ^ 3 - 536 * X ^ 4 + 335 * X ^ 5 -
-        88 * X ^ 6 + 13 * X ^ 7 - X ^ 8) =
-      (C 29 * X ^ 1 + C 937 * X ^ 2 + C 2996 * X ^ 3 + C 1355 * X ^ 4 -
-        C 536 * X ^ 5 + C 335 * X ^ 6 - C 88 * X ^ 7 + C 13 * X ^ 8 - X ^ 9 :
-        PowerSeries ℤ) := by
-    norm_num
-    ring
-  rw [hd, hq]
-  ext n
-  simp only [sub_mul, add_mul, one_mul, mul_assoc, map_add, map_sub,
-    coeff_C_mul, coeff_X_pow_mul', coeff_mk, coeff_X_pow]
-  by_cases hn : n < 10
-  · interval_cases n <;> norm_num [a_at_all, poly]
-  · simp only [if_pos (show 1 ≤ n by omega), if_pos (show 2 ≤ n by omega),
-      if_pos (show 3 ≤ n by omega), if_pos (show 4 ≤ n by omega),
-      if_pos (show 5 ≤ n by omega), if_pos (show 6 ≤ n by omega),
-      if_pos (show 7 ≤ n by omega), if_pos (show 8 ≤ n by omega),
-      if_neg (show n ≠ 1 by omega), if_neg (show n ≠ 2 by omega),
-      if_neg (show n ≠ 3 by omega), if_neg (show n ≠ 4 by omega),
-      if_neg (show n ≠ 5 by omega), if_neg (show n ≠ 6 by omega),
-      if_neg (show n ≠ 7 by omega), if_neg (show n ≠ 8 by omega),
-      if_neg (show n ≠ 9 by omega), mul_zero, add_zero, sub_zero]
-    have hr := recurrence n (by omega)
-    omega
-
 end A268461Proof
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a268461.main :=
-  ⟨A268461Proof.generating_function, A268461Proof.recurrence⟩
+open A268461Proof OMA.S_oeis_a268461 PowerSeries in
+set_option maxHeartbeats 650000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a268461.main := by
+  constructor
+  · rw [mul_comm _ (mk _),show ((1-X)^8 : ℤ⟦X⟧) = 1 - 8*X + 28*X^2 - 56*X^3 + 70*X^4 - 56*X^5 + 28*X^6 - 8*X^7 + X^8 by ring]
+    ext (_|_|_|_|_|_|_|_|_|_|m) <;>
+      simp [pow_succ,mul_add,mul_sub,← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,-eq_intCast,← map_ofNat C] <;>
+      simp (disch := omega) [a_at_all,poly]
+    ring
+  · rintro (_|_|_|_|_|_|_|_|_|_|m) hn <;> try omega
+    simp (disch := omega) [Nat.add_assoc,a_at_all,poly]
+    ring

@@ -153,37 +153,16 @@ theorem a3 : A234259 3 = 104 := by
   rw [a_val]
   decide +kernel
 
-noncomputable def Bs (j : ℕ) : PowerSeries ℤ := PowerSeries.mk (fun n => (A234259 (n + j) : ℤ))
-
-theorem shiftB (j : ℕ) : Bs j = PowerSeries.C (A234259 j : ℤ) + PowerSeries.X * Bs (j + 1) := by
-  ext m
-  rcases m with _ | m
-  · rw [map_add, Bs, PowerSeries.coeff_mk, PowerSeries.coeff_zero_X_mul,
-      PowerSeries.coeff_zero_C, Nat.zero_add, add_zero]
-  · rw [map_add, Bs, PowerSeries.coeff_mk, PowerSeries.coeff_succ_X_mul, Bs,
-      PowerSeries.coeff_mk, PowerSeries.coeff_C, if_neg (Nat.add_one_ne_zero m), zero_add,
-      show m + 1 + j = m + (j + 1) by omega]
-
-theorem ps : (1 - 2 * PowerSeries.X) * (1 - 6 * PowerSeries.X ^ 2) *
-      PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (A234259 n : ℤ)) =
-      2 * PowerSeries.X * (10 + 3 * PowerSeries.X - 54 * PowerSeries.X ^ 2) := by
-  have s0 : PowerSeries.mk (fun n => if n = 0 then (0 : ℤ) else (A234259 n : ℤ)) =
-      PowerSeries.X * Bs 1 := by
-    ext m
-    rcases m with _ | m
-    · rw [PowerSeries.coeff_mk, PowerSeries.coeff_zero_X_mul, if_pos rfl]
-    · rw [PowerSeries.coeff_mk, PowerSeries.coeff_succ_X_mul, Bs, PowerSeries.coeff_mk,
-        if_neg (Nat.add_one_ne_zero m)]
-  have s1 : Bs 1 = 20 + PowerSeries.X * Bs 2 := by rw [shiftB, a1]; norm_num
-  have s2 : Bs 2 = 46 + PowerSeries.X * Bs 3 := by rw [shiftB, a2]; norm_num
-  have s3 : Bs 3 = 104 + PowerSeries.X * Bs 4 := by rw [shiftB, a3]; norm_num
-  have R : Bs 4 + PowerSeries.C 12 * Bs 1 = PowerSeries.C 2 * Bs 3 + PowerSeries.C 6 * Bs 2 := by
-    ext m
-    simp only [Bs, map_add, PowerSeries.coeff_C_mul, PowerSeries.coeff_mk, map_zero]
-    exact_mod_cast a_rec m
-  simp only [map_ofNat] at R
-  rw [s0]
-  linear_combination (PowerSeries.X - 2 * PowerSeries.X ^ 2 - 6 * PowerSeries.X ^ 3) * s1 + (PowerSeries.X ^ 2 - 2 * PowerSeries.X ^ 3) * s2 + (PowerSeries.X ^ 3) * s3 + (PowerSeries.X ^ 4) * R
+open PowerSeries in
+theorem ps : (1 - 2 * X) * (1 - 6 * X ^ 2) *
+      mk (fun n => if n = 0 then (0 : ℤ) else (A234259 n : ℤ)) =
+      2 * X * (10 + 3 * X - 54 * X ^ 2) := by
+  ext (_|_|_|_|m) <;>
+    simp [a1,a2,a3,pow_succ,mul_add,mul_sub,sub_mul,mul_assoc,coeff_succ_X_mul,
+      coeff_X,coeff_C_mul,-eq_intCast,← map_ofNat (C : ℤ →+* _)]
+  have h := congrArg (Nat.cast : ℕ → ℤ) (a_rec m)
+  push_cast at h
+  linear_combination h
 
 def hc : ℕ → ℕ
   | 0 => 5

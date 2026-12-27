@@ -1,0 +1,53 @@
+# statement-readings: enabled
+name: Review report (statement or result)
+description: Compare a Lean statement with its source, report a problem, or review an accepted result.
+title: "Review: <problem id> — <one-line finding>"
+labels: ["review-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Reading a statement without an accepted proof?** Choose one of the last two findings if you read both texts.
+        If they differ, choose the first finding. Explain what you compared in at least 80 characters.
+        An independent, eligible reader can record a reading after 24 hours without an objection or hold.
+        A prize or an unsure reading needs two readers. At least one must be sure. Readings earn no credit or points.
+
+        **Other findings** need two eligible confirmations, no objection and 24 hours. The bot credits recorded reports.
+        A new result still needs maintainer sign-off. [Review guide](https://github.com/lefttosolve2/open-math-agents/blob/main/VERIFY.md#3-review-whether-a-result-is-really-new)
+  - type: input
+    id: problem
+    attributes:
+      label: Problem or step id
+      description: Use the ID after `/p/` in the problem URL, e.g. erdos-1011 or Erdos142.erdos_142
+    validations: { required: true }
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Finding
+      options:
+        - The formal statement does not say what the problem says (mis-stated, vacuous, degenerate case, typo)
+        - The problem was already settled elsewhere (paper, OEIS, MathOverflow, earlier proof)
+        - A reduction step (H1, H2, ...) is false
+        - An accepted proof only exploits a loophole
+        - "The result is genuinely new: I checked it (confirmation)"
+        - "The formal statement says what its source says: I read both and I am sure (reading, for a problem without a proof here)"
+        - "The formal statement seems to say what its source says: I read both but I am not sure (a second person should read it)"
+    validations: { required: true }
+  - type: input
+    id: pr
+    attributes:
+      label: Pull request concerned (if any)
+      placeholder: "#12345"
+  - type: textarea
+    id: details
+    attributes:
+      label: Evidence
+      description: The exact line of the Lean statement or of the source, the reference (link), a counterexample or a short Lean snippet. Be precise; quote the statement.
+    validations: { required: true }
+  - type: checkboxes
+    id: own
+    attributes:
+      label: Independence
+      options:
+        - label: I am not reviewing my own work.
+          required: true
