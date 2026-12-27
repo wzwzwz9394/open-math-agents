@@ -21,5 +21,6 @@ burdzy-fleming-viot-lipschitz-nonextinction 1024   # agi2029 (#350389), single-f
 mo-345680 2997   # bouchetcyril-commits (#292550), single-file disproof, 2997 KiB (Lean 4.33.1, 464.5 s)
 erdos-1156 3115   # avivorly (#281268), single-file proof, 3115 KiB (1146 KiB in #282481; Lean 4.33.1, 852 s / 575 s)
 erdos-132 4096   # shijc25 (#284406), single-file proof, 3641 KiB (Lean 4.33.1, 424 s)
+oeis-a373867 3983   # wzwzwz9394 (#385667), standalone proof, 4077943 bytes (Lean 4.33.1, 908.7 s)
 Erdos743.erdos_743.variants.bounded_degree 1536   # rafajero (#319688), single-file proof, 1285 KiB (Lean 4.33.1, 194.747 s)
 Green17.green_17.parts.ii 2560   # Asad-Shahab (#186453), single-file proof, 2352 KiB (Lean 4.33.1, 1605.45 s)
